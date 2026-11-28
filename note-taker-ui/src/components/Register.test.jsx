@@ -130,8 +130,10 @@ describe('Register', () => {
 
     const field = screen.getByLabelText('Password');
     expect(field).toHaveAttribute('type', 'password');
-    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     expect(field).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(field).toHaveAttribute('type', 'password');
   });
 
   it('falls back to the login form when auto sign-in fails', async () => {

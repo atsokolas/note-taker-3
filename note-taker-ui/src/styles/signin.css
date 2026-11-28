@@ -69,7 +69,7 @@
 
 .signin__input {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   border-bottom: 1px solid var(--vellum-line, var(--noeis-rule));
 }
@@ -113,17 +113,23 @@ body.noeis-editorial .signin input,
 .signin__notice { color: var(--vellum-muted, var(--text-secondary)); }
 
 .signin button.signin__reveal {
-  padding: 0;
+  flex: 0 0 auto;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 8px;
   border: 0;
   background: none;
-  color: var(--vellum-subtle, var(--text-muted));
+  color: inherit;
   font: inherit;
   font-size: 0.82rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.signin button.signin__reveal:hover,
-.signin button.signin__reveal:focus-visible { color: var(--vellum-ink, currentColor); }
+.signin button.signin__reveal:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
 
 body.noeis-editorial .signin button.signin__submit,
 .signin button.signin__submit {
