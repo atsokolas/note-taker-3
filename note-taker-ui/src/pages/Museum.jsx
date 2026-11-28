@@ -4,6 +4,7 @@ import { readMuseum } from '../api/museum';
 import MuseumWall from '../components/museum/MuseumWall';
 import { museumPath, wallTitle } from '../components/museum/museumModel';
 import useSeoMetadata from '../hooks/useSeoMetadata';
+import PublicShareUnavailable from '../components/PublicShareUnavailable';
 
 /* Someone's museum, read without an account. Every piece has its own address,
    so a link to one piece opens straight into its case. Opening a piece from
@@ -11,14 +12,14 @@ import useSeoMetadata from '../hooks/useSeoMetadata';
 export default function Museum() {
   const { handle = '', accession = '' } = useParams();
   const navigate = useNavigate();
-  const [museum, setMuseum] = useState(null);
-  const [error, setError] = useState('');
+  const [museum, setMuseum] = useState();
 
   useEffect(() => {
     let live = true;
+    setMuseum(undefined);
     readMuseum(handle)
-      .then(found => { if (live) setMuseum(found); })
-      .catch(() => { if (live) setError('This museum is closed.'); });
+      .then(found => { if (live) setMuseum(found ?? null); })
+      .catch(() => { if (live) setMuseum(null); });
     return () => { live = false; };
   }, [handle]);
 
@@ -31,8 +32,10 @@ export default function Museum() {
 
   if (!museum) {
     return (
-      <main className="museum-page museum museum-room" aria-busy={!error}>
-        <p className="museum-empty" role={error ? 'alert' : 'status'}>{error || 'Opening the museum…'}</p>
+      <main className="museum-page museum museum-room" aria-busy={museum === undefined}>
+        {museum === undefined
+          ? <p className="museum-empty" role="status">Opening the museum…</p>
+          : <PublicShareUnavailable>This museum is closed.</PublicShareUnavailable>}
       </main>
     );
   }

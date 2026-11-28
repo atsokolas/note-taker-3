@@ -2,9 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getPublicEdition } from '../api/editions';
 import EditionPaper from '../components/editions/EditionPaper';
+import PublicShareUnavailable from '../components/PublicShareUnavailable';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import { issueLine, windowLine } from './editionModel';
 import '../styles/editions.css';
+
+const UNAVAILABLE = 'This paper is not published.';
 
 /**
  * A paper someone published, read by a stranger.
@@ -15,19 +18,17 @@ import '../styles/editions.css';
 
 const SharedEdition = () => {
   const { slug = '' } = useParams();
-  const [edition, setEdition] = useState(null);
-  const [error, setError] = useState('');
+  const [edition, setEdition] = useState();
 
   useEffect(() => {
     let cancelled = false;
-    setError('');
-    setEdition(null);
+    setEdition(undefined);
     getPublicEdition(slug)
-      .then((found) => { if (!cancelled) setEdition(found); })
+      .then((found) => { if (!cancelled) setEdition(found ?? null); })
       .catch(() => {
         /* A revoked link deletes its row, so this is the same answer as a
            link that never existed — which is the point of deleting it. */
-        if (!cancelled) setError('This paper is not published.');
+        if (!cancelled) setEdition(null);
       });
     return () => { cancelled = true; };
   }, [slug]);
@@ -37,7 +38,7 @@ const SharedEdition = () => {
     ? (edition.standfirst
       || [windowLine(edition), issueLine(edition)].filter(Boolean).join(' · ')
       || edition.title)
-    : 'This paper is not published.';
+    : UNAVAILABLE;
 
   useSeoMetadata({
     title,
@@ -46,17 +47,14 @@ const SharedEdition = () => {
     robots: 'noindex,nofollow'
   });
 
-  if (error) {
+  if (!edition) {
     return (
-      <main className="edition edition--public">
-        <p className="editions__quiet">{error}</p>
-        <Link to="/">Noeis</Link>
+      <main className="edition edition--public" aria-busy={edition === undefined}>
+        {edition === undefined
+          ? <p className="editions__quiet" role="status">Opening…</p>
+          : <PublicShareUnavailable>{UNAVAILABLE}</PublicShareUnavailable>}
       </main>
     );
-  }
-
-  if (!edition) {
-    return <main className="edition edition--public"><p className="editions__quiet" role="status">Opening…</p></main>;
   }
 
   return (

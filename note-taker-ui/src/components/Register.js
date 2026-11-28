@@ -125,7 +125,8 @@ const Register = ({ onLoginSuccess }) => {
             <button
               type="button"
               className="signin__reveal"
-              aria-pressed={showPassword}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-controls="register-password"
               onClick={() => setShowPassword(shown => !shown)}
             >
               {showPassword ? 'Hide' : 'Show'}

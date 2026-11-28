@@ -36,8 +36,9 @@ test('a lent book reads as its reader left it: their marks under their pages, an
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 
-test('a book taken back says so', async () => {
+test('a book taken back says so and offers public examples', async () => {
   getLentBook.mockRejectedValue(new Error('404'));
   open();
   expect(await screen.findByRole('alert')).toHaveTextContent('This book is not lent any more.');
+  expect(screen.getByRole('link', { name: 'Browse public examples' })).toHaveAttribute('href', '/examples');
 });

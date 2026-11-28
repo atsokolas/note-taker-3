@@ -110,6 +110,7 @@ describe('a paper someone published', () => {
     getPublicEdition.mockRejectedValue(new Error('gone'));
     render(<SharedEdition />);
     expect(await screen.findByText('This paper is not published.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse public examples' })).toHaveAttribute('href', '/examples');
   });
 
   it('says nothing while it is still opening', () => {

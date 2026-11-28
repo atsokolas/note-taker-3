@@ -7,6 +7,7 @@ import { Colophon, Spine } from './Books';
 import { BookPages } from '../components/reader/BookDesk.jsx';
 import { isEarlier, readingSince } from '../components/reader/bookDesk';
 import useSeoMetadata from '../hooks/useSeoMetadata';
+import PublicShareUnavailable from '../components/PublicShareUnavailable';
 
 /* A book someone lent you: their copy, read without an account. Their marks
    under the pages they made them on, their own words beside the book's,
@@ -14,14 +15,14 @@ import useSeoMetadata from '../hooks/useSeoMetadata';
    finished it. Nothing here can be changed; taking it back closes the link. */
 export default function LentBook() {
   const { slug = '' } = useParams();
-  const [book, setBook] = useState(null);
-  const [error, setError] = useState('');
+  const [book, setBook] = useState();
 
   useEffect(() => {
     let cancelled = false;
+    setBook(undefined);
     getLentBook(slug)
-      .then(found => { if (!cancelled) setBook(found); })
-      .catch(() => { if (!cancelled) setError('This book is not lent any more.'); });
+      .then(found => { if (!cancelled) setBook(found ?? null); })
+      .catch(() => { if (!cancelled) setBook(null); });
     return () => { cancelled = true; };
   }, [slug]);
 
@@ -32,10 +33,12 @@ export default function LentBook() {
     robots: 'noindex,nofollow'
   });
 
-  if (error || !book) {
+  if (!book) {
     return (
-      <main className="books books--one" aria-busy={!error}>
-        <p className="books__quiet" role={error ? 'alert' : 'status'}>{error || 'Opening the book…'}</p>
+      <main className="books books--one" aria-busy={book === undefined}>
+        {book === undefined
+          ? <p className="books__quiet" role="status">Opening the book…</p>
+          : <PublicShareUnavailable>This book is not lent any more.</PublicShareUnavailable>}
       </main>
     );
   }

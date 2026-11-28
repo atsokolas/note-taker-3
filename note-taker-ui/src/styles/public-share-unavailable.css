@@ -1,0 +1,29 @@
+.public-share-unavailable {
+  width: min(100%, 36rem);
+  margin-inline: auto;
+  padding-block: clamp(3.5rem, 12vh, 8rem);
+  padding-inline: clamp(1rem, 5vw, 3rem);
+  color: var(--text-primary);
+}
+
+.public-share-unavailable h1 {
+  margin: 0 0 var(--space-4);
+  font: 400 clamp(2rem, 4vw, 3rem)/1.1 var(--font-serif);
+}
+
+.public-share-unavailable a.public-share-unavailable__browse {
+  display: inline-flex;
+  min-block-size: 44px;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  font: 600 0.875rem/1.4 var(--font-sans);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 4px;
+}
+
+.public-share-unavailable a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
