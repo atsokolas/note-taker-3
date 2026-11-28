@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { adoptPublicWikiCollection, getPublicWikiCollection } from '../api/wiki';
-import renderTiptapDoc, { firstParagraphText } from '../components/wiki/renderTiptapDoc';
+import renderTiptapDoc, { firstParagraphText, omitRepeatedWikiTitle } from '../components/wiki/renderTiptapDoc';
 import PublicWikiReferences, { usePublicCitationReturn } from '../components/wiki/PublicWikiReferences';
+import { PublicWikiMasthead, PublicWikiUnavailable } from '../components/wiki/PublicWikiChrome';
 import { countWikiClaims, countWikiPageWords, countWikiSources } from '../components/wiki/wikiPageMetrics';
 import { wikiPagePath } from '../utils/wikiFeatureFlags';
 import useSeoMetadata from '../hooks/useSeoMetadata';
@@ -97,15 +98,30 @@ export const buildSharedWikiCollectionSchema = ({
   };
 };
 
-const CollectionEntryBody = ({ page, className = '' }) => {
-  const citation = usePublicCitationReturn();
+const CollectionEntryBody = ({ page, collectionLink, collectionTitle }) => {
+  const citation = usePublicCitationReturn(pageIdFor(page) || page.slug, page.sourceRefs);
+  const isEntry = Boolean(collectionLink);
+  const Tag = isEntry ? 'article' : 'div';
   return (
-    <div className={className} onClick={citation.openCitation}>
-      <div className="shared-wiki-page__body wiki-read">
-        {renderTiptapDoc(page.body, { disableInternalWikiLinks: true })}
+    <Tag
+      ref={citation.root}
+      className={`public-wiki-reading ${isEntry ? 'shared-wiki-page__article public-wiki-reading--editorial' : 'shared-wiki-collection__page-preview'}`}
+      data-citation-open={Boolean(citation.active) || undefined}
+      onClick={citation.openCitation}
+    >
+      <div className="public-wiki-reading__main">
+        {isEntry ? (
+          <header className="shared-wiki-page__hero">
+            <Link className="public-wiki-reading__back" to={collectionLink}><span aria-hidden="true">← </span>Back to {collectionTitle}</Link>
+            <h1>{page.title || 'Untitled page'}</h1>
+          </header>
+        ) : null}
+        <div className="shared-wiki-page__body wiki-read">
+          {renderTiptapDoc(omitRepeatedWikiTitle(page.body, page.title), { disableInternalWikiLinks: true })}
+        </div>
       </div>
-      <PublicWikiReferences sources={page.sourceRefs} citation={citation} />
-    </div>
+      <PublicWikiReferences sources={page.sourceRefs} citation={citation} anchors={isEntry} />
+    </Tag>
   );
 };
 
@@ -116,7 +132,7 @@ const SharedWikiCollectionPage = () => {
   const [collection, setCollection] = useState(null);
   const [pages, setPages] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   const [adopting, setAdopting] = useState(false);
   const [adoptionError, setAdoptionError] = useState('');
   const autoAdoptAttemptedRef = useRef(false);
@@ -127,13 +143,13 @@ const SharedWikiCollectionPage = () => {
   }, [location.search]);
   usePublicShareScrollSurface();
   useEffect(() => {
-    if (entryId) window.scrollTo(0, 0);
+    if (entryId && !window.location.hash) window.scrollTo(0, 0);
   }, [entryId]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    setError('');
+    setError(false);
     getPublicWikiCollection(idOrSlug)
       .then((payload) => {
         if (cancelled) return;
@@ -141,11 +157,11 @@ const SharedWikiCollectionPage = () => {
         setPages(Array.isArray(payload?.collection?.pages) ? payload.collection.pages : []);
         setLoading(false);
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
-        setError(err?.response?.status === 404
-          ? 'This shared wiki is private, archived, or no longer exists.'
-          : err?.response?.data?.error || 'Failed to load shared wiki.');
+        setCollection(null);
+        setPages([]);
+        setError(true);
         setLoading(false);
       });
     return () => {
@@ -229,34 +245,15 @@ const SharedWikiCollectionPage = () => {
   });
 
   return (
-    <main className="shared-wiki-page shared-wiki-page--collection">
-      <nav className="shared-wiki-page__topbar" aria-label="Shared wiki navigation">
-        <Link to="/" className="shared-wiki-page__brand">Noeis</Link>
-        <Link to="/" className="shared-wiki-page__home">Open Noeis</Link>
-      </nav>
+    <main className={`shared-wiki-page shared-wiki-page--collection${entry ? ' shared-wiki-page--reading' : ''}`}>
+      <PublicWikiMasthead key={canonicalPath} sharePath={!loading && entry ? canonicalPath : ''} />
 
       {loading ? (
         <section className="shared-wiki-page__state" role="status">Loading shared wiki...</section>
-      ) : error ? (
-        <section className="shared-wiki-page__state">
-          <h1>Shared wiki unavailable</h1>
-          <p>{error}</p>
-        </section>
-      ) : entryMissing ? (
-        <section className="shared-wiki-page__state">
-          <h1>Shared page unavailable</h1>
-          <p>This page is not in this public collection.</p>
-          <Link to={collectionPath}>Back to {title}</Link>
-        </section>
+      ) : error || !collection || entryMissing ? (
+        <PublicWikiUnavailable collectionPath={entryMissing && collection ? collectionPath : undefined} collectionTitle={title} />
       ) : entry ? (
-        <article className="shared-wiki-page__article">
-          <header className="shared-wiki-page__hero">
-            <Link to={collectionPath}>Back to {title}</Link>
-            <p className="shared-wiki-page__eyebrow">Shared wiki</p>
-            <h1>{entry.title || 'Untitled page'}</h1>
-          </header>
-          <CollectionEntryBody key={entryId} page={entry} />
-        </article>
+        <CollectionEntryBody key={entryId} page={entry} collectionLink={collectionPath} collectionTitle={title} />
       ) : collection ? (
         <article className="shared-wiki-page__article">
           <header className="shared-wiki-page__hero shared-wiki-page__hero--collection">
@@ -297,7 +294,7 @@ const SharedWikiCollectionPage = () => {
                     <span>{countWikiSources(page)} sources</span>
                   </div>
                   {preview ? <p>{preview}</p> : null}
-                  <CollectionEntryBody page={page} className="shared-wiki-collection__page-preview" />
+                  <CollectionEntryBody page={page} />
                 </article>
               );
             })}

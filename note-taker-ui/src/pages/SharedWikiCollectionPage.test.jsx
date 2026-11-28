@@ -44,7 +44,10 @@ const sharedCollection = {
         lastReviewedAt: '2026-07-03T00:00:00.000Z',
         body: {
           type: 'doc',
-          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Margin of safety creates room for error.' }] }]
+          content: [
+            { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Margin of Safety' }] },
+            { type: 'paragraph', content: [{ type: 'text', text: 'Margin of safety creates room for error.' }] }
+          ]
         }
       }
     ]
@@ -128,6 +131,7 @@ describe('SharedWikiCollectionPage', () => {
     jest.spyOn(router, 'useParams').mockReturnValue({ idOrSlug: 'thinking-foundations', entryId: 'wiki-2' });
     render(<SharedWikiCollectionPage />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Margin of Safety' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Margin of Safety' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: /Back to Thinking Foundations/ })).toHaveAttribute(
       'href', '/share/wiki/collection/thinking-foundations'
     );
@@ -138,7 +142,8 @@ describe('SharedWikiCollectionPage', () => {
   it('does not substitute another entry when a direct entry URL is unknown', async () => {
     jest.spyOn(router, 'useParams').mockReturnValue({ idOrSlug: 'thinking-foundations', entryId: 'missing' });
     render(<SharedWikiCollectionPage />);
-    expect(await screen.findByRole('heading', { name: 'Shared page unavailable' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'This share is unavailable.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse public Wikis' })).toHaveAttribute('href', '/examples');
     expect(screen.queryByText('Opportunity cost frames tradeoffs.')).not.toBeInTheDocument();
   });
 
@@ -190,7 +195,8 @@ describe('SharedWikiCollectionPage', () => {
 
     render(<SharedWikiCollectionPage />);
 
-    expect(await screen.findByRole('heading', { name: 'Shared wiki unavailable' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'This share is unavailable.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse public Wikis' })).toHaveAttribute('href', '/examples');
     expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex,follow');
     expect(document.getElementById('seo-schema')).not.toBeInTheDocument();
   });

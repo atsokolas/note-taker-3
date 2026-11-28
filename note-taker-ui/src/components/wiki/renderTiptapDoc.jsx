@@ -211,6 +211,13 @@ export const firstParagraphText = (doc) => {
   return paragraph ? normalizeSpaces(plainText(paragraph.content)) : '';
 };
 
+export const omitRepeatedWikiTitle = (doc, title) => {
+  const first = doc?.content?.[0];
+  return first?.type === 'heading' && normalizeSpaces(plainText(first.content)).toLowerCase() === normalizeSpaces(title).toLowerCase()
+    ? { ...doc, content: doc.content.slice(1) }
+    : doc;
+};
+
 const renderTextNode = (node, key, options = {}) => {
   const text = stripModelSourceRangeCitations(node?.text || '');
   if (!text) return null;

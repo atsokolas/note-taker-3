@@ -53,8 +53,9 @@ for (const slug of collections) {
       const textOf = node => [node.text || '', ...(node.content || []).map(textOf)].join('');
       const normalize = text => text.replace(/\s+/g, ' ').trim();
       const rendered = normalize(await page.locator('.shared-wiki-page__body').innerText()).replace(/\[\d+(?:,\s*\d+)*\]/g, '');
-      for (const block of expectedPage.body.content) {
+      for (const [position, block] of expectedPage.body.content.entries()) {
         const blockText = normalize(textOf(block));
+        if (position === 0 && block.type === 'heading' && blockText.toLowerCase() === entry.title.toLowerCase()) continue;
         if (blockText) expect(normalize(rendered)).toContain(blockText);
       }
       expect(await page.locator('.shared-wiki-page__sources li').count()).toBe(expectedPage.sourceRefs.length);
@@ -71,8 +72,13 @@ for (const slug of collections) {
       const citation = page.locator('.wiki-claim-citation').first();
       if (await citation.count()) {
         const target = await citation.getAttribute('data-footnote-target');
-        await citation.click();
-        await expect(page.locator(`[data-reference="${target}"]`)).toBeInViewport();
+        const claimText = await citation.evaluate(button => button.parentElement.previousElementSibling.textContent);
+        await citation.press('Enter');
+        const evidence = page.getByRole('region', { name: 'Cited evidence' });
+        await expect(evidence.locator(`[data-reference="${target}"]`)).toBeInViewport();
+        await expect(evidence).toBeFocused();
+        await evidence.getByRole('button', { name: 'Back to claim' }).click();
+        await expect(page.locator('.wiki-claim:focus')).toHaveText(claimText);
       }
       await references.scrollIntoViewIfNeeded();
       await expect(references).toBeInViewport();
@@ -88,3 +94,58 @@ for (const slug of collections) {
     expect(errors).toEqual([]);
   });
 }
+
+test('same public source returns to the specific claim and unavailable shares can browse', async ({ page }, testInfo) => {
+  const entry = '/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking';
+  await page.goto(entry);
+  const firstParagraph = page.locator('.shared-wiki-page__body > p').first();
+  const citations = firstParagraph.locator('button[data-footnote-target="wiki-ref-1"]');
+  await expect(citations).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'First Principles Thinking', exact: true })).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('reading.png') });
+  const claims = await citations.evaluateAll(buttons =>
+    buttons.map(button => button.parentElement.previousElementSibling.textContent)
+  );
+  const evidence = page.getByRole('region', { name: 'Cited evidence' });
+  await citations.first().press('Enter');
+  await expect(evidence.locator('mark')).toHaveText(
+    'For we do not think that we know a thing until we are acquainted with its primary conditions or first principles'
+  );
+  await page.reload();
+  await expect(evidence).toBeFocused();
+  const article = page.locator('.public-wiki-reading__main');
+  if (page.viewportSize().width <= 760) await expect(article).toBeHidden();
+  else await expect(article).toBeVisible();
+  await evidence.getByRole('button', { name: 'Back to claim' }).click();
+  await expect(page.locator('.wiki-claim:focus')).toHaveText(claims[0]);
+
+  await citations.nth(1).press('Enter');
+  await expect(evidence).toBeFocused();
+  await expect(evidence).toContainText(claims[1]);
+  await page.screenshot({ path: testInfo.outputPath('exact-citation.png') });
+  const citationUrl = page.url();
+  await page.goBack();
+  await expect(page.locator('.wiki-claim:focus')).toHaveText(claims[1]);
+  await expect(page.locator('.wiki-claim:focus')).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('returned-claim.png') });
+
+  const direct = await page.context().newPage();
+  await direct.goto(citationUrl);
+  await expect(direct.getByRole('region', { name: 'Cited evidence' })).toContainText(claims[1]);
+  await direct.getByRole('button', { name: 'Back to claim' }).click();
+  await expect(direct.locator('.wiki-claim:focus')).toHaveText(claims[1]);
+  await direct.close();
+
+  await page.goto('/share/wiki/collection/mental-models/no-such-entry');
+  await expect(page.getByRole('heading', { name: 'This share is unavailable.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy page link' })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('unavailable.png') });
+  await page.getByRole('link', { name: 'Browse public Wikis' }).click();
+  await expect(page).toHaveURL(/\/examples$/);
+  await expect(page.getByRole('link', { name: /Mental Models/ })).toBeVisible();
+
+  await page.goto('/share/wiki/no-such-page');
+  await expect(page.getByRole('heading', { name: 'This share is unavailable.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Browse public Wikis' })).toHaveAttribute('href', '/examples');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});

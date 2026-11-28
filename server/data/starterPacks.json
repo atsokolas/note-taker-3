@@ -23,7 +23,8 @@
             "url": "https://classics.mit.edu/Aristotle/physics.1.i.html",
             "publisher": "The Internet Classics Archive (MIT)",
             "year": 1930,
-            "evidence": "For we do not think that we know a thing until we are acquainted with its primary conditions or first principles"
+            "evidence": "For we do not think that we know a thing until we are acquainted with its primary conditions or first principles",
+            "publicExcerpt": true
           },
           {
             "title": "Aristotle's Logic",

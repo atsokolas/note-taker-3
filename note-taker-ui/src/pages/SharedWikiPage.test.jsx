@@ -111,8 +111,8 @@ describe('SharedWikiPage', () => {
     expect(screen.getByText('Reader article synced Jun 7, 2026')).toBeInTheDocument();
     expect(screen.getByText('Accepted reading refresh · Jun 7, 2026')).toBeInTheDocument();
     expect(screen.getByLabelText('Adopt shared wiki')).toHaveTextContent(/every public source they cite comes into your Library/i);
-    expect(screen.getAllByText('Opportunity cost frames tradeoffs.')).toHaveLength(2);
-    expect(screen.getByText('References')).toBeInTheDocument();
+    expect(screen.getAllByText('Opportunity cost frames tradeoffs.')).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'References' })).toBeInTheDocument();
     expect(screen.getByText(PUBLIC_PROOF_PRIVACY_STATEMENT)).toBeInTheDocument();
     const adoptCta = screen.getByRole('button', { name: 'Add to my library' });
     expect(adoptCta).toHaveClass('shared-wiki-page__adopt-cta');
@@ -250,6 +250,15 @@ describe('SharedWikiPage', () => {
       title: `Source ${index + 1}`,
       url: `https://example.com/source-${index + 1}`
     }));
+    sourceRefs[29].snippet = 'A precise public excerpt, with its wording intact.';
+    const body = makeClaim => ({
+      type: 'paragraph',
+      content: [{
+        type: 'text',
+        text: makeClaim,
+        marks: [{ type: 'claim', attrs: { claimId: 'claim-30', citationIndexes: [30] } }]
+      }]
+    });
     getPublicWikiPage.mockResolvedValue({
       page: {
         _id: 'wiki-citations',
@@ -258,46 +267,36 @@ describe('SharedWikiPage', () => {
         sourceRefs,
         body: {
           type: 'doc',
-          content: [{
-            type: 'paragraph',
-            content: [{
-              type: 'text',
-              text: 'A claim backed by the final public source.',
-              marks: [{
-                type: 'claim',
-                attrs: {
-                  claimId: 'claim-30',
-                  support: 'supported',
-                  citationIndexes: [30],
-                  contradictionIndexes: []
-                }
-              }]
-            }]
-          }]
+          content: [body('The first use of the source.'), body('The second use of the source.')]
         }
       }
     });
 
-    render(<SharedWikiPage />);
+    const location = router.useLocation();
+    const { rerender } = render(<SharedWikiPage />);
 
-    const citation = await screen.findByRole('button', { name: 'Backlink to source 30' });
-    const finalReference = document.getElementById('wiki-ref-30');
-    expect(finalReference).not.toBeNull();
-    expect(screen.getByRole('link', { name: 'Source 30' })).toHaveAttribute(
-      'href',
-      'https://example.com/source-30'
-    );
-    finalReference.scrollIntoView = jest.fn();
+    const [, citation] = await screen.findAllByRole('button', { name: 'Backlink to source 30' });
+    expect(document.getElementById('wiki-ref-30')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Source 30' })).toHaveAttribute('href', 'https://example.com/source-30');
 
     fireEvent.click(citation);
 
-    expect(finalReference.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
-    expect(document.activeElement).toBe(finalReference);
-    expect(window.location.hash).toBe('#wiki-ref-30');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the cited line' }));
-    expect(citation).toHaveFocus();
-    expect(window.location.hash).toBe('');
-    expect(screen.queryByRole('button', { name: 'Back to the cited line' })).not.toBeInTheDocument();
+    const address = '#public-citation/opportunity-cost/wiki-cite-claim-30-ref-30/1';
+    const state = { publicCitation: { returnKey: location.key, scope: 'opportunity-cost' } };
+    expect(navigate).toHaveBeenCalledWith({ pathname: location.pathname, search: '', hash: address }, { state, replace: false });
+    router.useLocation.mockReturnValue({ ...location, hash: address, key: 'citation', state });
+    rerender(<SharedWikiPage />);
+    const evidence = screen.getByRole('region', { name: 'Cited evidence' });
+    expect(evidence).toHaveFocus();
+    expect(evidence.querySelector('mark')).toHaveTextContent(sourceRefs[29].snippet);
+    expect(evidence).toHaveTextContent('The second use of the source.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to claim' }));
+    expect(navigate).toHaveBeenLastCalledWith(-1);
+    router.useLocation.mockReturnValue(location);
+    rerender(<SharedWikiPage />);
+    expect(screen.getByText('The second use of the source.')).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Back to claim' })).not.toBeInTheDocument();
   });
 
   it('sends logged-out readers through auth with a return-to adoption URL', async () => {
@@ -508,13 +507,13 @@ describe('SharedWikiPage', () => {
     expect(screen.queryByText(/Updated Jun 9, 2026/i)).not.toBeInTheDocument();
   });
 
-  it('shows a private-page message when the public endpoint returns 404', async () => {
+  it('offers public browsing when the public endpoint returns 404', async () => {
     getPublicWikiPage.mockRejectedValue({ response: { status: 404 } });
 
     render(<SharedWikiPage />);
 
-    expect(await screen.findByRole('heading', { name: 'Shared page unavailable' })).toBeInTheDocument();
-    expect(screen.getByText('This wiki page is private, archived, or no longer exists.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'This share is unavailable.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse public Wikis' })).toHaveAttribute('href', '/examples');
     expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex,follow');
     expect(document.getElementById('seo-schema')).not.toBeInTheDocument();
   });

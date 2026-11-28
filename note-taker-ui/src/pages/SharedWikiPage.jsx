@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { adoptPublicWikiPage, getPublicWikiComparison, getPublicWikiPage } from '../api/wiki';
-import renderTiptapDoc, { extractTocItems, firstParagraphText } from '../components/wiki/renderTiptapDoc';
+import renderTiptapDoc, { extractTocItems, firstParagraphText, omitRepeatedWikiTitle } from '../components/wiki/renderTiptapDoc';
 import WikiRepoDossierBody from '../components/wiki/WikiRepoDossierBody';
 import WikiRepoDossierOverview from '../components/wiki/WikiRepoDossierOverview';
 import WikiInvestmentValuation from '../components/wiki/WikiInvestmentValuation';
 import PublicWikiReferences, { usePublicCitationReturn } from '../components/wiki/PublicWikiReferences';
+import { PublicWikiMasthead, PublicWikiUnavailable } from '../components/wiki/PublicWikiChrome';
 import { countWikiClaims, countWikiPageWords, countWikiSources } from '../components/wiki/wikiPageMetrics';
 import {
   applyRepoDossierSectionAnchors,
@@ -227,7 +228,7 @@ const SharedWikiPage = () => {
   const [page, setPage] = useState(null);
   const [casebook, setCasebook] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   const [adopting, setAdopting] = useState(false);
   const [adoptionError, setAdoptionError] = useState('');
   const [comparisonAvailable, setComparisonAvailable] = useState(false);
@@ -237,7 +238,7 @@ const SharedWikiPage = () => {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    setError('');
+    setError(false);
     setPage(null);
     setCasebook(null);
     setComparisonAvailable(false);
@@ -249,11 +250,9 @@ const SharedWikiPage = () => {
         setCasebook(payload?.casebook || null);
         setLoading(false);
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
-        setError(err?.response?.status === 404
-          ? 'This wiki page is private, archived, or no longer exists.'
-          : err?.response?.data?.error || 'Failed to load shared wiki page.');
+        setError(true);
         setLoading(false);
       });
     return () => {
@@ -285,7 +284,8 @@ const SharedWikiPage = () => {
     };
   }, [idOrSlug, page]);
 
-  const tocItems = useMemo(() => extractTocItems(page?.body), [page?.body]);
+  const readingBody = useMemo(() => omitRepeatedWikiTitle(page?.body, page?.title), [page?.body, page?.title]);
+  const tocItems = useMemo(() => extractTocItems(readingBody), [readingBody]);
   const intro = useMemo(() => firstParagraphText(page?.body), [page?.body]);
   const thisWeekInAIMode = page?.artifactType === 'this_week_in_ai';
   const weekendReadingsMode = page?.artifactType === 'weekend_readings' || thisWeekInAIMode;
@@ -338,7 +338,7 @@ const SharedWikiPage = () => {
     [comparisonAvailable, idOrSlug, page]
   );
   const mappedTocItems = useMemo(() => {
-    if (!repoDossierMode) return tocItems;
+    if (!repoDossierMode) return companyDossierMode || weekendReadingsMode ? bodyTocItems : tocItems;
     return bodyTocItems.map(item => {
       const sectionId = repoSectionIdForHeading(item.title);
       if (!sectionId) return item;
@@ -347,7 +347,7 @@ const SharedWikiPage = () => {
         id: repoDossierSectionAnchorId(sectionId)
       };
     });
-  }, [bodyTocItems, repoDossierMode, tocItems]);
+  }, [bodyTocItems, companyDossierMode, repoDossierMode, tocItems, weekendReadingsMode]);
   const displayTitle = repoDossierMode
     ? displayWikiPageTitle(dossierPageView, page?.title || 'Untitled wiki page')
     : (page?.title || 'Untitled wiki page');
@@ -452,177 +452,192 @@ const SharedWikiPage = () => {
     handleAdopt();
   }, [handleAdopt, page, shouldAutoAdopt]);
 
-  const citation = usePublicCitationReturn(idOrSlug);
+  const citation = usePublicCitationReturn(idOrSlug, page?.sourceRefs);
+  const ordinaryReading = Boolean(page && !repoDossierMode && !companyDossierMode && !weekendReadingsMode);
+  const shareDetails = (
+    <>
+      {weekendReadingsMode ? (
+        <p className="shared-wiki-page__receipt">
+          {page.authorLabel || 'Athan Tsokolas'} — researched and maintained with Noeis
+        </p>
+      ) : (
+        <section className="shared-wiki-page__adopt" aria-label="Adopt shared wiki">
+          <div>
+            <h2>{repoDossierMode || companyDossierMode ? 'Make this dossier yours.' : 'This is a shared wiki.'}</h2>
+            <p>
+              {repoDossierMode || companyDossierMode
+                ? 'Add it to edit, extend, and keep against your own reading. The public sources it cites come into your Library with it.'
+                : 'The pages come into your Wiki and every public source they cite comes into your Library, ready to read. The original stays as it is.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="shared-wiki-page__adopt-cta"
+            onClick={handleAdopt}
+            disabled={adopting}
+          >
+            {adopting ? 'Adding…' : 'Add to my library'}
+          </button>
+          {adoptionError ? <p className="shared-wiki-page__adopt-error" role="alert">{adoptionError}</p> : null}
+        </section>
+      )}
+      {!repoDossierMode && !weekendReadingsMode ? (
+        <p className="shared-wiki-page__receipt" role="status">
+          {buildSharePreviewReceipt()}
+        </p>
+      ) : null}
+      {!weekendReadingsMode ? (
+        <>
+          <MaintenanceProofStamp
+            proof={displayedStampProof}
+            className="shared-wiki-page__maintenance-stamp maintenance-proof-stamp"
+            compact={repoDossierMode || companyDossierMode}
+            showCounts={!repoDossierMode && !companyDossierMode}
+          />
+          <p className="shared-wiki-page__privacy-note">
+            {PUBLIC_PROOF_PRIVACY_STATEMENT}
+          </p>
+        </>
+      ) : null}
+    </>
+  );
+  const metrics = (
+    <div className="shared-wiki-page__metrics" aria-label="Wiki page metrics">
+      <span>{wordCount} words</span>
+      <span>{sourceCount} sources</span>
+      {!weekendReadingsMode ? <span>{claimCount} claims</span> : null}
+    </div>
+  );
 
   return (
-    <main className={`shared-wiki-page${repoDossierMode ? ' is-repo-dossier' : ''}${companyDossierMode ? ' is-company-dossier' : ''}${weekendReadingsMode ? ' is-weekend-readings' : ''}${casebook ? ' is-casebook' : ''}`}>
-      <nav className="shared-wiki-page__topbar" aria-label="Shared wiki navigation">
-        <Link to="/" className="shared-wiki-page__brand">Noeis</Link>
-        <Link to="/" className="shared-wiki-page__home">Open Noeis</Link>
-      </nav>
+    <main className={`shared-wiki-page${repoDossierMode ? ' is-repo-dossier' : ''}${companyDossierMode ? ' is-company-dossier' : ''}${weekendReadingsMode ? ' is-weekend-readings' : ''}${casebook ? ' is-casebook' : ''}${ordinaryReading ? ' shared-wiki-page--reading' : ''}`}>
+      <PublicWikiMasthead key={canonicalPath} sharePath={!loading && (page || casebook) ? canonicalPath : ''} />
 
       {loading ? (
         <section className="shared-wiki-page__state" role="status">Loading shared wiki page...</section>
-      ) : error ? (
-        <section className="shared-wiki-page__state">
-          <h1>Shared page unavailable</h1>
-          <p>{error}</p>
-        </section>
+      ) : error || (!page && !casebook) ? (
+        <PublicWikiUnavailable />
       ) : casebook ? (
         <PublicCasebook casebook={casebook} idOrSlug={idOrSlug} location={location} />
       ) : page ? (
-        <article className="shared-wiki-page__article" onClick={citation.openCitation}>
-          <header className="shared-wiki-page__hero">
-            <p className="shared-wiki-page__eyebrow">
-              {weekendReadingsMode
-                ? (thisWeekInAIMode ? 'This Week in AI' : 'Weekend Readings')
-                : repoDossierMode
-                  ? 'Shared repository dossier'
-                  : companyDossierMode
-                    ? 'Public investment dossier'
-                    : 'Shared wiki'}
-            </p>
-            <h1>{displayTitle}</h1>
-            {companyBriefSplit?.brief ? (
-              <div className="shared-wiki-page__company-brief wiki-read" aria-label="Investor brief">
-                {renderTiptapDoc(companyBriefSplit.brief, {
-                  tocItems: companyBriefTocItems,
-                  disableInternalWikiLinks: true
-                })}
-              </div>
-            ) : null}
-            {weekendReadingsMode ? (
-              <p className="shared-wiki-page__receipt">
-                {page.authorLabel || 'Athan Tsokolas'} — researched and maintained with Noeis
-              </p>
-            ) : (
-            <section className="shared-wiki-page__adopt" aria-label="Adopt shared wiki">
-              <div>
-                <h2>{repoDossierMode || companyDossierMode ? 'Make this dossier yours.' : 'This is a shared wiki.'}</h2>
-                <p>
-                  {repoDossierMode || companyDossierMode
-                    ? 'Add it to edit, extend, and keep against your own reading. The public sources it cites come into your Library with it.'
-                    : 'The pages come into your Wiki and every public source they cite comes into your Library, ready to read. The original stays as it is.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="shared-wiki-page__adopt-cta"
-                onClick={handleAdopt}
-                disabled={adopting}
-              >
-                {adopting ? 'Adding…' : 'Add to my library'}
-              </button>
-              {adoptionError ? <p className="shared-wiki-page__adopt-error" role="alert">{adoptionError}</p> : null}
-            </section>
-            )}
-            {!repoDossierMode && !weekendReadingsMode ? (
-              <p className="shared-wiki-page__receipt" role="status">
-                {buildSharePreviewReceipt()}
-              </p>
-            ) : null}
-            {!weekendReadingsMode ? (
-              <>
-                <MaintenanceProofStamp
-                  proof={displayedStampProof}
-                  className="shared-wiki-page__maintenance-stamp maintenance-proof-stamp"
-                  compact={repoDossierMode || companyDossierMode}
-                  showCounts={!repoDossierMode && !companyDossierMode}
-                />
-                <p className="shared-wiki-page__privacy-note">
-                  {PUBLIC_PROOF_PRIVACY_STATEMENT}
-                </p>
-              </>
-            ) : null}
-            {repoDossierMode ? (
-              <WikiRepoDossierOverview
-                page={dossierPageView}
-                overviewSummary={repoOverviewSummary}
-                sectionNav={repoSectionNav}
-                sectionBadges={repoSectionBadges}
-                publicationMessage={publicRepoPublicationMessage(page)}
-                publishedHead={publicRepoPublishedHead(page)}
-                buildStateLabel={page?.buildStateLabel || ''}
-                comparisonHref={repoComparisonHref}
-                collapseEnabled={repoCollapseSections}
-                sectionsExpandedByDefault
-              />
-            ) : null}
-            {!repoDossierMode && !companyDossierMode && !weekendReadingsMode && intro ? <p className="shared-wiki-page__intro">{intro}</p> : null}
-            <div className="shared-wiki-page__metrics" aria-label="Wiki page metrics">
-              <span>{wordCount} words</span>
-              <span>{sourceCount} sources</span>
-              {!weekendReadingsMode ? <span>{claimCount} claims</span> : null}
-            </div>
-          </header>
-
-          <div className="shared-wiki-page__layout">
-            {repoDossierMode && repoSectionNav.length ? (
-              <aside className="shared-wiki-page__toc shared-wiki-page__toc--dossier" aria-label="Repository dossier contents">
-                <nav className="wiki-read__repo-dossier-toc">
-                  <span>Dossier</span>
-                  <ol>
-                    {repoSectionNav.map(item => (
-                      <li
-                        key={item.id}
-                        className={`wiki-read__toc-item${item.available ? '' : ' is-missing'}`}
-                      >
-                        {item.available ? (
-                          <a href={`#${item.anchorId}`}>{item.label}</a>
-                        ) : (
-                          <span aria-disabled="true">{item.label}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                </nav>
-                {mappedTocItems.length > 0 ? (
-                  <nav className="shared-wiki-page__toc-sections" aria-label="All repository sections">
-                    <span>On this page</span>
-                    {mappedTocItems.map((item, index) => (
-                      <a key={`${item.id}-${item.blockIndex ?? index}`} href={`#${item.id}`} className={`is-level-${item.level}`}>
-                        {item.title}
-                      </a>
-                    ))}
-                  </nav>
-                ) : null}
-              </aside>
-            ) : null}
-            {!repoDossierMode && mappedTocItems.length > 0 ? (
-              <aside className="shared-wiki-page__toc" aria-label="Contents">
-                <span>Contents</span>
-                {mappedTocItems.map((item, index) => (
-                  <a key={`${item.id}-${item.blockIndex ?? index}`} href={`#${item.id}`} className={`is-level-${item.level}`}>
-                    {item.title}
-                  </a>
-                ))}
-              </aside>
-            ) : null}
-
-            <div className="shared-wiki-page__body wiki-read">
-              {companyDossierMode && page?.investmentValuation ? (
-                <WikiInvestmentValuation valuation={page.investmentValuation} readOnly />
-              ) : null}
-              {repoDossierMode ? (
-                <WikiRepoDossierBody
-                  doc={displayBody}
-                  tocItems={mappedTocItems}
-                  collapseSections={repoCollapseSections}
-                  expandAllSectionsByDefault
-                  disableInternalWikiLinks
-                />
-              ) : (
-                renderTiptapDoc(
-                  companyBriefSplit?.remainder || page.body,
-                  {
-                    tocItems: companyBriefSplit?.remainder ? companyBodyTocItems : tocItems,
+        <article
+          ref={citation.root}
+          className={`shared-wiki-page__article public-wiki-reading${ordinaryReading ? ' public-wiki-reading--editorial' : ''}`}
+          data-citation-open={Boolean(citation.active) || undefined}
+          onClick={citation.openCitation}
+        >
+          <div className="public-wiki-reading__main">
+            <header className="shared-wiki-page__hero">
+              {!ordinaryReading ? <p className="shared-wiki-page__eyebrow">
+                {weekendReadingsMode
+                  ? (thisWeekInAIMode ? 'This Week in AI' : 'Weekend Readings')
+                  : repoDossierMode
+                    ? 'Shared repository dossier'
+                    : companyDossierMode
+                      ? 'Public investment dossier'
+                      : 'Shared wiki'}
+              </p> : null}
+              <h1>{displayTitle}</h1>
+              {companyBriefSplit?.brief ? (
+                <div className="shared-wiki-page__company-brief wiki-read" aria-label="Investor brief">
+                  {renderTiptapDoc(companyBriefSplit.brief, {
+                    tocItems: companyBriefTocItems,
                     disableInternalWikiLinks: true
-                  }
-                )
-              )}
-            </div>
-          </div>
+                  })}
+                </div>
+              ) : null}
+              {!ordinaryReading ? shareDetails : null}
+              {repoDossierMode ? (
+                <WikiRepoDossierOverview
+                  page={dossierPageView}
+                  overviewSummary={repoOverviewSummary}
+                  sectionNav={repoSectionNav}
+                  sectionBadges={repoSectionBadges}
+                  publicationMessage={publicRepoPublicationMessage(page)}
+                  publishedHead={publicRepoPublishedHead(page)}
+                  buildStateLabel={page?.buildStateLabel || ''}
+                  comparisonHref={repoComparisonHref}
+                  collapseEnabled={repoCollapseSections}
+                  sectionsExpandedByDefault
+                />
+              ) : null}
+              {!ordinaryReading ? metrics : null}
+            </header>
 
+            <div className="shared-wiki-page__layout">
+              {repoDossierMode && repoSectionNav.length ? (
+                <aside className="shared-wiki-page__toc shared-wiki-page__toc--dossier" aria-label="Repository dossier contents">
+                  <nav className="wiki-read__repo-dossier-toc">
+                    <span>Dossier</span>
+                    <ol>
+                      {repoSectionNav.map(item => (
+                        <li
+                          key={item.id}
+                          className={`wiki-read__toc-item${item.available ? '' : ' is-missing'}`}
+                        >
+                          {item.available ? (
+                            <a href={`#${item.anchorId}`}>{item.label}</a>
+                          ) : (
+                            <span aria-disabled="true">{item.label}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </nav>
+                  {mappedTocItems.length > 0 ? (
+                    <nav className="shared-wiki-page__toc-sections" aria-label="All repository sections">
+                      <span>On this page</span>
+                      {mappedTocItems.map((item, index) => (
+                        <a key={`${item.id}-${item.blockIndex ?? index}`} href={`#${item.id}`} className={`is-level-${item.level}`}>
+                          {item.title}
+                        </a>
+                      ))}
+                    </nav>
+                  ) : null}
+                </aside>
+              ) : null}
+              {!repoDossierMode && mappedTocItems.length > 0 ? (
+                <aside className="shared-wiki-page__toc" aria-label="Contents">
+                  <span>Contents</span>
+                  {mappedTocItems.map((item, index) => (
+                    <a key={`${item.id}-${item.blockIndex ?? index}`} href={`#${item.id}`} className={`is-level-${item.level}`}>
+                      {item.title}
+                    </a>
+                  ))}
+                </aside>
+              ) : null}
+
+              <div className="shared-wiki-page__body wiki-read">
+                {companyDossierMode && page?.investmentValuation ? (
+                  <WikiInvestmentValuation valuation={page.investmentValuation} readOnly />
+                ) : null}
+                {repoDossierMode ? (
+                  <WikiRepoDossierBody
+                    doc={displayBody}
+                    tocItems={mappedTocItems}
+                    collapseSections={repoCollapseSections}
+                    expandAllSectionsByDefault
+                    disableInternalWikiLinks
+                  />
+                ) : (
+                  renderTiptapDoc(
+                    companyBriefSplit?.remainder || (ordinaryReading ? readingBody : page.body),
+                    {
+                      tocItems: companyBriefSplit?.remainder ? companyBodyTocItems : mappedTocItems,
+                      disableInternalWikiLinks: true
+                    }
+                  )
+                )}
+              </div>
+            </div>
+
+            {ordinaryReading ? (
+              <footer className="public-wiki-publication">
+                {shareDetails}
+                {metrics}
+              </footer>
+            ) : null}
+          </div>
           <PublicWikiReferences sources={page.sourceRefs} citation={citation} anchors />
         </article>
       ) : null}

@@ -68,7 +68,8 @@ const buildStarterPage = ({ packId, title, pageType = 'overview', paragraphs = [
       type: 'external',
       title: source.title,
       url: source.url,
-      citationLabel: `[${index + 1}]`
+      citationLabel: `[${index + 1}]`,
+      ...(source.publicExcerpt === true ? { publicExcerpt: source.evidence } : {})
     }))
   };
 };
@@ -103,7 +104,7 @@ const findStarterPack = (idOrSlug = '') => {
 
 const serializeStarterPackAsPublicCollection = (pack) => {
   if (!pack) return null;
-  return serializePublicWikiCollection({
+  const collection = serializePublicWikiCollection({
     collection: {
       _id: pack.id,
       name: pack.name,
@@ -115,6 +116,16 @@ const serializeStarterPackAsPublicCollection = (pack) => {
     },
     pages: pack.pages
   });
+  // Only the built-in catalog can supply excerpts on this public endpoint.
+  const catalogPages = new Map(pack.pages.map(page => [page._id, page]));
+  collection.pages.forEach(page => {
+    const catalogSources = catalogPages.get(page._id)?.sourceRefs || [];
+    page.sourceRefs.forEach((source, index) => {
+      const catalogSource = catalogSources[index];
+      if (catalogSource?.url === source.url && catalogSource.publicExcerpt) source.snippet = catalogSource.publicExcerpt;
+    });
+  });
+  return collection;
 };
 
 module.exports = {
