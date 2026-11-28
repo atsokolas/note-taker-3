@@ -2054,6 +2054,8 @@ const run = async () => {
     assert.ok(starterPackCollection.body.collection.pages[0].lastReviewedAt, 'Starter pack public pages should expose a safe reviewed timestamp.');
     const starterPublicPage = starterPackCollection.body.collection.pages[0];
     assert.ok(starterPublicPage.sourceRefs.length >= 2 && starterPublicPage.sourceRefs.every(source => /^https:\/\//.test(source.url)), 'Ready-made pages cite public sources.');
+    assert.strictEqual(starterPublicPage.sourceRefs[0].snippet, 'For we do not think that we know a thing until we are acquainted with its primary conditions or first principles');
+    assert.strictEqual(starterPublicPage.sourceRefs[1].snippet, '');
     assert.ok(JSON.stringify(starterPublicPage.body).includes('"citationIndexes"'), 'Ready-made pages carry their citations in the body.');
     assert.ok(!JSON.stringify(starterPublicPage.body).includes('feed me your reading'));
 
