@@ -109,17 +109,15 @@ describe('editorial house CSS', () => {
     expect(css).not.toContain('.three-pane--library');
   });
 
-  it('keeps mobile editorial chrome compact while preserving essential utility links', () => {
+  it('keeps Search and Rooms in the mobile masthead', () => {
     const css = shell();
 
-    expect(css).toMatch(/@media \(max-width: 760px\)[\s\S]*?body\.noeis-editorial \.topbar__content[\s\S]*?grid-template-columns: minmax\(0, 1fr\) auto;/);
-    expect(css).toMatch(/@media \(max-width: 760px\)[\s\S]*?body\.noeis-editorial \.topbar__utility-button:not\(\.topbar__utility-button--essential\)[\s\S]*?display: none !important;/);
-    expect(css).toMatch(/@media \(max-width: 760px\)[\s\S]*?body\.noeis-editorial \.app-shell-new--stitch \.app-shell-new__body[\s\S]*?padding-top: 92px;/);
-    expect(css).toMatch(/@media \(max-width: 640px\)[\s\S]*?body\.noeis-editorial \.topbar__content[\s\S]*?grid-template-columns: minmax\(0, 1fr\);/);
-    expect(css).toMatch(/@media \(max-width: 640px\)[\s\S]*?body\.noeis-editorial \.topbar__right[\s\S]*?justify-content: space-between;/);
-    expect(css).toMatch(/@media \(max-width: 640px\)[\s\S]*?body\.noeis-editorial \.app-shell-new--stitch \.app-shell-new__body[\s\S]*?padding-top: 112px;/);
-    expect(css).toMatch(/@media \(max-width: 480px\)[\s\S]*?\.topbar__primary-link:not\(\.is-active\)[\s\S]*?display: none;/);
-    expect(css).toMatch(/@media \(max-width: 480px\)[\s\S]*?\.topbar__menu-item--mobile-room[\s\S]*?display: flex;/);
+    expect(css).toMatch(/@media \(max-width: 760px\)[\s\S]*?\.topbar__content[\s\S]*?grid-template-columns: minmax\(0, 1fr\) auto auto;/);
+    expect(css).toMatch(/\.topbar__search-slot \{\s*grid-column: 2;\s*grid-row: 1;/);
+    expect(css).toMatch(/\.topbar__right \{ grid-column: 3; \}/);
+    expect(css).toMatch(/\.topbar__primary-nav \{ display: none; \}/);
+    expect(css).toMatch(/\.topbar__menu-item--mobile-room \{\s*display: flex;/);
+    expect(css).toMatch(/\.topbar__menu-item--narrow-only \{\s*display: flex;/);
     expect(css).toContain('.topbar__menu-popover--portal');
   });
 

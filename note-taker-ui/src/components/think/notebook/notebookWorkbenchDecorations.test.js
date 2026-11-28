@@ -27,6 +27,33 @@ const paragraph = (blockId, text) => ({
   content: text ? [{ type: 'text', text }] : []
 });
 
+test('shows the saved source link on an editable Notebook quotation', () => {
+  const QuoteSource = Extension.create({
+    name: 'testQuoteSource',
+    addGlobalAttributes() {
+      return [{
+        types: ['blockquote'],
+        attributes: { articleId: { default: null }, highlightId: { default: null } }
+      }];
+    }
+  });
+  const { editor, element } = mount({
+    type: 'doc',
+    content: [{
+      type: 'blockquote',
+      attrs: { articleId: 'article-1', highlightId: 'mark-2' },
+      content: [paragraph('p1', 'The repeated words')]
+    }]
+  }, [StarterKit, QuoteSource, NotebookWorkbenchDecorations]);
+
+  const link = element.querySelector('.notebook-passage-citation');
+  expect(link).toHaveTextContent('Open exact passage');
+  expect(link).toHaveAttribute('href', '/library?articleId=article-1&highlightId=mark-2');
+  expect(editor.getJSON().content[0].content).toHaveLength(1);
+  editor.destroy();
+  element.remove();
+});
+
 describe('notebook workbench marks on a real editor', () => {
   let editor;
   let element;

@@ -993,7 +993,7 @@ const WikiReadReferences = ({ sources = [], citations = [], highlightedRef, onJu
               {doors.ownedHref ? (
                 doors.isLibrary ? (
                   <Link className="wiki-read__reference-source" to={doors.ownedHref}>
-                    Open in Library
+                    {doors.highlightId ? 'Open exact passage' : 'Open in Library'}
                   </Link>
                 ) : (
                   <Link className="wiki-read__reference-source" to={doors.ownedHref}>
@@ -2960,7 +2960,9 @@ const WikiPageReadView = ({
           <header className={`wiki-read__header${livingThesisPage ? ' wiki-read__header--living-thesis' : ''}`}>
             {/* Title, then straight into the body: what the page is grown from
                 lives in one line, and type, health and review live in the rail. */}
-            {livingThesisPage ? <p className="wiki-read__object-label">Living thesis</p> : null}
+            {livingThesisPage ? <p className="wiki-read__object-label">Living thesis</p>
+              : standardWikiPage && page.status === 'draft' && page.visibility === 'private'
+                ? <p className="wiki-read__object-label">Private draft</p> : null}
             <WikiReadTitle
               title={displayWikiPageTitle(page)}
               plain={standardWikiPage}

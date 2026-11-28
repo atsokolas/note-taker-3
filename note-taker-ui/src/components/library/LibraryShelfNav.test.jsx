@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import {
   clearSentenceHandoff,
   handOffSentence
@@ -98,31 +98,27 @@ describe('LibraryShelfNav', () => {
   describe('on a phone', () => {
     beforeEach(() => setViewport(true));
 
-    it('keeps the three ways of moving out and folds the cabinet shut', () => {
-      renderNav();
-      expect(screen.getByRole('button', { name: 'All sources' })).toBeInTheDocument();
+    it('puts all shelves behind a disclosure named for the active shelf', () => {
+      const { container } = renderNav();
+      const summary = container.querySelector('summary');
+      expect(summary).toHaveTextContent('All sources');
+      expect(summary.parentElement.open).toBe(false);
+      fireEvent.click(summary);
+      expect(summary.parentElement.open).toBe(true);
       expect(screen.getByRole('button', { name: 'Passages' })).toBeInTheDocument();
-      // The folder names and the filing chore no longer sit above the reading.
-      expect(screen.queryByRole('button', { name: 'Investing' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Review filing' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '3 shelves' })).toHaveAttribute('aria-expanded', 'false');
-    });
-
-    it('opens the cabinet on request, and closes it again', () => {
-      renderNav();
-      fireEvent.click(screen.getByRole('button', { name: '3 shelves' }));
-
       expect(screen.getByRole('button', { name: 'Investing' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Review filing' })).toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-      expect(screen.queryByRole('button', { name: 'Investing' })).not.toBeInTheDocument();
+      fireEvent.click(summary);
+      expect(summary.parentElement.open).toBe(false);
     });
 
-    it('leaves the cabinet open when a folder is the shelf you are on', () => {
-      renderNav({ scope: 'folder', folderId: 'f1' });
+    it('names the active folder while the shelf is closed', () => {
+      const { container } = renderNav({ scope: 'folder', folderId: 'f1' });
+      const summary = container.querySelector('summary');
+      expect(summary).toHaveTextContent('Macro');
+      expect(summary.parentElement.open).toBe(false);
+      fireEvent.click(summary);
       expect(screen.getByRole('button', { name: 'Macro' })).toHaveAttribute('aria-current', 'true');
-      expect(screen.queryByRole('button', { name: '3 shelves' })).not.toBeInTheDocument();
     });
 
     it('says nothing about a cabinet that has no shelves in it', () => {
@@ -200,18 +196,6 @@ describe('LibraryShelfNav', () => {
       expect(screen.queryByText(/Feed \(0\)/)).not.toBeInTheDocument();
     });
 
-    /* Reversed deliberately. This once asserted that a phone showed no topic
-       rows, on the reasoning that the strip should stay short. But under 900px
-       the cabinet folds away and the strip is the only door into a screened
-       folder, so the old rule left a scroll unreachable on a phone — short and
-       useless. The strip carries them at every width now. */
-    it('carries a screened topic on a phone, where it is the only door in', () => {
-      setViewport(true);
-      renderNav({ feedTopics: [{ id: 'news', name: 'Newsletters' }] });
-      expect(screen.getByRole('button', { name: 'Newsletters' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'All sources' })).toBeInTheDocument();
-    });
-
     it('flies the screened name onto the rail', () => {
       const origin = {
         getBoundingClientRect: () => ({ top: 20, left: 40, width: 120, height: 20 })
@@ -231,9 +215,6 @@ describe('LibraryShelfNav', () => {
   });
 });
 
-/* Under 900px the cabinet folds away, and the places strip at the top of the
-   Library column becomes the only door into a screened folder. Blanking the
-   topics there left a scroll with no way in on a phone. */
 describe('screened topics on a narrow viewport', () => {
   const realMatchMedia = window.matchMedia;
   afterEach(() => { window.matchMedia = realMatchMedia; });
@@ -243,12 +224,13 @@ describe('screened topics on a narrow viewport', () => {
     { id: 't2', name: 'Macro' }
   ];
 
-  it('carries screened topics in the places strip when the cabinet has folded', () => {
+  it('carries screened topics in the mobile shelf picker', () => {
     setViewport(true);
-    renderNav({ feedTopics: TOPICS });
+    const { container } = renderNav({ feedTopics: TOPICS });
+    fireEvent.click(container.querySelector('summary'));
 
     expect(screen.getByRole('button', { name: /Costco/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Macro/ })).toBeInTheDocument();
+    expect(within(container.querySelector('.library-shelf__scopes')).getByRole('button', { name: 'Macro' })).toBeInTheDocument();
   });
 
   it('keeps carrying them on a wide viewport, where they always worked', () => {

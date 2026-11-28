@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { TagChip, Button } from '../ui';
-import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
+import { buildCanonicalHighlightPath } from '../../utils/sourceRoutes';
 
 /**
  * @typedef {Object} Highlight
@@ -40,7 +40,7 @@ const HighlightBlock = ({ highlight, onOpenArticle, onRemove, removeLabel = 'Rem
           {highlight.articleId ? (
             <Link
               className="highlight-block-title"
-              to={`${buildCanonicalArticlePath(highlight.articleId)}${highlightId ? `&highlightId=${encodeURIComponent(highlightId)}` : ''}`}
+              to={buildCanonicalHighlightPath({ articleId: highlight.articleId, highlightId })}
               onClick={handleOpenArticle}
             >
               {highlight.articleTitle || 'Open article'}

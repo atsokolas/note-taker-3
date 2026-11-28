@@ -662,7 +662,7 @@ body.noeis-editorial .topbar__search-wrap:focus-within {
 
 body.noeis-editorial .topbar__search-trigger {
   min-height: 34px;
-  padding: 0 2px 0 24px;
+  padding: 0 2px 0 0;
   gap: 8px;
 }
 
@@ -678,12 +678,10 @@ body.noeis-editorial .topbar__search-wrap:focus-within .topbar__search-trigger-l
 }
 
 body.noeis-editorial .topbar__search-icon {
-  position: absolute;
-  top: 50%;
-  left: 2px;
+  position: relative;
+  flex: 0 0 14px;
   width: 14px;
   height: 14px;
-  transform: translateY(-50%);
   color: color-mix(in srgb, var(--vellum-ink) 55%, transparent);
 }
 
@@ -866,17 +864,6 @@ body.noeis-editorial .topbar__menu-popover--portal[role='menu'] .topbar__menu-it
   }
 }
 
-@media (max-width: 1320px) and (min-width: 1241px) {
-  body.noeis-editorial .topbar__content {
-    grid-template-columns: max-content max-content;
-    justify-content: space-between;
-  }
-
-  body.noeis-editorial .topbar__search-slot {
-    display: none;
-  }
-}
-
 /* The scrim behind a dialog is ink on paper, not stage black — and so is the
    shadow it casts. */
 
@@ -915,7 +902,6 @@ body.noeis-editorial .status-message.success-message {
 }
 
 @media (max-width: 760px) {
-  body.noeis-editorial .topbar__search-slot,
   body.noeis-editorial .topbar__utility-button:not(.topbar__utility-button--essential) {
     display: none !important;
   }
@@ -943,40 +929,7 @@ body.noeis-editorial .status-message.success-message {
   }
 }
 
-@media (max-width: 640px) {
-  body.noeis-editorial .topbar__content {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    padding: 8px 0;
-  }
-
-  body.noeis-editorial .topbar__left,
-  body.noeis-editorial .topbar__right {
-    width: 100%;
-  }
-
-  body.noeis-editorial .topbar__right {
-    justify-content: space-between;
-  }
-
-  body.noeis-editorial .app-shell-new--stitch .app-shell-new__body {
-    padding-top: 112px;
-  }
-}
-
-/* ---- The top bar, at widths narrower than a desktop ----------------------
-   *
-   * Measured on main before this: at 1024px the bar stood 191px tall in three
-   * rows — wordmark and nav, then search, then the controls — while the shell
-   * reserved 130px for it, so the page ran up behind the controls. At 390px the
-   * nav (74–358) and the controls (12–378) printed on top of each other.
-   *
-   * Connections and Settings are the widest things in the bar and were flagged
-   * essential, so every narrowing rule spared them. From 1240px down they fold
-   * into the More menu instead, which renders a second copy of them for exactly
-   * this case. CSS chooses which copy shows, so there is no viewport state to
-   * keep in sync. */
-
+/* Utility controls move into Rooms as their available width falls. */
 body.noeis-editorial .topbar__menu-popover .topbar__menu-item--narrow-only,
 body.noeis-editorial .topbar__menu-popover .topbar__menu-item--mobile-room {
   display: none;
@@ -1022,90 +975,47 @@ body.noeis-editorial .topbar__menu-popover .topbar__menu-item--mobile-room {
   }
 }
 
+body.noeis-editorial .topbar__primary-link--room {
+  display: none;
+}
+
 @media (max-width: 760px) {
   body.noeis-editorial .topbar__content {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     width: calc(100vw - 24px);
-    padding: 10px 0 8px;
+    padding: 8px 0;
   }
-
-  /* On a phone the search field goes too: there is no keyboard for ⌘K, and the
-     palette is still reachable from the icon. */
 
   body.noeis-editorial .topbar__search-slot {
-    display: none !important;
+    grid-column: 2;
+    grid-row: 1;
   }
 
-  body.noeis-editorial .topbar__brand-nav {
-    flex-wrap: nowrap;
-    gap: 10px;
+  body.noeis-editorial .topbar__search-slot .topbar__search-trigger {
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding-inline: 8px;
   }
 
-  body.noeis-editorial .topbar__primary-nav {
-    flex-wrap: nowrap;
-    gap: 10px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  body.noeis-editorial .topbar__primary-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  body.noeis-editorial .app-shell-new--stitch .app-shell-new__body {
-    padding-top: 92px;
-  }
-}
-
-@media (max-width: 560px) {
-  body.noeis-editorial .topbar__brand-nav {
-    min-width: 0;
-  }
-
-  body.noeis-editorial .topbar__primary-nav {
-    gap: 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x proximity;
-    /* The row can reach the edge; the type inside it may not be cut. */
-    mask-image: linear-gradient(to right, transparent 0, #000 6px, #000 calc(100% - 14px), transparent 100%);
-  }
-
-  body.noeis-editorial .topbar__primary-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  body.noeis-editorial .topbar__primary-link {
-    flex: 0 0 auto;
-    overflow: visible;
-    text-overflow: clip;
-    scroll-snap-align: start;
-  }
-
-  /* Whichever surface you are on is the one that must be legible without
-     scrolling, so it goes first. */
-
-  body.noeis-editorial .topbar__primary-link.is-active {
-    order: -1;
-  }
-}
-
-@media (max-width: 480px) {
-  body.noeis-editorial .topbar__primary-link:not(.is-active) {
-    display: none;
-  }
-
-  body.noeis-editorial .topbar__primary-nav {
-    overflow: visible;
-    mask-image: none;
-  }
+  body.noeis-editorial .topbar__right { grid-column: 3; }
+  body.noeis-editorial .topbar__brand-nav { gap: 0; }
+  body.noeis-editorial .topbar__primary-nav { display: none; }
 
   body.noeis-editorial .topbar__menu-popover .topbar__menu-item--mobile-room {
     display: flex;
   }
+
+  body.noeis-editorial .app-shell-new--stitch .app-shell-new__body {
+    padding-top: 76px;
+  }
+}
+
+@media (max-width: 365px) {
+  body.noeis-editorial .topbar__search-trigger-label { display: none; }
 }
 
 @media (max-width: 1024px) {

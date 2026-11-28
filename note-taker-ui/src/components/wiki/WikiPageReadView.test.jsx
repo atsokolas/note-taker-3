@@ -1925,7 +1925,7 @@ describe('WikiPageReadView', () => {
       articleId: 'article-1',
       anchor: { text: 'Article provenance.', prefix: '', suffix: '', startOffsetApprox: 0 }
     }));
-    expect(within(references).getAllByRole('link', { name: 'Open in Library' })[1]).toHaveAttribute('href', '/library?articleId=article-1&highlightId=highlight-1');
+    expect(within(references).getByRole('link', { name: 'Open exact passage' })).toHaveAttribute('href', '/library?articleId=article-1&highlightId=highlight-1');
     expect(within(references).getByRole('link', { name: 'Open original' })).toHaveAttribute('href', 'https://example.com/source');
   });
 

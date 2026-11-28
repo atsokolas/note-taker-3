@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { resolveSavedMark } from '../../../utils/notebookSavedTrialMarks';
+import { buildCanonicalHighlightPath, resolveSavedSourcePath } from '../../../utils/sourceRoutes';
 
 const key = new PluginKey('notebookWorkbenchDecorations');
 let activateSavedTrialMark = null;
@@ -68,6 +69,22 @@ const identity = (mark) => ({
 
 const decorations = (doc, state = {}) => {
   const rows = [];
+  doc.forEach((node, offset) => {
+    if (node.type.name !== 'blockquote') return;
+    const { articleId, highlightId, blockId, articleTitle } = node.attrs;
+    const href = articleId && highlightId
+      ? buildCanonicalHighlightPath({ articleId, highlightId })
+      : resolveSavedSourcePath(node.attrs);
+    if (!href) return;
+    rows.push(Decoration.widget(offset + node.nodeSize, () => {
+      const link = document.createElement('a');
+      link.href = href;
+      link.className = 'notebook-passage-citation';
+      link.textContent = highlightId ? 'Open exact passage' : 'Open cited passage';
+      if (articleTitle) link.title = articleTitle;
+      return link;
+    }, { key: `citation-${blockId}-${href}`, side: -1 }));
+  });
   const held = findBlock(doc, state.targetBlockId);
   if (held) {
     const start = Number(state.targetRange?.rangeStart);

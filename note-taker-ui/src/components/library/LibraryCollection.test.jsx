@@ -104,13 +104,15 @@ test('one Peek at a time, including keyboard search access', async () => {
   fireEvent.keyDown(document, { key: '/' });
   expect(screen.getByRole('searchbox')).toHaveFocus();
 });
-test('tapping row metadata closes and reopens its preview', async () => {
-  renderCollection({});
+test('opens the source from its row and keeps a separate Peek control', async () => {
+  const onSelectArticle = jest.fn();
+  renderCollection({ onSelectArticle });
   await screen.findByRole('button', { name: 'A quiet reading' });
-  const metadata = document.querySelector('.library-source-face .library-source-meta');
-  fireEvent.click(metadata);
+  fireEvent.click(document.querySelector('.library-source-face .library-source-meta'));
+  expect(onSelectArticle).toHaveBeenCalledWith('a', expect.anything());
+  fireEvent.click(screen.getByRole('button', { name: 'Close Peek: A quiet reading' }));
   expect(document.getElementById('peek-a')).not.toBeInTheDocument();
-  fireEvent.click(metadata);
+  fireEvent.click(screen.getByRole('button', { name: 'Peek: A quiet reading' }));
   expect(document.getElementById('peek-a')).toBeInTheDocument();
 });
 test('sort uses the same disclosure menu as the rest of Library tools', async () => {

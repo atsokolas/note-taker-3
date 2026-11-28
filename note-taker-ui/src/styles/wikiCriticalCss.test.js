@@ -33,9 +33,11 @@ describe('wiki critical CSS loading', () => {
     // paper and was removed, so the front page takes its place here.
     const wikiRoute = fs.readFileSync(path.join(srcRoot, 'pages', 'Wiki.jsx'), 'utf8');
     const wikiFrontPage = fs.readFileSync(path.join(srcRoot, 'components', 'wiki', 'WikiFrontPage.jsx'), 'utf8');
+    const wikiArticle = fs.readFileSync(path.join(srcRoot, 'components', 'wiki', 'WikiArticle.jsx'), 'utf8');
 
     expect(wikiRoute).toContain("import '../styles/wiki-critical.css'");
     expect(wikiFrontPage).toContain("import '../../styles/wiki-critical.css'");
+    expect(wikiArticle).toContain("import '../../styles/wiki-critical.css'");
   });
 
   it('keeps the workspace one canvas, releasing pane scrolling only on mobile', () => {

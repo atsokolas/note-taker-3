@@ -62,6 +62,8 @@ const TopBarMenuPopover = ({
   );
 };
 
+const MASTHEAD_ROUTES = new Set(['/', '/library', '/think', '/wiki']);
+
 const TopBar = ({
   rightSlot,
   primaryNav = [],
@@ -194,7 +196,7 @@ const TopBar = ({
                   <NavLink
                     key={item.label}
                     to={item.to}
-                    className={`topbar__primary-link ${isNavItemActive(item) ? 'is-active' : ''}`}
+                    className={`topbar__primary-link ${MASTHEAD_ROUTES.has(item.to) ? '' : 'topbar__primary-link--room'} ${isNavItemActive(item) ? 'is-active' : ''}`}
                   >
                     {item.label}
                     {goToKey ? (
@@ -306,7 +308,7 @@ const TopBar = ({
                   });
                 }}
               >
-                More
+                Rooms
               </button>
               <TopBarMenuPopover
                 open={moreOpen}
@@ -317,7 +319,7 @@ const TopBar = ({
                 {primaryNav.map((item) => renderMenuItem(
                   item,
                   () => setMoreOpen(false),
-                  'topbar__menu-item--mobile-room'
+                  MASTHEAD_ROUTES.has(item.to) ? 'topbar__menu-item--mobile-room' : ''
                 ))}
                 {secondaryNav.map((item) => renderMenuItem(item, () => setMoreOpen(false)))}
                 {/* Below 1240px the utility buttons are hidden — Connections

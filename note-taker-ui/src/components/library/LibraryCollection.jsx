@@ -290,7 +290,7 @@ export default function LibraryCollection({
       setOpening('');
     }
     const match = row.match;
-    onSelectArticle(
+    onSelectArticle?.(
       row._id,
       destination ||
         (match?.highlightId
@@ -363,27 +363,15 @@ export default function LibraryCollection({
     >
       <PageHeader
         className="library-collection-head"
-        eyebrow={scope === 'all' ? 'Library' : undefined}
-        title={scope === 'all' ? 'Find a source' : LABELS[scope] || folderName || 'Library'}
+        title="Library"
         actions={(
           <>
             {capture ? (
               <details className="library-catalogue-capture">
-                <summary>Save a link</summary>
+                <summary>Save a source</summary>
                 {capture}
               </details>
             ) : null}
-            <LibraryMenu
-              className="library-sort"
-              label={SORT_OPTIONS.find(option => option.value === sort)?.label || 'Sort sources'}
-              menuLabel="Sort sources"
-              actions={SORT_OPTIONS.map(option => ({
-                id: option.value,
-                label: option.label,
-                current: option.value === sort,
-                onSelect: () => onSortChange(option.value)
-              }))}
-            />
             {tools}
           </>
         )}
@@ -403,6 +391,20 @@ export default function LibraryCollection({
       </label>
       <div className="library-catalogue-layout">
         {shelves}
+        <div className="library-collection-controls">
+          <span>{LABELS[scope] || folderName || 'All sources'}</span>
+          <LibraryMenu
+            className="library-sort"
+            label={SORT_OPTIONS.find(option => option.value === sort)?.label || 'Sort sources'}
+            menuLabel="Sort sources"
+            actions={SORT_OPTIONS.map(option => ({
+              id: option.value,
+              label: option.label,
+              current: option.value === sort,
+              onSelect: () => onSortChange(option.value)
+            }))}
+          />
+        </div>
         <div className="library-catalogue-main">
           {readingRoom ? (
             <details className="library-catalogue-reading" open={readingRoomOpen} onToggle={event => setReadingRoomOpen(event.currentTarget.open)}>
@@ -474,7 +476,7 @@ export default function LibraryCollection({
                         onDragStart={(event) => beginArticleDrag(event, row._id)}
                       >
                         <div className="library-source-face" onClick={event => {
-                          if (!event.target.closest('button, a, input')) togglePeek(row._id);
+                          if (!event.target.closest('button, a, input, summary') && !window.getSelection()?.toString()) open(row);
                         }}>
                           <div>
                             <button

@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { wikiPageEditPath } from '../../utils/wikiFeatureFlags';
 import WikiPageReadView from './WikiPageReadView';
+import '../../styles/wiki-critical.css';
 
 /*
  * The routed reader is an address adapter, not a second Wiki renderer.

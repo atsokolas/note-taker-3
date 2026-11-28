@@ -48,7 +48,7 @@ const scoreBoundary = (actual, expected, mode) => {
   return 0;
 };
 
-export const resolveHighlightOffsets = (root, highlight) => {
+export const resolveHighlightOffsets = (root, highlight, exact = false) => {
   const { fullText } = buildTextSnapshot(root);
   const anchor = highlight?.anchor || null;
   const targetText = String(anchor?.text || highlight?.text || '').trim();
@@ -60,6 +60,15 @@ export const resolveHighlightOffsets = (root, highlight) => {
   const prefix = String(anchor?.prefix || '');
   const suffix = String(anchor?.suffix || '');
   const approx = Number.isFinite(anchor?.startOffsetApprox) ? anchor.startOffsetApprox : null;
+
+  if (exact && starts.length > 1) {
+    const matches = starts.filter(start => (
+      (!prefix || fullText.slice(Math.max(0, start - prefix.length), start) === prefix)
+      && (!suffix || fullText.slice(start + targetText.length, start + targetText.length + suffix.length) === suffix)
+    ));
+    const start = matches.length === 1 ? matches[0] : matches.find(position => position === approx);
+    return start === undefined ? null : { start, end: start + targetText.length };
+  }
 
   const ranked = starts.map((start) => {
     const end = start + targetText.length;
@@ -105,8 +114,8 @@ const wrapTextNodeSegment = (node, start, end, highlightId, color, depth = 0) =>
   mark.appendChild(target);
 };
 
-export const applyStoredHighlight = (root, highlight) => {
-  const resolved = resolveHighlightOffsets(root, highlight);
+export const applyStoredHighlight = (root, highlight, exact = false) => {
+  const resolved = resolveHighlightOffsets(root, highlight, exact);
   if (!resolved) return;
   const { start, end } = resolved;
   const { nodes } = buildTextSnapshot(root);
@@ -142,7 +151,7 @@ const SAVED_PAGE = {
   FORBID_ATTR: ['srcdoc']
 };
 
-export const renderArticleContentWithHighlights = (article, highlights = []) => {
+export const renderArticleContentWithHighlights = (article, highlights = [], focusedHighlightId = '') => {
   if (!article?.content) return '';
   const parser = new DOMParser();
   const markup = isPlainText(article.content)
@@ -200,7 +209,7 @@ export const renderArticleContentWithHighlights = (article, highlights = []) => 
     media.style.display = 'block';
   });
 
-  highlights.forEach((highlight) => applyStoredHighlight(doc.body, highlight));
+  highlights.forEach((highlight) => applyStoredHighlight(doc.body, highlight, Boolean(focusedHighlightId) && String(highlight?._id) === String(focusedHighlightId)));
 
   return doc.body.innerHTML;
 };

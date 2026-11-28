@@ -64,6 +64,21 @@ describe('renderArticleContentWithHighlights', () => {
     expect(marks[0].textContent).toBe('beta gamma');
   });
 
+  it('cites the anchored occurrence when identical words appear twice', () => {
+    const article = {
+      content: '<p>Early: Same words.</p><p>Later: Same words.</p>',
+      url: 'https://example.com/article'
+    };
+    const highlight = { _id: 'h', text: 'Same words.' };
+    const ambiguous = renderArticleContentWithHighlights(article, [highlight], 'h');
+    expect(ambiguous).not.toContain('data-highlight-id');
+
+    const anchor = { text: highlight.text, prefix: 'Later: ', suffix: '', startOffsetApprox: 0 };
+    const exact = renderArticleContentWithHighlights(article, [{ ...highlight, anchor }], 'h');
+    const doc = new DOMParser().parseFromString(exact, 'text/html');
+    expect(doc.querySelectorAll('p')[1].querySelector('mark[data-highlight-id="highlight-h"]')?.textContent).toBe(highlight.text);
+  });
+
   it('inks a new highlight in the warm pen when no colour was stored', () => {
     const html = renderArticleContentWithHighlights(
       {

@@ -32,6 +32,8 @@ const LibraryMain = ({
   onHighlightRemove,
   onOpenConcept,
   onOpenQuestion,
+  onQuotePassage,
+  onDraftPassage,
   onToggleEvergreen,
   onTogglePlacement,
   onOpenedSentence = null,
@@ -230,6 +232,9 @@ const LibraryMain = ({
             onToggleEvergreen={onToggleEvergreen}
             onTogglePlacement={onTogglePlacement}
             onOpenedSentence={onOpenedSentence}
+            onSelectPassage={onQuotePassage ? highlightId => onSelectArticle(selectedArticleId, { highlightId }) : null}
+            onQuotePassage={onQuotePassage}
+            onDraftPassage={onDraftPassage}
             onNext={turn(1)}
             onPrevious={turn(-1)}
             sourceTrace={(

@@ -28,11 +28,10 @@
   letter-spacing: -0.01em;
 }
 
-.home__masthead p {
-  margin: 0;
-  color: var(--muted);
-  font: 0.95rem/1.5 var(--font-serif);
-  font-style: italic;
+.home:not(.home--thread) .home__masthead h1 {
+  font-size: clamp(2rem, 5.2vw, 4.4rem);
+  line-height: .98;
+  letter-spacing: -.04em;
 }
 
 .home__masthead a,
@@ -49,25 +48,70 @@
   text-underline-offset: 0.2em;
 }
 
-/* The three depths sit side by side, divided by hairlines, not boxes. */
+/* Home's reading and thread lead the page. The shelves follow in reading order. */
 .home__depths {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'resume resume' 'kept now' 'under under';
+  column-gap: clamp(24px, 5vw, 76px);
+}
+
+.home__depths[data-forming] {
+  grid-template-areas: 'resume thread' 'kept now' 'under under';
 }
 
 .home__depths > section {
-  padding: var(--space-5) var(--space-5) 0;
-  border-left: 1px solid var(--border-subtle-2);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border-subtle-2);
 }
 
-.home__depths > section:first-child {
-  padding-left: 0;
-  border-left: 0;
+.home__reading { grid-area: resume; }
+.home__kept { grid-area: kept; }
+.home__forming { grid-area: thread; }
+.home__now { grid-area: now; }
+.home__under { grid-area: under; }
+
+.home__reading > p {
+  margin: 0 0 var(--space-5);
+  font: 400 clamp(1.75rem, 3.6vw, 3rem)/1.12 var(--font-serif);
+  text-wrap: pretty;
 }
 
-.home__depths > section:last-child {
-  padding-right: 0;
+.home__reading-actions,
+.home__section-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
 }
+
+.home__section-head { justify-content: space-between; }
+.home__section-head > a,
+.home__reading-actions > a,
+.home__forming-actions > a,
+.home__under > a {
+  font: 500 .875rem/1.4 var(--font-sans);
+}
+
+.home a.home__resume {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  background: var(--text);
+  color: var(--surface);
+  border-radius: 3px;
+}
+
+.home__forming-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  margin-block-start: var(--space-4);
+}
+.home__forming-actions .home__answers { margin: 0; gap: var(--space-3); }
 
 .home h2 {
   display: flex;
@@ -175,14 +219,6 @@
 .home button:hover,
 .home button:focus-visible {
   text-decoration-color: currentColor;
-}
-
-/* Something forming: rare, so it gets the width of the page. Its passages
-   arrive oldest first, one after another, and the thread is drawn down the
-   margin through them, the way it took years to. */
-.home__forming {
-  padding: var(--space-5) 0 var(--space-6);
-  border-bottom: 1px solid var(--border-subtle-2);
 }
 
 .home__forming .thread-passages,
@@ -356,14 +392,10 @@
   color: var(--text);
 }
 
-@media (max-width: 900px) {
-  .home__depths { grid-template-columns: minmax(0, 1fr); }
-  .home__depths > section {
-    padding: var(--space-5) 0 var(--space-2);
-    border-left: 0;
-    border-top: 1px solid var(--border-subtle-2);
-  }
-  .home__depths > section:first-child { border-top: 0; }
+@media (max-width: 760px) {
+  .home__depths { grid-template: 'resume' 'kept' 'now' 'under' / minmax(0, 1fr); }
+  .home__depths[data-forming] { grid-template-areas: 'resume' 'kept' 'thread' 'now' 'under'; }
+  .home__depths > section { padding-block: var(--space-4); }
 }
 
 @media (max-width: 520px) {
