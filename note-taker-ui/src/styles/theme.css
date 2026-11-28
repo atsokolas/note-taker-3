@@ -1557,9 +1557,11 @@ button.connections-row {
 }
 
 .connections-approval-card {
+  grid-template-columns: minmax(0, 1fr);
   margin-top: 26px;
   padding: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   border: 0;
   border-top: 1px solid var(--border-subtle);
   border-radius: 0;
@@ -1694,8 +1696,14 @@ button.connections-row {
 
 .connections-approval-card > .settings-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 24px;
+}
+
+body.noeis-editorial .connections-approval-card > .settings-actions > .ui-button {
+  min-height: 44px;
+  white-space: normal;
 }
 
 .connections-approval-card > .settings-actions a {
@@ -1851,6 +1859,12 @@ button.connections-row {
 
   .connections-approval-facts {
     grid-template-columns: 1fr;
+  }
+
+  .connections-approval-card > .settings-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
   }
 
   .connections-approval-facts div:nth-child(odd),

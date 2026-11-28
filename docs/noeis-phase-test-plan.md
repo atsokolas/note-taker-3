@@ -130,6 +130,8 @@ Use authenticated local first, then production after deploy.
   - Pull a related highlight into the question.
 
 ### Wiki
+- Open `/wiki/dossiers` and `/wiki/contradictions?claim=<page-id>:<claim-id>` as direct links and reload them. The first opens the investment dossiers view, and the second keeps the selected claim in the Contradictions view. Repeat on the deployed Vercel frontend.
+- Open `/wiki/<existing>?mode=edit&pane=wiki#references`. The workspace should open for that page and retain the query and fragment. The exact `/wiki/list` link still opens the list.
 - `/wiki/workspace`
   - Verify graph is default and list fallback works.
   - Verify build-page/agent composer is visible without switching to list.
@@ -143,6 +145,11 @@ Use authenticated local first, then production after deploy.
   - Ask a factual question requiring page context.
   - Verify answer cites page/source context.
   - Save/promote answer as wiki page where available.
+
+### App connection consent
+
+- With a read/write request, check that permission copy wraps and all three actions are fully visible at 320 and 430 px, including Deny connection. Use a long app name and recheck at larger text sizes.
+- On wider screens, check read-only, read/write, and expired requests. Confirm a deliberate denial reaches the client and grants no permission.
 
 ### Library
 - `/library`

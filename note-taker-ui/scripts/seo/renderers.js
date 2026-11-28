@@ -525,18 +525,11 @@ const renderVercelConfig = (content) => JSON.stringify({
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }
     ]
   }],
-  redirects: [
-    {
-      source: '/wiki/list',
-      destination: '/wiki/workspace?view=list',
-      permanent: false
-    },
-    {
-      source: '/wiki/:id((?!workspace$)[^/]+)',
-      destination: '/wiki/workspace?page=:id',
-      permanent: false
-    }
-  ],
+  redirects: [{
+    source: '/wiki/list',
+    destination: '/wiki/workspace?view=list',
+    permanent: false
+  }],
   rewrites: [
     ...getPrerenderRoutes(content)
       .filter((entry) => entry.route !== '/')

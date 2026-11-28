@@ -29,11 +29,6 @@
       "source": "/wiki/list",
       "destination": "/wiki/workspace?view=list",
       "permanent": false
-    },
-    {
-      "source": "/wiki/:id((?!workspace$)[^/]+)",
-      "destination": "/wiki/workspace?page=:id",
-      "permanent": false
     }
   ],
   "rewrites": [

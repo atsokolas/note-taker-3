@@ -247,14 +247,11 @@ const LegacyArticleRedirect = () => {
 const LegacyWikiPageRedirect = () => {
   const { id = '' } = useParams();
   const location = useLocation();
-  const trimmedId = String(id).trim();
-  const legacyParams = new URLSearchParams(location.search);
-  const mode = legacyParams.get('mode') === 'edit' ? '&mode=edit' : '';
-  const workspacePath = trimmedId
-    ? `/wiki/workspace?page=${encodeURIComponent(trimmedId)}${mode}`
-    : '/wiki/workspace';
-
-  return <Navigate to={workspacePath} replace />;
+  const page = id.trim();
+  if (!page) return <Navigate to="/wiki/workspace" replace />;
+  const search = new URLSearchParams(location.search);
+  search.set('page', page);
+  return <Navigate to={{ pathname: '/wiki/workspace', search: search.toString(), hash: location.hash }} replace />;
 };
 
 const DataIntegrationsRedirect = () => {
