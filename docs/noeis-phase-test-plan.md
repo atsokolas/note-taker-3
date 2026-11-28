@@ -130,6 +130,8 @@ Use authenticated local first, then production after deploy.
   - Pull a related highlight into the question.
 
 ### Wiki
+- Open `/wiki/dossiers` and `/wiki/contradictions?claim=<page-id>:<claim-id>` as direct links and reload them. The first opens the investment dossiers view, and the second keeps the selected claim in the Contradictions view. Repeat on the deployed Vercel frontend.
+- Open `/wiki/<existing>?mode=edit&pane=wiki#references`. The workspace should open for that page and retain the query and fragment. The exact `/wiki/list` link still opens the list.
 - `/wiki/workspace`
   - Verify graph is default and list fallback works.
   - Verify build-page/agent composer is visible without switching to list.
