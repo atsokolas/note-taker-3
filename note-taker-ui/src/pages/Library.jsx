@@ -6,7 +6,9 @@ import MoveToFolderModal from '../components/library/MoveToFolderModal';
 import { moveArticleToFolder, setArticleEvergreen, setArticlePlacement } from '../api/articles';
 import { moveFolder, setFolderAsFeed } from '../api/folders';
 import { createQuestion } from '../api/questions';
-import { listWikiPages } from '../api/wiki';
+import { createWikiPage, listWikiPages } from '../api/wiki';
+import { buildWikiCreatePayload } from '../utils/wikiCreate';
+import { wikiReadPath } from '../utils/wikiFeatureFlags';
 import { forgetLetGo, readLetGo, rememberLetGo } from './letGoReceipt';
 import { promiseLedger } from './kairosModel';
 import { listReturnQueue } from '../api/returnQueue';
@@ -21,7 +23,7 @@ import ReferencePullIn from '../components/references/ReferencePullIn';
 import { getConnectionsForItem } from '../api/connections';
 import { deleteHighlight } from '../api/highlights';
 import api from '../api';
-import { quoteIntoNote } from '../api/notebook';
+import { clearNotebookCache, quoteIntoNote } from '../api/notebook';
 import { getAuthHeaders } from '../hooks/useAuthHeaders';
 import { chatWithAgent } from '../api/agent';
 import { startLibraryFilingSuggestions } from '../api/library';
@@ -602,7 +604,8 @@ const Library = () => {
   }, [navigate]);
 
   const handleSendToNotebook = useCallback(async (highlight, entryId) => {
-    const quoted = await quoteIntoNote(entryId, highlight._id);
+    const quoted = await quoteIntoNote(entryId, highlight._id || highlight.id);
+    clearNotebookCache();
     setNotebookModal({ open: false, highlight: null });
     const notebookId = String(quoted?._id || entryId || '').trim();
     if (notebookId) {
@@ -715,6 +718,36 @@ const Library = () => {
     retainHighlightInLibraryHistory(highlight);
     setNotebookModal({ open: true, highlight });
   }, [retainHighlightInLibraryHistory]);
+
+  const handlePassageWiki = useCallback(async (highlight) => {
+    const highlightId = String(highlight._id || highlight.id || '');
+    const articleId = String(selectedArticleId || '');
+    const text = String(highlight.text || '').trim();
+    if (!highlightId || !articleId || !text) return;
+    const payload = buildWikiCreatePayload({
+      type: 'highlight',
+      objectId: highlightId,
+      text,
+      source: { type: 'highlight', objectId: highlightId, articleId, title: selectedArticle?.title, text }
+    });
+    const page = await createWikiPage({
+      ...payload,
+      body: {
+        type: 'doc',
+        content: [{
+          type: 'pullquote',
+          attrs: { attribution: selectedArticle?.title || '' },
+          content: text.split(/\n+/).filter(line => line.trim()).map(line => ({
+            type: 'paragraph',
+            content: [{ type: 'text', text: line }]
+          }))
+        }]
+      }
+    });
+    const pageId = page?._id || page?.id;
+    if (!pageId) throw new Error('Wiki returned no draft.');
+    navigate(wikiReadPath(pageId));
+  }, [navigate, selectedArticleId, selectedArticle?.title]);
 
   const handleOpenQuestionModal = useCallback((highlight) => {
     retainHighlightInLibraryHistory(highlight);
@@ -1002,6 +1035,8 @@ const Library = () => {
       onHighlightRemove={removeHighlight}
       onOpenConcept={handleOpenConceptModal}
       onOpenQuestion={handleOpenQuestionModal}
+      onQuotePassage={handleOpenNotebookModal}
+      onDraftPassage={handlePassageWiki}
       onToggleEvergreen={handleToggleEvergreen}
       onTogglePlacement={handleTogglePlacement}
       onOpenedSentence={setOpenedSentenceText}
@@ -1098,7 +1133,7 @@ const Library = () => {
           {readerReturn ? (
             <Link className="library-reader__back" to={readerReturn.to} state={readerReturn.state}>← {readerReturn.label}</Link>
           ) : (
-            <button type="button" className="library-reader__back" onClick={() => handleSelectArticle('')}>← Back to collection</button>
+            <button type="button" className="library-reader__back" onClick={() => handleSelectArticle('')}>← Back to Library</button>
           )}
         </div> : null}
         <div className={`library-reader ${!isReadingView ? 'is-shelf' : ''}`} data-testid="library-main">

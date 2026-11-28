@@ -779,7 +779,7 @@ function App() {
     };
   }, [paletteOpen, closePalette]);
 
-  const primaryNavItems = getPrimaryNavItems();
+  const primaryNavItems = [{ label: 'Home', to: '/' }, ...getPrimaryNavItems()];
   const secondaryNavItems = getSecondaryNavItems();
 
   if (isLoading) return <RouteLoadingFallback />;

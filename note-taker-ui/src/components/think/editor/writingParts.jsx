@@ -130,12 +130,14 @@ export const HighlightRefNode = Node.create({
   },
   addNodeView() {
     return ReactNodeViewRenderer(({ node, extension }) => {
-      const highlight = extension.options.getHighlightById(node.attrs.highlightId) || {
+      const saved = extension.options.getHighlightById(node.attrs.highlightId);
+      const highlight = {
+        ...saved,
         id: node.attrs.highlightId,
-        text: node.attrs.highlightText || 'Highlight',
-        tags: node.attrs.tags ? node.attrs.tags.split(',').filter(Boolean) : [],
-        articleTitle: node.attrs.articleTitle || '',
-        articleId: node.attrs.articleId || ''
+        text: saved?.text || node.attrs.highlightText || 'Highlight',
+        tags: saved?.tags || (node.attrs.tags ? node.attrs.tags.split(',').filter(Boolean) : []),
+        articleTitle: node.attrs.articleTitle || saved?.articleTitle || '',
+        articleId: node.attrs.articleId || saved?.articleId || ''
       };
       return (
         <NodeViewWrapper

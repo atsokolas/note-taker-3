@@ -396,6 +396,17 @@ body.think-rails-away .think-notes__shelf {
 .think-notebook-editor-body blockquote[data-article-id],
 .think-notebook-editor-body blockquote[data-source-path],
 .think-notebook-editor-body blockquote[data-highlight-id],
+.think-notebook-editor-body .notebook-passage-citation {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block-start: -.4em;
+  color: var(--text-secondary);
+  font: 500 .875rem/1.4 var(--font-sans);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
 .think-notebook-editor-body .notebook-source-quote {
   margin: 1.1rem 0 1.1rem 0.15rem;
   padding: 0.35rem 0 0.35rem 1rem;

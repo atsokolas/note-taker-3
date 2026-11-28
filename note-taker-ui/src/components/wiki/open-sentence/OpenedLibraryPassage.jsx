@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { libraryExplorations } from '../../../api/authoredExplorations';
 import useAuthoredExplorations, { authorshipFor } from './useAuthoredExplorations';
@@ -46,6 +47,41 @@ export const LibraryOriginReturn = ({ ticket }) => ticket ? (
   </p>
 ) : null;
 
+const PassageUse = ({ highlight, onQuote, onDraft }) => {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+  const draft = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      await onDraft(highlight);
+    } catch (_) {
+      setError('The Wiki draft could not be saved. Try again.');
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
+
+  return (
+    <details className="article-passage-use" data-reader-control>
+      <summary>Use this passage <span aria-hidden="true">→</span></summary>
+      <div className="article-passage-use__choices">
+        <button type="button" onClick={() => onQuote(highlight)}>Quote in a note</button>
+        {onDraft ? (
+          <button type="button" onClick={draft} disabled={saving}>
+            {saving ? 'Saving draft…' : 'Use in a private Wiki draft'}
+          </button>
+        ) : null}
+      </div>
+      {error ? <p role="alert">{error}</p> : null}
+    </details>
+  );
+};
+
 const LibraryPassage = ({
   article,
   highlight,
@@ -54,6 +90,8 @@ const LibraryPassage = ({
   readFresh = false,
   inArticle = false,
   onOpenedText,
+  onQuotePassage,
+  onDraftPassage,
   work
 }) => {
   const highlightId = String(highlight?._id || highlight?.id || '').trim();
@@ -144,11 +182,14 @@ const LibraryPassage = ({
   );
 
   const arrival = <LibraryOriginReturn ticket={ticket} />;
+  const usePassage = !readFresh && onQuotePassage && highlightId && highlight.text?.trim()
+    ? <PassageUse highlight={highlight} onQuote={onQuotePassage} onDraft={onDraftPassage} /> : null;
 
   if (inArticle) {
     return (
       <>
         {arrival}
+        {hosts && usePassage ? createPortal(usePassage, hosts.pocket) : null}
         {hosts ? pocket : null}
       </>
     );
@@ -162,6 +203,8 @@ const LibraryPassage = ({
     >
       {arrival}
       <span className="eyebrow">Saved passage</span>
+      <p className="status-message">Its exact location in the current article could not be confirmed.</p>
+      {usePassage}
       {pocket}
       {highlight?.note ? <p>{highlight.note}</p> : null}
     </aside>

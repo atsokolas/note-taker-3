@@ -34,6 +34,50 @@ body.noeis-editorial .article-reader-decisions {
   margin-top: 10px;
 }
 
+.article-source-actions > summary,
+.article-passage-use > summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: 500 .875rem/1.4 var(--font-sans);
+}
+
+.article-source-actions__items,
+.article-passage-use__choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.article-source-actions__items {
+  padding-block-end: var(--space-2);
+}
+
+.article-passage-use__choices > button {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--noeis-rule);
+  border-radius: 3px;
+  color: var(--text);
+  background: var(--surface);
+  font: .875rem/1.4 var(--font-sans);
+  cursor: pointer;
+}
+
+.article-passage-use__choices > button:hover {
+  background: var(--noeis-active);
+}
+
+.article-passage-use__choices > button:disabled { cursor: wait; }
+.article-reader-content mark[role='button'] { cursor: pointer; }
+.article-reader-content mark[role='button']:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 /* Every word in this row is the same kind of word: a decision with a rule
    under it (evergreen.css). Only the switch differs, because it is a place. */
 body.noeis-editorial .article-reader-decisions .read-fresh-toggle {

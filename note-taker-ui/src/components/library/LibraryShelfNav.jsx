@@ -14,18 +14,7 @@ import { buildFolderTree, flattenFolderTree, folderCountPhrase, isFolderDescenda
 import { isProceduralShelf } from '../../pages/readingDriftModel';
 import { carriesArticleDrag, DROP_KINDS, dropIntent, readArticleDragId } from '../../pages/dragGrammar';
 
-// The cabinet, in the column's language.
-//
-// It is a faint list of names beside the reading — the same shape as the note
-// shelf in Think — rather than a filing system you have to open before you can
-// read. The shelf you are on is the only one at full weight.
-//
-// On a phone there is no beside. The rail stacks, and a person with fourteen
-// folders met four rows of folder names and a filing chore before they met a
-// single sentence they had saved. So the folders and the filing fold shut
-// there: the three ways of moving stay out, and the cabinet opens on request.
-// Nothing is hidden on the desktop rail, where the reading was never displaced.
-
+// The same shelf navigation is open beside the catalogue and folds on narrow screens.
 const NARROW_SHELF = '(max-width: 900px)';
 
 /* Drawers move by dragging one onto another. The dragged drawer is named by
@@ -98,7 +87,6 @@ const LibraryShelfNav = ({
   className = ''
 }) => {
   const narrow = useNarrowShelf();
-  const [cabinetOpen, setCabinetOpen] = useState(false);
   const [draggedId, setDraggedId] = useState('');
   const [dropTargetId, setDropTargetId] = useState('');
   /* Which drawers are shut. Folded rather than opened, so a cabinet opens
@@ -246,15 +234,12 @@ const LibraryShelfNav = ({
     () => (Array.isArray(folders) ? folders : []).filter(folder => isProceduralShelf(folder?.name)),
     [folders]
   );
-  /* Being on a folder means the cabinet is already where you are. With no
-     folders there is no cabinet to fold, and folding one would take the filing
-     with it — the one thing that would give you folders in the first place. */
-  const showCabinet = !narrow || cabinetOpen || scope === 'folder' || !folders.length;
-  /* Screened topics ride in the places strip at every width. Under 900px the
-     cabinet folds away, so blanking them here left a scroll with no door on a
-     phone — the strip is the only way in, which is exactly when it must
-     carry them. A topic with no id or no name is not a door and is dropped. */
   const topics = (Array.isArray(feedTopics) ? feedTopics : []).filter((topic) => topic?.id && topic?.name);
+  const currentShelf = scope === 'all' ? 'All sources'
+    : scope === 'folder' || scope === 'feed'
+      ? folders.find(folder => folder._id === folderId)?.name || topics.find(topic => topic.id === folderId)?.name || 'Shelves'
+      : SHELVES.find(([value]) => value === scope)?.[1]
+        || { unfiled: 'Unfiled', highlights: 'Passages' }[scope] || 'Shelves';
   /* What the hovered drawer will do with the piece, spoken rather than
      shown — the ink already says it for eyes. A folder mid-move names
      nothing: its landing is drawn, not described. */
@@ -280,187 +265,176 @@ const LibraryShelfNav = ({
       as="nav"
       className={`library-shelf ${className}`.trim()}
       aria-label="Shelves"
-      label="Library"
+      label="Shelves"
       count={count}
       search={query}
       searchLabel="Search library"
       searchPlaceholder="Search library"
       onSearchChange={onQueryChange}
     >
-      {articleDropIntent ? <span role="status" className="sr-only">{articleDropIntent}</span> : null}
-      <RoomShelfList className="library-shelf__scopes">
-        <li>
-          <RoomShelfButton
-            active={scope === 'all'}
-            onClick={() => onSelectScope?.('all')}
-          >
-            <span>All sources</span>
-            {Number.isFinite(count) ? <RoomShelfMeta>{count}</RoomShelfMeta> : null}
-          </RoomShelfButton>
-        </li>
-        {SHELVES.map(([value, label]) => (
-          <li key={value}><RoomShelfButton active={scope === value} onClick={() => onSelectScope?.(value)}>{label}</RoomShelfButton></li>
-        ))}
-        {topics.map((topic) => (
-          <FeedTopic
-            key={topic.id}
-            topic={topic}
-            active={scope === 'feed' && folderId === topic.id}
-            onSelect={onSelectFolder}
-          />
-        ))}
-        <li>
-          <RoomShelfButton
-            active={scope === 'unfiled'}
-            onClick={() => onSelectScope?.('unfiled')}
-          >
-            <span>Unfiled</span>
-            {Number.isFinite(unfiledCount) ? <RoomShelfMeta>{unfiledCount}</RoomShelfMeta> : null}
-          </RoomShelfButton>
-        </li>
-        <li>
-          <RoomShelfButton
-            active={scope === 'highlights'}
-            onClick={() => onSelectScope?.('highlights')}
-          >
-            <span>Passages</span>
-          </RoomShelfButton>
-        </li>
-        {/* Books are a page of their own: each one is the desk you write at. */}
-        <li><Link className={roomShelfItemClass()} to="/books">Books</Link></li>
-      </RoomShelfList>
-
-      {/* The same shelves seen from above, and bound: quiet doors, not scopes. */}
-      <p className="library-shelf__map">
-        <Link to="/library/map">See your reading as a map</Link>
-        <Link to="/library/book">{new Date().getMonth() === 11 ? `Your ${new Date().getFullYear()} is bound. Read it` : 'Read your year as a book'}</Link>
-      </p>
-
-      {narrow && !showCabinet && folders.length ? (
-        <button
-          type="button"
-          className="library-shelf__cabinet-toggle"
-          aria-expanded="false"
-          onClick={() => setCabinetOpen(true)}
-        >
-          {folders.length} {folders.length === 1 ? 'shelf' : 'shelves'}
-        </button>
-      ) : null}
-
-      {showCabinet && !hasShelves ? filing : null}
-      {showCabinet && hasShelves ? (
-        <RoomShelfSection
-          className={`library-shelf__cabinet${dropTargetId === 'root' ? ' is-drop-target' : ''}`}
-          label="Shelves"
-        >          {/* A label rather than a rule. The group needed saying, and a line
-              across the column was the product saying it without words. */}
-          {foldersLoading ? (
-            <p className="library-shelf__status" role="status">Loading shelves…</p>
-          ) : null}
-          {foldersError ? (
-            <p className="library-shelf__status is-error" role="alert">{foldersError}</p>
-          ) : null}
-          {!foldersLoading && !foldersError && cabinet.length ? (
-            <RoomShelfList
-              className="library-shelf__folders"
-              onDragOver={handleCabinetDragOver}
-              onDrop={handleCabinetDrop}
+      <details
+        className="library-shelf__disclosure"
+        open={!narrow}
+        onClick={event => {
+          if (narrow && event.target.closest('button, a') && !event.target.closest('.library-shelf__disclose, .library-shelf__filing')) {
+            event.currentTarget.open = false;
+          }
+        }}
+      >
+        <summary><span className="sr-only">Library shelf, </span>{currentShelf}</summary>
+        {articleDropIntent ? <span role="status" className="sr-only">{articleDropIntent}</span> : null}
+        <RoomShelfList className="library-shelf__scopes">
+          <li>
+            <RoomShelfButton
+              active={scope === 'all'}
+              onClick={() => onSelectScope?.('all')}
             >
-              {cabinet.map(node => {
-                const active = (scope === 'folder' && folderId === node.id)
-                  || (scope === 'feed' && folderId === node.id);
-                const openable = node.children.length > 0;
-                const unfolded = openable && !folded.has(node.id);
-                return (
-                  <li
-                    key={node.id}
-                    className={[
-                      'library-shelf__branch',
-                      node.asFeed ? 'is-living' : '',
-                      node.id === landedFolderId ? 'is-landing' : '',
-                      dropTargetId === node.id ? 'is-drop-target' : ''
-                    ].filter(Boolean).join(' ')}
-                    style={{ '--depth': node.depth }}
-                    draggable={Boolean(onMoveFolder)}
-                    onDragStart={handleBranchDragStart(node.id)}
-                    onDragEnd={clearDragState}
-                    onDragOver={handleBranchDragOver(node.id)}
-                    onDragLeave={handleBranchDragLeave(node.id)}
-                    onDrop={handleBranchDrop(node.id)}
-                    onKeyDown={handleBranchKeys(node.id)}
-                    aria-keyshortcuts={onMoveFolder ? 'Alt+ArrowRight Alt+ArrowLeft' : undefined}
-                  >
-                    <RoomShelfButton
-                      active={active}
-                      nested
-                      onClick={() => onSelectFolder?.(node.id)}
+              <span>All sources</span>
+              {Number.isFinite(count) ? <RoomShelfMeta>{count}</RoomShelfMeta> : null}
+            </RoomShelfButton>
+          </li>
+          {SHELVES.map(([value, label]) => (
+            <li key={value}><RoomShelfButton active={scope === value} onClick={() => onSelectScope?.(value)}>{label}</RoomShelfButton></li>
+          ))}
+          {topics.map((topic) => (
+            <FeedTopic
+              key={topic.id}
+              topic={topic}
+              active={scope === 'feed' && folderId === topic.id}
+              onSelect={onSelectFolder}
+            />
+          ))}
+          <li>
+            <RoomShelfButton
+              active={scope === 'unfiled'}
+              onClick={() => onSelectScope?.('unfiled')}
+            >
+              <span>Unfiled</span>
+              {Number.isFinite(unfiledCount) ? <RoomShelfMeta>{unfiledCount}</RoomShelfMeta> : null}
+            </RoomShelfButton>
+          </li>
+          <li>
+            <RoomShelfButton
+              active={scope === 'highlights'}
+              onClick={() => onSelectScope?.('highlights')}
+            >
+              <span>Passages</span>
+            </RoomShelfButton>
+          </li>
+          {/* Books are a page of their own: each one is the desk you write at. */}
+          <li><Link className={roomShelfItemClass()} to="/books">Books</Link></li>
+        </RoomShelfList>
+
+        {/* The same shelves seen from above, and bound: quiet doors, not scopes. */}
+        <p className="library-shelf__map">
+          <Link to="/library/map">See your reading as a map</Link>
+          <Link to="/library/book">{new Date().getMonth() === 11 ? `Your ${new Date().getFullYear()} is bound. Read it` : 'Read your year as a book'}</Link>
+        </p>
+
+        {!hasShelves ? filing : null}
+        {hasShelves ? (
+          <RoomShelfSection
+            className={`library-shelf__cabinet${dropTargetId === 'root' ? ' is-drop-target' : ''}`}
+            label="Shelves"
+          >
+            {foldersLoading ? (
+              <p className="library-shelf__status" role="status">Loading shelves…</p>
+            ) : null}
+            {foldersError ? (
+              <p className="library-shelf__status is-error" role="alert">{foldersError}</p>
+            ) : null}
+            {!foldersLoading && !foldersError && cabinet.length ? (
+              <RoomShelfList
+                className="library-shelf__folders"
+                onDragOver={handleCabinetDragOver}
+                onDrop={handleCabinetDrop}
+              >
+                {cabinet.map(node => {
+                  const active = (scope === 'folder' && folderId === node.id)
+                    || (scope === 'feed' && folderId === node.id);
+                  const openable = node.children.length > 0;
+                  const unfolded = openable && !folded.has(node.id);
+                  return (
+                    <li
+                      key={node.id}
+                      className={[
+                        'library-shelf__branch',
+                        node.asFeed ? 'is-living' : '',
+                        node.id === landedFolderId ? 'is-landing' : '',
+                        dropTargetId === node.id ? 'is-drop-target' : ''
+                      ].filter(Boolean).join(' ')}
+                      style={{ '--depth': node.depth }}
+                      draggable={Boolean(onMoveFolder)}
+                      onDragStart={handleBranchDragStart(node.id)}
+                      onDragEnd={clearDragState}
+                      onDragOver={handleBranchDragOver(node.id)}
+                      onDragLeave={handleBranchDragLeave(node.id)}
+                      onDrop={handleBranchDrop(node.id)}
+                      onKeyDown={handleBranchKeys(node.id)}
+                      aria-keyshortcuts={onMoveFolder ? 'Alt+ArrowRight Alt+ArrowLeft' : undefined}
                     >
-                      {/* A disclosure only where there is something to
-                          disclose, and only under a cursor: at rest the tree
-                          is names and numbers. */}
-                      {openable ? (
-                        <span
-                          className="library-shelf__disclose"
-                          role="button"
-                          tabIndex={0}
-                          aria-label={unfolded ? `Fold ${node.name}` : `Unfold ${node.name}`}
-                          aria-expanded={unfolded}
-                          onClick={(event) => { event.stopPropagation(); toggleFold(node.id); }}
-                          onKeyDown={(event) => {
-                            if (event.key !== 'Enter' && event.key !== ' ') return;
-                            event.preventDefault();
-                            event.stopPropagation();
-                            toggleFold(node.id);
-                          }}
-                        >
-                          {unfolded ? '▾' : '▸'}
-                        </span>
-                      ) : null}
-                      <span>{node.name}</span>
-                      {/* Counts roll up the tree; a drawer holding nothing
-                          says nothing rather than nought. */}
-                      {/* The number is scannable; the sentence is on the
-                          tooltip, where a reader who wants to know can find
-                          it. No number without a noun and a time. */}
-                      {node.total > 0 ? (
-                        <RoomShelfMeta title={folderCountPhrase(node)}>{node.total}</RoomShelfMeta>
-                      ) : null}
-                    </RoomShelfButton>
-                  </li>
-                );
-              })}
-            </RoomShelfList>
-          ) : null}
-          {procedural.length ? (
-            <p className="library-shelf__procedural">
-              {procedural.map(folder => (
-                <button
-                  key={folder._id}
-                  type="button"
-                  aria-current={sourceView === 'needs_review' && scope === 'all' ? 'true' : undefined}
-                  onClick={() => onSelectFolder?.(folder._id)}
-                >
-                  {folder.name}
-                </button>
-              ))}
-            </p>
-          ) : null}
+                      <RoomShelfButton
+                        active={active}
+                        nested
+                        onClick={() => onSelectFolder?.(node.id)}
+                      >
+                        {/* A disclosure only where there is something to
+                            disclose, and only under a cursor: at rest the tree
+                            is names and numbers. */}
+                        {openable ? (
+                          <span
+                            className="library-shelf__disclose"
+                            role="button"
+                            tabIndex={0}
+                            aria-label={unfolded ? `Fold ${node.name}` : `Unfold ${node.name}`}
+                            aria-expanded={unfolded}
+                            onClick={(event) => { event.stopPropagation(); toggleFold(node.id); }}
+                            onKeyDown={(event) => {
+                              if (event.key !== 'Enter' && event.key !== ' ') return;
+                              event.preventDefault();
+                              event.stopPropagation();
+                              toggleFold(node.id);
+                            }}
+                          >
+                            {unfolded ? '▾' : '▸'}
+                          </span>
+                        ) : null}
+                        <span>{node.name}</span>
+                        {/* Counts roll up the tree; a drawer holding nothing
+                            says nothing rather than nought. */}
+                        {/* The number is scannable; the sentence is on the
+                            tooltip, where a reader who wants to know can find
+                            it. No number without a noun and a time. */}
+                        {node.total > 0 ? (
+                          <RoomShelfMeta title={folderCountPhrase(node)}>{node.total}</RoomShelfMeta>
+                        ) : null}
+                      </RoomShelfButton>
+                    </li>
+                  );
+                })}
+              </RoomShelfList>
+            ) : null}
+            {procedural.length ? (
+              <p className="library-shelf__procedural">
+                {procedural.map(folder => (
+                  <button
+                    key={folder._id}
+                    type="button"
+                    aria-current={sourceView === 'needs_review' && scope === 'all' ? 'true' : undefined}
+                    onClick={() => onSelectFolder?.(folder._id)}
+                  >
+                    {folder.name}
+                  </button>
+                ))}
+              </p>
+            ) : null}
 
-          {/* Filing is the cabinet's own work, so it lives with the cabinet. */}
-          {filing}
+            {/* Filing is the cabinet's own work, so it lives with the cabinet. */}
+            {filing}
 
-          {narrow && cabinetOpen ? (
-            <button
-              type="button"
-              className="library-shelf__cabinet-toggle"
-              aria-expanded="true"
-              onClick={() => setCabinetOpen(false)}
-            >
-              Close
-            </button>
-          ) : null}
-        </RoomShelfSection>
-      ) : null}
+          </RoomShelfSection>
+        ) : null}
+      </details>
     </RoomShelf>
   );
 };

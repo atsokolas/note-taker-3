@@ -83,24 +83,6 @@
 }
 
 /* The way into the cabinet on a phone, where it is folded shut by default. */
-.library-shelf__cabinet-toggle {
-  width: fit-content;
-  margin-top: 14px;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid currentColor;
-  background: transparent;
-  color: var(--text-muted, var(--vellum-subtle));
-  font-family: var(--font-sans);
-  font-size: 0.86rem;
-  cursor: pointer;
-}
-
-.library-shelf__cabinet-toggle:hover,
-.library-shelf__cabinet-toggle:focus-visible {
-  color: var(--text-primary, var(--vellum-ink));
-}
-
 /* Filing is the cabinet's own work, so it sits at the foot of the cabinet. */
 .library-shelf__filing {
   width: fit-content;

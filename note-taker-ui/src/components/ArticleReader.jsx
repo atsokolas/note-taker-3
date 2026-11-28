@@ -62,10 +62,10 @@ const PASSAGE_SELECTOR = 'p, li, blockquote, h2, h3';
 
 const passageText = (node) => String(node?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 180);
 
-const revealCitedPassage = (target, reducedMotion, focusEvidence) => {
+const revealCitedPassage = (target, reducedMotion, focusEvidence, focus = focusEvidence) => {
   target.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: focusEvidence ? 'start' : 'center' });
-  if (focusEvidence) {
-    target.tabIndex = -1;
+  if (focus) {
+    if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
   }
 };
@@ -178,6 +178,9 @@ const ArticleReader = ({
   onToggleEvergreen,
   onTogglePlacement,
   onOpenedSentence,
+  onSelectPassage,
+  onQuotePassage,
+  onDraftPassage,
   onNext,
   onPrevious,
   sourceTrace = null
@@ -225,8 +228,8 @@ const ArticleReader = ({
   const fireTourSignal = useTourSignal();
   const inkedHighlights = usePassageOpens({ articleId, highlightId: focusedHighlightId, highlights });
   const html = useMemo(
-    () => renderArticleContentWithHighlights(article, inkedHighlights),
-    [article, inkedHighlights]
+    () => renderArticleContentWithHighlights(article, inkedHighlights, focusedHighlightId),
+    [article, inkedHighlights, focusedHighlightId]
   );
   const dress = useMemo(() => sourceKind(article), [article]);
   useEffect(() => {
@@ -383,13 +386,37 @@ const ArticleReader = ({
     setSaveError('');
   }, [selectionKey, selectionState.isOpen]);
 
+  const passageIsInteractive = Boolean(onSelectPassage && !reading.readFresh);
+  useEffect(() => {
+    const marks = contentRef.current?.querySelectorAll('mark[data-highlight-id]');
+    marks?.forEach(mark => {
+      if (passageIsInteractive) {
+        mark.tabIndex = 0;
+        mark.setAttribute('role', 'button');
+      } else {
+        mark.removeAttribute('tabindex');
+        mark.removeAttribute('role');
+      }
+    });
+  }, [contentMarkup, passageIsInteractive]);
+
+  const chooseMarkedPassage = event => {
+    if (!passageIsInteractive || event.target.closest?.('a, button, [data-reader-control]')) return;
+    const mark = event.target.closest?.('mark[data-highlight-id]');
+    if (!mark || mark.getAttribute('role') !== 'button' || window.getSelection()?.toString()) return;
+    const id = mark.dataset.highlightId.replace(/^highlight-/, '');
+    if (event.type === 'keydown') event.preventDefault();
+    if (id !== String(focusedHighlightId)) onSelectPassage(id);
+    else readerRootRef.current?.querySelector('.article-passage-use > summary')?.focus();
+  };
+
   useEffect(() => {
     if (!focusedHighlightId || !readerRootRef.current) return undefined;
     const target = readerRootRef.current.querySelector(
       `[data-highlight-id="highlight-${focusedHighlightId}"]`
     );
     if (!target) return undefined;
-    revealCitedPassage(target, reducedMotion, focusEvidence);
+    revealCitedPassage(target, reducedMotion, focusEvidence, true);
     target.classList.add('is-cited-passage');
     const timeout = window.setTimeout(() => target.classList.remove('is-cited-passage'), 1600);
     return () => window.clearTimeout(timeout);
@@ -422,7 +449,7 @@ const ArticleReader = ({
 
   const arrival = useArticleReadingPlace({
     articleId, contentRef, contentKey: article?.content,
-    focusOnArrival: Boolean(location.state?.fromWikiReading),
+    focusOnArrival: Boolean(location.state?.resumeReading || location.state?.fromWikiReading),
     explicitDestination: Boolean(focusedHighlightId || location.hash || new URLSearchParams(location.search).has('searchMissing') || location.state?.explicitPassage),
     enabled: Boolean(articleId && hasReadableContent(article?.content))
   });
@@ -600,43 +627,37 @@ const ArticleReader = ({
             <p className="article-reader-provenance">{sourceLabel(article)}</p>
           ) : null}
           <h1 ref={titleRef} className="article-reader-title">{article.title || 'Untitled article'}</h1>
-          <div className="article-reader-meta">
-            {/* When it was published. When you saved it lives in the source record. */}
-            {published ? <span>{published}</span> : null}
-            <OpenSource key={article._id} article={article} />
-            <AddToProject kind="article" id={article._id} title={article.title} />
-            <HangInMuseum kind="article" id={article._id} />
-          </div>
+          <p className="article-reader-meta" hidden={!published}>{published}</p>
           {placement !== 'stream' && article.placementReason ? <p className="article-reader-why">{article.placementReason}</p> : null}
           {folioLine ? <ArticleFolioLine line={folioLine} articleId={article._id} /> : null}
         </div>
-        {/* Keeping a source for life is something you do to it, so it sits
-            with the other thing you can do to it. In the meta line it was a
-            grey word between a date and a link, reading as another label
-            rather than an action — findable only if you already knew it was
-            there. */}
         <div className="article-reader-decisions">
           <ReadFresh {...reading} />
-          {/* One instrument for one fact. Two words and a separate reminder
-              became a switch with a clock cap: park and promise in one
-              gesture, which is why Remind me is gone. */}
-          {onTogglePlacement ? (
-            <PlacementSwitch
-              articleId={article?._id}
-              placement={placement}
-              folderName={article?.folder?.name}
-              asFeed={Boolean(article?.folder?.asFeed)}
-              onChange={park}
-            />
-          ) : null}
-          {onToggleEvergreen ? (
-            <EvergreenToggle
-              evergreen={kept}
-              label={kept ? 'Kept for good' : 'Keep for good'}
-              onChange={keep}
-            />
-          ) : null}
-          {onMove ? <button type="button" className="source-decision" onClick={onMove}>Move</button> : null}
+          <details className="article-source-actions" data-reader-control>
+            <summary>Article actions</summary>
+            <div className="article-source-actions__items">
+              <OpenSource key={article._id} article={article} />
+              <AddToProject kind="article" id={article._id} title={article.title} />
+              <HangInMuseum kind="article" id={article._id} />
+              {onTogglePlacement ? (
+                <PlacementSwitch
+                  articleId={article?._id}
+                  placement={placement}
+                  folderName={article?.folder?.name}
+                  asFeed={Boolean(article?.folder?.asFeed)}
+                  onChange={park}
+                />
+              ) : null}
+              {onToggleEvergreen ? (
+                <EvergreenToggle
+                  evergreen={kept}
+                  label={kept ? 'Kept for good' : 'Keep for good'}
+                  onChange={keep}
+                />
+              ) : null}
+              {onMove ? <button type="button" className="source-decision" onClick={onMove}>Move</button> : null}
+            </div>
+          </details>
         </div>
       </div>
       {new URLSearchParams(location.search).has('searchMissing') ? <p role="status">The matching text could not be located in the readable source. Your source record is still here.</p> : null}
@@ -659,9 +680,19 @@ const ArticleReader = ({
           contentHtml={html}
           inArticle={!focusedPassage}
           onOpenedText={onOpenedSentence}
+          onQuotePassage={onQuotePassage}
+          onDraftPassage={onDraftPassage}
         />
       ) : null}
-      <div className="article-reader-content reader" ref={contentRef} dangerouslySetInnerHTML={contentMarkup} />
+      <div
+        className="article-reader-content reader"
+        ref={contentRef}
+        onClick={chooseMarkedPassage}
+        onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ' ') chooseMarkedPassage(event);
+        }}
+        dangerouslySetInnerHTML={contentMarkup}
+      />
       <FootnotePeek contentRef={contentRef} />
       <ArticleMargins
         articleId={articleId}

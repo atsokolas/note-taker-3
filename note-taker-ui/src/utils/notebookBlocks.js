@@ -1,3 +1,5 @@
+import { buildCanonicalHighlightPath } from './sourceRoutes';
+
 const defaultId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
   return `block-${Math.random().toString(36).slice(2, 9)}-${Date.now()}`;
@@ -78,7 +80,7 @@ export const serializeBlocksFromDoc = (doc, createId = defaultId) => {
       const rawHighlightId = node.attrs?.highlightId || '';
       const sourcePath = node.attrs?.sourcePath || (
         rawArticleId
-          ? `/library?articleId=${encodeURIComponent(rawArticleId)}${rawHighlightId ? `&highlightId=${encodeURIComponent(rawHighlightId)}` : ''}`
+          ? buildCanonicalHighlightPath({ articleId: rawArticleId, highlightId: rawHighlightId })
           : ''
       );
       blocks.push({
@@ -262,6 +264,8 @@ export const buildDocFromBlocks = (blocks = []) => ({
         attrs: {
           highlightId: block.highlightId || null,
           highlightText: block.text || '',
+          articleId: block.articleId || '',
+          articleTitle: block.articleTitle || '',
           blockId: block.id
         }
       };
