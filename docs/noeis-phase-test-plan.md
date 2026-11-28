@@ -144,6 +144,11 @@ Use authenticated local first, then production after deploy.
   - Verify answer cites page/source context.
   - Save/promote answer as wiki page where available.
 
+### App connection consent
+
+- With a read/write request, check that permission copy wraps and all three actions are fully visible at 320 and 430 px, including Deny connection. Use a long app name and recheck at larger text sizes.
+- On wider screens, check read-only, read/write, and expired requests. Confirm a deliberate denial reaches the client and grants no permission.
+
 ### Library
 - `/library`
   - Verify existing intake experience still works.
