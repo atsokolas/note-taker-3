@@ -129,14 +129,20 @@ body.museum-is-viewing { overflow: hidden; }
 
 /* Your own wall: its name and address above, what you kept below. */
 .museum-settings { grid-column: 1 / -1; max-width: 720px; color: var(--noeis-ink-muted); }
-.museum-settings summary { cursor: pointer; color: var(--noeis-ink-subtle); font-size: 14px; }
+.museum-settings summary { width: fit-content; min-height: 44px; padding-block: 10px; cursor: pointer; color: var(--noeis-ink); font-size: 14px; }
 .museum-settings form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; margin-top: 16px; }
 .museum-settings label { display: grid; gap: 4px; font-size: 13px; }
 .museum-settings label.is-wide { grid-column: 1 / -1; }
 .museum-settings input, .museum-settings textarea { width: 100%; padding: 9px 12px; border: var(--museum-line); border-radius: 6px; background: var(--noeis-paper); color: var(--noeis-ink); font: 16px var(--font-serif); }
 .museum-settings .museum-settings__address { display: flex; align-items: center; gap: 2px; padding-left: 12px; border: var(--museum-line); border-radius: 6px; background: var(--noeis-paper); color: var(--noeis-ink-subtle); font-size: 14px; }
 .museum-settings .museum-settings__address input { padding-left: 0; border: 0; background: transparent; }
-.museum-settings__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.museum-settings__sharing { grid-column: 1 / -1; font-size: 14px; }
+.museum-settings__sharing p { margin: 0 0 var(--space-2); }
+.museum-settings__sharing [role='status'] { margin: var(--space-2) 0 0; }
+.museum-settings__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.museum-room .museum-settings__actions :is(.museum-button, a) { min-height: 44px; }
+.museum-settings__actions a { display: inline-flex; align-items: center; }
+.museum-settings__actions [aria-disabled='true'] { opacity: 0.55; }
 .museum-room .museum-button { min-height: 40px; padding: 0 16px; border: var(--museum-line); border-radius: 999px; background: transparent; color: var(--noeis-ink); font: 14px var(--font-sans); cursor: pointer; }
 .museum-room .museum-button.is-primary { border-color: var(--noeis-thread); background: var(--noeis-thread); color: #241a08; }
 .museum-room .museum-button:disabled { opacity: 0.5; cursor: default; }

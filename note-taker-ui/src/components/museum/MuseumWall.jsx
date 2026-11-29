@@ -89,7 +89,7 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
     }
   };
 
-  const link = handle ? `${window.location.origin}${museumPath(handle, open)}` : '';
+  const link = handle && museum.open !== false ? `${window.location.origin}${museumPath(handle, open)}` : '';
   const copy = () => navigator.clipboard?.writeText(link).then(() => setCopied('Link copied.'), () => setCopied(link));
   const titled = accession => pieces.find(candidate => candidate.accession === accession);
   const opens = list => list.map(other => (

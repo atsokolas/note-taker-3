@@ -51,6 +51,13 @@ describe('MuseumWall', () => {
     expect(screen.getByRole('dialog', { name: 'You and Your Research' })).toBeInTheDocument();
   });
 
+  it('shows the piece in a private wall without a public address', () => {
+    render(<MuseumWall museum={{ ...museum, open: false }} open="2016.1" onOpen={jest.fn()} />);
+    const vitrine = within(screen.getByRole('dialog', { name: 'You and Your Research' }));
+    expect(vitrine.getByRole('link', { name: 'Read it' })).toBeInTheDocument();
+    expect(vitrine.queryByRole('button', { name: 'Copy link to this piece' })).not.toBeInTheDocument();
+  });
+
   it('says so when a shared piece was taken down', () => {
     render(<Visit start="2015.1" />);
     expect(screen.getByRole('status')).toHaveTextContent('This piece was taken down from the wall.');

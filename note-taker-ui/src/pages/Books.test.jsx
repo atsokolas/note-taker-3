@@ -505,15 +505,37 @@ test('a book is lent by a link a friend reads it at, copied here, and taken back
   lendBook.mockResolvedValue({ lentAs: 'slug9' });
   takeBookBack.mockResolvedValue({ lentAs: '' });
   at('b2');
-  fireEvent.click(screen.getByRole('button', { name: 'Lend it' }));
-  expect(await screen.findByText('Link copied. Anyone with it can read your copy.')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Lending · Private'));
+  const lend = screen.getByRole('button', { name: 'Lend it' });
+  expect(lend).toHaveAccessibleDescription(/Anyone with the link.*marked passages, notes, and closing line/);
+  expect(lendBook).not.toHaveBeenCalled();
+  fireEvent.click(lend);
+  expect(await screen.findByText('Link copied.')).toBeInTheDocument();
   expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/share/books/slug9`);
-  expect(screen.getByRole('link', { name: 'Lent' })).toHaveAttribute('href', `${window.location.origin}/share/books/slug9`);
+  expect(screen.getByRole('link', { name: 'Open lent copy' })).toHaveAttribute('href', `${window.location.origin}/share/books/slug9`);
 
   fireEvent.click(screen.getByRole('button', { name: 'Take it back' }));
   expect(await screen.findByText('Taken back. That link no longer opens.')).toBeInTheDocument();
   expect(takeBookBack).toHaveBeenCalledWith('b2');
   expect(screen.getByRole('button', { name: 'Lend it' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Open lent copy' })).not.toBeInTheDocument();
+});
+
+test('a lent link stays with its book when the owner opens a different book', async () => {
+  useArticleDetail.mockReturnValue({ article: { _id: 'b2', title: 'Middlemarch' }, highlights: [], error: '' });
+  lendBook.mockResolvedValue({ lentAs: 'slug9' });
+  const { rerender } = at('b2');
+  fireEvent.click(screen.getByText('Lending · Private'));
+  fireEvent.click(screen.getByRole('button', { name: 'Lend it' }));
+  expect(await screen.findByRole('link', { name: 'Open lent copy' })).toBeInTheDocument();
+
+  Router.useParams.mockReturnValue({ id: 'b3' });
+  useArticleDetail.mockReturnValue({ article: { _id: 'b3', title: 'Persuasion' }, highlights: [], error: '' });
+  rerender(<Books />);
+  expect(screen.getByRole('heading', { name: 'Persuasion' })).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Lending · Private'));
+  expect(screen.getByRole('button', { name: 'Lend it' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Open lent copy' })).not.toBeInTheDocument();
 });
 
 

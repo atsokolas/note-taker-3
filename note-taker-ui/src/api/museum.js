@@ -31,7 +31,11 @@ export const hangPiece = piece => changed(api.post('/api/museum/pieces', piece))
 export const editPiece = (accession, detail) => changed(api.patch(`/api/museum/pieces/${encodeURIComponent(accession)}`, detail));
 export const takeDown = accession => changed(api.delete(`/api/museum/pieces/${encodeURIComponent(accession)}`));
 export const rehang = order => changed(api.put('/api/museum/order', { order }));
-export const saveMuseum = settings => changed(api.put('/api/museum', settings));
+export const saveMuseum = async settings => {
+  const saved = await changed(api.put('/api/museum', settings));
+  await readOwnMuseum().catch(() => {});
+  return saved;
+};
 
 // A museum someone opened, read without an account.
 export const readMuseum = async handle => (
