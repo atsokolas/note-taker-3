@@ -21,6 +21,7 @@ export const writeEditionLocal = (issueId, kind, value) => {
   }
 };
 export const findingAnchor = (id) => `edition-item-${id}`;
+export const findingSourceAnchor = (id) => `${findingAnchor(id)}-source`;
 export const findingHash = (id) => `#${encodeURIComponent(findingAnchor(id))}`;
 export const editionIssuePath = (id) => `/editions/${encodeURIComponent(id)}`;
 export const editionFindingPath = (issueId, itemId) => `${editionIssuePath(issueId)}${findingHash(itemId)}`;

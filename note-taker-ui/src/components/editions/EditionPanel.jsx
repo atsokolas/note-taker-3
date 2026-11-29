@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 /** Wide: beside the paper. Narrow: a focused sheet with the same return door. */
-export default function EditionPanel({ title, origin, onClose, children }) {
+export default function EditionPanel({ title, origin, onClose, closeLabel = 'Close side view', children }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -47,17 +47,27 @@ export default function EditionPanel({ title, origin, onClose, children }) {
     panel.addEventListener('keydown', onKey);
     return () => {
       narrow?.removeEventListener?.('change', present);
+      panel.close?.();
       document.body.style.overflow = overflow;
       panel.removeEventListener('keydown', onKey);
-      if (origin?.isConnected) origin.focus({ preventScroll: true });
+      if (typeof origin !== 'string') {
+        if (origin?.isConnected) origin.focus({ preventScroll: true });
+        return;
+      }
+      requestAnimationFrame(() => {
+        const trigger = document.getElementById(origin);
+        if (!trigger?.getClientRects().length) return;
+        trigger.focus({ preventScroll: true });
+        trigger.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+      });
     };
   }, [origin]);
   return (
     <dialog ref={ref} className="edition-peek" aria-label={title}>
       <header>
         <span>{title}</span>
-        <button aria-label="Close side view" onClick={onClose}>
-          Close ×
+        <button type="button" onClick={onClose}>
+          {closeLabel}
         </button>
       </header>
       {children}

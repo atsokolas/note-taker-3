@@ -241,9 +241,8 @@ export const passageOpening = (passage = '') => (
  */
 export const passageHref = (item = {}) => {
   const href = publicSourceHref(item.url);
-  if (!href || item.passageCheck !== 'found' || !passageOpening(item.passage)) return href;
-  /* Up to the first elision, so the fragment is words the source really runs together. */
-  const opening = passageOpening(item.passage).split(' ').slice(0, 8).join(' ');
+  const opening = item.passageCheck === 'found' ? passageOpening(item.passage) : '';
+  if (!href || !opening) return href;
   return `${href.split('#')[0]}#:~:text=${encodeURIComponent(opening).replace(/-/g, '%2D')}`;
 };
 

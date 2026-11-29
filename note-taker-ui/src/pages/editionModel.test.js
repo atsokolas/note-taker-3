@@ -269,7 +269,7 @@ describe('who filed what', () => {
 describe('the reader’s layer', () => {
   it('opens the original at a passage only once the passage was found in it', () => {
     const item = { url: 'https://example.com/paper#s3', passage: 'naive retry caused duplicate external effects in 53.33% of trials', passageCheck: 'found' };
-    expect(passageHref(item)).toBe('https://example.com/paper#:~:text=naive%20retry%20caused%20duplicate%20external%20effects%20in%2053.33%25');
+    expect(passageHref(item)).toBe('https://example.com/paper#:~:text=naive%20retry%20caused%20duplicate%20external%20effects%20in%2053.33%25%20of%20trials');
     expect(passageHref({ ...item, passageCheck: 'missing' })).toBe('https://example.com/paper#s3');
     expect(passageHref({ url: 'javascript:alert(1)' })).toBe('');
     expect(passageHref({ ...item, passage: 'A well-known effect … far later' })).toBe('https://example.com/paper#:~:text=A%20well%2Dknown%20effect');

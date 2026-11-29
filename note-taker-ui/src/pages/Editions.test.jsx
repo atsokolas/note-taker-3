@@ -505,8 +505,28 @@ it('opens the source beside a finding when the URL says so', async () => {
   render(<Editions />); await screen.findByText(item.finding);
   expect(await screen.findByText(/Readable article text is not available/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Open original ↗' })).toHaveAttribute('href', item.url);
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Close side view' }), { key: 'Escape' });
-  expect(mockNavigate).toHaveBeenLastCalledWith('/editions/e1?item=one', undefined);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Back to finding' }), { key: 'Escape' });
+  expect(mockNavigate).toHaveBeenLastCalledWith('/editions/e1?item=one', { replace: true });
+});
+it.each([false, true])('only marks a uniquely located checked passage in the saved source (repeated=%s)', async (repeated) => {
+  mockSearch = 'item=one&source=1';
+  const passage = 'Measured under the original conditions.';
+  api.getEdition.mockResolvedValue({ ...edition, items: [{ ...item, passage, passageCheck: 'found', savedArticleId: 'saved' }] });
+  backendApi.get.mockResolvedValue({ data: { content: `<p>Lead. ${passage} Remaining text.</p>${repeated ? `<p>${passage}</p>` : ''}` } });
+  render(<Editions />);
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByRole('heading', { name: 'Saved article' });
+  const mark = dialog.querySelector('mark');
+  if (repeated) {
+    expect(mark).toBeNull();
+    expect(within(dialog).getByText(/could not be located exactly/)).toBeVisible();
+    expect(within(dialog).getByRole('link', { name: /Open saved article in Library/ })).toHaveAttribute('href', '/library?articleId=saved');
+  } else {
+    expect(mark).toHaveTextContent(passage);
+    expect(mark.parentElement).toHaveTextContent(`Lead. ${passage} Remaining text.`);
+    const href = within(dialog).getByRole('link', { name: /Open saved passage in Library/ }).getAttribute('href');
+    expect(JSON.parse(decodeURIComponent(href.split('#passage=')[1]))).toMatchObject({ articleId: 'saved', text: passage });
+  }
 });
 it('Later calls the real API and a partial failure remains actionable', async () => {
   api.saveEditionItemLater.mockResolvedValue({ placed: false, edition: { ...edition, items: [{ ...item, savedArticleId: 'article' }] } });

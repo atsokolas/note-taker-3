@@ -26,7 +26,7 @@ import SectionSilence from './SectionSilence';
 import SourcePeek from './SourcePeek';
 import ThoughtComposer, { useEditionThoughts, useLetter } from './ThoughtComposer';
 import useEditionIssue from './useEditionIssue';
-import { editionClip, editionFindingPath, editionIssuePath, findingAnchor, findingHash, readingPosition, writeEditionLocal } from './editionReadingState';
+import { editionClip, editionFindingPath, editionIssuePath, findingAnchor, findingHash, findingSourceAnchor, readingPosition, writeEditionLocal } from './editionReadingState';
 
 const READ_AFTER_MS = 4000;
 
@@ -106,7 +106,7 @@ export default function EditionReading({
     /* A finding on its own opens at the top, under its line of context. */
     const frame = requestAnimationFrame(() => {
       const finding = document.getElementById(findingAnchor(focusItem));
-      if (!finding || finding.contains(document.activeElement)) return;
+      if (!finding || finding.contains(document.activeElement) || root.current?.querySelector('.edition-peek[open]')) return;
       window.scrollTo?.(0, 0);
       finding.focus({ preventScroll: true });
     });
@@ -190,7 +190,7 @@ export default function EditionReading({
      with Shift the original in a new tab. */
   useEffect(() => {
     const step = (event) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || peek) return;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || peek || source) return;
       if (event.target?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
       const key = event.key.toLowerCase();
       const here = current();
@@ -209,7 +209,7 @@ export default function EditionReading({
     };
     document.addEventListener('keydown', step);
     return () => document.removeEventListener('keydown', step);
-  }, [current, focusItem, items, onItem, peek]);
+  }, [current, focusItem, items, onItem, peek, source]);
   /* The source is a scale of its own, so it has a URL; a thought is a note in
      the margin, so it does not. */
   const openPeek = (item, view, origin, quote = '') => {
@@ -260,15 +260,14 @@ export default function EditionReading({
   const closed = stateOf(row) === 'closed';
   /* The receipt speaks for the whole issue, whoever's hand you are reading. */
   const kept = all.filter(({ item }) => item.savedArticleId).length;
-  const sourceDoor = id => document.getElementById(findingAnchor(id))?.querySelector('.reading-open');
-  const side = peek || (source && focusItem ? { itemId: focusItem, view: 'source', origin: sourceDoor(focusItem) } : null);
+  const side = peek || (source && focusItem ? { itemId: focusItem, view: 'source', origin: findingSourceAnchor(focusItem) } : null);
   const sideItem = side && edition?.items.find(item => item.itemId === side.itemId);
   const findingLocation = new URLSearchParams(location.search);
   findingLocation.delete('source');
   if (sideItem) findingLocation.set('item', sideItem.itemId);
   const evidenceOrigin = sideItem ? {
     to: `${location.pathname}?${findingLocation}`,
-    focusId: `${findingAnchor(sideItem.itemId)}-source`
+    focusId: findingSourceAnchor(sideItem.itemId)
   } : null;
   const focused = focusItem ? shown.findIndex(({ item }) => item.itemId === focusItem) : -1;
 
@@ -472,7 +471,7 @@ export default function EditionReading({
           item={sideItem}
           {...side}
           evidenceOrigin={evidenceOrigin}
-          onClose={() => (peek ? setPeek(null) : onItem(focusItem))}
+          onClose={() => (peek ? setPeek(null) : onItem(focusItem, {}, { replace: true }))}
           thoughtProps={thoughts}
         />
       ) : null}
