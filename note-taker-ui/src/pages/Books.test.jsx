@@ -521,6 +521,23 @@ test('a book is lent by a link a friend reads it at, copied here, and taken back
   expect(screen.queryByRole('link', { name: 'Open lent copy' })).not.toBeInTheDocument();
 });
 
+test('a lent link stays with its book when the owner opens a different book', async () => {
+  useArticleDetail.mockReturnValue({ article: { _id: 'b2', title: 'Middlemarch' }, highlights: [], error: '' });
+  lendBook.mockResolvedValue({ lentAs: 'slug9' });
+  const { rerender } = at('b2');
+  fireEvent.click(screen.getByText('Lending · Private'));
+  fireEvent.click(screen.getByRole('button', { name: 'Lend it' }));
+  expect(await screen.findByRole('link', { name: 'Open lent copy' })).toBeInTheDocument();
+
+  Router.useParams.mockReturnValue({ id: 'b3' });
+  useArticleDetail.mockReturnValue({ article: { _id: 'b3', title: 'Persuasion' }, highlights: [], error: '' });
+  rerender(<Books />);
+  expect(screen.getByRole('heading', { name: 'Persuasion' })).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Lending · Private'));
+  expect(screen.getByRole('button', { name: 'Lend it' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Open lent copy' })).not.toBeInTheDocument();
+});
+
 
 test('a book prints as index cards of its quotes, in page order, with the book and page on each', () => {
   window.print = jest.fn();

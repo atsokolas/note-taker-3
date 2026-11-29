@@ -839,7 +839,7 @@ const Book = ({ id }) => {
           <header className="books__head">
             {book.author ? <p className="books__author">{book.author}</p> : null}
             <BookTitle book={book} onChange={change} />
-            <Lend key={id} book={book} onChange={change} />
+            <Lend book={book} onChange={change} />
           </header>
           <Spine marks={highlights} since={since} />
           {highlights.length ? null : <BeforeYouStart id={id} />}
@@ -878,5 +878,5 @@ const Book = ({ id }) => {
 
 export default function Books() {
   const { id } = useParams();
-  return id ? <Book id={id} /> : <Shelf />;
+  return id ? <Book key={id} id={id} /> : <Shelf />;
 }
