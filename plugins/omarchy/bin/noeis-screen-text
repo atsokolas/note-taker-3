@@ -6,7 +6,9 @@ set -uo pipefail
 
 # The screen is frozen until it has been read, as Omarchy's capture does.
 hyprpicker -r -z >/dev/null 2>&1 &
-trap 'kill $! 2>/dev/null' EXIT
+# Let go of it by name among our own children, since its bare PID may belong to
+# something else by the time we exit.
+trap 'pkill -P $$ -x hyprpicker' EXIT
 sleep .1
 
 region=$(slurp 2>/dev/null) || exit 0
