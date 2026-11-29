@@ -8,7 +8,7 @@ import AgentMark from './AgentMark';
 import { EditionBoundary } from './EditionFinding';
 import { Passage } from './EditionLayer';
 import ThoughtComposer from './ThoughtComposer';
-import { resolveSourceDoors } from '../../utils/sourceRoutes';
+import { buildArticlePassageHref, buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 
 // React renders text, never untrusted article markup. Preserve paragraph breaks.
 export const articleParagraphs = (html) => {
@@ -18,9 +18,10 @@ export const articleParagraphs = (html) => {
     (node) => !node.querySelector('p,li,blockquote')
   );
   return (
-    blocks.length ? blocks.map((node) => node.textContent.trim()) : [doc.body.textContent.trim()]
-  ).filter(Boolean);
+    blocks.length ? blocks.map((node) => node.textContent) : [doc.body.textContent]
+  ).map(text => text.replace(/\s+/g, ' ').trim()).filter(Boolean);
 };
+
 export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, onClose, thoughtProps }) {
   const [tab, setTab] = useState(view);
   const [source, setSource] = useState({ loading: Boolean(item.savedArticleId), paragraphs: [] });
@@ -33,8 +34,7 @@ export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, 
           if (active)
             setSource({
               loading: false,
-              paragraphs: articleParagraphs(data?.content),
-              title: data?.title
+              paragraphs: articleParagraphs(data?.content)
             });
         })
         .catch(() => {
@@ -46,21 +46,28 @@ export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, 
     };
   }, [item.savedArticleId]);
   const href = passageHref(item);
-  const opening = item.passageCheck === 'found' ? passageOpening(item.passage).toLowerCase().slice(0, 80) : '';
-  const atPassage = Boolean(opening);
-  const { ownedHref } = resolveSourceDoors(
-    { type: 'article', objectId: item.savedArticleId },
-    { passage: atPassage ? item.passage : '' }
-  );
-  /* The paragraph the checked passage sits in is marked, and opened to. */
+  const opening = item.passageCheck === 'found' ? passageOpening(item.passage) : '';
+  const text = source.paragraphs.join(' ');
+  const start = opening ? text.indexOf(opening) : -1;
+  const located = start >= 0 && start === text.lastIndexOf(opening);
+  const end = start + opening.length;
+  const savedPassage = located && buildArticlePassageHref({
+    articleId: item.savedArticleId,
+    anchor: { text: opening, prefix: '', suffix: '', startOffsetApprox: start }
+  });
+  const savedArticle = item.savedArticleId && !source.loading && !source.unavailable && buildCanonicalArticlePath(item.savedArticleId);
   const held = useRef(null);
-  const rests = paragraph => atPassage && paragraph.replace(/\s+/g, ' ').toLowerCase().includes(opening);
   useEffect(() => {
-    held.current?.scrollIntoView?.({ block: 'center' });
-  }, [source.paragraphs, tab]);
+    const mark = held.current;
+    const active = document.activeElement;
+    if (!mark || tab !== 'source' || !active?.matches('.edition-peek > header button, #reading-tab-source')) return;
+    mark.focus({ preventScroll: true });
+    mark.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+  }, [located, tab]);
+  let offset = 0;
   const tabs = ['finding', 'source', 'thought'];
   return (
-    <EditionPanel title="Beside this reading" origin={origin} onClose={onClose}>
+    <EditionPanel title="Beside this reading" origin={origin} onClose={onClose} closeLabel={tab === 'source' ? 'Back to finding' : undefined}>
       <div className="edition-peek-tabs" role="tablist" aria-label="This reading">
         {tabs.map((name, index) => (
           <button
@@ -101,37 +108,39 @@ export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, 
           <>
             <p className="reading-source">{sourceLine(item)}</p>
             <Passage item={item} />
+            {href || savedArticle ? (
+              <div className="reading-source-links">
+                {href ? <a href={href} target="_blank" rel="noopener noreferrer">Open original ↗</a> : null}
+                {savedArticle ? (
+                  <Link to={savedPassage || savedArticle} state={evidenceOrigin ? { evidenceOrigin } : undefined}>
+                    {savedPassage ? 'Open saved passage in Library' : 'Open saved article in Library'} →
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
             {source.loading ? (
               <p role="status">Opening your saved source…</p>
             ) : source.paragraphs.length ? (
               <div className="reading-source-text">
-                {source.paragraphs.map((p, i) => (
-                  rests(p) ? <p key={i} ref={held} className="is-passage"><mark>{p}</mark></p> : <p key={i}>{p}</p>
-                ))}
+                <h3>Saved article</h3>
+                {opening && !located ? <p>The checked passage could not be located exactly in this copy.</p> : null}
+                {source.paragraphs.map((paragraph, index) => {
+                  const from = Math.max(0, start - offset);
+                  const to = Math.min(paragraph.length, end - offset);
+                  const first = start >= offset;
+                  offset += paragraph.length + 1;
+                  return located && from < to ? (
+                    <p key={index}>{paragraph.slice(0, from)}<mark ref={first ? held : undefined} tabIndex={first ? -1 : undefined}>{paragraph.slice(from, to)}</mark>{paragraph.slice(to)}</p>
+                  ) : <p key={index}>{paragraph}</p>;
+                })}
               </div>
             ) : (
               <p>
                 {source.unavailable
                   ? 'Your saved source could not be opened.'
-                  : 'Readable article text is not available here.'}{' '}
-                The text above is the agent’s summary, not a quote.
+                  : 'Readable article text is not available here.'}
               </p>
             )}
-            {href ? (
-              <p>
-                <a href={href} target="_blank" rel="noopener noreferrer">
-                  {atPassage ? 'At the passage ↗' : 'Open original ↗'}
-                </a>
-                <small className="reading-url">{href}</small>
-              </p>
-            ) : (
-              <p>No link to the original.</p>
-            )}
-            {ownedHref ? (
-              <Link to={ownedHref} state={evidenceOrigin ? { evidenceOrigin } : undefined}>
-                Open in Library →
-              </Link>
-            ) : null}
           </>
         ) : null}
         {tab === 'thought' ? (

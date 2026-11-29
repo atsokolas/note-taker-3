@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { handsOf, issueLine, passageHref, sourceLine } from '../../pages/editionModel';
 import AgentMark from './AgentMark';
@@ -20,9 +20,9 @@ const finding = text => <p className="power-item__finding">{text}</p>;
 const isTyping = (target) => target?.matches?.('input, textarea, select, [contenteditable="true"]');
 
 /* Reading the source here needs the issue's thoughts beside it. */
-function PowerPeek({ row, onClose }) {
+function PowerPeek({ row, origin, onClose }) {
   const thoughts = useEditionThoughts(row.editionId);
-  return <SourcePeek item={row} view="source" origin={null} onClose={onClose} thoughtProps={thoughts} />;
+  return <SourcePeek item={row} view="source" origin={origin} onClose={onClose} thoughtProps={thoughts} />;
 }
 
 /* A row of choices that narrow the stack; the chosen one is pressed. */
@@ -48,6 +48,7 @@ export default function EditionPowerThrough({ papers = [], paper = '', by = '', 
   const [index, setIndex] = useState(0);
   const [decided, setDecided] = useState(0);
   const [reading, setReading] = useState(false);
+  const sourceTrigger = useRef(null);
   const row = items?.length ? items[Math.min(index, items.length - 1)] : null;
   const total = decided + (items?.length || 0) + more;
   const scoped = paper ? papers.filter(row => row.profile === paper) : papers;
@@ -165,7 +166,7 @@ export default function EditionPowerThrough({ papers = [], paper = '', by = '', 
           )}
           <Passage item={row} />
           <nav className="power-item__source" aria-label="Open the source">
-            <button type="button" onClick={() => setReading(true)}>Read it here <kbd>O</kbd></button>
+            <button type="button" ref={sourceTrigger} onClick={() => setReading(true)}>Read it here <kbd>O</kbd></button>
             {href ? (
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {row.passageCheck === 'found' ? 'At the passage ↗' : 'The original ↗'} <kbd>⇧O</kbd>
@@ -194,7 +195,7 @@ export default function EditionPowerThrough({ papers = [], paper = '', by = '', 
         <span><kbd>Esc</kbd> Done for now</span>
         <Link to="/library?scope=later">Open your nightstand</Link>
       </footer>
-      {reading && row ? <PowerPeek row={row} onClose={() => setReading(false)} /> : null}
+      {reading && row ? <PowerPeek row={row} origin={sourceTrigger.current} onClose={() => setReading(false)} /> : null}
     </section>
   );
 }

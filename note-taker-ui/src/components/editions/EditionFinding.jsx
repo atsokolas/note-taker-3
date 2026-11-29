@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { publicSourceHref, sureLine } from '../../pages/editionModel';
-import { editionClip, FINDING_LIMIT, findingAnchor } from './editionReadingState';
+import { editionClip, FINDING_LIMIT, findingAnchor, findingSourceAnchor } from './editionReadingState';
 import CopyClip from '../CopyClip';
 import AgentMark from './AgentMark';
 import EditionReadings from './EditionReadings';
@@ -84,7 +84,7 @@ export default function EditionFinding({ editionId, item, number, section = '', 
               {busy === `${item.itemId}:keep` ? 'Keeping…' : 'Keep'}
             </button>
           )}
-          <button id={`${findingAnchor(item.itemId)}-source`} className="reading-open" onClick={(event) => onPeek(item, 'source', event.currentTarget)}>
+          <button id={findingSourceAnchor(item.itemId)} className="reading-open" onClick={() => onPeek(item, 'source')}>
             Read the source
           </button>
           {item.readerStatus === 'later' ? (
