@@ -1,5 +1,6 @@
 const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { installDevAuth } = require('./helpers/session');
 
 const VALID_TOKEN = 'eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJleHAiOiA0MTAyNDQ0ODAwLCAic3ViIjogInBsYXl3cmlnaHQifQ.signature';
 const CHROME_STORE_URL = 'https://chromewebstore.google.com/detail/note-taker/bekllegjmjbnamphjnkifpijkhoiepaa?hl=en-US&utm_source=ext_sidebar';
@@ -314,6 +315,36 @@ async function installJourneyMocks(context, state) {
     return route.continue();
   });
 }
+
+test('all rooms stay visible in the phone masthead', async ({ context, page }) => {
+  await installDevAuth(page);
+  await context.route(url => url.pathname.startsWith('/api/') || url.pathname === '/get-articles', route => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/get-articles') return json(route, []);
+    if (pathname === '/api/home') return json(route, { kept: [], asks: [], forNow: [], underneath: { marks: 0, works: 0, since: null } });
+    if (pathname === '/api/tour/state') return json(route, createTourState());
+    if (pathname === '/api/ui-settings') return json(route, { theme: 'light' });
+    return json(route, {});
+  });
+  await page.setViewportSize({ width: 320, height: 820 });
+  await page.goto('/');
+
+  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+  const rooms = ['Home', 'Library', 'Books', 'Think', 'Wiki', 'Editions', 'Judgment', 'Museum', 'Work'];
+  for (const room of rooms) {
+    const link = nav.getByRole('link', { name: room, exact: true });
+    await expect(link).toBeInViewport({ ratio: 0.99 });
+    const target = await link.boundingBox();
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.width).toBeGreaterThanOrEqual(44);
+  }
+
+  await nav.getByRole('link', { name: 'Books' }).press('Enter');
+  await expect(page).toHaveURL(/\/books$/);
+  await expect(nav.getByRole('link', { name: 'Books' })).toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+});
 
 test('core journey covers extension setup, first highlight capture, semantic retrieval, and workspace attach', async ({ context, page }) => {
   const state = {

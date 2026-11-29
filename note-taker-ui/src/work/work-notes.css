@@ -523,9 +523,8 @@ body.noeis-editorial .work-notes .work-return textarea, body.noeis-editorial .wo
 .work-followups > details > summary { display: grid; grid-template-columns: var(--work-entry-toggle) auto; align-items: center; justify-items: start; width: fit-content; min-height: 44px; margin-left: calc(-1 * var(--work-entry-toggle)); padding: 8px 0; cursor: pointer; list-style: none; font-weight: 500; }
 .work-followups > details > summary::-webkit-details-marker { display: none; }
 .work-followups .work-followup-row, .work-followups .work-completed-row { font-family: var(--font-sans); }
-@media (min-width: 901px) {
+@media (min-width: 1241px) {
   body.noeis-editorial:has(.work-notes) { --noeis-topbar-height: 64px; }
-  body.noeis-editorial:has(.work-notes) .topbar { padding-block: 0 !important; }
   body.noeis-editorial:has(.work-notes) .topbar__content { min-height: 63px; padding-block: 0; }
   body.noeis-editorial:has(.work-notes) .topbar__primary-link { font: 14px/1.5 var(--font-sans); }
 }

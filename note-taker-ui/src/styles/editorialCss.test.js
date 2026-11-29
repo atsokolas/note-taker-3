@@ -109,18 +109,6 @@ describe('editorial house CSS', () => {
     expect(css).not.toContain('.three-pane--library');
   });
 
-  it('keeps Search and Rooms in the mobile masthead', () => {
-    const css = shell();
-
-    expect(css).toMatch(/@media \(max-width: 760px\)[\s\S]*?\.topbar__content[\s\S]*?grid-template-columns: minmax\(0, 1fr\) auto auto;/);
-    expect(css).toMatch(/\.topbar__search-slot \{\s*grid-column: 2;\s*grid-row: 1;/);
-    expect(css).toMatch(/\.topbar__right \{ grid-column: 3; \}/);
-    expect(css).toMatch(/\.topbar__primary-nav \{ display: none; \}/);
-    expect(css).toMatch(/\.topbar__menu-item--mobile-room \{\s*display: flex;/);
-    expect(css).toMatch(/\.topbar__menu-item--narrow-only \{\s*display: flex;/);
-    expect(css).toContain('.topbar__menu-popover--portal');
-  });
-
   it('leaves room for descenders in the masthead search label', () => {
     const css = shell();
     const searchLabel = css.match(/body\.noeis-editorial \.topbar__search-trigger-label \{[\s\S]*?\n\}/)?.[0] || '';

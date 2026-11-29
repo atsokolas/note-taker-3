@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import NoeisMark from '../components/brand/NoeisMark';
 import FocusMode from '../components/think/FocusMode';
 import { namesAThinkObject } from '../pages/thinkNotesModel';
@@ -61,8 +61,6 @@ const TopBarMenuPopover = ({
     document.body
   );
 };
-
-const MASTHEAD_ROUTES = new Set(['/', '/library', '/think', '/wiki']);
 
 const TopBar = ({
   rightSlot,
@@ -178,39 +176,33 @@ const TopBar = ({
     <header className={`topbar topbar--noeis ${className}`.trim()}>
       <div className="topbar__content">
         <div className="topbar__left">
-          <div className="topbar__brand-nav">
-            <NavLink to="/" end className="topbar__brand" aria-label="Noeis home">
-              <NoeisMark />
-              Noeis
-            </NavLink>
-            <nav className="topbar__primary-nav" aria-label="Primary navigation">
-              {primaryNav.map((item) => {
-                /* Hold G and each room says its own letter. The suggestion is
-                   in the masthead you were already reading, it costs no layout
-                   because it sits over the name rather than beside it, and it
-                   is gone again the moment the chord lapses. Sighted-only on
-                   purpose: it is a legend for a key press, and the ? overlay
-                   is where the same list is read aloud. */
-                const goToKey = goToKeyFor(item.to);
-                return (
-                  <NavLink
-                    key={item.label}
-                    to={item.to}
-                    className={`topbar__primary-link ${MASTHEAD_ROUTES.has(item.to) ? '' : 'topbar__primary-link--room'} ${isNavItemActive(item) ? 'is-active' : ''}`}
-                  >
-                    {item.label}
-                    {goToKey ? (
-                      <span className="topbar__primary-key" aria-hidden="true">{goToKey.toUpperCase()}</span>
-                    ) : null}
-                  </NavLink>
-                );
-              })}
-            </nav>
-          </div>
+          <NavLink to="/" end className="topbar__brand" aria-label="Noeis home">
+            <NoeisMark />
+            Noeis
+          </NavLink>
           {/* Notebook owns its control in the left rail. Other Think surfaces
               keep the existing bar control. */}
           {onThink && !onNotebook ? <FocusMode /> : null}
         </div>
+        <nav className="topbar__primary-nav" aria-label="Primary navigation">
+          {primaryNav.map((item) => {
+            const active = isNavItemActive(item);
+            const goToKey = goToKeyFor(item.to);
+            return (
+              <Link
+                key={item.label}
+                to={item.to}
+                className={`topbar__primary-link${active ? ' is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                {item.label}
+                {goToKey ? (
+                  <span className="topbar__primary-key" aria-hidden="true">{goToKey.toUpperCase()}</span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
         {searchMode === 'field' ? (
           <div className="topbar__search-slot">
             <button
@@ -262,11 +254,12 @@ const TopBar = ({
               onRetryFailure={onSystemStatusRetry}
             />
           ) : null}
-          {utilityNav.map((item) => (
-            item.href ? (
+          {utilityNav.map((item) => {
+            const className = `topbar__button topbar__utility-button${isNavItemActive(item) ? ' is-active' : ''}`;
+            return item.href ? (
               <a
                 key={item.label}
-                className={`topbar__button topbar__utility-button ${item.essential ? 'topbar__utility-button--essential' : ''} ${isNavItemActive(item) ? 'is-active' : ''}`.trim()}
+                className={className}
                 href={item.href}
                 target={item.external ? '_blank' : undefined}
                 rel={item.external ? 'noopener noreferrer' : undefined}
@@ -277,7 +270,7 @@ const TopBar = ({
               <NavLink
                 key={item.label}
                 to={item.to}
-                className={`topbar__button topbar__utility-button ${item.essential ? 'topbar__utility-button--essential' : ''} ${isNavItemActive(item) ? 'is-active' : ''}`.trim()}
+                className={className}
               >
                 {item.label}
               </NavLink>
@@ -285,13 +278,13 @@ const TopBar = ({
               <button
                 key={item.label}
                 type="button"
-                className={`topbar__button topbar__utility-button ${item.essential ? 'topbar__utility-button--essential' : ''} ${isNavItemActive(item) ? 'is-active' : ''}`.trim()}
+                className={className}
                 onClick={() => item.onClick?.()}
               >
                 {item.label}
               </button>
-            )
-          ))}
+            );
+          })}
           {showMoreMenu && (
             <div className="topbar__menu" ref={moreMenuRef}>
               <button
@@ -308,7 +301,7 @@ const TopBar = ({
                   });
                 }}
               >
-                Rooms
+                More
               </button>
               <TopBarMenuPopover
                 open={moreOpen}
@@ -316,18 +309,7 @@ const TopBar = ({
                 popoverRef={morePopoverRef}
                 testId="topbar-more-menu"
               >
-                {primaryNav.map((item) => renderMenuItem(
-                  item,
-                  () => setMoreOpen(false),
-                  MASTHEAD_ROUTES.has(item.to) ? 'topbar__menu-item--mobile-room' : ''
-                ))}
                 {secondaryNav.map((item) => renderMenuItem(item, () => setMoreOpen(false)))}
-                {/* Below 1240px the utility buttons are hidden — Connections
-                    and Settings are the widest things in the bar and were
-                    marked essential, so they survived every narrowing rule and
-                    pushed the wordmark and nav on top of each other. They stay
-                    reachable: they move in here. CSS decides which copy shows,
-                    so there is no viewport state to keep in sync. */}
                 {utilityNav.map((item) => renderMenuItem(
                   item,
                   () => setMoreOpen(false),
