@@ -112,6 +112,22 @@
   margin-top: var(--space-5);
 }
 
+.books .book-desk__margin > .keep-passage {
+  justify-self: start;
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: var(--space-2);
+  border-bottom: 0;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+.books .book-desk__margin > .keep-passage:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 /* Starting a book is writing its name on a rule, like the desk's own line. */
 .books__start {
   display: flex;

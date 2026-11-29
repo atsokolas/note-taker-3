@@ -107,11 +107,11 @@
 .home__forming-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2) var(--space-4);
   margin-block-start: var(--space-4);
 }
-.home__forming-actions .home__answers { margin: 0; gap: var(--space-3); }
+.home__forming-actions .home__answers { margin: 0; }
 
 .home h2 {
   display: flex;
@@ -247,8 +247,24 @@
 .home__answers {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-5);
+  gap: var(--space-3);
   margin: var(--space-4) 0 0 var(--hang);
+}
+
+.home__forming-actions > a,
+.home__answers > button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.home__answers > button { padding-inline: var(--space-2); }
+
+.home__forming-actions > a:focus-visible,
+.home__answers > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .home--thread {

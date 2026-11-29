@@ -23,4 +23,10 @@ Measured the deployed frontend at `d4f2d66a` in Chromium at 430 px and WebKit at
 | Book Keep this | 163–273 × 17 px | 4.17:1 | 5.48:1 |
 | Wiki Edit, History, Share | 44–48 × 44 px | 5.62:1 | 9.84:1 |
 
-Home and Book still have short hit areas. Book also falls below 4.5:1 in the measured light theme. The Library and Wiki controls meet the audit’s 44 px target in both themes. These measurements cover the sampled controls and viewports.
+In that build, Home and Book had short hit areas. Book also fell below 4.5:1 in the measured light theme. The Library and Wiki controls met the audit’s 44 px target in both themes. These measurements cover the sampled controls and viewports.
+
+## Home and Book follow-up
+
+Use the optimized frontend build and isolated reading fixtures. At 1440, 1320, 430, and 320 px, verify that **Open thread** and the three Home thread answers stay within the viewport and offer targets at least 44 × 44 px. Tab from **Open thread** to **Keep it**, check visible focus, and activate it with Space. Verify that all three choices reach the same thread with their own answers. In the Book margin, use Space to keep a passage and touch or click to release it. Check focus, the pressed state, and contrast for both **Keep this** and **Kept** in the light and dark themes.
+
+All five browser configurations passed against the isolated fixtures. The Home and Book controls measured at least 44 × 44 px. **Keep this** and **Kept** measured 12.10:1 in light and 15.37:1 in dark. The optimized build and 50 scoped UI tests passed on Node 22.23.4. The test log included React `act` and jsdom console diagnostics.
