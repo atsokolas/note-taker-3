@@ -68,6 +68,7 @@ describe('AgentConnectAuthorize', () => {
     render(<BrowserRouter><AgentConnectAuthorize searchOverride="?session=nac_123" /></BrowserRouter>);
     expect(await screen.findByRole('alert')).toHaveTextContent('This connection request has expired.');
     expect(screen.getByRole('link', { name: 'Open Connections' })).toBeInTheDocument();
+    expect(screen.queryByText(/Type the code it shows you/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('The code your agent shows')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });

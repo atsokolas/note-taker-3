@@ -83,7 +83,7 @@ export default function ConnectAppAuthorize({ navigateToClient = redirect }) {
       <PageHeader
         eyebrow="Account connection"
         title="Connect an app to your NOEIS"
-        lede="Your reading stays tied to its source. Your own thoughts remain yours."
+        lede={recovery ? undefined : 'Your reading stays tied to its source. Your own thoughts remain yours.'}
       />
       <Card className="settings-card agent-connect-authorize-card connections-approval-card">
         {loading ? <p role="status">Loading connection request…</p> : completed ? <p role="status">Returning to {app}…</p> : recovery ? (

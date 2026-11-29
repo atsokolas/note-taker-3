@@ -96,8 +96,8 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
   return (
     <Page className="settings-page agent-connect-authorize-page connections-approval-page">
       <PageHeader
-        title="Is this the request you started?"
-        lede="Approve only if you just asked an agent to connect. Type the code it shows you."
+        title={recovery ? 'Connect an agent to your NOEIS' : 'Is this the request you started?'}
+        lede={recovery ? undefined : 'Approve only if you just asked an agent to connect. Type the code it shows you.'}
       />
 
       <section className="agent-connect-authorize-card connections-approval-card">
