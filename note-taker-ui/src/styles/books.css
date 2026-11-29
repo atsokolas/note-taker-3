@@ -49,7 +49,7 @@
   color: var(--text);
 }
 
-.books .books__lend-actions button { color: var(--text); }
+.books .books__lend-actions button { min-width: 44px; color: var(--text); }
 .books__lend-actions [aria-disabled='true'] { opacity: 0.55; }
 
 .books__tools a {

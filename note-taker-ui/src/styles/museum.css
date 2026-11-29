@@ -140,7 +140,7 @@ body.museum-is-viewing { overflow: hidden; }
 .museum-settings__sharing p { margin: 0 0 var(--space-2); }
 .museum-settings__sharing [role='status'] { margin: var(--space-2) 0 0; }
 .museum-settings__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.museum-settings__actions :is(.museum-button, a) { min-height: 44px; }
+.museum-room .museum-settings__actions :is(.museum-button, a) { min-height: 44px; }
 .museum-settings__actions a { display: inline-flex; align-items: center; }
 .museum-settings__actions [aria-disabled='true'] { opacity: 0.55; }
 .museum-room .museum-button { min-height: 40px; padding: 0 16px; border: var(--museum-line); border-radius: 999px; background: transparent; color: var(--noeis-ink); font: 14px var(--font-sans); cursor: pointer; }
