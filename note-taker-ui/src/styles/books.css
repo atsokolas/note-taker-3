@@ -18,23 +18,39 @@
   font: 13px/1.6 var(--font-sans);
 }
 
-/* Lending sits opposite the way back, in the same quiet type. */
 .books__lend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  margin-left: auto;
-  gap: 0 var(--space-4);
-  margin-top: 0;
-  margin-bottom: 0;
-  color: var(--muted);
+  max-width: 50ch;
+  margin-top: var(--space-3);
+  color: var(--text-secondary);
+  font: 0.85rem/1.5 var(--font-sans);
 }
 
-.books__lend [role="status"] {
-  flex-basis: 100%;
-  text-align: right;
+.books__lend summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--text);
+  cursor: pointer;
 }
+
+.books__lend p { margin: 0 0 var(--space-2); }
+
+.books__lend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+
+.books__lend-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text);
+}
+
+.books .books__lend-actions button { color: var(--text); }
+.books__lend-actions [aria-disabled='true'] { opacity: 0.55; }
 
 .books__tools a {
   display: inline-flex;

@@ -591,41 +591,65 @@ export const lentLink = slug => `${window.location.origin}/share/books/${slug}`;
 
 const Lend = ({ book, onChange }) => {
   const [said, setSaid] = useState('');
+  const [busy, setBusy] = useState(false);
+  const lendButton = useRef(null);
+  const link = book.lentAs ? lentLink(book.lentAs) : '';
   const hand = async (link) => {
-    if (navigator.share) {
-      await navigator.share({ title: book.title, url: link }).catch(() => {});
-      return '';
-    }
-    return navigator.clipboard?.writeText(link).then(() => 'Link copied. Anyone with it can read your copy.', () => '') || '';
-  };
-  const lend = async () => {
     try {
-      const { lentAs } = book.lentAs ? book : await lendBook(book._id);
-      onChange({ lentAs });
-      setSaid(await hand(lentLink(lentAs)));
+      if (navigator.share) {
+        await navigator.share({ title: book.title, url: link });
+        return '';
+      }
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(link);
+        return 'Link copied.';
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') return '';
+    }
+    return 'Open the lent copy to copy its address.';
+  };
+  const run = async (action, failure) => {
+    if (busy) return;
+    setBusy(true);
+    setSaid('');
+    try {
+      setSaid(await action());
     } catch (_) {
-      setSaid('The book could not be lent. Try it again.');
+      setSaid(failure);
+    } finally {
+      setBusy(false);
     }
   };
-  const takeBack = async () => {
-    try {
-      onChange(await takeBookBack(book._id));
-      setSaid('Taken back. That link no longer opens.');
-    } catch (_) {
-      setSaid('The book is still lent. Try it again.');
-    }
+  const lend = () => run(async () => {
+    if (link) return hand(link);
+    const { lentAs } = await lendBook(book._id);
+    onChange({ lentAs });
+    return hand(lentLink(lentAs));
+  }, 'The book could not be lent. Try again.');
+  const takeBack = event => {
+    const trigger = event.currentTarget;
+    return run(async () => {
+      const saved = await takeBookBack(book._id);
+      const returnFocus = document.activeElement === trigger;
+      onChange(saved);
+      if (returnFocus) requestAnimationFrame(() => lendButton.current?.focus());
+      return 'Taken back. That link no longer opens.';
+    }, 'The book is still lent. Try taking it back again.');
   };
   return (
-    <p className="books__lend">
-      {book.lentAs ? (
-        <>
-          <a href={lentLink(book.lentAs)}>Lent</a>
-          <button type="button" className="books__quiet-button" onClick={lend}>Pass the link on</button>
-          <button type="button" className="books__quiet-button" onClick={takeBack}>Take it back</button>
-        </>
-      ) : <button type="button" className="books__quiet-button" onClick={lend}>Lend it</button>}
-      {said ? <span role="status">{said}</span> : null}
-    </p>
+    <details className="books__lend">
+      <summary>Lending · {link ? 'Lent by link' : 'Private'}</summary>
+      <p id="book-lending-audience">Anyone with the link can read this copy as it changes, including your marked passages, notes, and closing line. Take it back to close the link.</p>
+      <div className="books__lend-actions">
+        {link ? <a href={link} target="_blank" rel="noreferrer">Open lent copy</a> : null}
+        <button ref={lendButton} type="button" className="books__quiet-button" aria-describedby="book-lending-audience" aria-disabled={busy || undefined} onClick={lend}>
+          {link ? 'Pass the link on' : 'Lend it'}
+        </button>
+        {link ? <button type="button" className="books__quiet-button" aria-disabled={busy || undefined} onClick={takeBack}>Take it back</button> : null}
+      </div>
+      {said ? <p role="status">{said}</p> : null}
+    </details>
   );
 };
 
@@ -805,7 +829,6 @@ const Book = ({ id }) => {
           event.preventDefault();
           navigate(-1);
         } : undefined}>← Books</Link>
-        {book ? <Lend book={book} onChange={change} /> : null}
         {book ? <AddToProject kind="book" id={id} title={book.title} className="books__quiet-button" /> : null}
         {book ? <HangInMuseum kind="article" id={id} className="books__quiet-button" /> : null}
         {highlights.some(mark => mark.text) ? <button type="button" className="books__quiet-button" onClick={() => window.print()}>Print as cards</button> : null}
@@ -816,6 +839,7 @@ const Book = ({ id }) => {
           <header className="books__head">
             {book.author ? <p className="books__author">{book.author}</p> : null}
             <BookTitle book={book} onChange={change} />
+            <Lend key={id} book={book} onChange={change} />
           </header>
           <Spine marks={highlights} since={since} />
           {highlights.length ? null : <BeforeYouStart id={id} />}
