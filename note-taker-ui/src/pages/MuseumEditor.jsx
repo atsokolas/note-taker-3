@@ -13,17 +13,32 @@ const said = error => error?.response?.data?.error || 'That did not save.';
 
 // The wall's name, address and opening line, and whether visitors may come in.
 function WallSettings({ museum }) {
-  const [form, setForm] = useState(museum);
+  const { name, handle, intro } = museum;
+  const [form, setForm] = useState({ name, handle, intro });
   const [note, setNote] = useState('');
-  useEffect(() => setForm(museum), [museum]);
+  const [busy, setBusy] = useState(false);
+  const [initiallyOpen] = useState(!museum.open);
+  useEffect(() => setForm({ name, handle, intro }), [name, handle, intro]);
   const set = key => event => setForm(current => ({ ...current, [key]: event.target.value }));
-  const save = open => saveMuseum({ name: form.name, handle: form.handle, intro: form.intro, open })
-    .then(() => setNote(open ? 'Open to visitors.' : 'Saved. Only you can see it.'), error => setNote(said(error)));
-  const visit = `${window.location.origin}${museumPath(museum.handle)}`;
+  const save = async (open = museum.open) => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const changingVisibility = open !== museum.open;
+      // Closing uses the saved address and leaves unsubmitted form edits alone.
+      await saveMuseum(changingVisibility && !open ? { open } : { name: form.name, handle: form.handle, intro: form.intro, open });
+      setNote(changingVisibility ? (open ? 'Wall opened to visitors.' : 'Wall closed. Its public links no longer open.') : 'Wall settings saved.');
+    } catch (error) {
+      setNote(said(error));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <details className="museum-settings" open={!museum.open}>
-      <summary>{museum.open ? <>Open at <a href={visit}>{visit.replace(/^https?:\/\//, '')}</a></> : 'Closed. Only you can see it.'}</summary>
-      <form onSubmit={event => { event.preventDefault(); save(museum.open); }}>
+    <details className="museum-settings" open={initiallyOpen}>
+      <summary>Wall settings · {museum.open ? 'Open to visitors' : 'Private'}</summary>
+      <form onSubmit={event => { event.preventDefault(); save(); }}>
         <label>
           <span>Whose wall</span>
           <input value={form.name} maxLength={80} onChange={set('name')} placeholder="Your name" />
@@ -36,12 +51,21 @@ function WallSettings({ museum }) {
           <span>A line for visitors</span>
           <textarea rows={2} maxLength={280} value={form.intro} onChange={set('intro')} placeholder="What these pieces have in common" />
         </label>
-        <p className="museum-settings__actions">
-          <button type="submit" className="museum-button">Save</button>
-          {/* An empty wall has nothing for a visitor, so it offers no door yet. */}
-          {museum.open || museum.pieces.length ? <button type="button" className="museum-button is-primary" onClick={() => save(!museum.open)}>{museum.open ? 'Close the wall' : 'Open the wall'}</button> : null}
-          {note ? <span role="status">{note}</span> : null}
-        </p>
+        <div className="museum-settings__sharing">
+          {museum.open || museum.pieces.length ? (
+            <p id="museum-sharing-audience">Anyone with the address can see the pieces on this wall and their labels. Closing the wall takes the wall and individual piece links offline.</p>
+          ) : null}
+          <div className="museum-settings__actions">
+            <button type="submit" className="museum-button" aria-disabled={busy || undefined}>Save</button>
+            {museum.open || museum.pieces.length ? (
+              <button type="button" className="museum-button is-primary" aria-describedby="museum-sharing-audience" aria-disabled={busy || undefined} onClick={() => save(!museum.open)}>
+                {museum.open ? 'Close the wall' : 'Open the wall'}
+              </button>
+            ) : null}
+            {museum.open ? <a href={museumPath(museum.handle)} target="_blank" rel="noreferrer">Open visitor page</a> : null}
+          </div>
+          {note ? <p role="status">{note}</p> : null}
+        </div>
       </form>
     </details>
   );
