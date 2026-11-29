@@ -2,9 +2,9 @@
 
 > Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source.
 
-- **Bring in what you have already read.** Kindle highlights, Readwise, the books on your desk, links you saved. Years of reading arrive on the first day.
-- **What you read today finds what you read last year.** Save an article or type a line from a book, and Noeis shows you what it agrees or argues with, quoting your own highlights.
-- **A wiki that grows as you read.** Pages are written from your highlights and notes, cite every line, and say where two books disagree. Ask it anything and get your own reading back. Claude Code, Codex and other agents can read it too.
+- **Bring it in.** Start with saved articles, Kindle highlights, Readwise, or a passage from a book on your desk.
+- **Find it again.** See where a new passage agrees or disagrees with something you read before.
+- **Build from it.** Bring related passages into a draft or a Wiki with their citations attached. Claude Code, Codex and other agents can read it too.
 
 ## For agents
 
@@ -33,7 +33,7 @@
 - [Best Second Brain App for Founders](https://www.noeis.io/best-second-brain-app-for-founders): What founders should actually optimize for when choosing a second brain app, and why most tools over-index on capture instead of recall and synthesis.
 - [Best Second Brain App for Researchers](https://www.noeis.io/best-second-brain-app-for-researchers): A practical guide to choosing a second brain app for research-heavy workflows where source traceability, comparison, and synthesis matter more than capture volume.
 - [Source-Backed Synthesis Workflow](https://www.noeis.io/source-backed-synthesis-workflow): A practical workflow for turning saved reading, highlights, and notes into synthesis that stays traceable to source material.
-- [Import Reading Archive into Noeis](https://www.noeis.io/import-reading-archive-into-noeis): A practical guide to moving a reading archive into Noeis as a proof layer for source-grounded synthesis and Readwise-adjacent workflows.
+- [Import Reading Archive into Noeis](https://www.noeis.io/import-reading-archive-into-noeis): Bring a reading archive into Noeis and keep the saved passages tied to their sources.
 - [From Saved Article to Draft in Noeis](https://www.noeis.io/from-saved-article-to-draft-in-noeis): A practical source-grounded workflow for turning a saved article into an evidence-backed draft in Noeis.
 - [Build a Wiki From Your Reading](https://www.noeis.io/build-a-wiki-from-your-reading): How to turn saved articles and highlights into wiki pages where every claim points back to the passage that supports it.
 - [Connect an AI Agent to Your Reading via MCP](https://www.noeis.io/connect-ai-agent-to-your-reading-mcp): How to connect Claude Code, Codex, or another MCP client to your saved reading and notes in Noeis, read-only by default and approved by you.

@@ -3,6 +3,7 @@ import useSeoMetadata from '../hooks/useSeoMetadata';
 import { buttonClass } from '../components/ui';
 import { CANONICAL_HOST } from '../seo/siteMetadata';
 import publishingContent from '../seo/publishingContent.json';
+import examples from '../seo/publicExamples.json';
 import { trackMarketingCta } from '../utils/marketingAnalytics';
 import '../styles/seo-article.css';
 
@@ -14,7 +15,7 @@ const examplesSchema = {
   name: COPY.headline,
   url: `${CANONICAL_HOST}/examples`,
   description: COPY.description,
-  hasPart: (Array.isArray(publishingContent.examples) ? publishingContent.examples : []).map((example) => ({
+  hasPart: examples.map((example) => ({
     '@type': 'CreativeWork',
     name: example.title,
     url: `${CANONICAL_HOST}${example.href}`,
@@ -39,7 +40,7 @@ const Examples = () => {
           <h1>{COPY.headline}</h1>
           <p className="seo-lede">{COPY.lede}</p>
           <div className="seo-guide-grid">
-            {publishingContent.examples.map((example) => (
+            {examples.map((example) => (
               <a
                 key={example.href}
                 href={example.href}

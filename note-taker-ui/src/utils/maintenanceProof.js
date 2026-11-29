@@ -8,6 +8,8 @@ export const NO_ACCEPTED_MAINTENANCE_EVENT_COPY = 'No accepted maintenance event
 
 const PUBLIC_PROOF_GRADES = new Set(['proven', 'candidate', 'acceptance_in_progress', 'illustrative']);
 
+export const publicComparisonId = path => normalizeSpaces(path).match(/^\/share\/wiki\/([\w-]+)\/comparison$/)?.[1] || '';
+
 export const normalizeProofGrade = (proofGrade = null) => {
   if (!proofGrade || typeof proofGrade !== 'object') return null;
   const grade = normalizeSpaces(proofGrade.grade).toLowerCase();
@@ -32,7 +34,7 @@ export const normalizeProofGrade = (proofGrade = null) => {
     label: normalizeSpaces(proofGrade.label),
     reason: normalizeSpaces(proofGrade.reason),
     acceptedAt: grade === 'proven' ? acceptedAt.toISOString() : null,
-    comparisonUrl: comparisonUrl.startsWith('/share/wiki/') ? comparisonUrl : '',
+    comparisonUrl: publicComparisonId(comparisonUrl) ? comparisonUrl : '',
     criteria: {
       explicitlyAccepted: criteria.explicitlyAccepted === true,
       acceptedVersion: criteria.acceptedVersion === true,
@@ -145,7 +147,7 @@ export const normalizePublicProofItem = (entry = {}) => {
 export const normalizePublicProofRegistry = (payload = {}) => {
   const items = (Array.isArray(payload.items) ? payload.items : [])
     .map(normalizePublicProofItem)
-    .filter(item => item.href);
+    .filter(item => item.href || (item.proofGrade?.grade === 'candidate' && item.proofGrade.comparisonUrl));
   const requestedHomepageCta = payload.homepageCta && typeof payload.homepageCta === 'object'
     ? {
       href: pagePublicPath({}, payload.homepageCta.href || payload.homepageCta.url),
@@ -157,7 +159,7 @@ export const normalizePublicProofRegistry = (payload = {}) => {
   const requestedHomepageItem = requestedHomepageCta?.href
     ? promotableItems.find(item => item.href === requestedHomepageCta.href)
     : null;
-  const homepageItem = requestedHomepageItem || provenItems[0] || promotableItems[0] || null;
+  const homepageItem = requestedHomepageItem || provenItems[0] || promotableItems.find(item => item.href) || null;
   const privacyStatement = normalizeSpaces(payload.privacyStatement) || PUBLIC_PROOF_PRIVACY_STATEMENT;
 
   return {

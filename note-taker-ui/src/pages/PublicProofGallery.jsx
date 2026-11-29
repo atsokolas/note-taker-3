@@ -1,17 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getPublicProofRegistry } from '../api/wiki';
-import MaintenanceProofStamp from '../components/public/MaintenanceProofStamp';
+import { getPublicProofRegistry, getPublicWikiComparison } from '../api/wiki';
+import PublicSite from '../components/public/PublicSite';
 import useSeoMetadata from '../hooks/useSeoMetadata';
-import { CANONICAL_HOST, SITE_NAME, buildCanonicalUrl } from '../seo/siteMetadata';
-import {
-  PUBLIC_PROOF_PRIVACY_STATEMENT,
-  formatMaintenanceDate,
-  normalizePublicProofRegistry
-} from '../utils/maintenanceProof';
-import '../styles/seo-article.css';
+import { buildCanonicalUrl, CANONICAL_HOST, SITE_NAME } from '../seo/siteMetadata';
+import HOME from '../seo/homeCopy.json';
+import { PUBLIC_PROOF_PRIVACY_STATEMENT, normalizePublicProofRegistry, publicComparisonId } from '../utils/maintenanceProof';
 import ForkableWikis from '../onboarding/ForkableWikis';
-import '../styles/maintenance-proof-stamp.css';
 
 export const buildPublicProofGallerySchema = (items = []) => ({
   '@context': 'https://schema.org',
@@ -35,7 +30,7 @@ export const buildPublicProofGallerySchema = (items = []) => ({
       '@type': 'ListItem',
       position: index + 1,
       name: item.title,
-      url: `${CANONICAL_HOST}${item.href}`,
+      url: buildCanonicalUrl(item.href || item.proofGrade.comparisonUrl),
       description: item.description,
       ...(item.maintenanceProof?.lastReviewedAt
         ? { dateReviewed: item.maintenanceProof.lastReviewedAt }
@@ -53,108 +48,98 @@ export const buildPublicProofGallerySchema = (items = []) => ({
   }
 });
 
-const PublicProofGallery = () => {
-  const [items, setItems] = useState([]);
-  const [privacyStatement, setPrivacyStatement] = useState(PUBLIC_PROOF_PRIVACY_STATEMENT);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [registryState, setRegistryState] = useState('loading');
+const initial = {
+  items: [],
+  registryState: 'loading',
+  privacyStatement: PUBLIC_PROOF_PRIVACY_STATEMENT
+};
+
+const isProven = item => item.proofGrade?.grade === 'proven';
+const isCandidate = item => item.proofGrade?.grade === 'candidate' && item.proofGrade.comparisonUrl;
+
+function ProofSheet({ item, comparison }) {
+  const { proofGrade, href } = item;
+  const pulse = comparison?.proofPulse;
+  const repository = [comparison?.repository?.owner, comparison?.repository?.repo].filter(Boolean).join('/');
+  const publishedVersion = pulse?.publishedVersion || comparison?.current?.publishedHeadSha;
+  const revisions = [
+    ['Baseline', pulse?.baselineVersion || comparison?.baseline?.headSha],
+    ['Published version', publishedVersion],
+    ['Latest observed', pulse?.observedVersion || comparison?.current?.observedHeadSha]
+  ].filter(([, value]) => value);
+  const publishedWasKept = publishedVersion && pulse?.state === 'held_for_review' && pulse.acceptance?.eligible === false;
+
+  return (
+    <article className="public-site__proof-sheet">
+      <div className="public-site__proof-top">
+        <div>
+          <p className="public-site__fine public-site__proof-state"><span aria-hidden="true" />{isProven(item) ? proofGrade.label || 'Proven' : 'Candidate comparison'}</p>
+          <h2>{repository || item.title}</h2>
+        </div>
+        <p className="public-site__proof-limit">{isProven(item) ? 'Accepted public proof' : 'Claim-level proof is incomplete.'}</p>
+      </div>
+      <div className="public-site__proof-result">
+        {pulse?.headline ? <p className="public-site__fine">Editorial decision</p> : null}
+        {publishedWasKept ? <h3>Published version kept.</h3> : null}
+        <p>{pulse?.headline || (isProven(item) ? item.maintenanceProof?.latestMaterialEvent?.summary : null) || proofGrade.reason}</p>
+      </div>
+      {revisions.length ? (
+        <dl className="public-site__revisions">
+          {revisions.map(([label, value]) => <div key={label}><dt>{label}</dt><dd><code>{value.slice(0, 7)}</code></dd></div>)}
+        </dl>
+      ) : null}
+      <div className="public-site__actions public-site__proof-actions">
+        {proofGrade.comparisonUrl ? <Link className="public-site__button" to={proofGrade.comparisonUrl}>Open the public comparison <span aria-hidden="true">↗</span></Link> : null}
+        {href ? (
+          <>
+            <Link className="public-site__action" to={href}>Read maintained Wiki</Link>
+            <Link className="public-site__action" to={`${href}?adopt=1`}>Add to my library</Link>
+          </>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
+export default function PublicProofGallery() {
+  const [registry, setRegistry] = useState(initial);
+  const [comparison, setComparison] = useState(null);
 
   useEffect(() => {
     document.documentElement.classList.add('noeis-public-share');
     document.body.classList.add('noeis-public-share');
     return () => {
-      document.body.classList.remove('noeis-public-share');
       document.documentElement.classList.remove('noeis-public-share');
+      document.body.classList.remove('noeis-public-share');
     };
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(false);
-    setRegistryState('loading');
-    getPublicProofRegistry()
-      .then((payload) => {
-        if (cancelled) return;
-        const registry = normalizePublicProofRegistry(payload);
-        setItems(registry.items);
-        setPrivacyStatement(registry.privacyStatement);
-        setRegistryState(registry.registryState);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setItems([]);
-          setError(true);
-          setRegistryState('error');
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+    let active = true;
+    getPublicProofRegistry().then(payload => {
+      if (active) setRegistry(normalizePublicProofRegistry(payload));
+    }).catch(() => {
+      if (active) setRegistry({ ...initial, registryState: 'error' });
+    });
+    return () => { active = false; };
   }, []);
 
-  // A proof gallery should contain proof and inspectable candidates, not broad examples.
-  // Illustrative objects can live in /examples once they are useful enough on their own.
-  const publicItems = items.filter((item) => ['proven', 'candidate'].includes(item.proofGrade?.grade));
+  const { items, registryState, privacyStatement } = registry;
+  const publicItems = useMemo(() => [...items.filter(isProven), ...items.filter(isCandidate)], [items]);
+  const [primary, ...others] = publicItems;
+  const compareId = publicComparisonId(primary?.proofGrade?.comparisonUrl);
+  const pendingAcceptance = items.filter(item => item.proofGrade?.grade === 'acceptance_in_progress');
+
+  useEffect(() => {
+    if (!compareId) return undefined;
+    let active = true;
+    getPublicWikiComparison(compareId).then(payload => {
+      if (active) setComparison(payload?.comparison || null);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [compareId]);
+
   const schema = useMemo(() => buildPublicProofGallerySchema(publicItems), [publicItems]);
-  const provenItems = publicItems.filter((item) => item.proofGrade?.grade === 'proven');
-  const flagship = provenItems[0] || null;
-  const additionalProven = provenItems.slice(1);
-  const repoCandidate = publicItems.find((item) => item.proofGrade?.grade === 'candidate') || null;
-  const acceptanceItems = items.filter((item) => item.proofGrade?.grade === 'acceptance_in_progress');
-
-  const renderProofObject = (item, { primary = false, candidate = false } = {}) => {
-    const proof = candidate ? {
-      ...item.maintenanceProof,
-      latestMaterialEvent: {
-        type: 'candidate_review',
-        summary: 'No material accepted change has been demonstrated.',
-        at: null
-      }
-    } : item.maintenanceProof;
-    const comparisonHref = item.proofGrade?.comparisonUrl || '';
-    return (
-    <article
-      className={`public-proof-gallery__card${primary ? ' is-flagship' : ''}${candidate ? ' is-candidate' : ''}`}
-      key={item.slot || item.href}
-    >
-      <div className="public-proof-gallery__card-topline">
-        <span>{primary ? item.proofGrade?.label || 'Proven' : candidate ? 'Candidate proof' : item.label}</span>
-        {item.maintenanceProof?.clock?.label ? <span>{item.maintenanceProof.clock.label}</span> : null}
-      </div>
-      <h3>{item.title}</h3>
-      {item.description ? <p>{item.description}</p> : null}
-      {item.proofGrade?.reason ? <p className="public-proof-gallery__grade-reason">{item.proofGrade.reason}</p> : null}
-      <MaintenanceProofStamp
-        proof={proof}
-        className="public-proof-gallery__stamp maintenance-proof-stamp"
-        showCounts={false}
-      />
-      <dl className="public-proof-gallery__metrics">
-        {item.sourceCount !== null ? <div><dt>Sources</dt><dd>{item.sourceCount}</dd></div> : null}
-        {item.claimCount !== null ? <div><dt>Claims</dt><dd>{item.claimCount}</dd></div> : null}
-        {item.maintenanceProof?.lastReviewedAt ? (
-          <div><dt>Reviewed</dt><dd>{formatMaintenanceDate(item.maintenanceProof.lastReviewedAt)}</dd></div>
-        ) : null}
-      </dl>
-      <div className="public-proof-gallery__card-actions">
-        {/* Forking was reachable only from a share link somebody handed you. This is
-            the highest-intent surface Noeis has, so the fork lives here too.
-            ?adopt=1 completes the copy for a signed-in reader; a logged-out one
-            sees the wiki first and adopts from the page itself. */}
-        <Link className="public-proof-gallery__card-link" to={`${item.href}?adopt=1`}>Add to my library</Link>
-        <Link className="public-proof-gallery__text-link" to={item.href}>Read maintained wiki</Link>
-        {comparisonHref ? (
-          <Link className="public-proof-gallery__text-link" to={comparisonHref}>Inspect the maintenance proof</Link>
-        ) : null}
-      </div>
-    </article>
-    );
-  };
-
   useSeoMetadata({
     title: 'Living Research Dossiers | Noeis',
     description: 'Public Noeis proof pages showing maintained source-grounded research dossiers with references, freshness, and private graph data withheld.',
@@ -165,136 +150,43 @@ const PublicProofGallery = () => {
   });
 
   return (
-    <main className="public-proof-gallery" data-proof-registry-state={registryState}>
-      <nav className="public-proof-gallery__topbar" aria-label="Proof gallery navigation">
-        <Link to="/" className="public-proof-gallery__brand">Noeis</Link>
-        <div className="public-proof-gallery__navlinks">
-          <Link to="/examples">Examples</Link>
-          <Link to="/register">Build yours</Link>
+    <PublicSite section="/proof" entry="proof" pageType="proof">
+      <div className="public-proof-gallery" data-proof-registry-state={registryState}>
+        <div className="public-site__wrap public-site__proof-hero">
+          <h1>Inspect a real<br /> maintenance decision.</h1>
+          <p className="public-site__deck">See what changed in a public repository, which edits reached review, and which version of its Wiki stayed published.</p>
+          {primary ? (
+            <section aria-label={isProven(primary) ? 'Flagship proof' : 'Candidate comparison'}>
+              <ProofSheet item={primary} comparison={comparison} />
+            </section>
+          ) : (
+            <p className="public-site__proof-empty" role="status">
+              {registryState === 'loading' ? 'Checking the public evidence…' : registryState === 'error'
+                ? 'The public evidence registry is temporarily unavailable.'
+                : 'No public comparisons are available right now.'}
+            </p>
+          )}
         </div>
-      </nav>
-
-      <section className="public-proof-gallery__hero">
-        <p className="public-proof-gallery__eyebrow">Public proof gallery</p>
-        <h1>Watch trusted knowledge survive a changing source.</h1>
-        <p>
-          Noeis is one maintained-object knowledge system. A source changes; Noeis evaluates it,
-          protects or advances trusted state, and records an auditable receipt. Only accepted knowledge
-          is published.
-        </p>
-        <div className="public-proof-gallery__hero-actions">
-          <a href={flagship ? '#flagship' : '#candidate'}>
-            {flagship ? 'Inspect the flagship proof' : 'Inspect the candidate evidence'}
-          </a>
-          <Link to="/register">Make one yours</Link>
-        </div>
-      </section>
-
-      <section className="public-proof-gallery__principle" aria-label="How public proof works">
-        <div>
-          <span>1 · Source changed</span>
-          <p>A public repository, filing, or other attached source moves.</p>
-        </div>
-        <div>
-          <span>2 · Noeis evaluated it</span>
-          <p>The candidate is checked against evidence and the accepted page.</p>
-        </div>
-        <div>
-          <span>3 · Trusted state decided</span>
-          <p>The page advances or stays protected, and the outcome is recorded.</p>
-        </div>
-      </section>
-
-      <section className="public-proof-gallery__section" id={flagship ? 'flagship' : 'candidate'} aria-label={flagship ? 'Flagship proof' : 'Candidate proof'}>
-        <div className="public-proof-gallery__section-head">
-          <p className="public-proof-gallery__eyebrow">
-            {loading ? 'Resolving proof grades' : flagship ? flagship.proofGrade.label || 'Proven' : repoCandidate?.proofGrade?.label || 'Candidate proof'}
-          </p>
-          <h2>{loading ? 'Checking the public acceptance registry…' : flagship ? 'One accepted maintenance loop.' : 'No object meets the flagship bar yet.'}</h2>
-          <p>
-            {loading
-              ? 'No object is promoted until its explicit public proof grade resolves.'
-              : flagship
-              ? flagship.proofGrade.reason
-              : repoCandidate?.proofGrade?.reason || 'No object has an explicit proven grade in the public registry.'}
-          </p>
-          <p className="public-proof-gallery__privacy">{privacyStatement}</p>
-        </div>
-
-        {loading ? (
-          <div className="public-proof-gallery__state" role="status">
-            <strong>Resolving accepted proof…</strong>
-            <span>The explanation remains available while the public registry responds.</span>
+        <section className="public-site__wrap public-site__section public-site__proof-next">
+          <div><h2>Follow a citation yourself.</h2><p>Open a public Wiki to read a claim alongside the passage it cites.</p>
+            <Link className="public-site__action" to={HOME.evidenceCta.href}>{HOME.evidenceCta.label} <span aria-hidden="true">↗</span></Link>
           </div>
-        ) : flagship ? renderProofObject(flagship, { primary: true }) : repoCandidate ? (
-          renderProofObject(repoCandidate, { candidate: true })
-        ) : (
-          <div className="public-proof-gallery__state">
-            <strong>{error ? 'The proof registry is temporarily unavailable.' : 'No candidate comparison is currently available.'}</strong>
-            <span>No object is promoted here until its accepted maintenance state is public and inspectable.</span>
-          </div>
-        )}
-      </section>
-
-      {additionalProven.length > 0 ? (
-        <section className="public-proof-gallery__section" aria-label="More proven maintenance loops">
-          <div className="public-proof-gallery__section-head">
-            <p className="public-proof-gallery__eyebrow">More proven objects</p>
-            <h2>Different sources. The same acceptance bar.</h2>
-            <p>Each object below has its own source clock, accepted material event, and inspectable maintenance record.</p>
-          </div>
-          <div className="public-proof-gallery__grid">
-            {additionalProven.map(item => renderProofObject(item))}
-          </div>
+          <div><h2>What a visitor can see</h2><p>{privacyStatement}</p></div>
         </section>
-      ) : null}
-
-      {(!flagship || acceptanceItems.length > 0) ? (
-      <section className="public-proof-gallery__section" aria-label="Acceptance in progress">
-        <div className="public-proof-gallery__section-head">
-          <p className="public-proof-gallery__eyebrow">Acceptance in progress</p>
-          <h2>Promising is not the same as proven.</h2>
-          <p>These objects remain outside the proven set until their material claims and source-review events pass the same acceptance bar.</p>
-        </div>
-        {acceptanceItems.length ? acceptanceItems.map((item) => (
-          <div className="public-proof-gallery__acceptance-notice" role="note" key={item.slot || item.title}>
-            <strong>{item.title} · {item.proofGrade.label || 'Acceptance in progress'}</strong>
-            <span>{item.proofGrade.reason || 'No article link is distributed here until acceptance passes.'}</span>
-          </div>
-        )) : (
-          <div className="public-proof-gallery__acceptance-notice" role="note">
-            <strong>Acceptance work remains unlisted</strong>
-            <span>No article link is distributed from this section.</span>
-          </div>
-        )}
-      </section>
-      ) : null}
-
-      {flagship && repoCandidate ? (
-        <section className="public-proof-gallery__section" id="candidate" aria-label="Candidate proof">
-          <div className="public-proof-gallery__section-head">
-            <p className="public-proof-gallery__eyebrow">Candidate · inspectable, not proven</p>
-            <h2>One maintenance comparison is still earning its grade.</h2>
-            <p>{repoCandidate.proofGrade?.reason}</p>
-          </div>
-          {renderProofObject(repoCandidate, { candidate: true })}
-        </section>
-      ) : null}
-
-      {/* Forking has been reachable only from a share link. This gives the public
-          forkable wikis a face on the surface with the highest intent. */}
-      <ForkableWikis />
-
-      <section className="public-proof-gallery__section public-proof-gallery__section--next" aria-label="Proof standard">
-        <p className="public-proof-gallery__eyebrow">The bar</p>
-        <h2>Broad examples are not public proof.</h2>
-        <p>
-          This gallery stays deliberately small. An object appears here only when it has an accepted maintenance loop,
-          or a specific candidate comparison you can inspect. General concept pages and thin examples are excluded.
-        </p>
-      </section>
-    </main>
+        {others.length ? (
+          <section className="public-site__wrap public-site__section" aria-label="More public evidence">
+            <h2>More public evidence</h2>
+            {others.map(item => <ProofSheet key={item.slot || item.href || item.proofGrade.comparisonUrl} item={item} />)}
+          </section>
+        ) : null}
+        {pendingAcceptance.length ? (
+          <section className="public-site__wrap public-site__section public-site__pending-proof" aria-label="Acceptance in progress">
+            <h2>Acceptance in progress</h2>
+            {pendingAcceptance.map(item => <p key={item.slot || item.title}>{item.title} · {item.proofGrade.label || 'Acceptance in progress'}</p>)}
+          </section>
+        ) : null}
+        <div className="public-site__wrap"><ForkableWikis /></div>
+      </div>
+    </PublicSite>
   );
-};
-
-export default PublicProofGallery;
+}

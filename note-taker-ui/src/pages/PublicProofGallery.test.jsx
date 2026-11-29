@@ -2,11 +2,14 @@ import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import PublicProofGallery, { buildPublicProofGallerySchema } from './PublicProofGallery';
-import { getPublicProofRegistry, listWikiStarterPacks } from '../api/wiki';
+import { getPublicProofRegistry, getPublicWikiComparison, listWikiStarterPacks } from '../api/wiki';
 import { PUBLIC_PROOF_PRIVACY_STATEMENT } from '../utils/maintenanceProof';
+
+jest.mock('../utils/marketingAnalytics', () => ({ trackMarketingCta: jest.fn() }));
 
 jest.mock('../api/wiki', () => ({
   getPublicProofRegistry: jest.fn(),
+  getPublicWikiComparison: jest.fn(),
   listWikiStarterPacks: jest.fn(),
   adoptWikiStarterPack: jest.fn()
 }));
@@ -158,6 +161,7 @@ describe('PublicProofGallery', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     getPublicProofRegistry.mockResolvedValue(registryPayload());
+    getPublicWikiComparison.mockResolvedValue({});
     // The gallery now also offers forkable public wikis. Resolving empty keeps these
     // assertions about proof objects. Set here, not in the module factory:
     // restoreAllMocks above would wipe an implementation defined there.
@@ -172,8 +176,8 @@ describe('PublicProofGallery', () => {
     );
 
     expect(document.querySelector('.public-proof-gallery')).toHaveAttribute('data-proof-registry-state', 'loading');
-    expect(screen.getByRole('status')).toHaveTextContent('Resolving accepted proof');
-    expect(await screen.findByRole('heading', { name: 'Watch trusted knowledge survive a changing source.' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Checking the public evidence');
+    expect(await screen.findByRole('heading', { name: 'Inspect a real maintenance decision.' })).toBeInTheDocument();
     expect(getPublicProofRegistry).toHaveBeenCalledTimes(1);
     await screen.findByRole('heading', { name: 'Noeis GitHub repo wiki' });
 
@@ -188,20 +192,48 @@ describe('PublicProofGallery', () => {
       'Will agent evals outpace model releases?'
     ].forEach((title) => expect(screen.queryByRole('link', { name: title })).not.toBeInTheDocument());
 
-    expect(screen.getByRole('link', { name: 'Inspect the maintenance proof' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open the public comparison' })).toHaveAttribute(
       'href',
       '/share/wiki/note-taker-3-repo/comparison'
     );
-    expect(screen.getByRole('link', { name: 'Read maintained wiki' })).toHaveAttribute('href', '/share/wiki/note-taker-3-repo');
-    expect(screen.getByRole('heading', { name: 'No object meets the flagship bar yet.' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Promising is not the same as proven.' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Broad examples are not public proof.' })).toBeInTheDocument();
-    expect(screen.getByText(/No material accepted change has been demonstrated/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Read maintained Wiki' })).toHaveAttribute('href', '/share/wiki/note-taker-3-repo');
+    expect(screen.getByText('Claim-level proof is incomplete.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Acceptance in progress' })).toBeInTheDocument();
+    expect(screen.getByText('Claim-level maintenance has not passed public-proof acceptance.')).toBeInTheDocument();
     expect(screen.queryByText(/Used server\//i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Proven$/i)).not.toBeInTheDocument();
     expect(screen.getByText(PUBLIC_PROOF_PRIVACY_STATEMENT)).toBeInTheDocument();
-    expect(screen.getAllByText(/Maintained by the owner's agent/i)).toHaveLength(1);
     expect(document.querySelector('.public-proof-gallery')).toHaveAttribute('data-proof-registry-state', 'unresolved');
+  });
+
+  it('shows live comparison data when the registry lists a candidate comparison without a public article', async () => {
+    const repo = registryPayload().items.find(item => item.slot === 'noeis-repo-wiki');
+    getPublicProofRegistry.mockResolvedValue({ items: [{ ...repo, publicUrl: null, page: null }] });
+    getPublicWikiComparison.mockResolvedValue({
+      comparison: {
+        repository: { owner: 'atsokolas', repo: 'note-taker-3' },
+        proofPulse: {
+          state: 'held_for_review',
+          acceptance: { eligible: false },
+          headline: 'Two proposed rewrites failed editorial review.',
+          baselineVersion: 'aaa9016abc',
+          publishedVersion: '828286cabc',
+          observedVersion: '828286cabc'
+        }
+      }
+    });
+
+    render(<MemoryRouter initialEntries={['/proof']}><PublicProofGallery /></MemoryRouter>);
+
+    expect(await screen.findByRole('heading', { name: 'atsokolas/note-taker-3' })).toBeInTheDocument();
+    expect(getPublicWikiComparison).toHaveBeenCalledWith('note-taker-3-repo');
+    expect(screen.getByRole('heading', { name: 'Published version kept.' })).toBeInTheDocument();
+    expect(screen.getByText('aaa9016')).toBeInTheDocument();
+    expect(screen.getAllByText('828286c')).toHaveLength(2);
+    expect(screen.getByText('Two proposed rewrites failed editorial review.')).toBeInTheDocument();
+    expect(screen.getByText('Claim-level proof is incomplete.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add to my library' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Flagship proof' })).not.toBeInTheDocument();
   });
 
   it('opts the long-form public route into document scrolling and cleans up', () => {
@@ -269,9 +301,9 @@ describe('PublicProofGallery', () => {
 
     expect(await screen.findByRole('region', { name: 'Flagship proof' })).toBeInTheDocument();
     expect(document.querySelector('.public-proof-gallery')).toHaveAttribute('data-proof-registry-state', 'resolved');
-    expect(screen.getByRole('heading', { name: 'One accepted maintenance loop.' })).toBeInTheDocument();
+    expect(screen.getByText('Accepted public proof')).toBeInTheDocument();
     expect(screen.getAllByText('Proven').length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'Inspect the maintenance proof' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open the public comparison' })).toHaveAttribute(
       'href',
       '/share/wiki/note-taker-3-repo/comparison'
     );
@@ -311,10 +343,9 @@ describe('PublicProofGallery', () => {
     render(<MemoryRouter initialEntries={['/proof']}><PublicProofGallery /></MemoryRouter>);
 
     expect(await screen.findByRole('region', { name: 'Flagship proof' })).toBeInTheDocument();
-    const moreProven = screen.getByRole('region', { name: 'More proven maintenance loops' });
-    expect(moreProven).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'openai/openai-agents-js maintained developer dossier' })).toBeInTheDocument();
-    expect(within(moreProven).getByRole('link', { name: 'Inspect the maintenance proof' })).toHaveAttribute(
+    const moreProven = screen.getByRole('region', { name: 'More public evidence' });
+    const dossier = within(moreProven).getByRole('heading', { name: 'openai/openai-agents-js maintained developer dossier' }).closest('article');
+    expect(within(dossier).getByRole('link', { name: 'Open the public comparison' })).toHaveAttribute(
       'href',
       '/share/wiki/openai-agents-js-proof/comparison'
     );
@@ -345,7 +376,7 @@ describe('PublicProofGallery', () => {
 
     expect(await screen.findByRole('region', { name: 'Flagship proof' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Acceptance in progress' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Promising is not the same as proven.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Alphabet is Berkshire Hathaway 2\.0 · Acceptance In Progress/i)).not.toBeInTheDocument();
   });
 
   it('does not create a false flagship from GitHub metadata when proofGrade is missing', async () => {
@@ -356,7 +387,7 @@ describe('PublicProofGallery', () => {
 
     render(<MemoryRouter initialEntries={['/proof']}><PublicProofGallery /></MemoryRouter>);
 
-    expect(await screen.findByRole('heading', { name: 'No object meets the flagship bar yet.' })).toBeInTheDocument();
+    expect(await screen.findByText('No public comparisons are available right now.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Flagship proof' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Noeis GitHub repo wiki' })).not.toBeInTheDocument();
   });
@@ -370,7 +401,7 @@ describe('PublicProofGallery', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText(/proof registry is temporarily unavailable/i)).toBeInTheDocument();
+    expect(await screen.findByText(/public evidence registry is temporarily unavailable/i)).toBeInTheDocument();
     expect(document.querySelector('.public-proof-gallery')).toHaveAttribute('data-proof-registry-state', 'error');
   });
 
