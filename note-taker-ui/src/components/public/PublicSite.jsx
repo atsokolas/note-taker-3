@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { renderPublicMasthead, renderPublicFooter } from '../../seo/publicLayout';
+import { publicSkipLabel, renderPublicMasthead, renderPublicFooter } from '../../seo/publicLayout';
 import { trackGuideCta, trackMarketingCta } from '../../utils/marketingAnalytics';
 
 export default function PublicSite({ section, entry, pageType, markup, children }) {
@@ -23,7 +23,7 @@ export default function PublicSite({ section, entry, pageType, markup, children 
   const body = markup === undefined ? { children } : { dangerouslySetInnerHTML: { __html: markup } };
   return (
     <div id="public-site" onClick={trackLink}>
-      <a className="public-site__skip" href="#public-main">Skip to content</a>
+      <a className="public-site__skip" href="#public-main">{publicSkipLabel}</a>
       <header className="public-site__mast" dangerouslySetInnerHTML={{ __html: renderPublicMasthead({ section, entry, pageType }) }} />
       <main id="public-main" tabIndex={-1} {...body} />
       <footer className="public-site__wrap public-site__footer" dangerouslySetInnerHTML={{ __html: renderPublicFooter() }} />

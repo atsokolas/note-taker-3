@@ -84,6 +84,7 @@ const publicLinks = [['Evidence', '/proof'], ['Guides', '/guides'], ['Examples',
 const footerLinks = [...publicLinks, ['Connect an agent', '/skill.md'], ['What changed', '/changelog'], ['No unread counts', '/manifesto'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Support', '/support']];
 const link = (label, href, className = '', icon = '') => `<a class="${className}" href="${escapeHtml(href)}">${escapeHtml(label)}${icon}</a>`;
 const brand = '<a href="/" class="public-site__brand" aria-label="Noeis home"><img class="public-site__mark" src="/public-site/mark.svg" alt="">Noeis</a>';
+const publicSkipLabel = 'Skip navigation';
 const topicFor = slug => topics.find(topic => topic.guides.includes(slug));
 
 const signup = ({ entry, pageType, cta, label = HOME.primaryCta.label }) => {
@@ -100,7 +101,7 @@ const renderPublicMasthead = ({ section, entry, pageType }) => `<div class="publ
 
 const renderPublicFooter = () => `${brand}<nav aria-label="Footer">${footerLinks.map(([label, href]) => link(label, href)).join('')}</nav>`;
 const renderPublicPage = (context, body) => `<div id="public-site">
-<a class="public-site__skip" href="#public-main">Skip to content</a>
+<a class="public-site__skip" href="#public-main">${publicSkipLabel}</a>
 <header class="public-site__mast">${renderPublicMasthead(context)}</header>
 <main id="public-main" tabindex="-1">${body}</main>
 <footer class="public-site__wrap public-site__footer">${renderPublicFooter()}</footer>
@@ -195,6 +196,7 @@ const renderGuideBody = (content, guide) => {
 
 module.exports = {
   escapeHtml,
+  publicSkipLabel,
   renderPublicMasthead,
   renderPublicFooter,
   renderPublicPage,
