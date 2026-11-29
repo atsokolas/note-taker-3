@@ -359,7 +359,7 @@ describe('WikiPageEditor', () => {
     expect(within(contradictionGroup).getByRole('link', { name: 'Open in Library →' }))
       .toHaveAttribute('href', buildArticlePassageHref({
         articleId: 'article-conflict',
-        anchor: { text: 'Contradicting ledger source', prefix: '', suffix: '', startOffsetApprox: 0 }
+        anchor: { text: 'Contradicting ledger source', prefix: '', suffix: '', startOffsetApprox: null }
       }));
   });
 

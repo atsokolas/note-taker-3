@@ -190,8 +190,9 @@ export const viewRecord = (page = {}) => {
     once its check-by date has passed with no verdict and it is still held. */
 export const projectView = (page, now = Date.now()) => {
   const judgment = page?.judgment || {};
-  const verdicts = list(judgment.verdicts);
-  const latest = verdicts[verdicts.length - 1] || null;
+  const born = time(judgment.bornAt);
+  const latest = list(judgment.verdicts)
+    .filter(verdict => Number.isNaN(born) || time(verdict?.recordedAt) >= born).at(-1);
   const parked = setAside(page);
   return {
     id: idOf(page),
@@ -206,8 +207,7 @@ export const projectView = (page, now = Date.now()) => {
     },
     resolved: latest ? VERDICT_WORDS[latest.result] || '' : '',
     // A verdict on wording since revised does not settle the sentence held now.
-    due: !parked && time(judgment.resolutionHorizonAt) <= now
-      && !verdicts.some(verdict => !(time(judgment.bornAt) > time(verdict?.recordedAt))),
+    due: !parked && time(judgment.resolutionHorizonAt) <= now && !latest,
     record: viewRecord(page),
     revised: list(judgment.heldHistory).length > 0,
     shared: page?.visibility === 'shared',
