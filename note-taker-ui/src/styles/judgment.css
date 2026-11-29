@@ -221,9 +221,19 @@
 .judgment-amendment-pick select { min-width: 0; min-height: 44px; max-width: 100%; font: inherit; }
 
 .judgment-view__standing {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
   color: var(--judgment-muted);
   font: 400 0.9rem/1.4 var(--judgment-ui);
+}
+
+.judgment-view__standing p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: inherit;
+  margin: 0;
+  color: var(--judgment-ink);
 }
 
 .judgment-view__sure {
@@ -290,10 +300,6 @@
 
 .judgment-column__cite a {
   color: var(--judgment-thread);
-  text-decoration: none;
-}
-
-.judgment-column__cite a:hover {
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
@@ -402,6 +408,19 @@
   font: 500 0.9rem/1.4 var(--judgment-ui);
   text-decoration: none;
 }
+
+.judgment-view__sharing {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--judgment-rule);
+  color: var(--judgment-muted);
+  font: 400 0.9rem/1.4 var(--judgment-ui);
+}
+
+.judgment-view__sharing h2 { margin: 0 0 8px; color: var(--judgment-ink); font: inherit; font-weight: 600; }
+.judgment-view__sharing p { margin: 0; }
+.judgment-view__sharing .judgment-view__record-foot { align-items: center; margin-top: 4px; }
+.judgment-view__sharing .judgment-view__record-foot :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; }
 
 .judgment-undo {
   margin: 18px 0 0;

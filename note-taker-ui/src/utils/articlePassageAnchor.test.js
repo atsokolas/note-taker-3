@@ -63,6 +63,7 @@ describe('exact article passage resolution', () => {
     const repeatedAnchor = { text: 'same phrase', prefix: '', suffix: '', startOffsetApprox: 14 };
     expect(resolveExactArticlePassage(repeated, repeatedAnchor)).toMatchObject({ status: 'found', start: 14 });
     expect(resolveExactArticlePassage(repeated, { ...repeatedAnchor, startOffsetApprox: 2 }).status).toBe('ambiguous');
+    expect(resolveExactArticlePassage(repeated, { ...repeatedAnchor, startOffsetApprox: null }).status).toBe('ambiguous');
   });
 
   it('marks a transient mixed-node passage without creating a saved highlight', () => {

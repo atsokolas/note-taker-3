@@ -260,6 +260,7 @@ describe('the view', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Held up' }));
     await waitFor(() => expect(recordJudgmentVerdict).toHaveBeenCalledWith({ pageId: 'view-1', expectedClaim: CLAIM, result: 'held_up' }));
     expect(await screen.findByText('Resolved: held up.')).toBeInTheDocument();
+    expect(screen.getByText('Verdict recorded: held up')).toBeInTheDocument();
   });
 
   it('opens on its question once the date you set has passed', async () => {
@@ -283,18 +284,26 @@ describe('the view', () => {
     }));
     openView();
     expect(await screen.findByRole('group', { name: 'How it turned out' })).toBeInTheDocument();
+    expect(screen.getByText('Resolved: broke.')).toBeInTheDocument();
+    expect(screen.queryByText('Verdict recorded: broke')).not.toBeInTheDocument();
   });
 
   it('shares a changed mind on the public page, and takes it back', async () => {
     getWikiPage.mockResolvedValue(viewPage({ heldHistory: [{ text: 'Costco is recession-proof.', until: '2026-10-12T12:00:00.000Z' }] }));
     updateWikiPage.mockResolvedValueOnce({ visibility: 'shared' }).mockResolvedValueOnce({ visibility: 'private' });
     openView();
-    fireEvent.click(await screen.findByRole('button', { name: 'Share how this changed' }));
+    const sharing = within(await screen.findByRole('region', { name: 'Sharing' }));
+    expect(screen.getByText('Private view')).toBeInTheDocument();
+    const share = sharing.getByRole('button', { name: 'Share how this changed' });
+    expect(share).toHaveAccessibleDescription(/anyone with the link/);
+    fireEvent.click(share);
     await waitFor(() => expect(updateWikiPage).toHaveBeenCalledWith('view-1', { visibility: 'shared' }));
-    expect(await screen.findByRole('link', { name: 'Public page' })).toHaveAttribute('href', '/share/wiki/view-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
+    expect(await sharing.findByRole('link', { name: 'Public page' })).toHaveAttribute('href', '/share/wiki/view-1');
+    expect(screen.getByText('Shared by link')).toBeInTheDocument();
+    expect(screen.queryByText(/Verdict recorded:/)).not.toBeInTheDocument();
+    fireEvent.click(sharing.getByRole('button', { name: 'Stop sharing' }));
     await waitFor(() => expect(updateWikiPage).toHaveBeenLastCalledWith('view-1', { visibility: 'private' }));
-    expect(await screen.findByRole('button', { name: 'Share how this changed' })).toBeInTheDocument();
+    expect(await sharing.findByRole('button', { name: 'Share how this changed' })).toBe(share);
   });
 
   it('writes what would change my mind with an optional date', async () => {

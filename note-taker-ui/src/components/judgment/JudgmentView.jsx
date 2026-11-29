@@ -49,6 +49,7 @@ const LIBRARY_PASSAGES = 3;
 const UNDO_MS = 6000;
 
 const messageOf = (failure, fallback) => failure?.response?.data?.error || failure?.message || fallback;
+const evidenceId = (kind, id) => `judgment-${kind}-${id}`;
 
 /* Undo, not confirm. The action happens at once; for six seconds a line in
    place offers it back. `settle` runs when the window closes unanswered —
@@ -105,20 +106,21 @@ const PassageColumn = ({ title, passages, origin }) => (
     <h2>{title}</h2>
     {passages.length ? (
       <ul>
-        {passages.map(passage => (
-          <li key={passage.id}>
+        {passages.map(passage => {
+          const label = passage.source || (passage.href ? 'Open source' : '');
+          return <li key={passage.id}>
             <blockquote>{passage.text}</blockquote>
-            {passage.source || passage.at ? (
+            {label || passage.at ? (
               <p className="judgment-column__cite">
-                {passage.source ? (
-                  <SourceLink href={passage.href} focusId={`judgment-${title}-${passage.id}`} origin={origin}>{passage.source}</SourceLink>
+                {label ? (
+                  <SourceLink href={passage.href} focusId={evidenceId(title, passage.id)} origin={origin}>{label}</SourceLink>
                 ) : null}
-                {passage.source && passage.at ? ' · ' : null}
+                {label && passage.at ? ' · ' : null}
                 {passage.at ? <time dateTime={passage.at}>{formatLedgerDate(passage.at)}</time> : null}
               </p>
             ) : null}
-          </li>
-        ))}
+          </li>;
+        })}
       </ul>
     ) : <p className="judgment-quiet">Nothing yet.</p>}
   </section>
@@ -126,7 +128,7 @@ const PassageColumn = ({ title, passages, origin }) => (
 
 /* "Ben Carlson, Oct 1, argues against this:" and the passage, verbatim. A
    passage that meets a test says the words you wrote first. */
-const ReadingLine = ({ proposal, busy, onFile, onDismiss }) => {
+const ReadingLine = ({ proposal, origin, busy, onFile, onDismiss }) => {
   const { stance, author, publishedAt, articleId, falsifier } = proposal.provenance || {};
   const against = stance === 'challenge';
   const who = author || proposal.sourceLabel;
@@ -138,7 +140,9 @@ const ReadingLine = ({ proposal, busy, onFile, onDismiss }) => {
     <li className="judgment-reading__line">
       {falsifier ? <p>You said you’d change your mind if “{falsifier}”</p> : null}
       <p>
-        {articleId ? <Link to={buildPassagePath({ articleId, text: proposal.provenance?.after })}>{who}</Link> : who}
+        <SourceLink href={buildPassagePath({ articleId, text: proposal.provenance?.after })} focusId={evidenceId('reading', proposal.id)} origin={origin}>
+          {who || (articleId ? 'Open source' : null)}
+        </SourceLink>
         {publishedAt ? `, ${formatLedgerDate(publishedAt)}` : ''}, {falsifier ? 'meets it' : `argues ${against ? 'against' : 'for'} this`}:
       </p>
       <blockquote>{proposal.provenance?.after}</blockquote>
@@ -156,14 +160,14 @@ const ReadingLine = ({ proposal, busy, onFile, onDismiss }) => {
 
 /* A passage you had already saved, found by the words or meaning it shares
    with the view. Retrieval cannot tell which side it is on; you say. */
-const LibraryLine = ({ candidate, busy, onFile, onSetAside }) => {
+const LibraryLine = ({ candidate, origin, busy, onFile, onSetAside }) => {
   const href = buildSourceOriginPath(candidate.id, '', candidate.text);
   const who = candidate.sourceLabel || 'A source you saved';
   const when = savedOn(candidate.savedAt);
   return (
     <li className="judgment-reading__line">
       <p>
-        {href ? <Link to={href}>{who}</Link> : who}
+        <SourceLink href={href} focusId={evidenceId('library', candidate.id)} origin={origin}>{who}</SourceLink>
         {when ? `, ${when}` : ''}:
       </p>
       <blockquote>{candidate.text}</blockquote>
@@ -282,7 +286,8 @@ const Record = ({ lines, origin }) => {
 };
 
 const JudgmentView = ({ pageId, initialPage = null }) => {
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
+  const origin = pathname + search;
   const [page, setPage] = useState(initialPage);
   const [reading, setReading] = useState([]);
   const [library, setLibrary] = useState([]);
@@ -328,7 +333,11 @@ const JudgmentView = ({ pageId, initialPage = null }) => {
   }, [pageId, rereadPassages]);
 
   const view = useMemo(() => (page ? projectView(page) : null), [page]);
-  useEvidenceReturnFocus(Boolean(view));
+  const returnId = state?.evidenceFocusId;
+  const waitingForSource = [['reading', reading], ['library', library]].some(([kind, rows]) => (
+    returnId?.startsWith(evidenceId(kind, '')) && !rows.some(row => evidenceId(kind, row.id) === returnId)
+  ));
+  useEvidenceReturnFocus(Boolean(view) && !waitingForSource);
   const mergeJudgment = useCallback((judgment) => {
     if (judgment) setPage(current => ({ ...current, judgment }));
   }, []);
@@ -466,7 +475,7 @@ const JudgmentView = ({ pageId, initialPage = null }) => {
     <>
       <ul>
         {rows.map(proposal => (
-          <ReadingLine key={proposal.id} proposal={proposal} busy={busy} onFile={fileReading} onDismiss={dismissReading} />
+          <ReadingLine key={proposal.id} proposal={proposal} origin={origin} busy={busy} onFile={fileReading} onDismiss={dismissReading} />
         ))}
       </ul>
       <UndoLine pending={pending} onUndo={undo} at={at} />
@@ -528,10 +537,13 @@ const JudgmentView = ({ pageId, initialPage = null }) => {
         ) : (
           <h1 id="judgment-sentence" className="judgment-view__sentence">{view.claim}</h1>
         )}
-        <p className="judgment-view__standing">
-          {view.heldSince ? `Held since ${formatLedgerDate(view.heldSince)}` : 'Held'}
-          {view.resolved ? ` · ${view.resolved}` : ''}
-        </p>
+        <div className="judgment-view__standing">
+          <span>{view.parked ? 'Set aside' : view.heldSince ? `Held since ${formatLedgerDate(view.heldSince)}` : 'Held'}</span>
+          <p role="status">
+            <span>{view.shared ? 'Shared by link' : 'Private view'}</span>
+            {view.resolved ? <span>Verdict recorded: {view.resolved}</span> : null}
+          </p>
+        </div>
         <div className="judgment-view__sure" role="group" aria-label="How sure you are">
           {CONFIDENCE.map(option => (
             <button
@@ -560,6 +572,7 @@ const JudgmentView = ({ pageId, initialPage = null }) => {
               <LibraryLine
                 key={candidate.id}
                 candidate={candidate}
+                origin={origin}
                 busy={busy}
                 onFile={fileLibrary}
                 onSetAside={setLibraryAside}
@@ -570,8 +583,8 @@ const JudgmentView = ({ pageId, initialPage = null }) => {
       ) : null}
 
       <div className="judgment-view__columns">
-        <PassageColumn title="For" passages={view.forPassages} origin={pathname + search} />
-        <PassageColumn title="Against" passages={view.againstPassages} origin={pathname + search} />
+        <PassageColumn title="For" passages={view.forPassages} origin={origin} />
+        <PassageColumn title="Against" passages={view.againstPassages} origin={origin} />
       </div>
 
       <TheTest key={`${view.test.text}:${view.test.by}`} test={view.test} onSave={saveTest}>
@@ -584,21 +597,13 @@ const JudgmentView = ({ pageId, initialPage = null }) => {
 
       <section className="judgment-view__record" aria-labelledby="judgment-record-title">
         <h2 id="judgment-record-title">Record</h2>
-        <Record lines={view.record} origin={pathname + search} />
+        <Record lines={view.record} origin={origin} />
         <UndoLine pending={pending} onUndo={undo} at="record" />
         {pending?.at === 'record' ? null : (
           <p className="judgment-view__record-foot">
             {view.parked
               ? <button type="button" onClick={pickUp} disabled={busy}>Pick it back up</button>
               : <button type="button" onClick={setAside} disabled={busy}>Set aside</button>}
-            {view.shared ? (
-              <>
-                <a href={`/share/wiki/${encodeURIComponent(pageId)}`} target="_blank" rel="noopener noreferrer">Public page</a>
-                <button type="button" onClick={() => share(false)} disabled={busy}>Stop sharing</button>
-              </>
-            ) : view.revised ? (
-              <button type="button" onClick={() => share(true)} disabled={busy}>Share how this changed</button>
-            ) : null}
           </p>
         )}
       </section>
@@ -619,6 +624,21 @@ const JudgmentView = ({ pageId, initialPage = null }) => {
           <button type="button" onClick={() => setResolving(true)} disabled={busy}>Resolve</button>
         </div>
       )}
+
+      {view.shared || view.revised ? (
+        <section className="judgment-view__sharing" aria-labelledby="judgment-sharing-title">
+          <h2 id="judgment-sharing-title">Sharing</h2>
+          <p id="judgment-sharing-audience">{view.shared ? 'Anyone with the link can open this Wiki page.' : 'Sharing makes a Wiki page available to anyone with the link.'}</p>
+          <div className="judgment-view__record-foot">
+            {view.shared ? (
+              <a href={`/share/wiki/${encodeURIComponent(pageId)}`} target="_blank" rel="noopener noreferrer">Public page</a>
+            ) : null}
+            <button type="button" onClick={() => share(!view.shared)} aria-describedby="judgment-sharing-audience" disabled={busy}>
+              {view.shared ? 'Stop sharing' : 'Share how this changed'}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {error ? <p className="judgment-error" role="alert">{error}</p> : null}
     </main>

@@ -97,7 +97,7 @@ describe('sourceRoutes', () => {
     const doors = resolveSourceDoors(source, { passage: 'Price is what you pay.' });
     expect(doors.ownedHref).toBe(buildArticlePassageHref({
       articleId: 'article-1',
-      anchor: { text: 'Price is what you pay.', prefix: '', suffix: '', startOffsetApprox: 0 }
+      anchor: { text: 'Price is what you pay.', prefix: '', suffix: '', startOffsetApprox: null }
     }));
     expect(doors).toMatchObject({ isLibrary: true, articleId: 'article-1', originalHref: 'https://example.com/piece' });
     expect(resolveSourceDoors(source, { passage: 'x'.repeat(601) }).ownedHref).toBe('/library?articleId=article-1');
@@ -138,7 +138,7 @@ describe('buildPassagePath', () => {
     expect(buildPassagePath({ articleId: 'a1', highlightId: 'h1', text: 'x' })).toBe('/library?articleId=a1&highlightId=h1');
     const href = buildPassagePath({ articleId: 'a1', text: 'Renewals held.' });
     expect(href.startsWith('/library?articleId=a1#passage=')).toBe(true);
-    expect(JSON.parse(decodeURIComponent(href.split('#passage=')[1]))).toMatchObject({ articleId: 'a1', text: 'Renewals held.' });
+    expect(JSON.parse(decodeURIComponent(href.split('#passage=')[1]))).toMatchObject({ articleId: 'a1', text: 'Renewals held.', startOffsetApprox: null });
     expect(buildPassagePath({ articleId: 'a1' })).toBe('/library?articleId=a1');
     expect(buildPassagePath({ text: 'orphan' })).toBe('');
   });

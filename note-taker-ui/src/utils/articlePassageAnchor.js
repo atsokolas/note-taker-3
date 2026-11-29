@@ -12,7 +12,7 @@ export const validAnchor = (anchor) => {
   if (typeof anchor.text !== 'string' || !anchor.text || anchor.text.length > ARTICLE_PASSAGE_TEXT_LIMIT) return false;
   if (typeof anchor.prefix !== 'string' || anchor.prefix.length > ARTICLE_PASSAGE_CONTEXT_LIMIT) return false;
   if (typeof anchor.suffix !== 'string' || anchor.suffix.length > ARTICLE_PASSAGE_CONTEXT_LIMIT) return false;
-  return Number.isInteger(anchor.startOffsetApprox) && anchor.startOffsetApprox >= 0;
+  return anchor.startOffsetApprox === null || (Number.isInteger(anchor.startOffsetApprox) && anchor.startOffsetApprox >= 0);
 };
 
 export const readArticlePassageFragment = (hash = '', articleId = '') => {

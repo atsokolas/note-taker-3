@@ -51,7 +51,7 @@ export const buildArticlePassageHref = ({ articleId, anchor } = {}) => {
     text: String(anchor?.text || ''),
     prefix: String(anchor?.prefix || '').slice(-ARTICLE_PASSAGE_CONTEXT_LIMIT),
     suffix: String(anchor?.suffix || '').slice(0, ARTICLE_PASSAGE_CONTEXT_LIMIT),
-    startOffsetApprox: Number(anchor?.startOffsetApprox)
+    startOffsetApprox: anchor?.startOffsetApprox === null ? null : Number(anchor?.startOffsetApprox)
   };
   if (!payload.articleId || !validAnchor(payload)) return '';
   const hash = `${FRAGMENT_PREFIX}${encodeURIComponent(JSON.stringify(payload))}`;
@@ -140,11 +140,8 @@ const buildOwnedSourcePath = (source = {}, passage = '') => {
   if ((type === 'notebook' || type === 'note') && objectId) {
     return `/think?tab=notebook&entryId=${encodeURIComponent(objectId)}`;
   }
-  if (!articleId) return '';
   const words = clean(passage);
-  const exact = words.length <= PASSAGE_LIMIT
-    && buildArticlePassageHref({ articleId, anchor: { text: words, prefix: '', suffix: '', startOffsetApprox: 0 } });
-  return exact || buildCanonicalArticlePath(articleId);
+  return buildPassagePath({ articleId, text: words.length <= PASSAGE_LIMIT ? words : '' });
 };
 
 const buildOriginalSourceHref = (source = {}) => {
@@ -187,7 +184,7 @@ export const buildSourceOpenPath = (source = {}, options) => resolveSourceDoors(
 export const buildPassagePath = ({ articleId = '', highlightId = '', text = '' } = {}) => {
   if (!idOf(articleId)) return '';
   if (idOf(highlightId)) return buildCanonicalHighlightPath({ articleId, highlightId });
-  const anchor = { text: clean(text), prefix: '', suffix: '', startOffsetApprox: 0 };
+  const anchor = { text: clean(text), prefix: '', suffix: '', startOffsetApprox: null };
   return buildArticlePassageHref({ articleId, anchor }) || buildCanonicalArticlePath(articleId);
 };
 
