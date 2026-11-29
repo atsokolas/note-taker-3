@@ -42,11 +42,30 @@ it.each([[true, 'Allow connection'], [false, 'Deny connection']])('sends explici
   await waitFor(() => expect(decideConsent).toHaveBeenCalledWith('opaque-id', approved, undefined));
   expect(navigate).toHaveBeenCalledWith('https://chatgpt.com/connector/oauth/callback?code=example');
 });
-it('blocks approval for an expired request', async () => {
+it('offers a fresh start and Connections instead of decisions on an expired request', async () => {
   getConsentRequest.mockResolvedValue({ scopes: ['read'], expiresAt: '2000-01-01T00:00:00Z' });
   open();
-  expect(await screen.findByRole('button', { name: 'Allow connection' })).toBeDisabled();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Return to your app and start a new connection request.');
+  expect(screen.getByRole('link', { name: 'Open Connections' })).toHaveAttribute('href', '/connections#agents');
+  expect(screen.queryByRole('button', { name: 'Allow connection' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Deny connection' })).not.toBeInTheDocument();
   expect(decideConsent).not.toHaveBeenCalled();
+});
+it('does not retry a request that is no longer available', async () => {
+  getConsentRequest.mockRejectedValueOnce({ response: { status: 404 } });
+  open();
+  expect(await screen.findByRole('alert')).toHaveTextContent('This connection request is no longer available.');
+  expect(screen.getByRole('link', { name: 'Open Connections' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Try loading again' })).not.toBeInTheDocument();
+});
+it('offers a fresh start without resubmitting a request rejected during a decision', async () => {
+  decideConsent.mockRejectedValueOnce({ response: { status: 409, data: { error: 'invalid_request' } } });
+  const navigate = open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Deny connection' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Return to your app and start a new connection request.');
+  expect(screen.queryByRole('button', { name: 'Try loading again' })).not.toBeInTheDocument();
+  expect(navigate).not.toHaveBeenCalled();
+  expect(decideConsent).toHaveBeenCalledTimes(1);
 });
 it('blocks unknown permissions rather than silently granting them', async () => {
   getConsentRequest.mockResolvedValue({ scopes: ['admin'] });
@@ -65,6 +84,7 @@ it('does not replay a consent decision after a lost response', async () => {
 it('handles a missing request without making an API call', async () => {
   open('/settings/connected-agents/connect');
   expect(await screen.findByRole('alert')).toHaveTextContent('connection request is missing');
+  expect(screen.getByRole('link', { name: 'Open Connections' })).toHaveAttribute('href', '/connections#agents');
   expect(getConsentRequest).not.toHaveBeenCalled();
 });
 it('retries only request loading after an initial network failure', async () => {

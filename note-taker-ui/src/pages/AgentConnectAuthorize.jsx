@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { approveAgentConnectSession, getAgentConnectApprovalSession } from '../api/agent';
 import { Button, Page, PageHeader } from '../components/ui';
+import ConnectionRecovery, { AGENT_CONNECTIONS, connectionExpired, connectionLoadProblem } from '../components/connections/ConnectionRecovery';
 
 const SCOPE_LABELS = {
   read: 'Read and search everything you have saved and written',
@@ -12,34 +13,36 @@ const SCOPE_LABELS = {
 
 const AgentConnectAuthorize = ({ searchOverride = '' }) => {
   const location = useLocation();
-  const queryString = searchOverride || location.search;
-  const params = useMemo(() => new URLSearchParams(queryString), [queryString]);
-  const sessionId = params.get('session') || '';
+  const sessionId = new URLSearchParams(searchOverride || location.search).get('session') || '';
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(Boolean(sessionId));
   const [error, setError] = useState('');
+  const [problem, setProblem] = useState('');
   const [approving, setApproving] = useState(false);
-  const [approved, setApproved] = useState(false);
   const [code, setCode] = useState('');
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setSession(null);
+    setError('');
+    setProblem('');
+    setCode('');
     const load = async () => {
       if (!sessionId) {
-        setError('Open this page from the link your agent gives you.');
+        setProblem('missing');
         setLoading(false);
         return;
       }
       setLoading(true);
-      setError('');
       try {
         const data = await getAgentConnectApprovalSession(sessionId);
         if (!cancelled) {
-          setSession(data.session || null);
-          setApproved(data.session?.status === 'approved');
+          if (data.session) setSession(data.session);
+          else setProblem('unavailable');
         }
       } catch (err) {
-        if (!cancelled) setError(err?.response?.data?.error || 'This request could not be loaded.');
+        if (!cancelled) setProblem(connectionLoadProblem(err));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -48,26 +51,43 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [sessionId, reload]);
+
+  const status = session?.status;
+  const expired = status === 'expired' || (status === 'pending' && connectionExpired(session?.expiresAt));
+  const recovery = problem || (expired ? 'expired' : session && status !== 'pending' && status !== 'approved' ? 'unavailable' : '');
+  const canApprove = Boolean(sessionId && code.trim() && status === 'pending' && !approving && !recovery);
 
   const handleApprove = async () => {
+    if (!canApprove) return;
+    if (connectionExpired(session.expiresAt)) {
+      setProblem('expired');
+      return;
+    }
     setApproving(true);
     setError('');
     try {
       const data = await approveAgentConnectSession(sessionId, {
         deviceCode: code
       });
-      setSession(data.session || session);
-      setApproved(true);
+      if (data.session) setSession(data.session);
+      else setProblem('unconfirmed');
     } catch (err) {
-      setError(err?.response?.data?.error || 'That did not go through. Try again.');
+      const response = err?.response;
+      if (response?.status === 409 && response.data?.session) {
+        setSession(response.data.session);
+      } else if (response?.status === 404 || response?.status === 409) {
+        setProblem('unavailable');
+      } else if (!response || response.status >= 500) {
+        setProblem('unconfirmed');
+      } else {
+        setError(response?.data?.error || 'That did not go through. Try again.');
+      }
     } finally {
       setApproving(false);
     }
   };
 
-  const status = session?.status || 'pending';
-  const canApprove = Boolean(sessionId && code.trim() && status === 'pending' && !approved);
   const expiresAt = session?.expiresAt ? new Date(session.expiresAt) : null;
   const expiryLabel = expiresAt && !Number.isNaN(expiresAt.getTime())
     ? expiresAt.toLocaleString()
@@ -82,14 +102,10 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
 
       <section className="agent-connect-authorize-card connections-approval-card">
         {loading ? (
-          <p className="muted">Loading…</p>
-        ) : error && !session ? (
-          <>
-            <h2>There is no request here.</h2>
-            <p className="muted">{error}</p>
-            <Link to="/connections#agents">Your agents in Connections →</Link>
-          </>
-        ) : (
+          <p className="muted" role="status">Loading connection request…</p>
+        ) : recovery ? (
+          <ConnectionRecovery problem={recovery} from="agent" onRetry={() => setReload(value => value + 1)} />
+        ) : session ? (
           <>
             <div className="connections-approval-card__account">
               <div>
@@ -98,10 +114,12 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
               </div>
             </div>
 
-            <label className="agent-connect-authorize-card__code">
-              <span>The code your agent shows</span>
-              <input value={code} onChange={event => setCode(event.target.value)} placeholder="ABCD-1234" autoComplete="off" spellCheck={false} />
-            </label>
+            {status === 'pending' ? (
+              <label className="agent-connect-authorize-card__code">
+                <span>The code your agent shows</span>
+                <input value={code} onChange={event => setCode(event.target.value)} placeholder="ABCD-1234" autoComplete="off" spellCheck={false} />
+              </label>
+            ) : null}
 
             <dl className="connections-approval-facts">
               <div>
@@ -121,33 +139,28 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
               </ul>
             </div>
 
-            {approved || status === 'approved' ? (
+            {status === 'approved' ? (
               <div className="agent-connect-authorize-card__success" role="status">
                 <strong>Approved.</strong>
                 <p className="muted small">Go back to the agent. It finishes connecting on its own, and shows as working in Connections once it has.</p>
               </div>
-            ) : status === 'expired' ? (
-              <div className="agent-connect-authorize-card__success" role="status">
-                <strong>This request has expired.</strong>
-                <p className="muted small">Ask the agent to connect again for a new one.</p>
-              </div>
             ) : (
               <>
-                {error ? <p className="form-error">{error}</p> : null}
+                {error ? <p className="form-error" role="alert">{error}</p> : null}
                 <div className="settings-actions">
                   <Button
                     variant="primary"
                     onClick={handleApprove}
-                    disabled={!canApprove || approving}
+                    disabled={!canApprove}
                   >
                     {approving ? 'Approving…' : 'Approve'}
                   </Button>
-                  <Link to="/connections#agents">Not now</Link>
+                  <Link to={AGENT_CONNECTIONS}>Not now</Link>
                 </div>
               </>
             )}
           </>
-        )}
+        ) : null}
       </section>
     </Page>
   );
