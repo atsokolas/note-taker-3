@@ -61,13 +61,11 @@ describe('TopBar help menu', () => {
             {
               label: 'Connections',
               to: '/connections#sources',
-              essential: true,
               match: (location) => location.pathname.startsWith('/connections')
             },
             {
               label: 'Settings',
               to: '/settings',
-              essential: true,
               match: (location) => location.pathname.startsWith('/settings')
             }
           ]}
@@ -77,7 +75,6 @@ describe('TopBar help menu', () => {
 
     expect(screen.getByRole('link', { name: 'Connections' })).toHaveAttribute('href', '/connections#sources');
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
-    expect(screen.getByRole('link', { name: 'Connections' })).toHaveClass('topbar__utility-button--essential');
   });
 
   /* The suggestion the shortcut needed: hold G and the masthead you are
@@ -152,27 +149,22 @@ describe('TopBar help menu', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Help' })).toBeInTheDocument();
   });
 
-  it('keeps every room available in the mobile More copy', () => {
+  it('renders each registered room as a direct link with no duplicate in More', () => {
+    const rooms = getPrimaryNavItems();
     render(
       <MemoryRouter initialEntries={['/think']}>
         <TopBar
-          primaryNav={[
-            { label: 'Library', to: '/library' },
-            { label: 'Think', to: '/think' },
-            { label: 'Wiki', to: '/wiki' },
-            { label: 'Judgment', to: '/judgment' }
-          ]}
+          primaryNav={rooms}
           secondaryNav={[{ label: 'Help', to: '/how-to-use' }]}
         />
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByTestId('topbar-more-button'));
-    const menu = screen.getByTestId('topbar-more-menu');
-    expect(within(menu).getByRole('menuitem', { name: 'Library' })).toHaveClass('topbar__menu-item--mobile-room');
-    expect(within(menu).getByRole('menuitem', { name: 'Think' })).toHaveAttribute('href', '/think');
-    expect(within(menu).getByRole('menuitem', { name: 'Wiki' })).toBeInTheDocument();
-    expect(within(menu).getByRole('menuitem', { name: 'Judgment' })).toBeInTheDocument();
+    const nav = within(screen.getByRole('navigation', { name: 'Primary navigation' }));
+    rooms.forEach(({ label, to }) => expect(nav.getByRole('link', { name: label })).toHaveAttribute('href', to));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
+    expect(items.map(item => item.textContent)).toEqual(['Help']);
   });
 
   it('uses the shell-owned location when browser history restores a room', () => {
@@ -199,6 +191,8 @@ describe('TopBar help menu', () => {
 
     expect(screen.getByRole('link', { name: 'Library' })).toHaveClass('is-active');
     expect(screen.getByRole('link', { name: 'Judgment' })).not.toHaveClass('is-active');
+    expect(screen.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Judgment' })).not.toHaveAttribute('aria-current');
   });
 
   it('closes the more menu on Escape', () => {

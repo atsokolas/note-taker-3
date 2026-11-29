@@ -457,7 +457,6 @@ html[data-ui-theme][data-ui-scheme] .topbar {
 
 html[data-ui-theme][data-ui-scheme] .topbar {
   min-height: 62px;
-  padding-block: var(--noeis-space-2);
 }
 
 html[data-ui-theme][data-ui-scheme] .topbar__brand {
@@ -484,15 +483,6 @@ html[data-ui-theme][data-ui-scheme] .topbar__brand {
   mask-repeat: repeat-y;
   -webkit-mask-size: 8px 16px;
   mask-size: 8px 16px;
-}
-
-/* The semantic package is loaded after the editorial room styles, so it also
-   owns the final mobile visibility rule. Show the current room in the header;
-   TopBar renders the complete four-room switcher inside More. */
-@media (max-width: 480px) {
-  html[data-ui-theme][data-ui-scheme] .topbar__primary-link:not(.is-active) {
-    display: none;
-  }
 }
 
 html[data-ui-family='palette'] body.noeis-editorial {

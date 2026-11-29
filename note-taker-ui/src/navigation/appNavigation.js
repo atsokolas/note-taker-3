@@ -12,8 +12,7 @@ const toNavItem = definition => ({
   id: definition.id,
   label: definition.name,
   to: definition.route,
-  match: definition.match,
-  ...(definition.navigationGroup === 'utility' ? { essential: true } : {})
+  match: definition.match
 });
 
 export const getPrimaryNavItems = () => getNoeisNavigationDefinitions('primary').map(toNavItem);
