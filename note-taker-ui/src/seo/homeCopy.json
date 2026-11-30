@@ -1,49 +1,29 @@
 {
   "title": "Noeis: reading that compounds",
   "description": "Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source.",
-  "headline": "Everything you read should add up.",
-  "lede": "Noeis keeps what you read, connects each new book and highlight to what came before, and writes it into a wiki of your own that cites every line.",
+  "headline": "Build on what you read.",
+  "lede": "Bring your books, highlights and saved articles together. Find the passages that matter and turn them into a Wiki you can trace back to the source.",
   "primaryCta": {
     "label": "Get started",
     "href": "/register"
   },
   "evidenceCta": {
-    "label": "Inspect a real source",
-    "href": "/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking"
-  },
-  "specimen": {
-    "title": "How small things compound",
-    "grew": "A page in your wiki, from 23 sources since March 2025",
-    "entries": [
-      {
-        "when": "Mar 2025",
-        "line": "“Habits are the compound interest of self-improvement.”",
-        "source": "Atomic Habits"
-      },
-      {
-        "when": "Sep 2025",
-        "line": "“Spend each day trying to be a little wiser than you were when you woke up.”",
-        "source": "Charlie Munger, USC Law commencement, 2007"
-      },
-      {
-        "when": "This week",
-        "line": "A line you typed at your reading desk last night ties the two together.",
-        "source": "Added to the page, with both quotes"
-      }
-    ]
+    "label": "See a sourced example",
+    "href": "/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking",
+    "title": "First Principles Thinking"
   },
   "statements": [
     {
-      "title": "Bring in what you have already read.",
-      "copy": "Kindle highlights, Readwise, the books on your desk, links you saved. Years of reading arrive on the first day."
+      "title": "Bring it in.",
+      "copy": "Start with saved articles, Kindle highlights, Readwise, or a passage from a book on your desk."
     },
     {
-      "title": "What you read today finds what you read last year.",
-      "copy": "Save an article or type a line from a book, and Noeis shows you what it agrees or argues with, quoting your own highlights."
+      "title": "Find it again.",
+      "copy": "See where a new passage agrees or disagrees with something you read before."
     },
     {
-      "title": "A wiki that grows as you read.",
-      "copy": "Pages are written from your highlights and notes, cite every line, and say where two books disagree. Ask it anything and get your own reading back. Claude Code, Codex and other agents can read it too."
+      "title": "Build from it.",
+      "copy": "Bring related passages into a draft or a Wiki with their citations attached. Claude Code, Codex and other agents can read it too."
     }
   ],
   "guideLinks": [

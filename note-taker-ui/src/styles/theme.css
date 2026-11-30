@@ -6593,7 +6593,7 @@ body.noeis-editorial .notebook-ref-title {
   color: var(--text-primary);
 }
 
-body.noeis-editorial p,
+body.noeis-editorial p:not(:where(#public-site p)),
 body.noeis-editorial .muted,
 body.noeis-editorial .small,
 body.noeis-editorial .ui-section-header__subtitle,

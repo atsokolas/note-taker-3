@@ -1,15 +1,9 @@
+export { buildMarketingHref } from './marketingLinks';
+
 const STORAGE_KEY = 'marketing.attribution.v1';
-const DEFAULT_ORIGIN = 'https://www.noeis.io';
 const VISITOR_KEY = 'marketing.visitor.v1';
 
 const normalizeString = (value) => String(value || '').trim();
-
-const getWindowUrl = (href = '/') => {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return new URL(href, window.location.origin);
-  }
-  return new URL(href, DEFAULT_ORIGIN);
-};
 
 const createVisitorId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -64,17 +58,6 @@ export const getMarketingVisitorId = () => {
   } catch (_error) {
     return createVisitorId();
   }
-};
-
-export const buildMarketingHref = (href, { entry = '', cta = '', pageType = 'marketing' } = {}) => {
-  const normalizedHref = normalizeString(href);
-  if (!normalizedHref.startsWith('/')) return normalizedHref;
-  const url = getWindowUrl(normalizedHref);
-  url.searchParams.set('via', 'marketing');
-  if (entry) url.searchParams.set('entry', entry);
-  if (cta) url.searchParams.set('cta', cta);
-  if (pageType) url.searchParams.set('page_type', pageType);
-  return `${url.pathname}${url.search}${url.hash}`;
 };
 
 export const readMarketingAttribution = () => {

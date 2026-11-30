@@ -1,5 +1,6 @@
 const {
   renderHomeFallback,
+  renderGuideHubPage,
   patchHomeHead,
   renderExamplesPage,
   renderSitemap,
@@ -11,6 +12,7 @@ const {
 } = require('../../scripts/seo/renderers');
 const publishingContent = require('./publishingContent.json');
 const homeCopy = require('./homeCopy.json');
+const guideTopics = require('./publicGuideTopics.json');
 const { GUIDE_SLUGS } = require('./guideSlugs');
 
 const content = { ...publishingContent, home: homeCopy };
@@ -20,6 +22,18 @@ describe('publishing renderers', () => {
     expect(GUIDE_SLUGS).toEqual(publishingContent.guides.map((guide) => guide.slug));
   });
 
+  it('offers every guide once by topic, with real jump targets', () => {
+    const html = renderGuideHubPage(content);
+    const assigned = guideTopics.flatMap(topic => topic.guides);
+    expect(assigned.slice().sort()).toEqual([...GUIDE_SLUGS, 'agent-setup'].sort());
+    for (const topic of guideTopics) {
+      expect(html).toContain(`href="#${topic.id}"`);
+      expect(html).toContain(`id="${topic.id}"`);
+    }
+    for (const slug of [...GUIDE_SLUGS, publishingContent.agentGuide.href.slice(1)]) {
+      expect(html.match(new RegExp(`data-cta="card" href="/${slug}"`, 'g'))).toHaveLength(1);
+    }
+  });
 
   it('says what Noeis does, for people and for agents', () => {
     const html = renderHomeFallback(content);
@@ -32,7 +46,7 @@ describe('publishing renderers', () => {
     expect(html).toContain('href="/guides"');
     expect(html).toContain('href="/examples"');
     expect(html).toContain('href="/skill.md"');
-    expect(html).toContain('href="/ai-second-brain"');
+    expect(html).toContain('class="public-site__action" href="/guides"');
     expect(html).toContain('<strong>Add to my library</strong>');
     expect(html).toContain('href="/share/wiki/collection/mental-models"');
     expect(html).toContain('href="/share/wiki/collection/value-investing"');

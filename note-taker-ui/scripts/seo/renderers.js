@@ -1,9 +1,5 @@
-const escapeHtml = (value = '') => String(value)
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&#39;');
+const { escapeHtml, renderPublicPage, renderLandingBody, renderGuidesBody, renderGuideBody } = require('../../src/seo/publicLayout');
+const examples = require('../../src/seo/publicExamples.json');
 
 const buildUrl = (host, path = '/') => {
   const pathname = String(path || '/').startsWith('/') ? path : `/${path}`;
@@ -20,27 +16,11 @@ const getPrerenderRoutes = (content) => [
   }))
 ];
 
-const renderGuideCards = (content) => content.guides.map((guide) => `
-      <a class="subcard guide-card" href="/${escapeHtml(guide.slug)}">
-        <h2>${escapeHtml(guide.title)}</h2>
-        <p>${escapeHtml(guide.description)}</p>
-      </a>`).join('');
-
-const renderAgentGuideCard = (content) => content.agentGuide ? `
-      <a class="subcard guide-card" href="${escapeHtml(content.agentGuide.href)}">
-        <h2>${escapeHtml(content.agentGuide.title)}</h2>
-        <p>${escapeHtml(content.agentGuide.description)}</p>
-      </a>` : '';
-
-const renderStarterPackCards = (content) => (Array.isArray(content.examples) ? content.examples : []).map((pack) => `
+const renderStarterPackCards = () => examples.map((pack) => `
       <a class="subcard guide-card" href="${escapeHtml(pack.href)}">
         <h2>${escapeHtml(pack.title)}</h2>
         <p>${escapeHtml(pack.description)}</p>
       </a>`).join('').trimStart();
-
-const renderGuideLinks = (links = []) => links.map((link) => (
-  `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`
-)).join('');
 
 const renderHomeSchema = (content) => ({
   '@context': 'https://schema.org',
@@ -74,25 +54,6 @@ const patchHomeHead = (html, content) => {
   ].reduce((next, [pattern, value]) => next.replace(pattern, value), html);
 };
 
-const renderParagraphs = (paragraphs = []) => paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('\n');
-const renderMetaPills = (content) => `<div class="meta-row">
-  <span>Written by ${escapeHtml(content.site.authorName)}</span>
-  ${content.site.authorTitle ? `<span>${escapeHtml(content.site.authorTitle)}</span>` : ''}
-  <span>Updated ${escapeHtml(content.site.lastUpdated)}</span>
-</div>`;
-const renderMethodology = (content, guide) => {
-  const methodology = Array.isArray(guide.methodology) && guide.methodology.length > 0
-    ? guide.methodology
-    : Array.isArray(content.site.editorialMethodology)
-      ? content.site.editorialMethodology
-      : [];
-  if (methodology.length === 0) return '';
-  return `<section class="card trust-panel" aria-label="Editorial trust signals">
-  <h2>How this guide was produced</h2>
-  <p><strong>Written by ${escapeHtml(content.site.authorName)}</strong>${content.site.authorTitle ? `, ${escapeHtml(content.site.authorTitle)}` : ''}.</p>
-${renderParagraphs(methodology)}
-</section>`;
-};
 const buildArticleSchema = (content, guide, canonical) => ({
   '@context': 'https://schema.org',
   '@type': 'Article',
@@ -125,148 +86,12 @@ const buildSoftwareApplicationSchema = (content, canonical) => ({
     url: content.site.host
   }
 });
-const buildMarketingHref = (href, { entry = '', cta = '', pageType = 'marketing' } = {}) => {
-  const normalizedHref = String(href || '').trim();
-  if (!normalizedHref.startsWith('/')) return normalizedHref;
-  const url = new URL(normalizedHref, contentSiteHostFallback);
-  url.searchParams.set('via', 'marketing');
-  if (entry) url.searchParams.set('entry', entry);
-  if (cta) url.searchParams.set('cta', cta);
-  if (pageType) url.searchParams.set('page_type', pageType);
-  return `${url.pathname}${url.search}${url.hash}`;
-};
-const contentSiteHostFallback = 'https://www.noeis.io';
-
-const renderCards = (block) => {
-  const className = block.variant === 'example'
-    ? 'grid'
-    : block.variant === 'compare'
-      ? 'grid'
-      : block.variant === 'faq'
-        ? 'stack'
-        : 'stack';
-
-  return `<div class="${className}">
-${block.items.map((item) => `  <section class="subcard">
-    <h3>${escapeHtml(item.title)}</h3>
-${renderParagraphs(item.paragraphs)}
-  </section>`).join('\n')}
-</div>`;
-};
-
-const renderStructuredPanel = (label, body) => `<section class="seo-structured-card">
-  <p class="seo-structured-label">${escapeHtml(label)}</p>
-${body}
-</section>`;
-
-const renderRelatedGuides = (content, slugs = []) => `<ul>
-${slugs.map((slug) => {
-  const guide = content.guides.find((entry) => entry.slug === slug);
-  if (!guide) return '';
-  return `  <li><a href="/${escapeHtml(slug)}">${escapeHtml(guide.title)}</a></li>`;
-}).join('\n')}
-</ul>`;
-
-const renderCtas = (items = [], options = {}) => `<div class="cta-row">
-${items.map((cta) => {
-  const href = cta.href === '/register'
-    ? buildMarketingHref(cta.href, {
-        entry: options.entry || '',
-        cta: cta.track || options.cta || 'body',
-        pageType: options.pageType || 'marketing'
-      })
-    : cta.href;
-  return `  <a class="button ${escapeHtml(cta.variant || 'secondary')}" href="${escapeHtml(href)}">${escapeHtml(cta.label)}</a>`;
-}).join('\n')}
-</div>`;
-
-const renderExternalLinks = (items = []) => `<ul>
-${items.map((item) => `  <li><a href="${escapeHtml(item.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.label)}</a></li>`).join('\n')}
-</ul>`;
-
-const renderBlocks = (content, blocks = [], options = {}) => blocks.map((block) => {
-  if (block.type === 'paragraph') return `<p>${escapeHtml(block.text)}</p>`;
-  if (block.type === 'orderedList') return `<ol>
-${block.items.map((item) => `  <li>${escapeHtml(item)}</li>`).join('\n')}
-</ol>`;
-  if (block.type === 'unorderedList') return `<ul>
-${block.items.map((item) => `  <li>${escapeHtml(item)}</li>`).join('\n')}
-</ul>`;
-  if (block.type === 'subsections') return block.items.map((item) => `${item.title ? `<h3>${escapeHtml(item.title)}</h3>` : ''}
-${renderParagraphs(item.paragraphs)}
-${item.orderedList ? `<ol>
-${item.orderedList.map((listItem) => `  <li>${escapeHtml(listItem)}</li>`).join('\n')}
-</ol>` : ''}`).join('\n');
-  if (block.type === 'cards' || block.type === 'faqCards') return renderCards(block);
-  if (block.type === 'claimEvidence') {
-    return `<div class="seo-structured-grid">
-${renderStructuredPanel('Claim', `<p>${escapeHtml(block.claim)}</p>`)}
-${renderStructuredPanel('Evidence', `<ul>
-${block.evidence.map((item) => `  <li>${escapeHtml(item)}</li>`).join('\n')}
-</ul>`)}
-${block.whyItMatters ? renderStructuredPanel('Why this matters', `<p>${escapeHtml(block.whyItMatters)}</p>`) : ''}
-</div>`;
-  }
-  if (block.type === 'comparison') {
-    return `<div class="seo-comparison-block">
-  <p class="seo-structured-label">Comparison</p>
-${renderCards({ ...block, variant: 'compare' })}
-</div>`;
-  }
-  if (block.type === 'ctas') return renderCtas(block.items, options);
-  if (block.type === 'relatedGuides') return renderRelatedGuides(content, block.items);
-  if (block.type === 'externalLinks') return renderExternalLinks(block.items);
-  return '';
-}).join('\n');
-
-const renderStatements = (statements = []) => (statements || []).map((statement) => `
-          <div>
-            <h2>${escapeHtml(statement.title)}</h2>
-            <p>${escapeHtml(statement.copy)}</p>
-          </div>`).join('');
-
-const renderHomeFallback = (content) => `
-  <main class="seo-page">
-    <article class="seo-shell">
-      <header class="seo-hero">
-        <h1>${escapeHtml(content.home.headline)}</h1>
-        <p class="lede">${escapeHtml(content.home.lede)}</p>
-        <div class="cta-row">
-          <a class="button primary" href="${escapeHtml(buildMarketingHref(content.home.primaryCta.href, { entry: 'home', cta: 'hero', pageType: 'home' }))}">${escapeHtml(content.home.primaryCta.label)}</a>
-          <a class="button" href="${escapeHtml(content.home.evidenceCta.href)}">${escapeHtml(content.home.evidenceCta.label)}</a>
-        </div>
-      </header>
-      <section class="card" id="how-it-works">
-        <p class="eyebrow">How it works</p>
-        <div class="grid">
-          ${renderStatements(content.home.statements)}
-        </div>
-        <div class="cta-row">
-          <a class="button primary" href="${escapeHtml(buildMarketingHref(content.home.primaryCta.href, { entry: 'home', cta: 'footer', pageType: 'home' }))}">${escapeHtml(content.home.primaryCta.label)}</a>
-        </div>
-      </section>
-      <section class="card">
-        <p class="eyebrow">Start from a shared wiki</p>
-        <h2>Read a public wiki, then make it yours.</h2>
-        <p>Each of these wikis is open to read. <strong>Add to my library</strong> copies its pages into your own wiki and saves every public source it cites into your Library, where your reading keeps growing it. The owner's private highlights and notes stay with them.</p>
-        <div class="grid">
-          ${renderStarterPackCards(content)}
-        </div>
-      </section>
-      <section class="card">
-        <p class="eyebrow">Guides</p>
-        <div class="grid">
-          ${renderGuideCards(content)}
-        </div>
-        <div class="cta-row">
-          ${renderGuideLinks(content.home.guideLinks)}
-        </div>
-      </section>
-    </article>
-  </main>`;
+const renderHomeFallback = (content) => renderPublicPage(
+  { entry: 'home', pageType: 'home' },
+  renderLandingBody(content.home)
+);
 
 const renderGuideHubPage = (content) => {
-  const guides = `${renderAgentGuideCard(content)}${renderGuideCards(content)}`;
   const copy = content.hubs.guides;
   const canonical = buildUrl(content.site.host, '/guides');
   return `<!DOCTYPE html>
@@ -286,21 +111,10 @@ const renderGuideHubPage = (content) => {
     <meta property="og:image" content="${buildUrl(content.site.host, '/og-image.png')}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="${buildUrl(content.site.host, '/og-image.png')}" />
-    <link rel="stylesheet" href="/guides/styles.css" />
+    <link rel="stylesheet" href="/public-site/styles.css" />
   </head>
-  <body>
-    <main class="seo-page">
-      <article class="seo-shell">
-        <header class="seo-hero">
-          <p class="eyebrow">Guides</p>
-          <h1>${escapeHtml(copy.headline)}</h1>
-          <p class="lede">${escapeHtml(copy.lede)}</p>
-          <div class="grid">
-${guides}
-          </div>
-        </header>
-      </article>
-    </main>
+  <body class="public-document">
+    ${renderPublicPage({ section: '/guides', entry: 'guides', pageType: 'guide' }, renderGuidesBody(content))}
   </body>
 </html>`;
 };
@@ -337,7 +151,7 @@ const renderExamplesPage = (content) => {
         name: content.site.name,
         url: content.site.host
       },
-      hasPart: (Array.isArray(content.examples) ? content.examples : []).map((example) => ({
+      hasPart: examples.map((example) => ({
         '@type': 'CreativeWork',
         name: example.title,
         url: buildUrl(content.site.host, example.href),
@@ -353,7 +167,7 @@ const renderExamplesPage = (content) => {
           <h1>${escapeHtml(copy.headline)}</h1>
           <p class="lede">${escapeHtml(copy.lede)}</p>
           <div class="grid">
-${renderStarterPackCards(content)}
+${renderStarterPackCards()}
           </div>
         </header>
         <section class="card">
@@ -395,14 +209,6 @@ const renderGuidePage = (content, slug) => {
     });
   }
   const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schemaNodes)}</script>`;
-  const directAnswer = guide.directAnswer ? `<section class="card answer-panel" aria-label="Direct answer">
-          <p class="seo-structured-label">${escapeHtml(guide.directAnswer.label || 'Direct answer')}</p>
-          <h2>${escapeHtml(guide.directAnswer.title)}</h2>
-          <p class="answer-text">${escapeHtml(guide.directAnswer.text)}</p>
-          ${Array.isArray(guide.directAnswer.points) && guide.directAnswer.points.length > 0 ? `<ul class="answer-points">
-${guide.directAnswer.points.map((point) => `  <li>${escapeHtml(point)}</li>`).join('\n')}
-</ul>` : ''}
-        </section>` : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -432,34 +238,11 @@ ${guide.directAnswer.points.map((point) => `  <li>${escapeHtml(point)}</li>`).jo
       name="twitter:description"
       content="${escapeHtml(guide.heroDescription)}"
     />
-    <link rel="stylesheet" href="/ai-second-brain/styles.css" />
+    <link rel="stylesheet" href="/public-site/styles.css" />
     ${schemaMarkup}
   </head>
-  <body>
-    <main class="seo-page">
-      <article class="seo-shell">
-        <header class="seo-hero">
-          <p class="eyebrow">${escapeHtml(guide.eyebrow || 'Guide')}</p>
-          ${renderMetaPills(content)}
-          <h1>${escapeHtml(guide.heroTitle)}</h1>
-          ${renderParagraphs(guide.heroIntro)}
-          ${renderCtas(guide.ctas, { entry: guide.slug, pageType: 'guide' })}
-          ${Array.isArray(guide.toc) && guide.toc.length > 0 ? `<nav class="toc" aria-label="On-page sections">
-${guide.toc.map((item) => `  <a href="#${escapeHtml(item.id)}">${escapeHtml(item.label)}</a>`).join('\n')}
-</nav>` : ''}
-          ${renderMethodology(content, guide)}
-          ${directAnswer}
-        </header>
-${guide.sections.map((section) => {
-  const tag = section.style === 'callout' ? 'aside' : section.style === 'footer' ? 'footer' : 'section';
-  const className = section.style === 'callout' ? 'card callout' : section.style === 'footer' ? 'card footer-card' : 'card';
-  return `        <${tag}${section.id ? ` id="${escapeHtml(section.id)}"` : ''} class="${className}">
-          <h2>${escapeHtml(section.title)}</h2>
-${renderBlocks(content, section.blocks, { entry: guide.slug, pageType: 'guide' })}
-        </${tag}>`;
-}).join('\n')}
-      </article>
-    </main>
+  <body class="public-document">
+    ${renderPublicPage({ section: '/guides', entry: guide.slug, pageType: 'guide' }, renderGuideBody(content, guide))}
   </body>
 </html>`;
 };
@@ -470,7 +253,7 @@ const renderSitemap = (content) => {
     '/guides',
     '/examples',
     ...content.guides.map((guide) => `/${guide.slug}`),
-    ...(content.examples || []).map((pack) => pack.href)
+    ...examples.map((pack) => pack.href)
   ];
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -561,7 +344,7 @@ ${link('/library-as-files.md', 'A library as files', 'the folder layout `noeis s
 
 ## Example wikis
 
-${(content.examples || []).map((pack) => link(pack.href, pack.title, pack.description)).join('\n')}
+${examples.map((pack) => link(pack.href, pack.title, pack.description)).join('\n')}
 
 ## Guides
 

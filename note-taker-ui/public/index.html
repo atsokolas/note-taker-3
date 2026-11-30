@@ -30,7 +30,7 @@
       content="Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source."
     />
     <meta name="twitter:image" content="https://www.noeis.io/og-image.png" />
-    <link rel="stylesheet" href="%PUBLIC_URL%/guides/styles.css" />
+    <link rel="stylesheet" href="%PUBLIC_URL%/public-site/styles.css" />
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
     <!--
       manifest.json provides metadata used when your web app is installed on a
@@ -48,142 +48,45 @@
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
     <title>Noeis: reading that compounds</title>
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Noeis","url":"https://www.noeis.io","logo":"https://www.noeis.io/logo512.png"},{"@type":"WebSite","name":"Noeis","url":"https://www.noeis.io"},{"@type":"SoftwareApplication","name":"Noeis","applicationCategory":"ProductivityApplication","operatingSystem":"Web","url":"https://www.noeis.io","image":"https://www.noeis.io/og-image.png","description":"Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source.","featureList":["Bring in what you have already read. Kindle highlights, Readwise, the books on your desk, links you saved. Years of reading arrive on the first day.","What you read today finds what you read last year. Save an article or type a line from a book, and Noeis shows you what it agrees or argues with, quoting your own highlights.","A wiki that grows as you read. Pages are written from your highlights and notes, cite every line, and say where two books disagree. Ask it anything and get your own reading back. Claude Code, Codex and other agents can read it too."]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Noeis","url":"https://www.noeis.io","logo":"https://www.noeis.io/logo512.png"},{"@type":"WebSite","name":"Noeis","url":"https://www.noeis.io"},{"@type":"SoftwareApplication","name":"Noeis","applicationCategory":"ProductivityApplication","operatingSystem":"Web","url":"https://www.noeis.io","image":"https://www.noeis.io/og-image.png","description":"Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source.","featureList":["Bring it in. Start with saved articles, Kindle highlights, Readwise, or a passage from a book on your desk.","Find it again. See where a new passage agrees or disagrees with something you read before.","Build from it. Bring related passages into a draft or a Wiki with their citations attached. Claude Code, Codex and other agents can read it too."]}]}</script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root">
       <!-- SEO_HOME_FALLBACK_START -->
+<div id="public-site">
+<a class="public-site__skip" href="#public-main">Skip navigation</a>
+<header class="public-site__mast"><div class="public-site__wrap public-site__mast-inner">
+  <a href="/" class="public-site__brand" aria-label="Noeis home"><img class="public-site__mark" src="/public-site/mark.svg" alt="">Noeis</a>
+  <nav aria-label="Public navigation"><a href="/proof">Evidence</a><a href="/guides">Guides</a><a href="/examples">Examples</a></nav>
+  <div class="public-site__mast-actions"><a class="public-site__signin" href="/login">Sign in</a><a class="public-site__button" data-cta="masthead" data-target="/register" href="/register?via=marketing&amp;entry=home&amp;cta=masthead&amp;page_type=home">Get started</a></div>
+</div></header>
+<main id="public-main" tabindex="-1">
+<div class="public-site__wrap public-site__home-hero">
+  <div class="public-site__home-intro">
+  <h1>Build on what you read.</h1>
+  <p class="public-site__deck">Bring your books, highlights and saved articles together. Find the passages that matter and turn them into a Wiki you can trace back to the source.</p>
+  <div class="public-site__actions"><a class="public-site__button" data-cta="hero" data-target="/register" href="/register?via=marketing&amp;entry=home&amp;cta=hero&amp;page_type=home">Get started</a><a class="public-site__action" href="/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking">See a sourced example</a></div></div>
+  <figure class="public-site__specimen">
+  <figcaption class="public-site__fine public-site__specimen-head"><img class="public-site__mark" src="/public-site/mark.svg" alt="">
+    <span>Public Wiki</span>
+  </figcaption>
+  <h2>First Principles Thinking</h2>
+  <a class="public-site__action public-site__specimen-link" href="/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking">Read the public Wiki<span aria-hidden="true">↗</span></a></figure>
+</div>
 
-  <main class="seo-page">
-    <article class="seo-shell">
-      <header class="seo-hero">
-        <h1>Everything you read should add up.</h1>
-        <p class="lede">Noeis keeps what you read, connects each new book and highlight to what came before, and writes it into a wiki of your own that cites every line.</p>
-        <div class="cta-row">
-          <a class="button primary" href="/register?via=marketing&amp;entry=home&amp;cta=hero&amp;page_type=home">Get started</a>
-          <a class="button" href="/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking">Inspect a real source</a>
-        </div>
-      </header>
-      <section class="card" id="how-it-works">
-        <p class="eyebrow">How it works</p>
-        <div class="grid">
-          
-          <div>
-            <h2>Bring in what you have already read.</h2>
-            <p>Kindle highlights, Readwise, the books on your desk, links you saved. Years of reading arrive on the first day.</p>
-          </div>
-          <div>
-            <h2>What you read today finds what you read last year.</h2>
-            <p>Save an article or type a line from a book, and Noeis shows you what it agrees or argues with, quoting your own highlights.</p>
-          </div>
-          <div>
-            <h2>A wiki that grows as you read.</h2>
-            <p>Pages are written from your highlights and notes, cite every line, and say where two books disagree. Ask it anything and get your own reading back. Claude Code, Codex and other agents can read it too.</p>
-          </div>
-        </div>
-        <div class="cta-row">
-          <a class="button primary" href="/register?via=marketing&amp;entry=home&amp;cta=footer&amp;page_type=home">Get started</a>
-        </div>
-      </section>
-      <section class="card">
-        <p class="eyebrow">Start from a shared wiki</p>
-        <h2>Read a public wiki, then make it yours.</h2>
-        <p>Each of these wikis is open to read. <strong>Add to my library</strong> copies its pages into your own wiki and saves every public source it cites into your Library, where your reading keeps growing it. The owner's private highlights and notes stay with them.</p>
-        <div class="grid">
-          <a class="subcard guide-card" href="/share/wiki/collection/mental-models">
-        <h2>Mental Models</h2>
-        <p>A shareable mini-wiki for first principles, opportunity cost, inversion, and related judgment tools.</p>
-      </a>
-      <a class="subcard guide-card" href="/share/wiki/collection/behavioral-economics">
-        <h2>Behavioral Economics</h2>
-        <p>A starter graph for loss aversion, anchoring, base rates, and decision-making under bias.</p>
-      </a>
-      <a class="subcard guide-card" href="/share/wiki/collection/how-to-think-about-ai">
-        <h2>How to Think About AI</h2>
-        <p>A starter graph for agents, evals, context windows, scaling laws, and capability tradeoffs.</p>
-      </a>
-      <a class="subcard guide-card" href="/share/wiki/collection/value-investing">
-        <h2>Value Investing</h2>
-        <p>A starter graph for intrinsic value, moats, owner earnings, capital allocation, and margin of safety.</p>
-      </a>
-        </div>
-      </section>
-      <section class="card">
-        <p class="eyebrow">Guides</p>
-        <div class="grid">
-          
-      <a class="subcard guide-card" href="/ai-second-brain">
-        <h2>AI Second Brain</h2>
-        <p>What the term should mean in practice, what to evaluate, and where Noeis fits.</p>
-      </a>
-      <a class="subcard guide-card" href="/second-brain-app">
-        <h2>Second Brain App</h2>
-        <p>How to compare categories of tools when you need retrieval, connected notes, and synthesis.</p>
-      </a>
-      <a class="subcard guide-card" href="/ai-note-taking-workflow">
-        <h2>AI Note-Taking Workflow</h2>
-        <p>How to move from saved source material to writing, planning, and reusable insight.</p>
-      </a>
-      <a class="subcard guide-card" href="/personal-knowledge-management-ai">
-        <h2>Personal Knowledge Management AI</h2>
-        <p>How to use AI in a PKM system without creating more clutter than clarity.</p>
-      </a>
-      <a class="subcard guide-card" href="/most-note-apps-solve-capture-not-recall">
-        <h2>Most Note Apps Solve Capture, Not Recall</h2>
-        <p>Why note-taking software feels productive at capture time but still fails when you need retrieval, synthesis, and recall.</p>
-      </a>
-      <a class="subcard guide-card" href="/readwise-is-not-a-second-brain">
-        <h2>Readwise Is Not a Second Brain</h2>
-        <p>Why Readwise is useful for resurfacing highlights but still does not solve the full problem of recall, concept formation, and synthesis.</p>
-      </a>
-      <a class="subcard guide-card" href="/highlights-into-concepts">
-        <h2>How Serious Readers Turn Highlights Into Concepts</h2>
-        <p>A practical workflow for moving from saved passages to clearer concepts, reusable notes, and stronger drafts.</p>
-      </a>
-      <a class="subcard guide-card" href="/ai-reading-without-losing-judgment">
-        <h2>AI for Reading Without Losing Judgment</h2>
-        <p>How to use AI while reading and synthesizing without outsourcing the actual judgment that makes the work valuable.</p>
-      </a>
-      <a class="subcard guide-card" href="/best-second-brain-app-for-founders">
-        <h2>Best Second Brain App for Founders</h2>
-        <p>What founders should actually optimize for when choosing a second brain app, and why most tools over-index on capture instead of recall and synthesis.</p>
-      </a>
-      <a class="subcard guide-card" href="/best-second-brain-app-for-researchers">
-        <h2>Best Second Brain App for Researchers</h2>
-        <p>A practical guide to choosing a second brain app for research-heavy workflows where source traceability, comparison, and synthesis matter more than capture volume.</p>
-      </a>
-      <a class="subcard guide-card" href="/source-backed-synthesis-workflow">
-        <h2>Source-Backed Synthesis Workflow</h2>
-        <p>A practical workflow for turning saved reading, highlights, and notes into synthesis that stays traceable to source material.</p>
-      </a>
-      <a class="subcard guide-card" href="/import-reading-archive-into-noeis">
-        <h2>Import Reading Archive into Noeis</h2>
-        <p>A practical guide to moving a reading archive into Noeis as a proof layer for source-grounded synthesis and Readwise-adjacent workflows.</p>
-      </a>
-      <a class="subcard guide-card" href="/from-saved-article-to-draft-in-noeis">
-        <h2>From Saved Article to Draft in Noeis</h2>
-        <p>A practical source-grounded workflow for turning a saved article into an evidence-backed draft in Noeis.</p>
-      </a>
-      <a class="subcard guide-card" href="/build-a-wiki-from-your-reading">
-        <h2>Build a Wiki From Your Reading</h2>
-        <p>How to turn saved articles and highlights into wiki pages where every claim points back to the passage that supports it.</p>
-      </a>
-      <a class="subcard guide-card" href="/connect-ai-agent-to-your-reading-mcp">
-        <h2>Connect an AI Agent to Your Reading via MCP</h2>
-        <p>How to connect Claude Code, Codex, or another MCP client to your saved reading and notes in Noeis, read-only by default and approved by you.</p>
-      </a>
-      <a class="subcard guide-card" href="/ai-answers-quoted-from-your-sources">
-        <h2>AI Answers Quoted From Your Own Sources</h2>
-        <p>How Noeis answers questions from your saved reading with exact quotes, checks those quotes, and says so when your library has nothing on the question.</p>
-      </a>
-        </div>
-        <div class="cta-row">
-          <a href="/guides">Browse guides</a><a href="/examples">Examples</a><a href="/skill.md">Connect an agent</a>
-        </div>
-      </section>
-    </article>
-  </main>
+<section id="how-it-works" class="public-site__wrap public-site__section steps">
+  <h2>From reading to writing</h2>
+  <div class="public-site__steps-grid"><div><h3>Bring it in.</h3><p>Start with saved articles, Kindle highlights, Readwise, or a passage from a book on your desk.</p></div><div><h3>Find it again.</h3><p>See where a new passage agrees or disagrees with something you read before.</p></div><div><h3>Build from it.</h3><p>Bring related passages into a draft or a Wiki with their citations attached. Claude Code, Codex and other agents can read it too.</p></div></div>
+  <a class="public-site__action" href="/guides">Browse the guides<span aria-hidden="true">→</span></a>
+</section>
+<section class="public-site__wrap public-site__section public-site__examples">
+  <div class="public-site__section-head"><h2>Wikis you can open</h2><a class="public-site__action" href="/examples">All public examples<span aria-hidden="true">↗</span></a></div>
+  <p>Read a public Wiki, follow its sources, or use <strong>Add to my library</strong> to copy it into your Library.</p>
+  <div class="public-site__examples-grid"><a class="public-site__example-link" href="/share/wiki/collection/mental-models">Mental Models<span aria-hidden="true">↗</span></a><a class="public-site__example-link" href="/share/wiki/collection/behavioral-economics">Behavioral Economics<span aria-hidden="true">↗</span></a><a class="public-site__example-link" href="/share/wiki/collection/how-to-think-about-ai">How to Think About AI<span aria-hidden="true">↗</span></a><a class="public-site__example-link" href="/share/wiki/collection/value-investing">Value Investing<span aria-hidden="true">↗</span></a></div>
+</section></main>
+<footer class="public-site__wrap public-site__footer"><a href="/" class="public-site__brand" aria-label="Noeis home"><img class="public-site__mark" src="/public-site/mark.svg" alt="">Noeis</a><nav aria-label="Footer"><a class="" href="/proof">Evidence</a><a class="" href="/guides">Guides</a><a class="" href="/examples">Examples</a><a class="" href="/skill.md">Connect an agent</a><a class="" href="/changelog">What changed</a><a class="" href="/manifesto">No unread counts</a><a class="" href="/privacy">Privacy</a><a class="" href="/terms">Terms</a><a class="" href="/support">Support</a></nav></footer>
+</div>
     <!-- SEO_HOME_FALLBACK_END -->
     </div>
     <!--

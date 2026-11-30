@@ -1,13 +1,13 @@
 import React from 'react';
 import useSeoMetadata from '../hooks/useSeoMetadata';
-import { CANONICAL_HOST, DEFAULT_AUTHOR_NAME, DEFAULT_LAST_UPDATED_LABEL } from '../seo/siteMetadata';
+import PublicSite from '../components/public/PublicSite';
+import { CANONICAL_HOST } from '../seo/siteMetadata';
 import publishingContent from '../seo/publishingContent.json';
-import { trackGuideCta } from '../utils/marketingAnalytics';
-import '../styles/seo-article.css';
+import { renderGuidesBody } from '../seo/publicLayout';
 
 const COPY = publishingContent.hubs.guides;
-
-const guidesHubSchema = {
+const markup = renderGuidesBody(publishingContent);
+const schema = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   name: COPY.title,
@@ -15,58 +15,7 @@ const guidesHubSchema = {
   description: COPY.description
 };
 
-const GuidesHub = () => {
-  useSeoMetadata({
-    title: COPY.title,
-    description: COPY.description,
-    canonicalPath: '/guides',
-    ogType: 'website',
-    schema: guidesHubSchema
-  });
-
-  return (
-    <div className="seo-article-page">
-      <article className="seo-article">
-        <header className="seo-hero">
-          <p className="seo-eyebrow">Guides</p>
-          <div className="seo-meta">
-            <span>By {DEFAULT_AUTHOR_NAME}</span>
-            <span>Updated {DEFAULT_LAST_UPDATED_LABEL}</span>
-          </div>
-          <h1>{COPY.headline}</h1>
-          <p className="seo-lede">{COPY.lede}</p>
-          <div className="seo-guide-grid">
-            {publishingContent.guides.map((guide) => (
-              <a
-                key={guide.slug}
-                href={`/${guide.slug}`}
-                className="seo-guide-card"
-                onClick={() => trackGuideCta({ page: 'guides', cta: 'card', target: `/${guide.slug}` })}
-              >
-                <h2>{guide.title}</h2>
-                <p>{guide.description}</p>
-              </a>
-            ))}
-          </div>
-        </header>
-
-        <section className="seo-section">
-          <h2>Where to start</h2>
-          <p>
-            If you are still defining the category, start with <a href="/ai-second-brain">AI Second Brain</a>.
-            If you are choosing a tool, move to <a href="/second-brain-app">Second Brain App</a>.
-            If you already have a tool and need a better operating model, use
-            <a href="/ai-note-taking-workflow"> AI Note-Taking Workflow</a>.
-          </p>
-          <p>
-            If your problem is note sprawl and weak retrieval across your own archive, use
-            <a href="/personal-knowledge-management-ai"> Personal Knowledge Management AI</a>.
-          </p>
-        </section>
-
-      </article>
-    </div>
-  );
-};
-
-export default GuidesHub;
+export default function GuidesHub() {
+  useSeoMetadata({ title: COPY.title, description: COPY.description, canonicalPath: '/guides', ogType: 'website', schema });
+  return <PublicSite section="/guides" entry="guides" pageType="guide" markup={markup} />;
+}

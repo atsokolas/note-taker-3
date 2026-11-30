@@ -1,0 +1,26 @@
+[
+  {
+    "id": "bring",
+    "title": "Bring reading in",
+    "description": "Start with what you already have.",
+    "guides": ["import-reading-archive-into-noeis", "readwise-is-not-a-second-brain", "ai-note-taking-workflow"]
+  },
+  {
+    "id": "find",
+    "title": "Find it again",
+    "description": "Return to the right passage when you need it.",
+    "guides": ["most-note-apps-solve-capture-not-recall", "ai-answers-quoted-from-your-sources", "personal-knowledge-management-ai", "connect-ai-agent-to-your-reading-mcp", "agent-setup"]
+  },
+  {
+    "id": "build",
+    "title": "Build from it",
+    "description": "Turn passages into ideas, drafts and Wikis.",
+    "guides": ["highlights-into-concepts", "source-backed-synthesis-workflow", "from-saved-article-to-draft-in-noeis", "build-a-wiki-from-your-reading", "ai-reading-without-losing-judgment"]
+  },
+  {
+    "id": "choose",
+    "title": "Choose a tool",
+    "description": "Compare tools for the work you do.",
+    "guides": ["second-brain-app", "ai-second-brain", "best-second-brain-app-for-founders", "best-second-brain-app-for-researchers"]
+  }
+]

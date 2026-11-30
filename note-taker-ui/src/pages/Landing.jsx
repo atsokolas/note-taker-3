@@ -1,17 +1,31 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { getPublicWikiCollection } from '../api/wiki';
+import PublicSite from '../components/public/PublicSite';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import HOME from '../seo/homeCopy.json';
-import { trackMarketingCta } from '../utils/marketingAnalytics';
-import { buildMarketingHref } from '../utils/marketingAttribution';
-import '../styles/landing-scale.css';
+import { renderLandingIntro, renderLandingSections, renderLandingSpecimen } from '../seo/publicLayout';
 
-/* One page, read top to bottom: what Noeis is, the one way in, a page of a
-   reader's wiki to show it, and the three things that make it add up.
-   Signed-in readers never see it: "/" sends them to the Wiki. */
-const SIGN_UP = buildMarketingHref(HOME.primaryCta.href, { entry: 'home', cta: 'hero', pageType: 'home' });
+const [collectionSlug, entryId] = HOME.evidenceCta.href.split('/').slice(-2).map(decodeURIComponent);
+const intro = { __html: renderLandingIntro() };
+const sections = { __html: renderLandingSections() };
 
-const Landing = () => {
+const readSpecimen = collection => {
+  const page = collection?.pages?.find(item => item._id === entryId || item.slug === entryId);
+  const claims = page?.body?.content?.flatMap(block => block.type === 'paragraph' ? block.content || [] : []) || [];
+  for (const claim of claims) {
+    const citations = claim.marks?.find(mark => mark.type === 'claim')?.attrs?.citationIndexes || [];
+    for (const sourceNumber of citations) {
+      const source = page.sourceRefs?.[sourceNumber - 1];
+      if (claim.text && source?.title && source?.snippet && /^https?:\/\//i.test(source.url || '')) {
+        return { title: page.title, collectionName: collection.name, claim: claim.text, source, sourceNumber };
+      }
+    }
+  }
+  return null;
+};
+
+export default function Landing() {
+  const [specimen, setSpecimen] = useState(null);
   useSeoMetadata({
     title: HOME.title,
     description: HOME.description,
@@ -19,70 +33,21 @@ const Landing = () => {
     ogType: 'website'
   });
 
-  const { specimen } = HOME;
+  useEffect(() => {
+    let active = true;
+    getPublicWikiCollection(collectionSlug).then(({ collection }) => {
+      if (active) setSpecimen(readSpecimen(collection));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   return (
-    <div className="landing-public">
-      <header className="landing-public__masthead">
-        <Link to="/" className="landing-public__brand">Noeis</Link>
-        <nav aria-label="Public navigation">
-          <Link to="/examples">Examples</Link>
-          <Link to="/login">Log in</Link>
-        </nav>
-      </header>
-
-      <main>
-        <section className="landing-public__hero">
-          <h1>{HOME.headline}</h1>
-          <p>{HOME.lede}</p>
-          <div className="landing-public__actions">
-            <Link
-              to={SIGN_UP}
-              className="landing-public__start"
-              onClick={() => trackMarketingCta({ page: 'home', cta: 'hero', target: HOME.primaryCta.href, pageType: 'home' })}
-            >
-              {HOME.primaryCta.label}
-            </Link>
-            <Link className="landing-public__evidence" to={HOME.evidenceCta.href}>
-              {HOME.evidenceCta.label} <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-        </section>
-
-        <figure className="landing-public__specimen" aria-label={specimen.title}>
-          <h2>{specimen.title}</h2>
-          <figcaption>{specimen.grew}</figcaption>
-          <ol>
-            {specimen.entries.map(({ when, line, source }) => (
-              <li key={when}>
-                <time>{when}</time>
-                <p>{line}<small>{source}</small></p>
-              </li>
-            ))}
-          </ol>
-        </figure>
-
-        <dl className="landing-public__statements">
-          {HOME.statements.map(({ title, copy }) => (
-            <div key={title}>
-              <dt>{title}</dt>
-              <dd>{copy}</dd>
-            </div>
-          ))}
-        </dl>
-      </main>
-
-      <footer className="landing-public__footer">
-        <Link to="/guides">Guides</Link>
-        <Link to="/examples">Examples</Link>
-        <a href="/skill.md">Connect an agent</a>
-        <Link to="/changelog">What changed</Link>
-        <Link to="/manifesto">No unread counts</Link>
-        <Link to="/privacy">Privacy</Link>
-        <Link to="/terms">Terms</Link>
-      </footer>
-    </div>
+    <PublicSite entry="home" pageType="home">
+      <div className="public-site__wrap public-site__home-hero">
+        <div className="public-site__home-intro" dangerouslySetInnerHTML={intro} />
+        <figure className="public-site__specimen" dangerouslySetInnerHTML={{ __html: renderLandingSpecimen(HOME, specimen) }} />
+      </div>
+      <div dangerouslySetInnerHTML={sections} />
+    </PublicSite>
   );
-};
-
-export default Landing;
+}

@@ -15,8 +15,8 @@
     "guides": {
       "title": "Noeis guides to reading, remembering and writing",
       "description": "Guides to remembering what you read and writing from it: keeping highlights worth keeping, finding them again, and turning them into drafts.",
-      "headline": "Guides to remembering what you read, and writing from it",
-      "lede": "How to keep highlights worth keeping, find them again when you need them, and turn them into writing."
+      "headline": "Guides for reading and writing.",
+      "lede": "Bring your reading in, find it when it matters, and turn it into work you can use."
     },
     "examples": {
       "title": "Wiki examples | Noeis",
@@ -25,28 +25,6 @@
       "lede": "Wikis built from books and articles. Every line links to where it came from."
     }
   },
-  "examples": [
-    {
-      "title": "Mental Models",
-      "href": "/share/wiki/collection/mental-models",
-      "description": "A shareable mini-wiki for first principles, opportunity cost, inversion, and related judgment tools."
-    },
-    {
-      "title": "Behavioral Economics",
-      "href": "/share/wiki/collection/behavioral-economics",
-      "description": "A starter graph for loss aversion, anchoring, base rates, and decision-making under bias."
-    },
-    {
-      "title": "How to Think About AI",
-      "href": "/share/wiki/collection/how-to-think-about-ai",
-      "description": "A starter graph for agents, evals, context windows, scaling laws, and capability tradeoffs."
-    },
-    {
-      "title": "Value Investing",
-      "href": "/share/wiki/collection/value-investing",
-      "description": "A starter graph for intrinsic value, moats, owner earnings, capital allocation, and margin of safety."
-    }
-  ],
   "agentGuide": {
     "title": "Connect an Agent to NOEIS",
     "description": "Request the exact access, keep approval human, verify the intended runtime, and repair only the failed setup step.",
@@ -2403,7 +2381,7 @@
       "slug": "import-reading-archive-into-noeis",
       "title": "Import Reading Archive into Noeis",
       "pageTitle": "Import Reading Archive into Noeis | Noeis",
-      "description": "A practical guide to moving a reading archive into Noeis as a proof layer for source-grounded synthesis and Readwise-adjacent workflows.",
+      "description": "Bring a reading archive into Noeis and keep the saved passages tied to their sources.",
       "heroTitle": "Import Reading Archive into Noeis",
       "heroDescription": "How to bring a reading archive into Noeis so saved articles, highlights, and notes become concepts with proof attached.",
       "eyebrow": "Proof layer",
