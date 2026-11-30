@@ -8,7 +8,7 @@ const SENSE = {
   question: 'What you are still asking, and what you settled.'
 };
 const EMPTY = {
-  in_progress: 'Nothing underway. Open an idea and choose Working above its title.',
+  in_progress: 'Nothing underway. Open an idea and choose Working under its title.',
   idea: 'No ideas yet. Choose New idea and write a line.',
   done: 'Nothing closed yet.',
   concept: 'No concepts yet.',

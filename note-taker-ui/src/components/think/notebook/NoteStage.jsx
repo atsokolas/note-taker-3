@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { STAGES, stageOf } from './notebookStages';
 
 /* Where this piece stands, as three words on the page. Closing asks one
@@ -7,11 +7,17 @@ const NoteStage = ({ board, onMove }) => {
   const stage = stageOf(board);
   const [closing, setClosing] = useState(false);
   const [became, setBecame] = useState('');
+  const closedButton = useRef(null);
+
+  const dismissClosing = () => {
+    setClosing(false);
+    closedButton.current?.focus();
+  };
 
   const close = (event) => {
     event.preventDefault();
     onMove('done', became.trim());
-    setClosing(false);
+    dismissClosing();
     setBecame('');
   };
 
@@ -22,6 +28,7 @@ const NoteStage = ({ board, onMove }) => {
           <button
             key={key}
             type="button"
+            ref={key === 'done' ? closedButton : undefined}
             aria-pressed={stage === key}
             onClick={() => (key === 'done' ? setClosing(stage !== 'done') : onMove(key))}
           >{label}</button>
@@ -36,7 +43,7 @@ const NoteStage = ({ board, onMove }) => {
             maxLength={200}
             value={became}
             onChange={event => setBecame(event.target.value)}
-            onKeyDown={event => { if (event.key === 'Escape') setClosing(false); }}
+            onKeyDown={event => { if (event.key === 'Escape') dismissClosing(); }}
           />
           <button type="submit">Close it</button>
         </form>

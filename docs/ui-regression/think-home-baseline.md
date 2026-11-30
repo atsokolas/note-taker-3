@@ -8,6 +8,8 @@ Build the web UI in CI mode. Use a signed-in fixture with a working draft, an op
 - Choose **Write the next sentence** and verify that focus and the caret land at the saved block and character offset. A missing block falls back to the end of the draft. The source return and separate Partner controls still work.
 - Follow an Evergreen row to the owned source, and **Browse keepers** to Library's Keepers shelf. Archived, hidden and uninked sources are excluded by the existing kept collection. With no returned sources the shelf stays quiet.
 - Verify that the overview includes the open question and recent closure. Start a named idea and confirm that the new record opens through the notebook route.
+- Open a note with a long title at 1440, 1320, 430 and 320 px. Check that the title precedes the stage controls, wraps without clipping, and aligns with the writing. The three stage buttons share equal slots, each at least 44 × 44 px. Check the selected underline and keyboard focus in light and dark mode.
+- Use the keyboard to move the note to Working, then choose Closed. Escape returns focus to Closed without saving. Submit a closing line and check that focus returns to Closed and that both the stage and line survive reload. Move back to Idea and reload to check it persists.
 
 ## Books
 

@@ -600,11 +600,11 @@ const ThinkNotes = () => {
               entry={entry}
               stage={stageOf(entry.board)}
               stageControl={<>
+                <NoteStage board={entry.board} onMove={(stage, became) => moveStage(entry._id, stage, became)} />
                 <Pencil pencil={entry.pencil} onInk={() => inkNote(entry._id)} />
                 <UsedIn id={entry._id} />
-                <NoteStage board={entry.board} onMove={(stage, became) => moveStage(entry._id, stage, became)} />
               </>}
-              metaId="think-note-title"
+              titleId="think-note-title"
               startPull={pullKey === openKey}
               saving={saving}
               error={error}
