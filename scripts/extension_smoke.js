@@ -75,8 +75,10 @@ const answer = ({ method, url, body }) => {
 /* The margin's shadow root is closed, so the page cannot read a reader's
    views out of it; the test reads and presses it through the DevTools
    protocol, which can. */
+const marginSessions = new WeakMap();
 const inMargin = async (page) => {
-  const cdp = await page.context().newCDPSession(page);
+  if (!marginSessions.has(page)) marginSessions.set(page, await page.context().newCDPSession(page));
+  const cdp = marginSessions.get(page);
   const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
   const find = (node, test) => (test(node) ? node : [...(node.children || []), ...(node.shadowRoots || [])]
     .reduce((found, child) => found || find(child, test), null));
@@ -106,6 +108,17 @@ const inMargin = async (page) => {
       await page.mouse.click((x1 + x3) / 2, (y1 + y3) / 2);
     }
   };
+};
+
+const waitForMarginText = async (page, text) => {
+  const deadline = Date.now() + 15000;
+  let margin;
+  do {
+    margin = await inMargin(page);
+    if (margin.text.includes(text)) return margin;
+    await page.waitForTimeout(200);
+  } while (Date.now() < deadline);
+  assert.fail(`the margin did not show “${text}”. It contained “${margin.text}”`);
 };
 
 const shot = async (page, name) => {
@@ -217,19 +230,17 @@ const shot = async (page, name) => {
     assert.strictEqual(await reader.evaluate(() => [...document.querySelectorAll('noeis-mark')].map(m => m.textContent).join('')),
       'Reading compounds when you mark the passages that matter. Most of wh');
     await reader.waitForFunction(() => getComputedStyle(document.querySelector('noeis-mark')).backgroundColor !== 'rgba(0, 0, 0, 0)');
-    await reader.waitForTimeout(400);
+    const margin = await waitForMarginText(reader, 'You marked something like this in On notes');
     await shot(reader, 'margin-card-1440');
     assert.ok(calls.includes('POST /api/judgment/margin'), 'the margin reads the passage against what you hold');
-    const margin = await inMargin(reader);
     ['Add to “On memory”', 'Ask Partner about this', 'I think this is right',
       'This is about your view that Most reading is wasted.', 'Did it hold up?',
       'You marked something like this in On notes'].forEach(words => assert.ok(margin.text.includes(words), `the margin says “${words}”`));
     assert.ok(!margin.text.includes('Old'), 'an archived notebook entry is not offered');
     await margin.press('For');
-    await reader.waitForTimeout(200);
-    assert.ok((await inMargin(reader)).text.includes('Filed for your view.'));
+    await waitForMarginText(reader, 'Filed for your view.');
     await (await inMargin(reader)).press('Add to “On memory”');
-    await reader.waitForTimeout(200);
+    await waitForMarginText(reader, 'Added to On memory');
     assert.ok(calls.includes('POST /api/notebook/n1/append-highlight'));
 
     for (const width of [1320, 430, 320]) {
@@ -274,14 +285,16 @@ const shot = async (page, name) => {
     await reader.setViewportSize({ width: 320, height: 480 });
     await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await (await inMargin(reader)).press('Actions');
-    const compact = await inMargin(reader);
+    const compact = await waitForMarginText(reader, 'This is about your view that Most reading is wasted.');
     const upperCard = await compact.measure('ASIDE', 'card');
     const firstMarkTop = await reader.locator('noeis-mark').first().evaluate(mark => mark.getBoundingClientRect().top);
     assert.ok(upperCard.top >= 0 && upperCard.bottom <= firstMarkTop, 'the expanded card uses the room above when below is tight');
     await compact.press('For');
-    await reader.waitForTimeout(200);
-    assert.ok((await inMargin(reader)).text.includes('Filed for your view.'), 'a nested action still saves inside the compact panel');
+    await waitForMarginText(reader, 'Filed for your view.');
+    await reader.locator('noeis-mark').first().evaluate(mark => mark.replaceWith(...mark.childNodes));
     await reader.setViewportSize({ width: 1440, height: 900 });
+    await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(!(await (await inMargin(reader)).measure('DIV', 'mark-actions')).hidden, 'the saved actions remain visible if the page replaces the mark');
 
     /* Reopening the page draws what was marked. */
     await reader.reload();
@@ -304,10 +317,8 @@ const shot = async (page, name) => {
     await card.close();
     await reader.waitForFunction(() => document.querySelector('noeis-margin'));
     const pushback = 'This piece argues against your view that Membership models are fragile';
-    const deadline = Date.now() + 10000;
-    while (!(await inMargin(reader)).text.includes(pushback) && Date.now() < deadline) await reader.waitForTimeout(200);
+    await waitForMarginText(reader, pushback);
     await shot(reader, 'margin-pushback');
-    assert.ok((await inMargin(reader)).text.includes(pushback));
 
     /* An expired session between the article and the mark keeps the chosen
        folder and passage, even after the page selection is gone. */
@@ -350,6 +361,7 @@ const shot = async (page, name) => {
     console.log(`Extension smoke passed (${calls.length} API calls).`);
   } catch (error) {
     console.error(error);
+    if (errors.length) console.error('Script errors:', errors.join('\n'));
     console.error('API calls:', calls.join('\n'));
     process.exitCode = 1;
   } finally {

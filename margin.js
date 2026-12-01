@@ -74,32 +74,31 @@
     card.classList.toggle('is-fixed', !anchored);
     card.classList.remove('is-above');
     card.style.maxHeight = '';
-    if (!anchored) {
-      card.classList.remove('is-compact');
-      card.style.top = card.style.left = '';
-      return;
-    }
-
-    const rect = mark.getBoundingClientRect();
-    const end = anchors.at(-1).getBoundingClientRect();
-    const column = (mark.closest('p, li, blockquote, figure, pre, h1, h2, h3, h4') || mark).getBoundingClientRect();
+    const column = anchored && (mark.closest('p, li, blockquote, figure, pre, h1, h2, h3, h4') || mark).getBoundingClientRect();
     const { clientWidth, clientHeight } = document.documentElement;
     const width = card.offsetWidth;
-    const compact = clientWidth - column.right < width + CARD_GAP + CARD_INSET;
+    const compact = anchored && clientWidth - column.right < width + CARD_GAP + CARD_INSET;
     const changed = opening || card.classList.contains('is-compact') !== compact;
     card.classList.toggle('is-compact', compact);
     if (changed) {
       const actions = card.querySelector('.mark-actions');
       if (actions) {
-        actions.hidden = compact;
-        card.querySelector('.card-toggle').setAttribute('aria-expanded', String(!compact));
+        actions.hidden = compact && (opening || !actions.contains(shadow.activeElement));
+        card.querySelector('.card-toggle').setAttribute('aria-expanded', String(!actions.hidden));
       }
     }
+    if (!anchored) {
+      card.style.top = card.style.left = '';
+      return;
+    }
+
+    const rect = mark.getBoundingClientRect();
     if (!compact) {
       place(card, scrollX + column.right + CARD_GAP, scrollY + rect.top - CARD_GAP);
       return;
     }
 
+    const end = anchors.at(-1).getBoundingClientRect();
     const before = rect.top - CARD_GAP - CARD_INSET;
     const after = clientHeight - end.bottom - CARD_GAP - CARD_INSET;
     const above = before > after;
