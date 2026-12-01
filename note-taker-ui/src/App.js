@@ -682,14 +682,15 @@ function App() {
   };
 
   /* A choice shows at once and is kept a beat later, so walking through
-     themes saves only the one you stop on. */
+     themes saves only the one you stop on. Saves run one after another,
+     so a slow earlier save can never land over a later choice. */
   const themeSave = useRef(null);
+  const themeSaves = useRef(Promise.resolve());
   const chooseTheme = (theme) => {
     const owner = themeOwner.current;
     if (owner !== localStorage.getItem('token')) return;
     applyUiSettingsToRoot(document.documentElement, { ...uiSettings, theme });
-    window.clearTimeout(themeSave.current);
-    themeSave.current = window.setTimeout(async () => {
+    const save = async () => {
       if (owner !== localStorage.getItem('token')) return;
       systemStatus.clearRecoverableFailure();
       const result = await handleAppearanceCommit({ theme });
@@ -701,6 +702,10 @@ function App() {
           retry: () => { chooseTheme(theme); }
         });
       }
+    };
+    window.clearTimeout(themeSave.current);
+    themeSave.current = window.setTimeout(() => {
+      themeSaves.current = themeSaves.current.then(save);
     }, THEME_SAVE_DELAY_MS);
   };
 
