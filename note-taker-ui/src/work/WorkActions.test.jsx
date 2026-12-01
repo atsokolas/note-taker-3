@@ -39,6 +39,12 @@ beforeEach(() => {
 });
 const work = view => render(<MemoryRouter initialEntries={[`/work?view=${view}`]}><WorkNotes /></MemoryRouter>);
 const rail = () => within(screen.getByRole('complementary', { name: 'Work notes' }));
+const editTask = async (region, title) => {
+  const trigger = await region.findByLabelText(`Actions for ${title}`);
+  fireEvent.click(trigger);
+  fireEvent.click(within(trigger.closest('details')).getByRole('button', { name: 'Edit to-do' }));
+  return within(await screen.findByRole('dialog', { name: 'Edit to-do' }));
+};
 
 test('legacy action links open the appropriate list and only show that list', async () => {
   for (const [view, name] of [['needs', 'To sort'], ['outstanding', 'Next'], ['waiting', 'Waiting on'], ['someday', 'Someday'], ['upcoming', 'Upcoming']]) {
@@ -54,10 +60,12 @@ test('legacy action links open the appropriate list and only show that list', as
 test('sorting a note follow-up saves the person on the same record', async () => {
   work('needs');
   const list = within(await screen.findByRole('region', { name: 'To sort' }));
-  fireEvent.change(await list.findByRole('combobox', { name: 'List for Confirm service-training dates' }), { target: { value: 'waiting' } });
-  const person = list.getByRole('textbox', { name: 'Who is Confirm service-training dates waiting on?' });
+  const task = await editTask(list, 'Confirm service-training dates');
+  fireEvent.change(task.getByRole('combobox', { name: 'List' }), { target: { value: 'waiting' } });
+  const person = task.getByRole('textbox', { name: 'Waiting on' });
+  expect(task.getByRole('button', { name: 'Save' })).toBeDisabled();
   fireEvent.change(person, { target: { value: 'Ana' } });
-  fireEvent.blur(person);
+  fireEvent.click(task.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(records.find(x => x._id === 'task').workItem).toMatchObject({ list: 'waiting', waitingOn: 'Ana', noteId: 'note' }));
   expect(records[0].content).toBe(original);
 });
@@ -107,7 +115,7 @@ test('one typed line with @name lands in Owed to you, and Nudge drafts a message
   fireEvent.click(rail().getByRole('button', { name: /Actions/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Waiting on' }));
   const owed = within(screen.getByRole('region', { name: 'Waiting on' }));
-  expect(await owed.findByRole('textbox', { name: 'Who is data room access waiting on?' })).toHaveValue('Priya');
+  expect(await owed.findByText('Waiting on Priya')).toBeVisible();
   const nudgeMenu = owed.getByLabelText('Actions for The pilot numbers');
   fireEvent.click(nudgeMenu);
   fireEvent.click(within(nudgeMenu.closest('details')).getByRole('button', { name: 'Draft a nudge' }));
@@ -269,7 +277,7 @@ test('a Friday waiting follow-up opens on Monday with its source, due date and p
   }
 });
 
-test('Everything nests to-dos under this week’s priorities, keeps the rest in their lists, and edits each field in place', async () => {
+test('Everything keeps status and deadlines visible and edits the same records in the inspector', async () => {
   const day = records[1].takenOn;
   records[1].workItem.list = 'next';
   records.push({ _id: 'week', revision: 0, title: 'Week', workItem: { kind: 'week', plannedOn: weekDays(day)[0], priorities: [{ id: 'p', title: 'Ship the pilot', taskIds: ['task', 'owed'], status: 'active', reviewed: true }, { id: 'q', title: 'Hire a lead', taskIds: [], status: 'active', reviewed: true }] } },
@@ -278,24 +286,36 @@ test('Everything nests to-dos under this week’s priorities, keeps the rest in 
   const everything = within(await screen.findByRole('region', { name: 'Everything' }));
   const pilot = within(await everything.findByRole('region', { name: 'Ship the pilot' }));
   expect(pilot.getAllByRole('checkbox').map(box => box.getAttribute('aria-label'))).toEqual(['Confirm service-training dates', 'The pilot numbers']);
-  expect(pilot.getByRole('combobox', { name: 'List for The pilot numbers' })).toHaveValue('waiting');
-  expect(pilot.getByRole('textbox', { name: 'Who is The pilot numbers waiting on?' })).toHaveValue('Mira');
+  expect(pilot.getByText('Waiting on Mira')).toBeVisible();
+  expect(pilot.queryByRole('combobox', { name: /List for/ })).not.toBeInTheDocument();
+  expect(pilot.queryByLabelText(/Due date for/)).not.toBeInTheDocument();
   expect(within(everything.getByRole('region', { name: 'Hire a lead' })).getByText('Drag a to-do here.')).toBeInTheDocument();
   expect(within(everything.getByRole('region', { name: 'Someday' })).getByRole('checkbox', { name: 'Book the offsite' })).toBeInTheDocument();
   expect(everything.queryByRole('region', { name: 'Next' })).toBeNull();
 
-  const person = pilot.getByRole('textbox', { name: 'Who is The pilot numbers waiting on?' });
-  person.focus();
-  fireEvent.change(person, { target: { value: 'Ana' } });
-  fireEvent.keyDown(person, { key: 'Enter' });
-  fireEvent.change(pilot.getByLabelText('Due date for Confirm service-training dates'), { target: { value: '2026-12-01' } });
-  const title = pilot.getByRole('textbox', { name: 'Rename Confirm service-training dates' });
-  fireEvent.change(title, { target: { value: 'Confirm the training dates' } });
-  fireEvent.blur(title);
+  const owed = await editTask(pilot, 'The pilot numbers');
+  expect(owed.getByRole('combobox', { name: 'List' })).toHaveValue('waiting');
+  expect(owed.getByRole('textbox', { name: 'Waiting on' })).toHaveValue('Mira');
+  fireEvent.change(owed.getByRole('textbox', { name: 'Waiting on' }), { target: { value: 'Ana' } });
+  fireEvent.click(owed.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(records.find(x => x._id === 'owed').workItem).toMatchObject({ list: 'waiting', waitingOn: 'Ana' }));
+  await within(pilot.getByText('Waiting on Ana').closest('.work-rail-task')).findByRole('checkbox', { name: 'The pilot numbers' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  const training = await editTask(pilot, 'Confirm service-training dates');
+  fireEvent.click(training.getByText('Due date', { selector: 'summary' }));
+  fireEvent.change(training.getByLabelText('Due date', { selector: 'input' }), { target: { value: '2026-12-01' } });
+  fireEvent.change(training.getByRole('textbox', { name: 'Item' }), { target: { value: 'Confirm the training dates' } });
+  fireEvent.click(training.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(records.find(x => x._id === 'task')).toMatchObject({ title: 'Confirm the training dates', workItem: { dueOn: '2026-12-01', noteId: 'note' } }));
-  fireEvent.change(everything.getByRole('combobox', { name: 'List for Book the offsite' }), { target: { value: 'next' } });
-  await waitFor(() => expect(records.find(x => x._id === 'loose').workItem).toMatchObject({ list: 'next' }));
+  expect(records.find(x => x._id === 'task').workItem.sortedOn).toBeUndefined();
+  expect(await pilot.findByText(/Due Tue 1 Dec/)).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  const offsite = await editTask(everything, 'Book the offsite');
+  fireEvent.change(offsite.getByRole('combobox', { name: 'List' }), { target: { value: 'next' } });
+  fireEvent.click(offsite.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(records.find(x => x._id === 'loose').workItem).toMatchObject({ list: 'next', returnOn: null }));
   const next = await within(screen.getByRole('region', { name: 'Everything' })).findByRole('region', { name: 'Next' });
   expect(within(next).getByRole('checkbox', { name: 'Book the offsite' })).toBeInTheDocument();
 });

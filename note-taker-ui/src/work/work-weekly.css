@@ -121,7 +121,7 @@
 .work-notes .work-planner-task:has(.work-planned-before) { box-shadow: inset 2px 0 var(--noeis-success); }
 .work-rail-source .work-carried { margin: 0; display: contents; }
 .work-notes .work-planner-task.work-rail-task > .work-task-menu { grid-column: 3; grid-row: 1 / span 2; align-self: start; }
-.work-task-menu > summary { display: grid; place-items: center; min-height: 32px; padding: 4px; }
+.work-menu.work-task-menu > summary { display: grid; place-items: center; width: 100%; min-height: 32px; padding: 4px; }
 .work-task-menu .work-menu-body { min-width: 220px; max-width: min(280px, calc(100vw - 40px)); }
 .work-task-menu .work-weekly-assignment { display: grid; margin: 0; gap: 4px; padding: 8px; font: 13px var(--font-sans); }
 .work-task-menu .work-weekly-assignment select { width: 100%; font: inherit; min-height: 40px; }
@@ -130,7 +130,10 @@
 .work-notes .work-rail-composer input { width: 100%; text-align: left; border: 1px solid var(--noeis-rule); padding: 10px; font: 15px var(--font-sans); }
 .work-rail-composer > div { display: flex; gap: 4px; flex-wrap: wrap; }
 .work-done-today { margin-top: 20px; }
-@media (pointer: coarse) { .work-task-menu > summary { min-height: 44px; } }
+@media (pointer: coarse) {
+  .work-notes .work-planner-task.work-rail-task { grid-template-columns: 18px minmax(0, 1fr) 44px; }
+  .work-menu.work-task-menu > summary { min-height: 44px; }
+}
 
 .work-week-close > summary, .work-week-close form summary { cursor: pointer; padding-block: 6px; }
 .work-week-close > summary { box-sizing: border-box; min-block-size: 44px; align-content: center; }
