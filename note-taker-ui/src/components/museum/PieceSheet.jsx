@@ -100,7 +100,7 @@ export default function PieceSheet({ kind, id, passage = '', onClose, onHung = (
               <span>The words on the wall</span>
               <textarea rows={3} maxLength={400} value={form.passage} onChange={event => set('passage', event.target.value)} placeholder="Leave empty to hang the title alone" />
             </label>
-            <div className="museum-sheet__preview museum-room" aria-hidden="true"><Frame piece={form} /></div>
+            <div className="museum-sheet__preview" aria-hidden="true"><Frame piece={form} /></div>
             <label className="museum-sheet__field">
               <span>Why it is here</span>
               <textarea ref={first} rows={3} maxLength={700} required value={form.why} onChange={event => set('why', event.target.value)} placeholder="What it changed in how you think" />

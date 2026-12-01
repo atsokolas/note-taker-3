@@ -32,7 +32,7 @@ export default function Museum() {
 
   if (!museum) {
     return (
-      <main className="museum-page museum museum-room" aria-busy={museum === undefined}>
+      <main className="museum-page museum" aria-busy={museum === undefined}>
         {museum === undefined
           ? <p className="museum-empty" role="status">Opening the museum…</p>
           : <PublicShareUnavailable>This museum is closed.</PublicShareUnavailable>}
