@@ -4,9 +4,8 @@ import '../../styles/think-writing.css';
 /**
  * Rails away, held.
  *
- * Writing already clears them, but only while you are typing — stop to think
- * and the room reassembles around you, which is the moment you least wanted
- * it to. This is the same state held on purpose until you let it go.
+ * The only way the rails leave. Typing never moves the room; the reader
+ * chooses when it goes, and it stays gone until they let it back.
  *
  * In Notebook the control stays above the collapsible rail contents, so the
  * way back remains visible. Other Think surfaces keep their bar control.

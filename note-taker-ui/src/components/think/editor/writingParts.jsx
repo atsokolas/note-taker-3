@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import HighlightBlock from '../../blocks/HighlightBlock';
-import { Button } from '../../ui';
+import SaveMark from '../../SaveMark';
 import { buildCanonicalHighlightPath } from '../../../utils/sourceRoutes';
 
 // The pieces every Think entry is written with — a note, a concept, a
@@ -170,15 +170,7 @@ export const passageContent = (highlight = {}, attrs = {}) => {
   return [{ ...node, attrs: { ...node.attrs, ...attrs } }, { type: 'paragraph' }];
 };
 
-const timeOf = (value) => {
-  const at = value ? new Date(value) : null;
-  return at && !Number.isNaN(at.getTime())
-    ? at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    : '';
-};
-
-/* Writing status stays in the same slot as the draft moves through saves. */
-export const EntryBar = ({ kind = 'note', saveState = 'idle', savedAt = null, onRetry, children }) => {
+export const EntryBar = ({ kind = 'note', saveState = 'idle', savedAt = null, onSave, children }) => {
   const menu = useRef(null);
   useEffect(() => {
     const closeOutside = event => {
@@ -190,11 +182,7 @@ export const EntryBar = ({ kind = 'note', saveState = 'idle', savedAt = null, on
   return (
     <div className="think-notebook-utility" aria-label="Note utilities">
       <span className="think-notebook-utility__kind">{kind}</span>
-      <span className={`think-notebook-save-state is-${saveState}`} role="status" aria-live="polite">
-        {saveState === 'saving' ? 'Saving…'
-          : saveState === 'error' ? <>Not saved {onRetry ? <Button variant="quiet" onClick={onRetry}>Retry</Button> : null}</>
-            : savedAt ? <span title={`Saved at ${timeOf(savedAt)}`}>Saved</span> : null}
-      </span>
+      <SaveMark pending={['saving', 'dirty'].includes(saveState)} trouble={saveState === 'error' ? 'Not saved' : ''} savedAt={savedAt} onSave={onSave} />
       {children ? (
         <details ref={menu} className="think-notebook-utility__more" onKeyDown={event => {
           if (event.key !== 'Escape' || !event.currentTarget.open) return;

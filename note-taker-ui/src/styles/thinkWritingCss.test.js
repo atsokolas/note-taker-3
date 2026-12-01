@@ -7,12 +7,14 @@ describe('Think writing focus mode', () => {
   it('keeps the words where they are while the room steps away', () => {
     const notes = fs.readFileSync(path.join(__dirname, 'think-notes.css'), 'utf8');
     expect(notes).toContain('grid-template-columns: var(--notes-width) var(--alternatives-width) minmax(0, 1fr) var(--drawer-width)');
-    // Writing fades the rails; it never resizes a column, so the text cannot move.
-    expect(notes).not.toMatch(/think-rails-away[^{]*\{[^}]*--notes-width/);
-    expect(notes).not.toMatch(/think-rails-away[^{]*\{[^}]*--drawer-width/);
-    expect(css).not.toMatch(/think-rails-away[^{]*\{[^}]*(width|grid-template-columns)/);
-    expect(css).toContain('body:is(.think-rails-away, .think-focus-held) [data-writing-rail] > *');
-    expect(css).toMatch(/body\.think-rails-away :is\(\.topbar, \.think-notes__toggles, \.notebook-arrangement, \.think-focus-mode--rail\) \{[^}]*opacity: 0;/);
+    // Focus mode fades the rails; it never resizes a column, so the text cannot move.
+    expect(notes).not.toMatch(/think-focus-held[^{]*\{[^}]*(--notes-width|--drawer-width)/);
+    expect(css).not.toMatch(/think-focus-held[^{]*\{[^}]*(width|grid-template-columns)/);
+    expect(css).toContain('body.think-focus-held [data-writing-rail] > *');
+  });
+
+  it('leaves the room alone while you type', () => {
+    expect(`${css}${fs.readFileSync(path.join(__dirname, 'think-notes.css'), 'utf8')}`).not.toContain('think-rails-away');
   });
 
   it('fades only when motion is welcome', () => {

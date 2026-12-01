@@ -168,7 +168,6 @@ describe('NotebookEditor', () => {
     mockEditor.state.selection.$from.parentOffset = 0;
     delete mockEditor.state.doc;
     mockEditor.state.selection.$from.index.mockReturnValue(0);
-    document.body.classList.remove('think-rails-away');
   });
 
   it('renders a title-first drafting surface with a compact selection toolbar', () => {
@@ -1229,10 +1228,10 @@ describe('NotebookEditor', () => {
       expect(screen.getByRole('status')).toHaveTextContent('');
     });
 
-    it('keeps Saved as a short label with the time available beside it', () => {
+    it('says nothing about a save that worked, keeping its time for a hover', () => {
       render(<NotebookEditor entry={{ _id: 'note-1', title: 'Dated', blocks: [], updatedAt: '2026-10-07T15:42:00.000Z', createdAt: '2026-10-07T09:00:00.000Z' }} onSave={jest.fn()} />);
-      expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/);
-      expect(screen.getByTitle(/^Saved at \d{1,2}:42/)).toHaveTextContent('Saved');
+      expect(screen.getByRole('status')).toHaveTextContent('');
+      expect(screen.getByRole('status')).toHaveAttribute('title', expect.stringMatching(/^Saved at \d{1,2}:42/));
       expect(screen.getByText(/^Begun Wednesday 7 October/)).toBeInTheDocument();
     });
 
@@ -1256,11 +1255,13 @@ describe('NotebookEditor', () => {
       const updateRegistration = [...mockEditor.on.mock.calls].reverse().find(([eventName]) => eventName === 'update');
       expect(updateRegistration).toBeTruthy();
       act(() => updateRegistration[1]());
-      expect(screen.getByRole('status')).toHaveTextContent('Saving');
+      expect(screen.getByRole('status')).toHaveAttribute('data-pending');
+      expect(screen.getByRole('status')).toHaveTextContent('');
       await waitFor(() => {
         expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'note-1', title: 'Playing to Win' }));
       }, { timeout: 1800 });
-      expect(screen.getByRole('status')).toHaveTextContent('Saved');
+      await waitFor(() => expect(screen.getByRole('status')).not.toHaveAttribute('data-pending'));
+      expect(screen.getByRole('status')).toHaveTextContent('');
     });
 
     it('finishes pending writes in order before a navigation flush resolves', async () => {
@@ -1301,17 +1302,18 @@ describe('NotebookEditor', () => {
       fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Keep these words' } });
       await act(async () => { await flush(); });
       expect(screen.getByRole('status')).toHaveTextContent('Not saved');
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })); });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save now' })); });
       expect(onSave).toHaveBeenCalledTimes(2);
       expect(onSave.mock.calls[1][0]).toEqual(onSave.mock.calls[0][0]);
-      expect(screen.getByRole('status')).toHaveTextContent('Saving');
+      expect(screen.getByRole('status')).toHaveAttribute('data-pending');
       expect(screen.getByPlaceholderText('Title')).toHaveValue('Keep these words');
       await act(async () => { finishRetry({}); });
-      expect(screen.getByRole('status')).toHaveTextContent('Saved');
-      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).not.toHaveAttribute('data-pending');
+      expect(screen.getByRole('status')).toHaveTextContent('');
+      expect(screen.queryByRole('button', { name: 'Save now' })).not.toBeInTheDocument();
     });
 
-    it('finishes edits made during the navigation flush before reporting Saved', async () => {
+    it('finishes edits made during the navigation flush before going quiet', async () => {
       let flush;
       let finishSave;
       const onSave = jest.fn()
@@ -1322,10 +1324,10 @@ describe('NotebookEditor', () => {
       let saving;
       await act(async () => { saving = flush(); });
       fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'The words after that' } });
-      expect(screen.getByRole('status')).toHaveTextContent('Saving');
+      expect(screen.getByRole('status')).toHaveAttribute('data-pending');
       await act(async () => { finishSave({}); await saving; });
       expect(onSave.mock.calls.map(([payload]) => payload.title)).toEqual(['First words', 'The words after that']);
-      expect(screen.getByRole('status')).toHaveTextContent('Saved');
+      expect(screen.getByRole('status')).not.toHaveAttribute('data-pending');
       expect(await saving).toBe(true);
     });
 
@@ -1356,41 +1358,13 @@ describe('NotebookEditor', () => {
       }
     });
 
-    it('keeps rails visible on focus and fades them only after typing', () => {
-      paint();
-      fireEvent.click(screen.getByTestId('editor-content'));
-      const focusRegistration = mockEditor.on.mock.calls.find(([eventName]) => eventName === 'focus');
-      if (focusRegistration) {
-        act(() => focusRegistration[1]());
-      }
-      expect(document.body.classList.contains('think-rails-away')).toBe(false);
-
-      const updateRegistrations = writingUpdates();
-      expect(updateRegistrations.length).toBeGreaterThan(0);
-      act(() => {
-        updateRegistrations.forEach(([, handler]) => handler({ transaction: { docChanged: true } }));
-      });
-      expect(document.body.classList.contains('think-rails-away')).toBe(true);
-    });
-
-    it('does not retreat rails for a selection-only update', () => {
-      paint();
-      fireEvent.click(screen.getByTestId('editor-content'));
-      act(() => {
-        writingUpdates().forEach(([, handler]) => handler({ transaction: { docChanged: false } }));
-      });
-      expect(document.body.classList.contains('think-rails-away')).toBe(false);
-    });
-
-    it('brings the rails back on Escape, not on a pause', () => {
+    it('leaves the room where it is while you type', () => {
       paint();
       fireEvent.click(screen.getByTestId('editor-content'));
       act(() => {
         writingUpdates().forEach(([, handler]) => handler({ transaction: { docChanged: true } }));
       });
-      expect(document.body.classList.contains('think-rails-away')).toBe(true);
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(document.body.classList.contains('think-rails-away')).toBe(false);
+      expect(document.body.className).toBe('');
     });
   });
 

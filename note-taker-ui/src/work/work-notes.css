@@ -94,7 +94,6 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.work-notes
 .work-note-paper { min-width: 0; }
 .work-note-date { grid-column: 1 / -1; margin: 0 0 16px; color: var(--noeis-ink-muted); font: 12px/1.5 var(--font-sans); letter-spacing: .04em; }
 
-.work-sync { font-size: 11px !important; padding-inline: 0 !important; }
 .work-note-title { position: relative; }
 .work-notes textarea.work-title { field-sizing: content; display: block; width: auto; max-width: 100%; min-height: 1.4em; border: 0; padding: 0; margin: 0; resize: none; overflow: hidden; background: transparent; color: var(--noeis-ink); font: 400 28px/1.4 var(--font-serif); letter-spacing: -.015em; }
 .work-title::placeholder { color: var(--noeis-ink-muted); }
@@ -221,7 +220,6 @@ html[data-ui-motion=reduced] .work-notes *, html[data-ui-motion=reduced] .work-d
 /* These are writing surfaces, rather than the global ruled form fields. */
 body.noeis-editorial .work-notes textarea.work-title,
 body.noeis-editorial .work-notes .work-return textarea, body.noeis-editorial .work-notes .work-outstanding-capture input { border-bottom: 1px solid transparent !important; font-family: var(--font-serif); }
-.work-sync { font-size: 12px; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .work-dialog { background: var(--noeis-paper); backdrop-filter: none; } }
 
 .work-completed-check { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; margin-left: -12px; margin-right: -12px; cursor: pointer; }
@@ -271,7 +269,6 @@ body.noeis-editorial .work-notes .work-return textarea, body.noeis-editorial .wo
 .work-page-sense, .work-place-line { margin: 8px 0 32px; font: 16px/1.5 var(--font-serif); color: var(--noeis-ink-muted); }
 .work-notes .work-place-line button { min-height: 0; padding: 0; font: inherit; color: var(--noeis-ink); text-decoration: underline; text-decoration-color: var(--noeis-rule); text-underline-offset: 3px; }
 .work-place-line button:hover { text-decoration-color: currentColor; }
-.work-note-status { font: 12px var(--font-sans); }
 .work-followups h2, .work-index h3 { margin: 36px 0 6px; font: 400 15px/1.4 var(--font-serif); color: var(--noeis-ink-muted); }
 
 /* The note keeps one reading measure; follow-ups remain with its words. */

@@ -86,22 +86,25 @@ const WikiPageEditor = ({ pageId, onDoneEditing }) => {
       setPage(saved);
       setSaveStatus('saved');
     } catch (_error) {
+      pendingSaveRef.current = { ...updates, ...pendingSaveRef.current };
       setError('That did not save.');
       setSaveStatus('failed');
-    } finally {
     }
+  };
+
+  const saveNow = () => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const patch = pendingSaveRef.current;
+    pendingSaveRef.current = {};
+    return Object.keys(patch).length ? savePage(patch) : undefined;
   };
 
   const scheduleSave = (updates) => {
     pendingSaveRef.current = { ...pendingSaveRef.current, ...updates };
     if (saveTimer.current) clearTimeout(saveTimer.current);
     setSaveStatus('dirty');
-    saveTimer.current = setTimeout(() => {
-      const patch = pendingSaveRef.current;
-      pendingSaveRef.current = {};
-      saveTimer.current = null;
-      savePage(patch);
-    }, 650);
+    saveTimer.current = setTimeout(saveNow, 650);
   };
 
   // Hovered/focused claim → drives the citation popover. Stored as the claim
@@ -424,7 +427,7 @@ const WikiPageEditor = ({ pageId, onDoneEditing }) => {
             placeholder={unnamedTitlePreview(page) || 'Untitled wiki page'}
             aria-label="Wiki page title"
           />
-          <WikiPageMetaBar page={page} onChange={handleMetaChange} saveStatus={saveStatus} />
+          <WikiPageMetaBar page={page} onChange={handleMetaChange} saveStatus={saveStatus} onSave={saveNow} />
           <div className="wiki-editor__inline-tools" aria-label="Wiki editor insert tools">
             <Button type="button" onClick={handleInsertPullquote}>
               Pullquote

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import SaveMark from '../../SaveMark';
 import AuthoredContinuityTools from './AuthoredContinuityTools';
 import authoredExplorations, { authoredWorkError } from '../../../api/authoredExplorations';
 import SourceCorrectionReview from '../../think/SourceCorrectionReview';
@@ -136,9 +137,6 @@ export default function AuthoredWriting({ exploration, onChange, authorship, poc
   const record = authorship.record;
   const kept = destination => record?.saved?.keeps?.find(item => item.destination === destination && item.status === 'complete');
   const title = thoughtTitle(exploration);
-  const status = record?.saving || record?.dirty
-    ? 'Saving your work…'
-    : record?.revision ? 'Saved privately' : 'Your words can begin here.';
 
   const keep = async (destination) => {
     setWorking(destination);
@@ -258,19 +256,18 @@ export default function AuthoredWriting({ exploration, onChange, authorship, poc
       ) : null}
       <AuthoredKeepActions record={record} exploration={exploration} working={working} onKeep={keep} />
       {kept('notebook') || kept('question') ? <p className="open-sentence-pocket__save">Your kept copy stays as it was. This exploration can keep growing.</p> : null}
-      <p className="open-sentence-pocket__save" role="status">
-        {record?.error || error || authorship.error || status}
-        {authorship.deviceSaved === false && record?.dirty ? ' Keep this page open until saving finishes.' : ''}
-      </p>
+      {error ? <p className="open-sentence-pocket__save" role="alert">{error}</p> : null}
+      <SaveMark
+        className="open-sentence-pocket__save"
+        pending={Boolean(record?.saving || record?.dirty)}
+        trouble={record?.error || authorship.error || (authorship.deviceSaved === false && record?.dirty ? 'Keep this page open until saving finishes.' : '')}
+        savedAt={record?.saved?.updatedAt}
+        onSave={record?.conflict ? undefined : authorship.retry}
+      />
       <AuthoredConflict record={record} onResolve={useLocal => {
         setError('');
         authorship.resolveConflict(useLocal);
       }} />
-      {!record?.conflict && record?.error ? (
-        <div className="open-sentence-pocket__actions">
-          <button type="button" onClick={authorship.retry}>Retry save</button>
-        </div>
-      ) : null}
       {receipt?.href ? (
         <p className="open-sentence-pocket__receipt" role="status">
           Kept <Link to={receipt.href}>{receipt.title || title || 'your work'}</Link>

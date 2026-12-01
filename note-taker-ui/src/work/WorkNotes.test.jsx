@@ -6,6 +6,10 @@ import { forgetWorkSession } from './workSessions';
 import { createWorkSession, draftKey } from './workSession';
 import { runInNovember2026 } from './testClock';
 
+// ⌘S saves now; a quiet save mark has nothing to say until it is done.
+const saveNow = () => fireEvent.keyDown(document, { key: 's', metaKey: true });
+const saved = () => waitFor(() => expect(document.querySelector('.save-mark[data-pending]')).toBeNull());
+
 runInNovember2026();
 
 jest.mock('react-router-dom', () => {
@@ -124,12 +128,12 @@ test('cancelling changed-source review does not rebase an unseen body onto a new
   await open(); fireEvent.click(screen.getByRole('button', { name: /Continue this note/ })); fireEvent.click(await screen.findByRole('button', { name: 'Continue →' }));
   await screen.findByText(/original changed/i); fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(screen.getByRole('textbox', { name: 'Work note writing' })).toHaveValue('Original account');
-  fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Still my version' } }); fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+  fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Still my version' } }); saveNow();
   await waitFor(() => expect(api.put).toHaveBeenCalled()); expect(api.put.mock.calls[0][1].expectedRevision).toBe(2);
 });
 test('conflict review presents server prose without exposing stored HTML markup', async () => {
   await open(); api.put.mockRejectedValue({ response: { status: 409, data: { current: { ...source, revision: 3, content: '<p>Other device <strong>words</strong>.</p>' } } } });
-  fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Local version' } }); fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+  fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Local version' } }); saveNow();
   await screen.findByText('This note was changed somewhere else. Both versions are kept.');
   fireEvent.click(screen.getByText('See the other version'));
   const details = screen.getByText('See the other version').closest('details');
@@ -192,7 +196,7 @@ test('existing inline login restores original-owner memory with refreshed captur
   api.post.mockResolvedValueOnce({ data: { token: renewed } });
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
   expect(await screen.findByDisplayValue('Recover these words')).toBeInTheDocument();
-  set.mockRestore(); fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+  set.mockRestore(); saveNow();
   await waitFor(() => expect(api.put).toHaveBeenCalled());
   expect(api.put.mock.calls[0][2].headers.Authorization).toBe(`Bearer ${renewed}`);
 });
@@ -213,20 +217,20 @@ test.each([false, true])('same-owner expiry offers existing login and preserves 
   try {
     const words = '  Exact writing.\nAnother line.  ';
     fireEvent.change(screen.getByLabelText('Work note writing'), { target: { value: words } });
-    api.put.mockRejectedValueOnce(expired); fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    api.put.mockRejectedValueOnce(expired); saveNow();
     fireEvent.click(await screen.findByRole('button', { name: 'Log in to sync' }));
     expect(screen.queryByDisplayValue(words)).toBeNull();
     await login(); expect(await screen.findByLabelText('Work note writing')).toHaveValue(words);
-    fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    saveNow();
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
     expect(api.put.mock.calls[1][1].content).toBe(words);
     expect(api.put.mock.calls[1][2].headers.Authorization).toBe(`Bearer ${renewedToken}`);
-    await screen.findByText('Saved');
+    await saved();
   } finally { set.mockRestore(); }
 });
 test('failed and wrong-owner expiry logins hide retained writing until the original owner returns', async () => {
   await open(); fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Private retained words' } });
-  api.put.mockRejectedValueOnce(expired); fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+  api.put.mockRejectedValueOnce(expired); saveNow();
   fireEvent.click(await screen.findByRole('button', { name: 'Log in to sync' }));
   api.post.mockRejectedValueOnce({ response: { data: { error: 'Incorrect password' } } });
   fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'fictional-owner' } });
@@ -237,7 +241,7 @@ test('failed and wrong-owner expiry logins hide retained writing until the origi
   await screen.findByText(/That’s a different account/); expect(screen.queryByDisplayValue('Private retained words')).toBeNull();
   expect(api.put).toHaveBeenCalledTimes(1);
   await login(); expect(await screen.findByDisplayValue('Private retained words')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Sync now' })); await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+  saveNow(); await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
   expect(api.put.mock.calls[1][2].headers.Authorization).toBe(`Bearer ${renewedToken}`);
 });
 test('initial-load expiry has an actionable login and reloads the shelf after authentication', async () => {
@@ -272,7 +276,7 @@ test('quick-capture create expiry recovers through one surface with the same wri
   expect(screen.queryByRole('dialog')).toBeNull(); await login();
   const dialog = await screen.findByRole('dialog', { name: 'Work inbox · private' });
   expect(screen.getAllByRole('dialog')).toHaveLength(1); expect(screen.getByLabelText('Work note writing')).toHaveValue('Quick exact words');
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Sync now' }));
+  saveNow();
   await waitFor(() => expect(api.post.mock.calls.filter(([path]) => path === '/api/work-notes')).toHaveLength(2));
   const requests = api.post.mock.calls.filter(([path]) => path === '/api/work-notes');
   expect(requests[1][1].operationId).toBe(requests[0][1].operationId);
@@ -333,7 +337,7 @@ test('offline inline Add closes only after durable handoff and the row exposes t
   fireEvent.change(screen.getByLabelText('Open item title'), { target: { value: 'Offline follow-up' } }); fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(await screen.findByText('Offline follow-up')).toBeInTheDocument(); expect(screen.queryByLabelText('Open item title')).toBeNull();
   expect(await within(screen.getByRole('region', { name: 'Open' })).findByText(/Sync paused.*On this device/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Sync now' })); await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+  saveNow(); await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
   expect(api.post.mock.calls[1][1]).toEqual(api.post.mock.calls[0][1]);
 });
 test('unsafe inline draft is retained through departure protection and original account recovery', async () => {
@@ -384,7 +388,7 @@ test('a new page shows one original written date through save, edits and reload 
   fireEvent.click(screen.getByRole('button', { name: 'New note' }));
   const day = screen.getByLabelText(/^Written on/).getAttribute('datetime');
   fireEvent.change(screen.getByLabelText('Work note writing'), { target: { value: 'Only my words' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+  saveNow();
   await waitFor(() => expect(api.post).toHaveBeenCalled());
   expect(api.post.mock.calls[0][1].content).toBe('Only my words');
   expect(screen.getAllByLabelText(/^Written on/)).toHaveLength(1);

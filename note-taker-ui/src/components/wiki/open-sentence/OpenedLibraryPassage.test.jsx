@@ -326,8 +326,7 @@ describe('OpenedLibraryPassage', () => {
     fireEvent.change(screen.getByLabelText('Try a narrower wording'), {
       target: { value: 'A wrong turn you can name still teaches the map.' }
     });
-    await screen.findByText('Saved privately');
-    expect(persistence.save).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(persistence.save).toHaveBeenCalledTimes(1));
     fireEvent.click(document.querySelector('.open-sentence__open'));
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByLabelText('Try a narrower wording')).toHaveValue('A wrong turn you can name still teaches the map.');
