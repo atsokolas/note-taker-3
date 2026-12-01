@@ -15,9 +15,18 @@ test('a piece moves by its three words, and closing asks what it became', () => 
   fireEvent.click(screen.getByRole('button', { name: 'Working' }));
   expect(onMove).toHaveBeenLastCalledWith('in_progress');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Closed' }));
+  const closed = screen.getByRole('button', { name: 'Closed' });
+  fireEvent.click(closed);
+  const closing = screen.getByRole('textbox', { name: 'What did it become?' });
+  expect(closing).toHaveFocus();
+  fireEvent.keyDown(closing, { key: 'Escape' });
+  expect(closed).toHaveFocus();
+  expect(closing).not.toBeInTheDocument();
+
+  fireEvent.click(closed);
   fireEvent.change(screen.getByRole('textbox', { name: 'What did it become?' }), { target: { value: ' Sent to Sam ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Close it' }));
+  expect(closed).toHaveFocus();
   expect(onMove).toHaveBeenLastCalledWith('done', 'Sent to Sam');
 
   rerender(<NoteStage board={{ stage: 'done', became: 'Sent to Sam' }} onMove={onMove} />);

@@ -260,7 +260,7 @@ const NotebookEditor = ({
   startWriting = false,
   startPull = false,
   claimCandidates = EMPTY_CLAIM_CANDIDATES,
-  metaId = undefined,
+  titleId = undefined,
   onInvokeAgentSkill = null,
   agentContextType = 'notebook',
   agentContextId = '',
@@ -1746,9 +1746,8 @@ const NotebookEditor = ({
             }}
           />
         </EntryBar>
-        {stageControl}
         <div className="think-notebook-title-block">
-          <h1 className="sr-only">{titleDraft || entry?.title || 'Untitled notebook page'}</h1>
+          <h1 className="sr-only" id={titleId}>{titleDraft || entry?.title || 'Untitled notebook page'}</h1>
           <span className="think-notebook-title-kicker">Document title</span>
           {/* A textarea, because a title is a sentence and an <input> cannot
               wrap one: a long title ran off the end of the field and the rest
@@ -1757,6 +1756,7 @@ const NotebookEditor = ({
               body rather than putting a newline in the title. */}
           <textarea
             rows={1}
+            aria-label="Note title"
             className="think-notebook-title-input"
             value={titleDraft}
             onFocus={() => setEditingBody(true)}
@@ -1778,7 +1778,8 @@ const NotebookEditor = ({
             }}
             placeholder="Title"
           />
-          <p className="think-notebook-title-meta" id={metaId}>{begunLine(entry.createdAt, wordCount)}</p>
+          <p className="think-notebook-title-meta">{begunLine(entry.createdAt, wordCount)}</p>
+          {stageControl}
           {settlement.lines}
         </div>
         {returnContext ? <ArgumentReturn line={nextLine} context={returnContext} sourceAction={sameReturnSource && keepSource}

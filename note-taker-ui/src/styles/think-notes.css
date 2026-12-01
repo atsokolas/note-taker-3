@@ -834,12 +834,13 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
 /* Partner speaks when asked: an idle trace line ("anchored to …") is noise here. */
 .think-notes__partner .agent-ticker[data-state='idle'] { display: none; }
 
-/* On the page: where this piece stands, as three words above the title. */
-.note-stage { display: grid; gap: 8px; margin: 0 0 18px; font-family: var(--font-sans); }
-.note-stage__words { display: flex; gap: 18px; }
+/* Keep the stage next to the title with room for each touch target. */
+.note-stage { display: grid; gap: 8px; font-family: var(--font-sans); }
+.note-stage__words { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; max-width: 18rem; }
+.note-stage button { min-height: 44px; }
 .note-stage__words button {
-  padding: 0 0 3px; border: 0; border-bottom: 1px solid transparent; background: transparent;
-  color: var(--text-muted); font: 0.78rem var(--font-sans); letter-spacing: 0.04em; cursor: pointer;
+  padding: 0 8px; border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--text-secondary); font: 0.78rem var(--font-sans); letter-spacing: 0.04em; cursor: pointer;
 }
 .note-stage__words button:hover { color: var(--text-primary); }
 .note-stage__words button[aria-pressed='true'] { border-bottom-color: currentColor; color: var(--text-primary); font-weight: 600; }
