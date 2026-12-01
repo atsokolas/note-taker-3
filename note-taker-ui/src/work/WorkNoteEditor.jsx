@@ -68,7 +68,7 @@ const WorkEntryDates = Extension.create({
   }
 });
 
-export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = false, sourceBlock = null, sourceDay = null, today = dayInZone(), heading = null, footer = null, onRename = null, onTrash = null }) {
+export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = false, sourceBlock = null, sourceDay = null, today = dayInZone(), heading = null, returnLine = null, footer = null, onRename = null, onTrash = null }) {
   const surface = useRef(null), contents = useRef(null), change = useRef(onChange), slashKey = useRef(null), returnPoint = useRef(null), composing = useRef(false);
   change.current = onChange;
   const [url, setUrl] = useState('');
@@ -213,6 +213,7 @@ export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = fal
         </WorkMenu>
       </div>
     </header>
+    {returnLine}
       {folded.size ? <p className="work-fold-status" role="status">{folded.size} {folded.size === 1 ? 'section' : 'sections'} collapsed. <button type="button" onClick={() => editor.view.dispatch(editor.state.tr.setMeta(outlineKey, { type: 'expand' }))}>Show all writing</button></p> : null}
     {sourceMissing ? <p className="work-source-missing" role="status">The original passage has changed. Its source note is open.</p> : null}
     <EditorDraftShell editor={editor} surfaceRef={surface} contextualToolbar slashCommands={slash} magnetCaretToolbar={false} hideBlockControls onMakeOpen={onMakeOpen ? makeOpen : null} helperCopy="Select words or use the ··· menu to Make Open." />

@@ -2,7 +2,9 @@ import { dayInZone, readPlan, weekDays, writtenDay } from './workPlannerModel';
 
 // Outstanding is a reading of the same lines notes and days hold. Each line carries
 // at most a list, who it waits on and the days it was sorted or comes back; the rest is derived.
-export const FRESH_DAYS = 14, QUIET_DAYS = 21, CHASE_DAYS = 7;
+export const FRESH_DAYS = 14, QUIET_DAYS = 21;
+export const WORK_LISTS = { new: 'To sort', next: 'Next', waiting: 'Waiting on', someday: 'Someday' };
+export const sortTo = (today, list, waitingOn = '') => ({ list, sortedOn: today, waitingOn, returnOn: null });
 export const daysBetween = (from, to) => from && to ? Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000) : 0;
 const doneDay = item => dayInZone(item.completedAt, item.completedTimeZone || item.timeZone);
 export const sortedSince = item => item.sortedOn || writtenDay(item);

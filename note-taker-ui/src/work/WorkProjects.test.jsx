@@ -109,7 +109,9 @@ test('a project page reads the same way every time: log, next with what is owed,
   expect(within(page.getByRole('region', { name: 'Log' })).getByRole('button', { name: /Call with Priya.*Churn looks fine\. Decided: we ask for the 2024 cohort\./ })).toBeInTheDocument();
   const next = within(page.getByRole('region', { name: 'Next' }));
   expect(next.getByText('Ask Priya for the churn file')).toBeInTheDocument();
-  expect(next.getByText('Priya owes you the data room login')).toBeInTheDocument();
+  expect(next.getByRole('checkbox', { name: 'The data room login' })).toBeInTheDocument();
+  expect(next.getByText(/^Waiting on Priya/)).toBeInTheDocument();
+  expect(next.getByLabelText('Actions for The data room login')).toBeInTheDocument();
   expect(within(page.getByRole('region', { name: 'Schedule' })).getByText(/10:00 IC/)).toBeInTheDocument();
   expect(within(page.getByRole('region', { name: 'Schedule' })).getByText(/Send the IC memo/)).toHaveTextContent(/due$/);
   expect(within(page.getByRole('region', { name: 'Decided' })).getByText('We ask for the 2024 cohort.')).toBeInTheDocument();
