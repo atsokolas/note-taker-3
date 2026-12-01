@@ -54,5 +54,6 @@ describe('the museum model', () => {
     expect(branchPath({ x: 10, y: 0 }, { x: 10, y: 200 })).toBe('M10 0V200');
     expect(branchPath({ x: 10, y: 0 }, { x: 100, y: 200 })).toBe('M10 0V116C10 162.2 100 153.8 100 200');
     expect(branchPath({ x: 10, y: 0 }, { x: 100, y: 200 }, true)).toBe('M10 0C10 100 100 100 100 200');
+    expect(branchPath({ x: 10, y: 0 }, { x: 10, y: 200 }, true)).toBe('M10 0C38 100 38 100 10 200');
   });
 });

@@ -56,6 +56,7 @@ export const lineageOf = (pieces = [], accession = '') => {
 };
 
 const TURN = 84;
+const BOW = 28;
 
 /*
  * A branch drops down its own room's line and turns into the piece it led to,
@@ -64,7 +65,9 @@ const TURN = 84;
  */
 export const branchPath = (from, to, blocked = false) => {
   const rise = to.y - from.y;
-  if (blocked) return `M${from.x} ${from.y}C${from.x} ${from.y + rise / 2} ${to.x} ${to.y - rise / 2} ${to.x} ${to.y}`;
+  // A blocked branch within one room bows out beside its line, clear of the pieces on it.
+  const bow = from.x === to.x ? BOW : 0;
+  if (blocked) return `M${from.x} ${from.y}C${from.x + bow} ${from.y + rise / 2} ${to.x + bow} ${to.y - rise / 2} ${to.x} ${to.y}`;
   if (from.x === to.x) return `M${from.x} ${from.y}V${to.y}`;
   const turn = Math.sign(rise) * Math.min(TURN, Math.abs(rise) * 0.8);
   const bend = to.y - turn;

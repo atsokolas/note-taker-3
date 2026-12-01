@@ -170,11 +170,11 @@
 @media print {
   :root:has(.museum__wall) :is(.topbar, .app-shell-new__nav, .app-shell-new__skip-link, .agent-rail-drawer) { display: none !important; }
   :root:has(.museum__wall) { color-scheme: light; }
-  .museum { min-height: 0; padding: 0; background: #fff; color: #111; }
+  .museum { --noeis-ink: #111; --noeis-ink-muted: #444; --noeis-ink-subtle: #666; --noeis-paper: #fff; --noeis-rule: #ddd; --noeis-rule-strong: #999; --museum-own: #111; min-height: 0; padding: 0; background: #fff; color: #111; }
   .museum :is(.museum__print, .museum-settings, .museum-kept, .museum-tree, .museum-plate__year, .museum-plate__open, .museum-entry__actions, .museum-entry__owner, .museum-entry__walk, .museum-entry__copied) { display: none !important; }
   .museum__wall { border: 0; padding: 0; }
   .museum-plate { display: block; opacity: 1 !important; border: 0; break-after: page; }
-  .museum-spread, .museum-spread[hidden] { display: grid; margin: 0; border-color: #999; background: #fff; }
+  .museum-spread, .museum-spread[hidden] { display: grid; margin: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
