@@ -245,7 +245,8 @@ const WikiPageEditor = ({ pageId, onDoneEditing }) => {
 
   const handleMetaChange = (updates) => {
     setPage(current => ({ ...(current || latestPageRef.current), ...updates }));
-    savePage(updates);
+    pendingSaveRef.current = { ...pendingSaveRef.current, ...updates };
+    saveNow();
   };
 
   const handleMaintain = async () => {

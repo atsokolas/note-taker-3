@@ -795,6 +795,9 @@ const NotebookEditor = ({
     return attempt;
   }, [buildSavePayload, onSave]);
 
+  const commitRef = useRef(commitDraft);
+  commitRef.current = commitDraft;
+
   const writingPlace = useCallback(() => {
     const range = { fullRange: true };
     const target = domNotebookTarget(editor, range) || selectionNotebookTarget(editor, range) || targetFromEditor(editor);
@@ -881,9 +884,10 @@ const NotebookEditor = ({
     if (!entry?._id || !editor) return undefined;
     let live = true;
     const read = () => readNoteAgainstViews(entry._id).then((line) => { if (live) setOpposite(line); }).catch(() => {});
+    const readSaved = () => commitRef.current().then(saved => { if (saved) read(); });
     read();
-    editor.on('blur', read);
-    return () => { live = false; editor.off('blur', read); };
+    editor.on('blur', readSaved);
+    return () => { live = false; editor.off('blur', readSaved); };
   }, [editor, entry?._id]);
 
   const setAsideOpposite = () => {
