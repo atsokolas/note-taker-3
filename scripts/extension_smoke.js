@@ -82,11 +82,25 @@ const inMargin = async (page) => {
     .reduce((found, child) => found || find(child, test), null));
   const shadow = find(root, node => node.nodeName === 'NOEIS-MARGIN')?.shadowRoots?.[0];
   const textOf = node => (node.nodeType === 3 ? node.nodeValue : (node.nodeName === 'STYLE' ? '' : (node.children || []).map(textOf).join('')));
+  const match = (tag, className) => find(shadow, node => node.nodeName === tag
+    && node.attributes?.some((value, i) => i % 2 === 0 && value === 'class' && node.attributes[i + 1].split(' ').includes(className)));
   return {
     text: shadow ? textOf(shadow) : '',
+    measure: async (tag, className) => {
+      const node = match(tag, className);
+      assert.ok(node, `the margin renders ${className}`);
+      const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: node.backendNodeId });
+      const { result } = await cdp.send('Runtime.callFunctionOn', {
+        objectId: object.objectId, returnByValue: true,
+        functionDeclaration: `function () { return { ...this.getBoundingClientRect().toJSON(), hidden: this.hidden, expanded: this.getAttribute('aria-expanded'), focused: this.getRootNode().activeElement === this }; }`
+      });
+      return result.value;
+    },
+    focus: (tag, className) => cdp.send('DOM.focus', { backendNodeId: match(tag, className).backendNodeId }),
     press: async (label) => {
       const button = find(shadow, node => node.nodeName === 'BUTTON' && textOf(node).trim() === label);
       assert.ok(button, `the margin offers “${label}”`);
+      await cdp.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: button.backendNodeId });
       const { model } = await cdp.send('DOM.getBoxModel', { backendNodeId: button.backendNodeId });
       const [x1, y1, , , x3, y3] = model.content;
       await page.mouse.click((x1 + x3) / 2, (y1 + y3) / 2);
@@ -218,13 +232,55 @@ const shot = async (page, name) => {
     await reader.waitForTimeout(200);
     assert.ok(calls.includes('POST /api/notebook/n1/append-highlight'));
 
-    for (const width of [1320, 430]) {
+    for (const width of [1320, 430, 320]) {
       await reader.setViewportSize({ width, height: 900 });
-      await reader.mouse.click(10, 10);
-      await reader.evaluate(() => document.querySelector('noeis-mark').dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
-      await reader.waitForTimeout(500);
+      await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await shot(reader, `margin-card-${width}`);
+      let margin = await inMargin(reader);
+      const panel = await margin.measure('DIV', 'mark-actions');
+      if (width === 1320) {
+        assert.ok(panel.height > 0 && !panel.hidden, 'a wide gutter still shows the actions');
+        continue;
+      }
+      const staysClear = async () => {
+        const card = await (await inMargin(reader)).measure('ASIDE', 'card');
+        const marks = await reader.locator('noeis-mark').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+        assert.ok(marks.every(mark => card.bottom <= mark.top || card.top >= mark.bottom), 'the card clears the marked passage');
+        assert.ok(card.top >= 0 && card.bottom <= 900 && card.left >= 0 && card.right <= width, 'the card fits the viewport');
+        return card;
+      };
+      assert.ok(panel.hidden, 'without a gutter, actions start collapsed');
+      const toggle = await margin.measure('BUTTON', 'card-toggle');
+      assert.ok(toggle.width >= 44 && toggle.height >= 44, 'the actions toggle has a usable touch target');
+      const receipt = await staysClear();
+      assert.ok(receipt.height <= 64, 'the initial mark receipt is one line');
+      await margin.focus('BUTTON', 'card-toggle');
+      await reader.keyboard.press('Enter');
+      margin = await inMargin(reader);
+      assert.strictEqual((await margin.measure('BUTTON', 'card-toggle')).expanded, 'true');
+      assert.ok((await margin.measure('DIV', 'mark-actions')).height > 0, 'keyboard disclosure opens the original actions');
+      assert.ok((await staysClear()).height > receipt.height, 'opening the panel reveals more than the receipt');
+      await shot(reader, `margin-card-${width}-expanded`);
+      await reader.keyboard.press('Escape');
+      assert.ok((await margin.measure('ASIDE', 'card')).hidden, 'Escape dismisses the card');
+      assert.strictEqual(await reader.evaluate(() => document.activeElement.tagName), 'NOEIS-MARK');
+      await reader.keyboard.press('Enter');
+      await reader.waitForTimeout(200);
+      const reopened = await inMargin(reader);
+      assert.ok((await reopened.measure('DIV', 'mark-actions')).hidden, 'Enter reopens a compact receipt at the same mark');
+      assert.ok((await reopened.measure('BUTTON', 'card-toggle')).focused, 'keyboard reopening focuses Actions');
     }
+
+    await reader.setViewportSize({ width: 320, height: 480 });
+    await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await (await inMargin(reader)).press('Actions');
+    const compact = await inMargin(reader);
+    const upperCard = await compact.measure('ASIDE', 'card');
+    const firstMarkTop = await reader.locator('noeis-mark').first().evaluate(mark => mark.getBoundingClientRect().top);
+    assert.ok(upperCard.top >= 0 && upperCard.bottom <= firstMarkTop, 'the expanded card uses the room above when below is tight');
+    await compact.press('For');
+    await reader.waitForTimeout(200);
+    assert.ok((await inMargin(reader)).text.includes('Filed for your view.'), 'a nested action still saves inside the compact panel');
     await reader.setViewportSize({ width: 1440, height: 900 });
 
     /* Reopening the page draws what was marked. */
@@ -247,9 +303,11 @@ const shot = async (page, name) => {
     await card.waitForSelector('#receipt:has-text("Saved on your nightstand")');
     await card.close();
     await reader.waitForFunction(() => document.querySelector('noeis-margin'));
-    await reader.waitForTimeout(3600);
+    const pushback = 'This piece argues against your view that Membership models are fragile';
+    const deadline = Date.now() + 10000;
+    while (!(await inMargin(reader)).text.includes(pushback) && Date.now() < deadline) await reader.waitForTimeout(200);
     await shot(reader, 'margin-pushback');
-    assert.ok((await inMargin(reader)).text.includes('This piece argues against your view that Membership models are fragile'));
+    assert.ok((await inMargin(reader)).text.includes(pushback));
 
     /* An expired session between the article and the mark keeps the chosen
        folder and passage, even after the page selection is gone. */
