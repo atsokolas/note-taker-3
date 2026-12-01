@@ -271,6 +271,7 @@ export const isDesignPreviewPath = (pathname = '') => (
    tree either way, so they are declared once. */
 const DESK_PAGES = Object.keys(deskContent);
 const PUBLIC_PAGES = new Set(['/guides', '/examples', '/proof', '/privacy', '/terms', '/support', ...DESK_PAGES.map((page) => `/${page}`), ...GUIDE_SLUGS.map((slug) => `/${slug}`)]);
+const THEME_SAVE_DELAY_MS = 400;
 export const isPublicPage = (pathname = '') => (
   isPublicSharePath(pathname) || isDesignPreviewPath(pathname) || PUBLIC_PAGES.has(pathname)
 );
@@ -680,25 +681,36 @@ function App() {
     }
   };
 
-  const previewTheme = (theme) => { if (themeOwner.current === localStorage.getItem('token')) applyUiSettingsToRoot(document.documentElement, { ...uiSettings, theme }); };
-
-  const closeThemePicker = async (theme) => {
-    setThemePickerOpen(false);
-    if (themeOwner.current !== localStorage.getItem('token')) return;
-    if (theme === uiSettings.theme) {
-      applyUiSettingsToRoot(document.documentElement, uiSettings);
-      return;
-    }
-    systemStatus.clearRecoverableFailure();
-    const result = await handleAppearanceCommit({ theme });
-    if (!result.ok && !result.stale) {
-      systemStatus.setRecoverableFailure({
-        stage: 'Theme',
-        message: `${formatAppearanceValue('theme', theme)} did not save, so the theme you had is back.`,
-        retryable: true,
-        retry: () => { closeThemePicker(theme); }
-      });
-    }
+  /* A choice shows at once and is kept a beat later, so walking through
+     themes saves only the one you stop on. Saves run one after another,
+     so a slow earlier save can never land over a later choice. */
+  const themeSave = useRef(null);
+  const themeSaves = useRef(Promise.resolve());
+  const [themeChoice, setThemeChoice] = useState(null);
+  const chooseTheme = (theme) => {
+    const owner = themeOwner.current;
+    if (owner !== localStorage.getItem('token')) return;
+    applyUiSettingsToRoot(document.documentElement, { ...uiSettings, theme });
+    setThemeChoice(theme);
+    const save = async () => {
+      if (owner !== localStorage.getItem('token')) return;
+      systemStatus.clearRecoverableFailure();
+      const result = await handleAppearanceCommit({ theme });
+      // Saved or not, the account's theme speaks for itself again.
+      setThemeChoice((current) => (current === theme ? null : current));
+      if (!result.ok && !result.stale) {
+        systemStatus.setRecoverableFailure({
+          stage: 'Theme',
+          message: `${formatAppearanceValue('theme', theme)} did not save, so the theme you had is back.`,
+          retryable: true,
+          retry: () => { chooseTheme(theme); }
+        });
+      }
+    };
+    window.clearTimeout(themeSave.current);
+    themeSave.current = window.setTimeout(() => {
+      themeSaves.current = themeSaves.current.then(save);
+    }, THEME_SAVE_DELAY_MS);
   };
 
   const handleAppearanceUndo = async (receipt) => {
@@ -968,7 +980,7 @@ function App() {
 
   return (
     <SystemStatusProvider value={systemStatusContextValue}>
-      <ThemePicker open={themePickerOpen} value={uiSettings.theme} onPreview={previewTheme} onConfirm={closeThemePicker} onCancel={closeThemePicker} />
+      <ThemePicker open={themePickerOpen} value={themeChoice ?? uiSettings.theme} onChoose={chooseTheme} onClose={() => setThemePickerOpen(false)} />
       <Router>
         <Analytics />
         <AppRouterContent
