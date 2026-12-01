@@ -1,4 +1,5 @@
 import React from 'react';
+import SaveMark from '../SaveMark';
 
 const PAGE_TYPES = ['concept', 'entity', 'source', 'question', 'comparison', 'overview', 'project', 'log', 'topic'];
 const STATUSES = ['draft', 'published', 'archived'];
@@ -13,15 +14,7 @@ const labels = {
 
 const labelFor = (value = '') => labels[value] || String(value || '').replace(/_/g, ' ');
 
-const saveCopy = {
-  idle: 'Loaded',
-  dirty: 'Unsaved changes',
-  saving: 'Saving...',
-  saved: 'Saved just now',
-  failed: 'Save failed'
-};
-
-const WikiPageMetaBar = ({ page, onChange, saveStatus = 'idle' }) => {
+const WikiPageMetaBar = ({ page, onChange, saveStatus = 'idle', onSave }) => {
   const pageId = String(page?._id || page?.id || '').trim();
   const shareUrl = page?.visibility === 'shared' && pageId && typeof window !== 'undefined'
     ? `${window.location.origin}/share/wiki/${encodeURIComponent(pageId)}`
@@ -53,9 +46,7 @@ const WikiPageMetaBar = ({ page, onChange, saveStatus = 'idle' }) => {
           {SOURCE_SCOPES.map(value => <option key={value} value={value}>{labelFor(value)}</option>)}
         </select>
       </label>
-      <span className={`wiki-meta-bar__save-state wiki-meta-bar__save-state--${saveStatus}`} aria-live="polite">
-        {saveCopy[saveStatus] || saveCopy.idle}
-      </span>
+      <SaveMark className="wiki-meta-bar__save-state" pending={['dirty', 'saving'].includes(saveStatus)} trouble={saveStatus === 'failed' ? 'Not saved' : ''} savedAt={page.updatedAt} onSave={onSave} />
       {shareUrl ? (
         <span className="wiki-meta-bar__share" role="status">
           <span>Public page ready: citations included, private source notes withheld.</span>

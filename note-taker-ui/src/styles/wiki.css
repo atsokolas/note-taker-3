@@ -3035,16 +3035,6 @@ html[data-ui-scheme='dark'] .wiki-read__repo-dossier-section {
 
 .wiki-meta-bar__save-state {
   margin-left: auto;
-  color: color-mix(in srgb, var(--text-muted) 88%, transparent);
-  font-size: 0.82rem;
-}
-
-.wiki-meta-bar__save-state--dirty {
-  color: color-mix(in srgb, var(--noeis-warning) 88%, var(--text-muted));
-}
-
-.wiki-meta-bar__save-state--failed {
-  color: var(--danger, #b42318);
 }
 
 .wiki-meta-bar__share {

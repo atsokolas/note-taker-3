@@ -373,15 +373,20 @@ export function createWorkSession({ token, api = apiClient, storage = localStora
     conflict: id => drafts[id]?.conflict,
     useServer(id) { if (!drafts[id]?.conflict) return; if (keepSaved(drafts[id].conflict, id)) forget(id); emit(); },
     saveAsNew(id) { const local = body(entry(id)); const workingState = entry(id).workingState; this.useServer(id); const copy = capture(local); edit(copy, { workingState }); return copy; },
-    status(id) {
+    // What is wrong with a draft's save, or '' while saving works.
+    trouble(id) {
       const draft = drafts[id];
-      if (!draft?.dirty) return entry(id)?._id ? 'Saved' : 'Start writing';
+      if (!draft?.dirty) return '';
       draft.durable = device.durable(draft);
       if (!draft.durable) return 'Not saved on this device. Keep this page open.';
       if (draft.conflict?.erasedAt) return 'The server copy was permanently erased. Your unsaved device draft remains here.';
       if (draft.conflict) return draft.note.workItem && draft.error ? `${draft.error} Both versions are kept.` : 'This note changed elsewhere. Both versions are kept.';
-      if (draft.error) return `${draft.error} On this device.`;
-      return draft.saving ? 'Saving…' : 'On this device';
+      return draft.error ? `${draft.error} On this device.` : '';
+    },
+    status(id) {
+      const draft = drafts[id];
+      if (!draft?.dirty) return entry(id)?._id ? 'Saved' : 'Start writing';
+      return this.trouble(id) || (draft.saving ? 'Saving…' : 'On this device');
     },
     pending: () => Object.entries(drafts).filter(([, draft]) => draft.dirty).map(([id, draft]) => { draft.durable = device.durable(draft); return [id, draft]; }),
     canLeave: () => open.canLeave() && Object.values(drafts).every(draft => !draft.dirty || device.durable(draft)),

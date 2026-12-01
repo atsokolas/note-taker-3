@@ -17,7 +17,6 @@ import EvergreenToggle from '../../EvergreenToggle';
 import EditorDraftShell from '../editor/EditorDraftShell';
 import AuthoredWorkOrigin from '../AuthoredWorkOrigin';
 import useSlashCommands from '../editor/useSlashCommands';
-import useThinkWritingActivity from '../editor/useThinkWritingActivity';
 import { handleEditorStructureShortcut } from '../editor/editorShortcuts';
 import { createNotebookClaimSlashItems } from './notebookClaimSlash';
 import UseDistinctionHere from '../../wiki/open-sentence/UseDistinctionHere';
@@ -567,7 +566,6 @@ const NotebookEditor = ({
   ghostKeyRef.current = ghostQuote.handleKey;
 
   /* A picker open is still writing — see the hook. */
-  useThinkWritingActivity(editor, { enabled: editingBody, reaching: Boolean(insertMode) });
 
   const slashCommands = useSlashCommands({
     editor,
@@ -797,6 +795,9 @@ const NotebookEditor = ({
     return attempt;
   }, [buildSavePayload, onSave]);
 
+  const commitRef = useRef(commitDraft);
+  commitRef.current = commitDraft;
+
   const writingPlace = useCallback(() => {
     const range = { fullRange: true };
     const target = domNotebookTarget(editor, range) || selectionNotebookTarget(editor, range) || targetFromEditor(editor);
@@ -876,14 +877,18 @@ const NotebookEditor = ({
     return () => editor.off('update', edited);
   }, [editor, returnTarget]);
 
-  /* Read on open and after each save, never per keystroke: the server asks
-     only about sentences it has not read before. */
+  /* Read on open and when the hand leaves the page, never after an autosave,
+     so the line can't appear under the caret. The server asks only about
+     sentences it has not read before. */
   useEffect(() => {
-    if (!entry?._id) return undefined;
+    if (!entry?._id || !editor) return undefined;
     let live = true;
-    readNoteAgainstViews(entry._id).then((line) => { if (live) setOpposite(line); }).catch(() => {});
-    return () => { live = false; };
-  }, [entry?._id, savedAt]);
+    const read = () => readNoteAgainstViews(entry._id).then((line) => { if (live) setOpposite(line); }).catch(() => {});
+    const readSaved = () => commitRef.current().then(saved => { if (saved) read(); });
+    read();
+    editor.on('blur', readSaved);
+    return () => { live = false; editor.off('blur', readSaved); };
+  }, [editor, entry?._id]);
 
   const setAsideOpposite = () => {
     const key = opposite?.key;
@@ -1723,7 +1728,7 @@ const NotebookEditor = ({
             ? 'saving'
             : saveState === 'error' || workbench.saveState === 'error' ? 'error' : 'saved'}
           savedAt={savedAt || entry.updatedAt}
-          onRetry={commitDraft}
+          onSave={commitDraft}
         >
           <Button variant="quiet"
             onMouseDown={(event) => event.preventDefault()}

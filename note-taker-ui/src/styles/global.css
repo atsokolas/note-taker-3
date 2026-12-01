@@ -129,3 +129,29 @@ html[data-hour='lamplight'] body::after {
 @media print {
   html[data-hour='lamplight'] body::after { display: none; }
 }
+
+/* The save mark keeps its place whether empty or speaking (components/SaveMark.jsx). */
+.save-mark {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 1.5em;
+  color: var(--noeis-ink-muted);
+  font: 12px/1.5 var(--font-sans);
+  white-space: nowrap;
+}
+
+.save-mark[data-trouble] { color: var(--noeis-danger, #9b5a46); }
+
+.save-mark__now {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

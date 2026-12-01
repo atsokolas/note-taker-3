@@ -366,8 +366,7 @@ describe('ArticleReader', () => {
     const writing = await screen.findByRole('textbox', { name: 'Your writing' });
     await waitFor(() => expect(writing).toBeEnabled());
     fireEvent.change(writing, { target: { value: 'My own distinction.' } });
-    await screen.findByText('Saved privately');
-    expect(saved.draft.originalText).toBe(highlight.text);
+    await waitFor(() => expect(saved?.draft?.originalText).toBe(highlight.text));
     first.unmount();
     libraryExplorations.load.mockResolvedValue({ userId: 'owner-1', explorations: [saved] });
     libraryExplorations.save.mockClear();

@@ -17,7 +17,7 @@ describe('WikiPageMetaBar', () => {
       />
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent('Public page ready: citations included, private source notes withheld.');
+    expect(screen.getByText(/Public page ready/)).toHaveTextContent('Public page ready: citations included, private source notes withheld.');
     expect(screen.getByRole('link', { name: 'Public link' })).toHaveAttribute('href', `${window.location.origin}/share/wiki/wiki-1`);
   });
 });

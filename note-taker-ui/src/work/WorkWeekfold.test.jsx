@@ -7,6 +7,10 @@ import api from '../api';
 import { forgetWorkSession } from './workSessions';
 import { runInNovember2026 } from './testClock';
 
+// ⌘S saves now; a quiet save mark has nothing to say until it is done.
+const saveNow = () => fireEvent.keyDown(document, { key: 's', metaKey: true });
+const saved = () => waitFor(() => expect(document.querySelector('.save-mark[data-pending]')).toBeNull());
+
 runInNovember2026();
 jest.mock('../api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), put: jest.fn() }, clearStoredTokens: jest.fn() }));
 let records, folders;
@@ -93,7 +97,7 @@ test('completing a follow-up produces one dated top record and Undo restores the
 test('new note inherits folder scope; creating an empty folder never moves the open note', async () => {
   await open('&view=folder&folder=f'); fireEvent.click(screen.getByRole('button', { name: 'New note', exact: true }));
   const writing = screen.getByRole('textbox', { name: 'Work note writing' }); act(() => writing.editor.commands.insertContent('Scoped writing'));
-  fireEvent.click(screen.getByRole('button', { name: 'Sync now', exact: true }));
+  saveNow();
   await waitFor(() => expect(records.find(x => x.content?.includes('Scoped writing'))?.folder).toBe('f'));
   fireEvent.click(screen.getByRole('button', { name: 'New folder', exact: true })); const dialog = await screen.findByRole('dialog', { name: 'New folder' });
   fireEvent.change(within(dialog).getByLabelText('Folder name'), { target: { value: 'Supplier conversations' } }); fireEvent.click(within(dialog).getByRole('button', { name: 'Create folder' }));
@@ -102,7 +106,7 @@ test('new note inherits folder scope; creating an empty folder never moves the o
 test('a new folder from the place line is where the open note goes', async () => {
   await open('&view=folder&folder=f'); fireEvent.click(screen.getByRole('button', { name: 'New note', exact: true }));
   const writing = screen.getByRole('textbox', { name: 'Work note writing' }); act(() => writing.editor.commands.insertContent('Placed writing'));
-  fireEvent.click(screen.getByRole('button', { name: 'Sync now', exact: true }));
+  saveNow();
   await waitFor(() => expect(records.find(x => x.content?.includes('Placed writing'))?.folder).toBe('f'));
   const place = screen.getByRole('group', { name: 'Where this note lives' }); fireEvent.click(within(place).getAllByRole('button')[0]);
   fireEvent.click(within(place).getByRole('button', { name: 'a new folder' })); const dialog = await screen.findByRole('dialog', { name: 'New folder' });
@@ -155,7 +159,7 @@ test('concurrent day margins remain discoverable, and a conflicting margin offer
   await waitFor(() => expect(within(margin).getByLabelText('Day notes')).toHaveValue('First margin'));
   fireEvent.click(within(margin).getByRole('button', { name: 'Margin 2', exact: true })); expect(within(margin).getByLabelText('Day notes')).toHaveValue('Second margin');
   api.put.mockRejectedValueOnce({ response: { status: 409, data: { current: { ...records.find(x => x._id === 'margin-1'), revision: 1, content: 'Remote margin version' } } } });
-  fireEvent.change(within(margin).getByLabelText('Day notes'), { target: { value: 'Local margin version' } }); fireEvent.click(within(margin).getByRole('button', { name: 'Sync margin', exact: true }));
+  fireEvent.change(within(margin).getByLabelText('Day notes'), { target: { value: 'Local margin version' } }); saveNow();
   fireEvent.click(await within(margin).findByRole('button', { name: 'Review both versions' }));
   const review = await screen.findByRole('dialog', { name: 'Two versions' }); expect(review).toHaveTextContent('Remote margin version'); expect(review).toHaveTextContent('Local margin version');
 });

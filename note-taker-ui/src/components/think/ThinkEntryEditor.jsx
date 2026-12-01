@@ -329,7 +329,7 @@ const ThinkEntryEditor = ({
           kind={entry.kind}
           saveState={saveState}
           savedAt={savedAt}
-          onRetry={save}
+          onSave={save}
         >
           <Button variant="quiet" onClick={() => setPicking(true)}>Pull a passage in</Button>
           {isQuestion ? <Button variant="quiet" onClick={() => setSharing(true)}>Share</Button> : null}

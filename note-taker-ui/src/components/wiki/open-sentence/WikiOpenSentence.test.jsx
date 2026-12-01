@@ -220,7 +220,8 @@ describe('WikiOpenSentence', () => {
     const writing = await screen.findByRole('textbox', { name: 'Your writing' });
     await waitFor(() => expect(writing).toBeEnabled());
     fireEvent.change(writing, { target: { value: 'These words remain mine.' } });
-    await screen.findByText('Saved privately');
+    await waitFor(() => expect(persistence.save).toHaveBeenCalled());
+    await waitFor(() => expect(document.querySelector('.save-mark[data-pending]')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Keep in Notebook' }));
     expect(await screen.findByText('The selected passage changed.')).toBeInTheDocument();
     expect(writing).toHaveValue('These words remain mine.');
@@ -286,7 +287,8 @@ describe('WikiOpenSentence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     const writing = await screen.findByRole('textbox', { name: 'Your writing' });
     fireEvent.change(writing, { target: { value: 'A thought worth keeping.' } });
-    await screen.findByText('Saved privately');
+    await waitFor(() => expect(persistence.save).toHaveBeenCalled());
+    await waitFor(() => expect(document.querySelector('.save-mark[data-pending]')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Keep in Notebook' }));
     const retry = await screen.findByRole('button', { name: 'Finish keeping note' });
     expect(screen.queryByRole('link', { name: 'Open kept note' })).not.toBeInTheDocument();
@@ -381,8 +383,7 @@ describe('WikiOpenSentence', () => {
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Title' }), { key: 'Escape' });
     expect(writing).toHaveFocus();
     expect(screen.queryByText('Do not keep this title')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('Saved privately')).toBeInTheDocument());
-    expect(saved.draft.writing).toBe(words);
+    await waitFor(() => expect(saved?.draft?.writing).toBe(words));
     expect(onOpenedExploration).toHaveBeenLastCalledWith(expect.objectContaining({ draft: expect.objectContaining({ writing: words }) }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
     view.unmount();

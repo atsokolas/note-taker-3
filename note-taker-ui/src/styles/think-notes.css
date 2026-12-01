@@ -858,7 +858,6 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
 .next-sentence > span { color: var(--text-muted); font: 0.72rem var(--font-sans); letter-spacing: 0.04em; }
 .think-notes .next-sentence input { padding: 4px 0; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--text-primary); font: italic 1rem/1.5 var(--font-serif); }
 .next-sentence input:is(:hover, :focus) { outline: none; border-bottom-color: var(--text-secondary); }
-body.think-rails-away .next-sentence { opacity: 0.35; }
 
 /* The line you left yourself, waiting above its paragraph until you write. */
 .ProseMirror .notebook-return-mark { background-color: color-mix(in srgb, var(--noeis-thread) 17%, transparent); }

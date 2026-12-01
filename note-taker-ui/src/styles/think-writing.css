@@ -48,18 +48,6 @@ body.noeis-editorial .think-notebook-editor .ProseMirror:focus-visible,
   background: transparent;
 }
 
-.think-notebook-save-state {
-  color: var(--vellum-subtle, #827c72);
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.think-notebook-save-state.is-error {
-  color: var(--danger, #9a4038);
-}
-
 .think-selection-toolbar {
   padding: 5px;
   border: 1px solid color-mix(in srgb, var(--vellum-line, #ded7c9) 76%, transparent);
@@ -123,35 +111,23 @@ body.noeis-editorial .think-selection-toolbar .think-rich-text-toolbar .ui-quiet
   animation: think-agent-thread 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Writing sets the room down, not aside.
+/* Focus mode sets the room down, not aside, and only when you ask.
 
    The rails fade where they stand, so the words never move under the caret:
    the column keeps its place and only the ink beside it goes. Hover or
-   keyboard focus brings a rail's ink back. */
+   keyboard focus brings a rail's ink back. Typing alone changes nothing. */
 @media (min-width: 1121px) {
-  body:is(.think-rails-away, .think-focus-held) [data-writing-rail] > * {
+  body.think-focus-held [data-writing-rail] > * {
     opacity: 0;
   }
 
-  body:is(.think-rails-away, .think-focus-held) [data-writing-rail]:is(:hover, :focus-within) > * {
+  body.think-focus-held [data-writing-rail]:is(:hover, :focus-within) > * {
     opacity: 1;
   }
 }
 
-/* Typing leaves only the page. The bar, the room's toggles and
-   the paragraph handle step out of the ink; nothing reflows. */
-body.think-rails-away :is(.topbar, .think-notes__toggles, .notebook-arrangement, .think-focus-mode--rail) {
-  opacity: 0;
-  pointer-events: none;
-}
-
-body.think-rails-away .think-notes__shelf {
-  border-right-color: transparent;
-}
-
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  [data-writing-rail] > *,
-  :is(.topbar, .think-notes__toggles) {
+  [data-writing-rail] > * {
     transition: opacity var(--noeis-motion-deliberate, 320ms) var(--noeis-ease-standard, cubic-bezier(0.2, 0.8, 0.2, 1));
   }
 }
@@ -467,7 +443,7 @@ body.think-rails-away .think-notes__shelf {
 /* The arrange handle is there when the hand is: hover or focus only. */
 @media (hover: hover) {
   .notebook-arrangement { opacity: 0; transition: opacity 160ms ease; }
-  body:not(.think-rails-away) .think-notebook-editor__body:hover .notebook-arrangement,
+  .think-notebook-editor__body:hover .notebook-arrangement,
   .notebook-arrangement:focus-within,
   .notebook-arrangement.is-open { opacity: 1; }
 }
