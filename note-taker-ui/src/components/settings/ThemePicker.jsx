@@ -4,8 +4,8 @@ import '../../styles/theme-picker.css';
 
 const FILTERS = [
   { value: 'all', label: 'All' },
-  { value: 'dark', label: 'Dark', glyph: '☾' },
-  { value: 'light', label: 'Light', glyph: '☼' }
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' }
 ];
 
 /* 'auto' first, then every named theme in catalog order. */
@@ -40,29 +40,29 @@ export const ThemeSwatch = ({ id }) => {
   );
 };
 
-/* The theme menu. Choosing a theme applies it at once; Looks good keeps it,
-   and Escape puts back the one you came in with. */
-const ThemePicker = ({ open, value = 'auto', onPreview, onConfirm, onCancel }) => {
+const STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 };
+
+/* The theme menu. A choice is the decision: it applies and is kept at once,
+   so closing never asks again. The one you came in with stays a click away. */
+const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState(value);
-  const originRef = useRef(value);
+  const [origin, setOrigin] = useState(value);
   const dialogRef = useRef(null);
   const searchRef = useRef(null);
-  const returnFocusRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
-    originRef.current = value;
-    returnFocusRef.current = document.activeElement;
+    const returnFocus = document.activeElement;
+    setOrigin(value);
     setSelected(value);
     setQuery('');
     setFilter('all');
     const frame = window.requestAnimationFrame(() => searchRef.current?.focus());
     return () => {
       window.cancelAnimationFrame(frame);
-      const target = returnFocusRef.current;
-      if (target instanceof HTMLElement && document.contains(target)) target.focus();
+      if (returnFocus instanceof HTMLElement && document.contains(returnFocus)) returnFocus.focus();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- remember the theme the menu opened on, once per opening
   }, [open]);
@@ -79,26 +79,26 @@ const ThemePicker = ({ open, value = 'auto', onPreview, onConfirm, onCancel }) =
 
   const choose = (id) => {
     setSelected(id);
-    onPreview?.(id);
+    onChoose?.(id);
   };
 
-  const confirm = () => onConfirm?.(selected);
-
-  const cancel = () => onCancel?.(originRef.current);
-
-  const moveSelection = (step) => {
-    if (!visible.length) return;
-    const index = visible.findIndex((entry) => entry.id === selected);
-    const next = visible[Math.min(visible.length - 1, Math.max(0, (index < 0 ? 0 : index + step)))];
-    choose(next.id);
-    dialogRef.current?.querySelector(`[data-theme-id="${next.id}"]`)?.focus();
+  /* Arrows walk the grid without changing anything; Enter or a click chooses. */
+  const moveFocus = (event) => {
+    const options = Array.from(dialogRef.current?.querySelectorAll('[role="radio"]') || []);
+    const at = options.indexOf(document.activeElement);
+    const last = options.length - 1;
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? last
+        : Math.min(last, Math.max(0, at + STEPS[event.key]));
+    event.preventDefault();
+    options[next]?.focus();
   };
 
   const handleKeyDown = (event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       if (query) setQuery('');
-      else cancel();
+      else onClose?.();
       return;
     }
     if (event.key === 'Tab') {
@@ -115,22 +115,25 @@ const ThemePicker = ({ open, value = 'auto', onPreview, onConfirm, onCancel }) =
       }
       return;
     }
-    const inList = event.target?.closest?.('.theme-picker__list');
-    const inSearch = event.target === searchRef.current;
-    if (!inList && !inSearch) return;
-    const steps = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 };
-    if (inSearch && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
-    if (steps[event.key]) {
-      event.preventDefault();
-      moveSelection(steps[event.key]);
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      confirm();
+    if (event.target === searchRef.current) {
+      if (event.key === 'Enter' && visible.length) {
+        event.preventDefault();
+        choose(visible[0].id);
+      } else if (event.key === 'ArrowDown' && visible.length) {
+        event.preventDefault();
+        dialogRef.current?.querySelector('[role="radio"][tabindex="0"]')?.focus();
+      }
+      return;
+    }
+    if (event.target?.closest?.('.theme-picker__list') && (STEPS[event.key] || event.key === 'Home' || event.key === 'End')) {
+      moveFocus(event);
     }
   };
 
+  const tabStop = visible.some((entry) => entry.id === selected) ? selected : visible[0]?.id;
+
   return (
-    <div className="theme-picker" role="presentation" onMouseDown={cancel}>
+    <div className="theme-picker" role="presentation" onMouseDown={onClose}>
       <div
         ref={dialogRef}
         className="theme-picker__dialog"
@@ -148,7 +151,7 @@ const ThemePicker = ({ open, value = 'auto', onPreview, onConfirm, onCancel }) =
               Noeis’s own, ten community favorites by way of Strata, and Omarchy, which wears your desktop’s colours. Pick one; every room changes with it.
             </p>
           </div>
-          <button type="button" className="theme-picker__close" aria-label="Close and put back the theme you had" onClick={cancel}>
+          <button type="button" className="theme-picker__close" aria-label="Close" onClick={onClose}>
             ×
           </button>
         </header>
@@ -172,11 +175,10 @@ const ThemePicker = ({ open, value = 'auto', onPreview, onConfirm, onCancel }) =
               <button
                 key={option.value}
                 type="button"
-                className={`theme-picker__filter${filter === option.value ? ' is-active' : ''}`}
+                className="theme-picker__filter"
                 aria-pressed={filter === option.value}
                 onClick={() => setFilter(option.value)}
               >
-                {option.glyph ? <span aria-hidden="true">{option.glyph}</span> : null}
                 {option.label}
               </button>
             ))}
@@ -187,41 +189,35 @@ const ThemePicker = ({ open, value = 'auto', onPreview, onConfirm, onCancel }) =
         </div>
 
         <div className="theme-picker__list" role="radiogroup" aria-label="Themes">
-          {visible.map((entry) => {
-            const isSelected = entry.id === selected;
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                tabIndex={isSelected || (!visible.some((item) => item.id === selected) && entry === visible[0]) ? 0 : -1}
-                data-theme-id={entry.id}
-                className={`theme-picker__option${isSelected ? ' is-selected' : ''}`}
-                onClick={() => choose(entry.id)}
-                onDoubleClick={() => onConfirm?.(entry.id)}
-              >
-                <ThemeSwatch id={entry.id} />
-                <span className="theme-picker__name">{entry.label}</span>
-                {isSelected ? <span className="theme-picker__check" aria-hidden="true">✓</span> : null}
-              </button>
-            );
-          })}
+          {visible.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="radio"
+              aria-checked={entry.id === selected}
+              tabIndex={entry.id === tabStop ? 0 : -1}
+              className="theme-picker__option"
+              onClick={() => choose(entry.id)}
+            >
+              <ThemeSwatch id={entry.id} />
+              <span className="theme-picker__name">{entry.label}</span>
+              {entry.id === selected ? <span className="theme-picker__check" aria-hidden="true">✓</span> : null}
+            </button>
+          ))}
           {!visible.length ? (
             <p className="theme-picker__none">No theme goes by that name.</p>
           ) : null}
         </div>
 
-        <footer className="theme-picker__foot">
+        <footer className="theme-picker__foot" aria-live="polite">
           <span className="theme-picker__status">
-            <span className="theme-picker__dot" aria-hidden="true" />
-            {selected === originRef.current
-              ? 'Applied live · kept on your account'
-              : `Applied live · Esc puts back ${labelFor(originRef.current)}`}
+            <strong>{labelFor(selected)}</strong> · kept on your account
           </span>
-          <button type="button" className="theme-picker__confirm" onClick={confirm}>
-            Looks good <span aria-hidden="true">✓</span>
-          </button>
+          {selected !== origin ? (
+            <button type="button" className="theme-picker__back" onClick={() => choose(origin)}>
+              Back to {labelFor(origin)}
+            </button>
+          ) : null}
         </footer>
       </div>
     </div>

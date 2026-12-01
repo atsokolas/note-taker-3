@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import ThemePicker from './ThemePicker';
 
 const renderPicker = (props = {}) => {
-  const handlers = { onPreview: jest.fn(), onConfirm: jest.fn(), onCancel: jest.fn() };
+  const handlers = { onChoose: jest.fn(), onClose: jest.fn() };
   render(<ThemePicker open value="tokyo-midnight" {...handlers} {...props} />);
   return handlers;
 };
@@ -27,32 +27,52 @@ describe('ThemePicker', () => {
     expect(screen.getAllByRole('radio').map((node) => node.textContent)).toEqual(['Rosé Pine']);
   });
 
-  it('applies a choice at once, keeps it on Looks good, and names what Escape puts back', () => {
-    const { onPreview, onConfirm } = renderPicker();
+  it('keeps a choice the moment it is made, with no button to confirm it', () => {
+    const { onChoose, onClose } = renderPicker();
+    expect(screen.queryByRole('button', { name: /Looks good/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Dracula' }));
-    expect(onPreview).toHaveBeenCalledWith('dracula');
-    expect(screen.getByText('Applied live · Esc puts back Tokyo Midnight')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Looks good/ }));
-    expect(onConfirm).toHaveBeenCalledWith('dracula');
+    expect(onChoose).toHaveBeenCalledWith('dracula');
+    expect(screen.getByRole('radio', { name: 'Dracula' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.keyDown(screen.getByLabelText('Find a theme'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
+    expect(onChoose).toHaveBeenCalledTimes(1);
   });
 
-  it('clears the search first, then puts back the theme it opened on', () => {
-    const { onCancel } = renderPicker();
+  it('offers the theme it opened on back', () => {
+    const { onChoose } = renderPicker();
+    expect(screen.queryByRole('button', { name: /Back to/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Nord' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Tokyo Midnight' }));
+    expect(onChoose).toHaveBeenLastCalledWith('tokyo-midnight');
+    expect(screen.queryByRole('button', { name: /Back to/ })).not.toBeInTheDocument();
+  });
+
+  it('clears the search before Escape closes', () => {
+    const { onClose } = renderPicker();
     const search = screen.getByLabelText('Find a theme');
     fireEvent.change(search, { target: { value: 'nord' } });
     fireEvent.keyDown(search, { key: 'Escape' });
     expect(search).toHaveValue('');
-    expect(onCancel).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('radio', { name: 'Nord' }));
-    fireEvent.keyDown(search, { key: 'Escape' });
-    expect(onCancel).toHaveBeenCalledWith('tokyo-midnight');
+    expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('moves through the grid with the arrow keys, previewing as it goes', () => {
-    const { onPreview } = renderPicker({ value: 'light' });
+  it('chooses the first match when Enter is pressed in the search', () => {
+    const { onChoose } = renderPicker();
+    const search = screen.getByLabelText('Find a theme');
+    fireEvent.change(search, { target: { value: 'gruv' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onChoose).toHaveBeenCalledWith('gruvbox-dark');
+  });
+
+  it('walks the grid with the arrow keys without changing the theme', () => {
+    const { onChoose } = renderPicker({ value: 'light' });
+    screen.getByRole('radio', { name: 'Light' }).focus();
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Light' }), { key: 'ArrowDown' });
-    expect(onPreview).toHaveBeenLastCalledWith('tokyo-midnight');
+    expect(screen.getByRole('radio', { name: 'Tokyo Midnight' })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Tokyo Midnight' }), { key: 'ArrowLeft' });
-    expect(onPreview).toHaveBeenLastCalledWith('dark');
+    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Dark' }), { key: 'End' });
+    expect(screen.getByRole('radio', { name: 'Omarchy' })).toHaveFocus();
+    expect(onChoose).not.toHaveBeenCalled();
   });
 });
