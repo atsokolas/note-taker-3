@@ -22,20 +22,23 @@ struct SignInView: View {
                 }
 
                 VStack(spacing: 12) {
-                    TextField("Username", text: $username)
-                        .textContentType(.username)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focus, equals: .username)
-                        .submitLabel(.next)
-                        .onSubmit { focus = .password }
-                    SecureField("Password", text: $password)
-                        .textContentType(creating ? .newPassword : .password)
-                        .focused($focus, equals: .password)
-                        .submitLabel(.go)
-                        .onSubmit(submit)
+                    PaperLabeledField("Username") {
+                        TextField("", text: $username)
+                            .textContentType(.username)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($focus, equals: .username)
+                            .submitLabel(.next)
+                            .onSubmit { focus = .password }
+                    }
+                    PaperLabeledField("Password") {
+                        SecureField("", text: $password)
+                            .textContentType(creating ? .newPassword : .password)
+                            .focused($focus, equals: .password)
+                            .submitLabel(.go)
+                            .onSubmit(submit)
+                    }
                 }
-                .textFieldStyle(PaperFieldStyle())
 
                 if !message.isEmpty {
                     Text(message).font(.footnote).foregroundStyle(Ink.danger)
@@ -89,6 +92,24 @@ struct SignInView: View {
             } catch {
                 message = error.localizedDescription
             }
+        }
+    }
+}
+
+struct PaperLabeledField<Field: View>: View {
+    let title: String
+    @ViewBuilder let field: () -> Field
+
+    init(_ title: String, @ViewBuilder field: @escaping () -> Field) {
+        self.title = title
+        self.field = field
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Ink.text)
+                .accessibilityHidden(true)
+            field().textFieldStyle(PaperFieldStyle()).accessibilityLabel(title)
         }
     }
 }

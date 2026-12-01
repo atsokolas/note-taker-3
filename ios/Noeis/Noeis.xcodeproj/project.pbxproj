@@ -10,6 +10,7 @@
 		BA0000020000000000000009 /* Document.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA000002000000000000000A; };
 		BA000002000000000000000B /* Judgment.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA000002000000000000000C; };
 		BA000002000000000000000D /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA000002000000000000000E; };
+		BA0000030000000000000001 /* ReadingPlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA0000030000000000000002; };
 		BA000002000000000000000F /* Loading.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA0000020000000000000010; };
 		BA0000020000000000000011 /* NoeisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA0000020000000000000012; };
 		BA0000020000000000000013 /* Partner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA0000020000000000000014; };
@@ -85,6 +86,7 @@
 		BA000002000000000000000A /* Document.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Document.swift; sourceTree = "<group>"; };
 		BA000002000000000000000C /* Judgment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Judgment.swift; sourceTree = "<group>"; };
 		BA000002000000000000000E /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		BA0000030000000000000002 /* ReadingPlace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingPlace.swift; sourceTree = "<group>"; };
 		BA0000020000000000000010 /* Loading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Loading.swift; sourceTree = "<group>"; };
 		BA0000020000000000000012 /* NoeisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoeisApp.swift; sourceTree = "<group>"; };
 		BA0000020000000000000014 /* Partner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Partner.swift; sourceTree = "<group>"; };
@@ -182,6 +184,7 @@
 				BA000002000000000000000A,
 				BA000002000000000000000C,
 				BA000002000000000000000E,
+				BA0000030000000000000002,
 				BA0000020000000000000010,
 				BA0000020000000000000012,
 				BA0000020000000000000014,
@@ -391,6 +394,7 @@
 				BA0000020000000000000009,
 				BA000002000000000000000B,
 				BA000002000000000000000D,
+				BA0000030000000000000001,
 				BA000002000000000000000F,
 				BA0000020000000000000011,
 				BA0000020000000000000013,

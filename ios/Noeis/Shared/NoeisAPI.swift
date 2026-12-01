@@ -155,6 +155,18 @@ struct NoeisAPI {
 
     // MARK: Library
 
+    func readingResume() async throws -> JSON? {
+        try await send("GET", "/api/library/reading-room/resume")["resume"]
+    }
+
+    func readingPlace(articleId: String) async throws -> JSON? {
+        try await send("GET", "/api/articles/\(articleId)/reading-state")["readingState"]
+    }
+
+    func saveReadingPlace(_ place: JSON, articleId: String, sessionToken: String) async throws {
+        _ = try await send("PUT", "/api/articles/\(articleId)/reading-state", body: place, sessionToken: sessionToken)
+    }
+
     func articles() async throws -> [JSON] {
         try await send("GET", "/api/articles", query: ["scope": "all", "sort": "recent", "includePreview": "true"]).array
     }
