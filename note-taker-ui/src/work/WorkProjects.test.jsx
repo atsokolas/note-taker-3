@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import WorkNotes from './WorkNotes';
 import AddToProject from './AddToProject';
-import { FRIDAYS, decisionsIn, entriesOf, fade, hillOn, project, projects } from './workProjects';
+import { FRIDAYS, boardOf, decisionsIn, entriesOf, fade, hillOn, moveOnBoard, project, projects, putOnBoard } from './workProjects';
 import api from '../api';
 import { forgetWorkSession } from './workSessions';
 import { dayInZone, weekDays } from './workPlannerModel';
@@ -217,4 +217,45 @@ test('a finished project sinks underneath, leaving the line on what it became', 
   const under = within(await screen.findByRole('region', { name: 'Underneath' }));
   expect(under.getByRole('button', { name: /We passed, and the churn question answered itself\..*Series A/ })).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Done' })).toBeNull();
+});
+
+test('a board is one text: "## " lines head its columns, lines above the first are loose, and a moved line ends its new column', () => {
+  const text = 'call the CFO\n## Questions\nChurn?\n\n## Ideas';
+  expect(boardOf(text).map(column => [column.name, column.lines.map(line => line.text)])).toEqual([['', ['call the CFO']], ['Questions', ['Churn?']], ['Ideas', []]]);
+  expect(moveOnBoard(text, 0, 1)).toBe('## Questions\nChurn?\n\ncall the CFO\n## Ideas');
+  expect(moveOnBoard(text, 2, 2)).toBe('call the CFO\n## Questions\n\n## Ideas\nChurn?');
+  expect(putOnBoard(text, 0, 'pilot sites')).toBe('call the CFO\npilot sites\n## Questions\nChurn?\n\n## Ideas');
+  expect(putOnBoard('', 0, 'first')).toBe('first');
+});
+
+test('a project reads as its board: loose lines come first, arrows move a line between columns, and Next makes it a to-do', async () => {
+  folders[1].board = 'Ask for the cohort file\n## Questions\nIs churn seasonal?';
+  work('view=project&folder=f');
+  const page = within(await screen.findByRole('region', { name: 'Fund II diligence' }));
+  fireEvent.click(page.getByRole('button', { name: 'Board' }));
+  const board = within(page.getByRole('region', { name: 'Board' }));
+  expect(board.getByRole('heading', { name: /^Loose/ })).toBeInTheDocument();
+  fireEvent.change(board.getByRole('textbox', { name: 'Add a loose line' }), { target: { value: 'two colours?' } });
+  fireEvent.submit(board.getByRole('textbox', { name: 'Add a loose line' }).closest('form'));
+  await waitFor(() => expect(folders[1].board).toBe('Ask for the cohort file\ntwo colours?\n## Questions\nIs churn seasonal?'));
+  fireEvent.keyDown(board.getByText('two colours?'), { key: 'ArrowRight' });
+  await waitFor(() => expect(folders[1].board).toBe('Ask for the cohort file\n## Questions\nIs churn seasonal?\ntwo colours?'));
+  expect(board.getByText('two colours?')).toHaveFocus();
+  fireEvent.keyDown(board.getByText('Is churn seasonal?'), { key: 'ArrowRight' });
+  await waitFor(() => expect(folders[1].board).toBe('Ask for the cohort file\n## Questions\ntwo colours?'));
+  await waitFor(() => expect(records.find(record => record.title === 'Is churn seasonal?')?.project).toBe('f'));
+  fireEvent.keyDown(document.body, { key: 'b' });
+  expect(page.getByRole('textbox', { name: 'Fund II diligence board' })).toHaveValue('Ask for the cohort file\n## Questions\ntwo colours?');
+  expect(localStorage.getItem('noeis:work:project-view')).toBe('page');
+});
+
+test('a line goes to Next only once the board without it is saved', async () => {
+  folders[1].board = 'Ask for the cohort file';
+  work('view=project&folder=f');
+  const page = within(await screen.findByRole('region', { name: 'Fund II diligence' }));
+  fireEvent.click(page.getByRole('button', { name: 'Board' }));
+  api.put.mockRejectedValueOnce({ response: { status: 500, data: { error: 'Offline.' } } });
+  fireEvent.keyDown(within(page.getByRole('region', { name: 'Board' })).getByText('Ask for the cohort file'), { key: 'ArrowRight' });
+  expect(await within(page.getByRole('region', { name: 'Board' })).findByText('Ask for the cohort file', { selector: '[data-line]' })).toBeInTheDocument();
+  expect(records.some(record => record.title === 'Ask for the cohort file')).toBe(false);
 });

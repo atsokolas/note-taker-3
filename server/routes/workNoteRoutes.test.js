@@ -169,7 +169,7 @@ test('return lines preserve accepted words exactly and reject over-limit input w
   const boundary = await call('/' + note._id, 'PUT', { expectedRevision: 1, workingState: { nextTimeLine: { text: maximum } } });
   assert.equal(boundary.status, 200); assert.equal(boundary.body.workingState.nextTimeLine.text, maximum);
 });
-test('a note sits in one folder and can be part of one project, and a project keeps its brief, pause, closing line, links, Monday check-ins and kept switch', async () => {
+test('a note sits in one folder and can be part of one project, and a project keeps its brief, board, pause, closing line, links, Monday check-ins and kept switch', async () => {
   const { body: folder } = await call('/folders', 'POST', { name: 'Meetings' });
   const { body: project } = await call('/folders', 'POST', { name: 'Fund II diligence', kind: 'project' });
   assert.equal(folder.kind, 'folder'); assert.equal(project.kind, 'project');
@@ -178,9 +178,9 @@ test('a note sits in one folder and can be part of one project, and a project ke
   assert.equal((await call('/' + note._id, 'PUT', { expectedRevision: 0, folder: project._id })).status, 400);
   assert.equal((await call('/' + note._id, 'PUT', { expectedRevision: 0, project: folder._id })).status, 400);
   const links = [{ kind: 'article', id: 'a1', title: 'SaaS churn benchmarks' }, { kind: 'wiki', id: 'w1', title: 'Acme Analytics' }];
-  const saved = await call(`/folders/${project._id}`, 'PUT', { expectedRevision: 0, brief: 'IC memo with a yes or no.', paused: true, links });
+  const saved = await call(`/folders/${project._id}`, 'PUT', { expectedRevision: 0, brief: 'IC memo with a yes or no.', board: 'Call the CFO\n## Questions\nChurn?', paused: true, links });
   assert.equal(saved.status, 200);
-  assert.equal(saved.body.brief, 'IC memo with a yes or no.'); assert.ok(saved.body.pausedAt); assert.deepEqual(saved.body.links, links);
+  assert.equal(saved.body.brief, 'IC memo with a yes or no.'); assert.equal(saved.body.board, 'Call the CFO\n## Questions\nChurn?'); assert.ok(saved.body.pausedAt); assert.deepEqual(saved.body.links, links);
   assert.equal((await call(`/folders/${project._id}`, 'PUT', { expectedRevision: 1, links: [{ kind: 'email', id: 'x' }] })).status, 400);
   assert.equal((await call(`/folders/${project._id}`, 'PUT', { expectedRevision: 1, checkIns: [{ on: 'monday', text: 'Churn file' }] })).status, 400);
   assert.equal(saved.body.keptBeside, false, 'what you keep stays out of a project until you switch it on');

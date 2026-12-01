@@ -1,4 +1,5 @@
 import WorkProjectActions from './WorkProjectActions';
+import WorkBoard from './WorkBoard';
 import WorkInlineRename from './WorkInlineRename';
 import WorkNoteActions from './WorkNoteActions';
 import React, { useEffect, useRef, useState } from 'react';
@@ -10,7 +11,7 @@ import { WorkTaskRow } from './WorkPlanItem';
 import './work-project.css';
 import { dayInZone, displayDay, shiftDay, weekDays, writtenDay } from './workPlannerModel';
 import { daysBetween, sortedSince } from './workOutstanding';
-import { LINK_ROOM, checkInOf, fade, linkHref, project, projects, quiet } from './workProjects';
+import { LINK_ROOM, checkInOf, fade, grow, linkHref, project, projects, quiet } from './workProjects';
 import { hangingDate, timeBetween } from './workNoteEntries';
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -99,6 +100,10 @@ function Underneath({ done, onOpen }) {
   </ol></section>;
 }
 
+// A project reads as its log, or as its board sideways or as a page: whichever you last read it by.
+const VIEWS = { log: 'Log', board: 'Board', page: 'Board as a page' };
+const PROJECT_VIEW = 'noeis:work:project-view';
+
 // One project, laid out the same way every time: what it is, this week's question, its log on the left,
 // and on the right what is next, what is coming, what was decided and what is kept with it.
 export function WorkProject({ record, notes, items, today, onAction, onCapture, onOpenNote, onNewNote, onSave, onEdit, onEditItem, onOpenProject, onRenameNote, onTrashNote, renaming = false, onRenameSave, onRenameCancel, renameBusy = false }) {
@@ -113,10 +118,14 @@ export function WorkProject({ record, notes, items, today, onAction, onCapture, 
   const [line, setLine] = useState('');
   const [answer, setAnswer] = useState('');
   const [closing, setClosing] = useState(null);
+  const [view, setView] = useState(() => { try { return VIEWS[localStorage.getItem(PROJECT_VIEW)] ? localStorage.getItem(PROJECT_VIEW) : 'log'; } catch (_) { return 'log'; } });
+  const read = value => { setView(value); try { localStorage.setItem(PROJECT_VIEW, value); } catch (_) { /* Optional display preference. */ } };
+  useEffect(() => {
+    const key = event => { if (event.key === 'b' && keyed(event)) { event.preventDefault(); read(view === 'board' ? 'page' : 'board'); } };
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
+  });
   const answered = checkInOf(record, today);
   useEffect(() => setBrief(record.brief || ''), [record.brief]);
-  // The brief grows with its words, like a page, never a box with a scrollbar.
-  const grow = node => { if (node) { node.style.height = 'auto'; node.style.height = `${node.scrollHeight}px`; } };
   const saveBrief = () => { if (brief !== (record.brief || '')) onSave(record, { brief }); };
   const answerCheckIn = event => { event.preventDefault(); if (!answer.trim()) return; onSave(record, { checkIns: [...(record.checkIns || []), { on: today, text: answer.trim() }] }).then(saved => { if (saved) setAnswer(''); }); };
   const changeState = value => {
@@ -133,7 +142,8 @@ export function WorkProject({ record, notes, items, today, onAction, onCapture, 
     <textarea className="work-project-brief" aria-label={`What ${record.name} is`} placeholder="What this project is, and what done looks like" value={brief} rows={2} ref={grow} onChange={event => setBrief(event.target.value)} onBlur={saveBrief} />
     {item.state === 'active' ? <form className="work-project-checkin" aria-label="This week’s check-in" onSubmit={answerCheckIn}><small>Monday check-in</small><q>What would move {record.name} this week?</q>
       {answered ? <p>{answered.text}<small>Answered {displayDay(answered.on, { weekday: 'short', day: 'numeric' })}</small></p> : <input aria-label={`What would move ${record.name} this week?`} placeholder="One line, filed in the log" value={answer} onChange={event => setAnswer(event.target.value)} />}</form> : null}
-    <div className="work-project-page">
+    <div className="work-index-tabs work-project-views" role="group" aria-label="Read the project">{Object.entries(VIEWS).map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => read(value)}>{label}</button>)}<small><kbd>b</kbd> turns the board</small></div>
+    {view !== 'log' ? <WorkBoard record={record} next={item.next} page={view === 'page'} onSave={onSave} onToDo={words => onCapture(words, record._id)} /> : <div className="work-project-page">
       <section aria-label="Log"><div className="work-project-log-heading"><h2>Log</h2>{item.state === 'done' ? null : <button className="work-project-new-note" aria-label={`New note in ${record.name}`} onClick={onNewNote}><WorkIcon name="plus" />New note</button>}</div>{item.log.map((entry, index) => { const gap = index && Math.abs(daysBetween(item.log[index - 1].day, entry.day)); return <React.Fragment key={`${entry.note?.clientId || 'check-in'}:${entry.day}:${index}`}>{gap ? <div className="work-between">{timeBetween(gap)}</div> : null}<div className="work-project-log-row">{index && !gap ? <span className="work-hang-date" /> : <HangingDate day={entry.day} />}<button className="work-log-entry" disabled={!entry.note} onClick={() => onOpenNote(entry.note.clientId, entry.day)}><small><span className="work-log-day">{displayDay(entry.day, { weekday: 'short', day: 'numeric', month: 'short' })} · </span>{entry.checkIn ? 'Monday check-in' : noteTitle(entry.note)}</small><span>{entry.text}</span></button>{entry.note && onRenameNote ? <WorkNoteActions note={entry.note} onRename={onRenameNote} onOpen={onOpenNote} onTrash={onTrashNote} /> : null}</div></React.Fragment>; })}
         {item.log.length ? null : <p className="work-outstanding-line">Nothing written yet. Add a note to {record.name} and it shows up here.</p>}
       </section>
@@ -148,6 +158,6 @@ export function WorkProject({ record, notes, items, today, onAction, onCapture, 
           <button className="work-project-beside-switch" aria-pressed={Boolean(record.keptBeside)} onClick={() => onSave(record, { keptBeside: !record.keptBeside })}>{record.keptBeside ? 'Stop showing what you keep for good beside it' : 'Show what you keep for good beside it'}</button>
           <small className="work-project-beside-note">Matched here, read only. Nothing from Work is sent anywhere for it.</small></section>
       </div>
-    </div>
+    </div>}
   </section>;
 }

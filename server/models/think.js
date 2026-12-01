@@ -247,7 +247,8 @@ const notebookFolderSchema = new mongoose.Schema({
   /* In Work a folder is where a note is filed; a project is an effort with an end,
      and a note in any folder can also be part of one. Paused keeps a project in
      the list but out of the way; done is archivedAt, and the closing line is how
-     it ended. The brief is the project's one undated page; links are things
+     it ended. The brief is the project's one undated page and the board its loose
+     working sheet, "## " lines heading its columns; links are things
      elsewhere in Noeis kept with it, stored only here so a personal article never
      learns it is in Work. Check-ins are the dated answers to its Monday question. */
   kind: { type: String, enum: ['folder', 'project'], default: 'folder' },
@@ -255,6 +256,7 @@ const notebookFolderSchema = new mongoose.Schema({
   mutationFence: { type: Number, default: 0, select: false },
   deleted: { type: new mongoose.Schema({ batchId: String, deletedAt: Date, expiresAt: Date, autoErase: { type: Boolean, default: false }, consentVersion: Number, consentedAt: Date, erasedAt: Date, erasureBlocked: String, erasureAttemptedAt: Date, restoredAt: { type: Date, default: null }, entryIds: [{ type: mongoose.Schema.Types.ObjectId }], counts: { notes: Number, tasks: Number, alreadyDeleted: Number, excludedTasks: Number } }, { _id: false }), default: null },
   brief: { type: String, default: '', maxlength: 8000 },
+  board: { type: String, default: '', maxlength: 20000 },
   closingLine: { type: String, default: '', maxlength: 280 },
   /* Work is about an employer, so what you keep for good shows beside a
      project only once you switch it on there. The match runs in the browser. */
