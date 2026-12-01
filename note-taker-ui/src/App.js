@@ -686,14 +686,18 @@ function App() {
      so a slow earlier save can never land over a later choice. */
   const themeSave = useRef(null);
   const themeSaves = useRef(Promise.resolve());
+  const [themeChoice, setThemeChoice] = useState(null);
   const chooseTheme = (theme) => {
     const owner = themeOwner.current;
     if (owner !== localStorage.getItem('token')) return;
     applyUiSettingsToRoot(document.documentElement, { ...uiSettings, theme });
+    setThemeChoice(theme);
     const save = async () => {
       if (owner !== localStorage.getItem('token')) return;
       systemStatus.clearRecoverableFailure();
       const result = await handleAppearanceCommit({ theme });
+      // Saved or not, the account's theme speaks for itself again.
+      setThemeChoice((current) => (current === theme ? null : current));
       if (!result.ok && !result.stale) {
         systemStatus.setRecoverableFailure({
           stage: 'Theme',
@@ -976,7 +980,7 @@ function App() {
 
   return (
     <SystemStatusProvider value={systemStatusContextValue}>
-      <ThemePicker open={themePickerOpen} value={uiSettings.theme} onChoose={chooseTheme} onClose={() => setThemePickerOpen(false)} />
+      <ThemePicker open={themePickerOpen} value={themeChoice ?? uiSettings.theme} onChoose={chooseTheme} onClose={() => setThemePickerOpen(false)} />
       <Router>
         <Analytics />
         <AppRouterContent

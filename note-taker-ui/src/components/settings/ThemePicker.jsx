@@ -43,11 +43,11 @@ export const ThemeSwatch = ({ id }) => {
 const STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 };
 
 /* The theme menu. A choice is the decision: it applies and is kept at once,
-   so closing never asks again. The one you came in with stays a click away. */
+   so closing never asks again. The one you came in with stays a click away.
+   value is the theme being worn, so a save that fails moves the check back. */
 const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const [selected, setSelected] = useState(value);
   const [origin, setOrigin] = useState(value);
   const dialogRef = useRef(null);
   const searchRef = useRef(null);
@@ -56,7 +56,6 @@ const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
     if (!open) return undefined;
     const returnFocus = document.activeElement;
     setOrigin(value);
-    setSelected(value);
     setQuery('');
     setFilter('all');
     const frame = window.requestAnimationFrame(() => searchRef.current?.focus());
@@ -77,10 +76,7 @@ const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
 
   if (!open) return null;
 
-  const choose = (id) => {
-    setSelected(id);
-    onChoose?.(id);
-  };
+  const choose = (id) => onChoose?.(id);
 
   /* Arrows walk the grid without changing anything; Enter or a click chooses. */
   const moveFocus = (event) => {
@@ -130,7 +126,7 @@ const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
     }
   };
 
-  const tabStop = visible.some((entry) => entry.id === selected) ? selected : visible[0]?.id;
+  const tabStop = visible.some((entry) => entry.id === value) ? value : visible[0]?.id;
 
   return (
     <div className="theme-picker" role="presentation" onMouseDown={onClose}>
@@ -194,14 +190,14 @@ const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
               key={entry.id}
               type="button"
               role="radio"
-              aria-checked={entry.id === selected}
+              aria-checked={entry.id === value}
               tabIndex={entry.id === tabStop ? 0 : -1}
               className="theme-picker__option"
               onClick={() => choose(entry.id)}
             >
               <ThemeSwatch id={entry.id} />
               <span className="theme-picker__name">{entry.label}</span>
-              {entry.id === selected ? <span className="theme-picker__check" aria-hidden="true">✓</span> : null}
+              {entry.id === value ? <span className="theme-picker__check" aria-hidden="true">✓</span> : null}
             </button>
           ))}
           {!visible.length ? (
@@ -211,9 +207,9 @@ const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
 
         <footer className="theme-picker__foot" aria-live="polite">
           <span className="theme-picker__status">
-            <strong>{labelFor(selected)}</strong> · kept on your account
+            <strong>{labelFor(value)}</strong> · kept on your account
           </span>
-          {selected !== origin ? (
+          {value !== origin ? (
             <button type="button" className="theme-picker__back" onClick={() => choose(origin)}>
               Back to {labelFor(origin)}
             </button>

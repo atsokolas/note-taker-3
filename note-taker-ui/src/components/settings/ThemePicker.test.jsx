@@ -2,10 +2,16 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import ThemePicker from './ThemePicker';
 
+/* The app wears whatever is chosen, so the picker is shown it back. */
+const Worn = ({ value: initial, onChoose, ...props }) => {
+  const [value, setValue] = React.useState(initial);
+  return <ThemePicker open value={value} onChoose={(id) => { setValue(id); onChoose(id); }} {...props} />;
+};
+
 const renderPicker = (props = {}) => {
   const handlers = { onChoose: jest.fn(), onClose: jest.fn() };
-  render(<ThemePicker open value="tokyo-midnight" {...handlers} {...props} />);
-  return handlers;
+  const view = render(<Worn value="tokyo-midnight" {...handlers} {...props} />);
+  return { ...handlers, ...view };
 };
 
 describe('ThemePicker', () => {
@@ -74,5 +80,13 @@ describe('ThemePicker', () => {
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Dark' }), { key: 'End' });
     expect(screen.getByRole('radio', { name: 'Omarchy' })).toHaveFocus();
     expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  it('follows the theme it is shown, so a save that failed moves the check back', () => {
+    const { rerender } = render(<ThemePicker open value="nord" onChoose={jest.fn()} />);
+    expect(screen.getByRole('radio', { name: 'Nord' })).toHaveAttribute('aria-checked', 'true');
+    rerender(<ThemePicker open value="tokyo-midnight" onChoose={jest.fn()} />);
+    expect(screen.getByRole('radio', { name: 'Nord' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('radio', { name: 'Tokyo Midnight' })).toHaveAttribute('aria-checked', 'true');
   });
 });
