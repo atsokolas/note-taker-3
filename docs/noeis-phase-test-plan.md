@@ -162,6 +162,11 @@ Use authenticated local first, then production after deploy.
   - Open the returned `wikiPath` and verify the seeded source appears as page provenance with no horizontal overflow.
   - DELETE `/api/debug/fixtures/library-source-provenance` after QA cleanup.
 
+### Chrome extension margin
+
+- Run `npm run extension:smoke` against the packed extension. Check the full card beside the passage at 1440 and 1320 px, then resize to 430 and 320 px with the same mark open. The narrow card starts as one row with **Actions** and **Close**.
+- Open **Actions** by keyboard and check that the mark remains readable and the panel fits above or below it. In a short window, scroll inside the panel and file evidence. Escape restores focus to the passage, and Enter reopens the compact receipt.
+
 ## 4. Production Smoke After Deploy
 
 - Hard reload `https://www.noeis.io/`.

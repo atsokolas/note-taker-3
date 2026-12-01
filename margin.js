@@ -17,6 +17,8 @@
   const APP = 'https://www.noeis.io';
   const LISTEN_MS = 45000;
   const LISTEN_EVERY_MS = 3000;
+  const CARD_INSET = 16;
+  const CARD_GAP = 12;
   const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT)$/;
 
   const api = (path, { method = 'GET', body } = {}) => chrome.runtime.sendMessage({ type: 'api', path, method, body })
@@ -58,31 +60,81 @@
     node.style.top = `${Math.max(8, y)}px`;
   };
 
-  const close = () => { card.hidden = true; };
-  const kicker = text => h('header', {},
-    h('span', { class: 'kicker' }, text),
-    h('button', { type: 'button', class: 'close', 'aria-label': 'Close', on: { click: close } }, '×'));
+  let anchors = [];
+  const close = () => {
+    const restore = shadow.activeElement && card.contains(shadow.activeElement);
+    card.hidden = true;
+    if (restore) anchors[0]?.focus({ preventScroll: true });
+  };
 
-  /* In the page's own margin, beside the passage, when the page leaves room
-     for it; under the passage when it does not; with nothing on screen to
-     stand beside, the top right of the window. */
-  const showCard = (marks, children) => {
-    const [mark] = marks || [];
-    card.replaceChildren(...children);
+  const positionCard = (opening = false) => {
+    if (card.hidden) return;
+    const mark = anchors[0];
+    const anchored = Boolean(mark?.isConnected);
+    card.classList.toggle('is-fixed', !anchored);
+    card.classList.remove('is-above');
+    card.style.maxHeight = '';
+    const column = anchored && (mark.closest('p, li, blockquote, figure, pre, h1, h2, h3, h4') || mark).getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    const width = card.offsetWidth;
+    const compact = anchored && clientWidth - column.right < width + CARD_GAP + CARD_INSET;
+    const changed = opening || card.classList.contains('is-compact') !== compact;
+    card.classList.toggle('is-compact', compact);
+    if (changed) {
+      const actions = card.querySelector('.mark-actions');
+      if (actions) {
+        actions.hidden = compact && (opening || !actions.contains(shadow.activeElement));
+        card.querySelector('.card-toggle').setAttribute('aria-expanded', String(!actions.hidden));
+      }
+    }
+    if (!anchored) {
+      card.style.top = card.style.left = '';
+      return;
+    }
+
+    const rect = mark.getBoundingClientRect();
+    if (!compact) {
+      place(card, scrollX + column.right + CARD_GAP, scrollY + rect.top - CARD_GAP);
+      return;
+    }
+
+    const end = anchors.at(-1).getBoundingClientRect();
+    const before = rect.top - CARD_GAP - CARD_INSET;
+    const after = clientHeight - end.bottom - CARD_GAP - CARD_INSET;
+    const above = before > after;
+    const room = Math.max(before, after);
+    const minimum = card.firstElementChild.offsetHeight + CARD_GAP;
+    if (opening && room < minimum && end.bottom > clientHeight / 2) {
+      window.scrollBy({ top: end.bottom - clientHeight / 2, behavior: 'instant' });
+      positionCard();
+      return;
+    }
+    card.classList.toggle('is-above', above);
+    card.style.maxHeight = `${Math.max(minimum, Math.min(room, clientHeight - 2 * CARD_INSET))}px`;
+    place(card, scrollX + Math.min(column.left, clientWidth - width - CARD_INSET), scrollY + (above ? rect.top - CARD_GAP : end.bottom + CARD_GAP));
+  };
+
+  const showCard = (marks, title, children, disclose = false) => {
+    anchors = marks || [];
+    const panel = disclose ? h('div', { class: 'mark-actions', id: 'mark-actions', hidden: true }, children) : null;
+    const toggle = panel && h('button', {
+      type: 'button', class: 'card-toggle', 'aria-controls': panel.id, 'aria-expanded': 'false',
+      on: { click: () => {
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        positionCard();
+      } }
+    }, 'Actions');
+    const closeButton = h('button', { type: 'button', class: 'close', 'aria-label': 'Close', on: { click: close } }, '×');
+    const header = h('header', {}, h('span', { class: 'kicker' }, title), h('div', { class: 'card-controls' }, toggle, closeButton));
+    card.replaceChildren(header, ...(panel ? [panel] : children));
     card.hidden = false;
-    card.classList.toggle('is-fixed', !mark);
+    positionCard(true);
     card.classList.remove('is-arriving');
     void card.offsetWidth;
     card.classList.add('is-arriving');
-    if (!mark) return;
-    const rect = mark.getBoundingClientRect();
-    const end = marks[marks.length - 1].getBoundingClientRect();
-    const column = (mark.closest('p, li, blockquote, figure, pre, h1, h2, h3, h4') || mark).getBoundingClientRect();
-    const page = document.documentElement.clientWidth;
-    const width = Math.min(300, page - 32);
-    if (page - column.right >= width + 36) place(card, scrollX + column.right + 20, scrollY + rect.top - 12);
-    else place(card, scrollX + Math.min(column.left, page - width - 16), scrollY + end.bottom + 12);
   };
+  window.addEventListener('resize', () => positionCard());
 
   /* Marks, drawn into the page */
 
@@ -108,6 +160,7 @@
       if (to < node.length) node.splitText(to);
       const piece = from > 0 ? node.splitText(from) : node;
       const mark = h('noeis-mark', {
+        tabindex: -1,
         style: `background: ${markColor}; color: inherit; border-radius: 2px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone;`
       });
       piece.replaceWith(mark);
@@ -186,7 +239,7 @@
     pill.hidden = false;
   };
 
-  const mark = async () => {
+  const mark = async (event) => {
     const selection = getSelection();
     if (selection.isCollapsed) return;
     const text = selection.toString().trim();
@@ -194,14 +247,14 @@
     selection.removeAllRanges();
     pill.hidden = true;
     const passage = { text, marks: wrap(range) };
-    showCard(passage.marks, [kicker('Marking'), h('p', { class: 'hush' }, 'Keeping this passage…')]);
+    showCard(passage.marks, 'Marking', [h('p', { class: 'hush' }, 'Keeping this passage…')]);
     try {
       const saved = await api(`/articles/${encodeURIComponent(article.id)}/highlights`, { method: 'POST', body: { text } });
       passage.id = saved?.highlight?._id || saved?.highlight?.id;
-      openPassage(keep(passage));
+      openPassage(keep(passage), event.detail === 0);
     } catch (error) {
       unwrap(passage.marks);
-      showCard(passage.marks, [kicker('Not marked'), h('p', { class: 'error' }, error.message)]);
+      showCard(null, 'Not marked', [h('p', { class: 'error' }, error.message)]);
     }
   };
 
@@ -232,9 +285,9 @@
     }
   }, label)));
 
-  const notebookRow = async (passage) => {
+  const notebookRow = (passage) => {
     const row = h('div', { class: 'row' });
-    (await recentEntries()).forEach((entry) => {
+    recentEntries().then(notes => notes.forEach((entry) => {
       const title = entry.title || 'Untitled note';
       row.append(h('button', {
         type: 'button',
@@ -251,7 +304,7 @@
           }
         }
       }, `Add to “${title}”`));
-    });
+    }));
     return row;
   };
 
@@ -317,16 +370,16 @@
       before.savedAt ? `, ${onDay(before.savedAt)}` : '', ':'),
     h('blockquote', {}, before.text));
 
-  const openPassage = async (passage) => {
+  const openPassage = async (passage, keyboard = false) => {
     const reading = h('p', { class: 'hush' }, 'Comparing with your views…');
     const ask = `${APP}/library?articleId=${encodeURIComponent(article.id)}&highlightId=${encodeURIComponent(passage.id)}&ask=1`;
-    showCard(passage.marks, [
-      kicker('Marked'),
-      await notebookRow(passage),
+    showCard(passage.marks, 'Marked', [
+      notebookRow(passage),
       h('div', { class: 'row' }, link(ask, 'Ask Partner about this')),
       holdRow(passage),
       reading
-    ]);
+    ], true);
+    if (keyboard) card.querySelector(card.classList.contains('is-compact') ? '.card-toggle' : '.close').focus({ preventScroll: true });
     const margin = await api('/api/judgment/margin', { method: 'POST', body: { text: passage.text, articleId: article.id, highlightId: passage.id } })
       .catch(() => ({}));
     reading.replaceWith(...[
@@ -363,7 +416,7 @@
       }, true]] : []),
       ['Not now', async () => close(), true]
     ]));
-    showCard(null, [kicker('Argues with your view'), row]);
+    showCard(null, 'Argues with your view', [row]);
   };
 
   /* Talking to the save card */
@@ -404,12 +457,14 @@
 
   document.addEventListener('mouseup', (event) => {
     if (event.composedPath().includes(host)) return;
-    const passage = event.target.closest?.('noeis-mark') && passages.get(event.target.closest('noeis-mark'));
+    const passage = passages.get(event.target.closest?.('noeis-mark'));
     if (passage && getSelection().isCollapsed) openPassage(passage);
     else setTimeout(offer, 0);
   });
   document.addEventListener('keyup', (event) => {
-    if (event.key === 'Escape') { close(); pill.hidden = true; } else if (event.shiftKey) offer();
+    if (event.key === 'Escape') { close(); pill.hidden = true; }
+    else if (event.key === 'Enter' && passages.has(event.target)) openPassage(passages.get(event.target), true);
+    else if (event.shiftKey) offer();
   });
   document.addEventListener('mousedown', (event) => {
     if (!event.composedPath().includes(host)) pill.hidden = true;
@@ -442,8 +497,8 @@
       }
 
       .card {
-        width: min(300px, calc(100vw - 32px));
-        max-height: calc(100vh - 32px);
+        width: min(300px, calc(100vw - ${2 * CARD_INSET}px));
+        max-height: calc(100vh - ${2 * CARD_INSET}px);
         overflow: auto;
         padding: 12px 16px 14px;
         border: 1px solid var(--noeis-rule-strong, rgba(91, 80, 63, 0.28));
@@ -451,7 +506,11 @@
         background: var(--noeis-paper, #fffdf8);
         box-shadow: 0 20px 48px rgba(55, 43, 26, 0.16);
       }
-      .card.is-fixed { position: fixed; top: 16px; right: 16px; left: auto !important; }
+      .card.is-fixed { position: fixed; top: ${CARD_INSET}px; right: ${CARD_INSET}px; }
+      .card.is-compact { display: flex; flex-direction: column; overflow: hidden; padding: 4px 12px; }
+      .card.is-above { translate: 0 -100%; }
+      .card.is-compact header { margin: 0; flex: none; }
+      .card.is-compact .mark-actions { min-height: 0; overflow: auto; overscroll-behavior: contain; }
       .card.is-arriving { animation: arrive 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
       @keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
 
@@ -463,10 +522,14 @@
         letter-spacing: 0.12em;
       }
       .close { border: 0; background: none; color: var(--noeis-ink-subtle, #7a756c); font-size: 18px; line-height: 1; cursor: pointer; }
+      .card-controls { display: flex; align-items: center; }
+      .card-toggle { display: none; }
+      .is-compact :is(.card-toggle, .close) { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; }
+      .is-compact .card-toggle { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
       p { margin: 0 0 6px; }
       .row { padding: 8px 0; border-top: 1px solid var(--noeis-rule, rgba(91, 80, 63, 0.16)); }
-      header + .row { border-top: 0; padding-top: 0; }
+      header + .row, .mark-actions > .row:first-child { border-top: 0; padding-top: 0; }
       .row:empty { display: none; }
       .row > button, .choices button {
         margin: 2px 10px 2px 0;

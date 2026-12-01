@@ -75,23 +75,50 @@ const answer = ({ method, url, body }) => {
 /* The margin's shadow root is closed, so the page cannot read a reader's
    views out of it; the test reads and presses it through the DevTools
    protocol, which can. */
+const marginSessions = new WeakMap();
 const inMargin = async (page) => {
-  const cdp = await page.context().newCDPSession(page);
+  if (!marginSessions.has(page)) marginSessions.set(page, await page.context().newCDPSession(page));
+  const cdp = marginSessions.get(page);
   const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
   const find = (node, test) => (test(node) ? node : [...(node.children || []), ...(node.shadowRoots || [])]
     .reduce((found, child) => found || find(child, test), null));
   const shadow = find(root, node => node.nodeName === 'NOEIS-MARGIN')?.shadowRoots?.[0];
   const textOf = node => (node.nodeType === 3 ? node.nodeValue : (node.nodeName === 'STYLE' ? '' : (node.children || []).map(textOf).join('')));
+  const match = (tag, className) => find(shadow, node => node.nodeName === tag
+    && node.attributes?.some((value, i) => i % 2 === 0 && value === 'class' && node.attributes[i + 1].split(' ').includes(className)));
   return {
     text: shadow ? textOf(shadow) : '',
+    measure: async (tag, className) => {
+      const node = match(tag, className);
+      assert.ok(node, `the margin renders ${className}`);
+      const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: node.backendNodeId });
+      const { result } = await cdp.send('Runtime.callFunctionOn', {
+        objectId: object.objectId, returnByValue: true,
+        functionDeclaration: `function () { return { ...this.getBoundingClientRect().toJSON(), hidden: this.hidden, expanded: this.getAttribute('aria-expanded'), focused: this.getRootNode().activeElement === this }; }`
+      });
+      return result.value;
+    },
+    focus: (tag, className) => cdp.send('DOM.focus', { backendNodeId: match(tag, className).backendNodeId }),
     press: async (label) => {
       const button = find(shadow, node => node.nodeName === 'BUTTON' && textOf(node).trim() === label);
       assert.ok(button, `the margin offers “${label}”`);
+      await cdp.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: button.backendNodeId });
       const { model } = await cdp.send('DOM.getBoxModel', { backendNodeId: button.backendNodeId });
       const [x1, y1, , , x3, y3] = model.content;
       await page.mouse.click((x1 + x3) / 2, (y1 + y3) / 2);
     }
   };
+};
+
+const waitForMarginText = async (page, text) => {
+  const deadline = Date.now() + 15000;
+  let margin;
+  do {
+    margin = await inMargin(page);
+    if (margin.text.includes(text)) return margin;
+    await page.waitForTimeout(200);
+  } while (Date.now() < deadline);
+  assert.fail(`the margin did not show “${text}”. It contained “${margin.text}”`);
 };
 
 const shot = async (page, name) => {
@@ -203,29 +230,71 @@ const shot = async (page, name) => {
     assert.strictEqual(await reader.evaluate(() => [...document.querySelectorAll('noeis-mark')].map(m => m.textContent).join('')),
       'Reading compounds when you mark the passages that matter. Most of wh');
     await reader.waitForFunction(() => getComputedStyle(document.querySelector('noeis-mark')).backgroundColor !== 'rgba(0, 0, 0, 0)');
-    await reader.waitForTimeout(400);
+    const margin = await waitForMarginText(reader, 'You marked something like this in On notes');
     await shot(reader, 'margin-card-1440');
     assert.ok(calls.includes('POST /api/judgment/margin'), 'the margin reads the passage against what you hold');
-    const margin = await inMargin(reader);
     ['Add to “On memory”', 'Ask Partner about this', 'I think this is right',
       'This is about your view that Most reading is wasted.', 'Did it hold up?',
       'You marked something like this in On notes'].forEach(words => assert.ok(margin.text.includes(words), `the margin says “${words}”`));
     assert.ok(!margin.text.includes('Old'), 'an archived notebook entry is not offered');
     await margin.press('For');
-    await reader.waitForTimeout(200);
-    assert.ok((await inMargin(reader)).text.includes('Filed for your view.'));
+    await waitForMarginText(reader, 'Filed for your view.');
     await (await inMargin(reader)).press('Add to “On memory”');
-    await reader.waitForTimeout(200);
+    await waitForMarginText(reader, 'Added to On memory');
     assert.ok(calls.includes('POST /api/notebook/n1/append-highlight'));
 
-    for (const width of [1320, 430]) {
+    for (const width of [1320, 430, 320]) {
       await reader.setViewportSize({ width, height: 900 });
-      await reader.mouse.click(10, 10);
-      await reader.evaluate(() => document.querySelector('noeis-mark').dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
-      await reader.waitForTimeout(500);
+      await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await shot(reader, `margin-card-${width}`);
+      let margin = await inMargin(reader);
+      const panel = await margin.measure('DIV', 'mark-actions');
+      if (width === 1320) {
+        assert.ok(panel.height > 0 && !panel.hidden, 'a wide gutter still shows the actions');
+        continue;
+      }
+      const staysClear = async () => {
+        const card = await (await inMargin(reader)).measure('ASIDE', 'card');
+        const marks = await reader.locator('noeis-mark').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+        assert.ok(marks.every(mark => card.bottom <= mark.top || card.top >= mark.bottom), 'the card clears the marked passage');
+        assert.ok(card.top >= 0 && card.bottom <= 900 && card.left >= 0 && card.right <= width, 'the card fits the viewport');
+        return card;
+      };
+      assert.ok(panel.hidden, 'without a gutter, actions start collapsed');
+      const toggle = await margin.measure('BUTTON', 'card-toggle');
+      assert.ok(toggle.width >= 44 && toggle.height >= 44, 'the actions toggle has a usable touch target');
+      const receipt = await staysClear();
+      assert.ok(receipt.height <= 64, 'the initial mark receipt is one line');
+      await margin.focus('BUTTON', 'card-toggle');
+      await reader.keyboard.press('Enter');
+      margin = await inMargin(reader);
+      assert.strictEqual((await margin.measure('BUTTON', 'card-toggle')).expanded, 'true');
+      assert.ok((await margin.measure('DIV', 'mark-actions')).height > 0, 'keyboard disclosure opens the original actions');
+      assert.ok((await staysClear()).height > receipt.height, 'opening the panel reveals more than the receipt');
+      await shot(reader, `margin-card-${width}-expanded`);
+      await reader.keyboard.press('Escape');
+      assert.ok((await margin.measure('ASIDE', 'card')).hidden, 'Escape dismisses the card');
+      assert.strictEqual(await reader.evaluate(() => document.activeElement.tagName), 'NOEIS-MARK');
+      await reader.keyboard.press('Enter');
+      await reader.waitForTimeout(200);
+      const reopened = await inMargin(reader);
+      assert.ok((await reopened.measure('DIV', 'mark-actions')).hidden, 'Enter reopens a compact receipt at the same mark');
+      assert.ok((await reopened.measure('BUTTON', 'card-toggle')).focused, 'keyboard reopening focuses Actions');
     }
+
+    await reader.setViewportSize({ width: 320, height: 480 });
+    await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await (await inMargin(reader)).press('Actions');
+    const compact = await waitForMarginText(reader, 'This is about your view that Most reading is wasted.');
+    const upperCard = await compact.measure('ASIDE', 'card');
+    const firstMarkTop = await reader.locator('noeis-mark').first().evaluate(mark => mark.getBoundingClientRect().top);
+    assert.ok(upperCard.top >= 0 && upperCard.bottom <= firstMarkTop, 'the expanded card uses the room above when below is tight');
+    await compact.press('For');
+    await waitForMarginText(reader, 'Filed for your view.');
+    await reader.locator('noeis-mark').first().evaluate(mark => mark.replaceWith(...mark.childNodes));
     await reader.setViewportSize({ width: 1440, height: 900 });
+    await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(!(await (await inMargin(reader)).measure('DIV', 'mark-actions')).hidden, 'the saved actions remain visible if the page replaces the mark');
 
     /* Reopening the page draws what was marked. */
     await reader.reload();
@@ -247,9 +316,9 @@ const shot = async (page, name) => {
     await card.waitForSelector('#receipt:has-text("Saved on your nightstand")');
     await card.close();
     await reader.waitForFunction(() => document.querySelector('noeis-margin'));
-    await reader.waitForTimeout(3600);
+    const pushback = 'This piece argues against your view that Membership models are fragile';
+    await waitForMarginText(reader, pushback);
     await shot(reader, 'margin-pushback');
-    assert.ok((await inMargin(reader)).text.includes('This piece argues against your view that Membership models are fragile'));
 
     /* An expired session between the article and the mark keeps the chosen
        folder and passage, even after the page selection is gone. */
@@ -292,6 +361,7 @@ const shot = async (page, name) => {
     console.log(`Extension smoke passed (${calls.length} API calls).`);
   } catch (error) {
     console.error(error);
+    if (errors.length) console.error('Script errors:', errors.join('\n'));
     console.error('API calls:', calls.join('\n'));
     process.exitCode = 1;
   } finally {
