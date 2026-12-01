@@ -80,9 +80,9 @@ export default function MuseumEditor() {
   const [editing, setEditing] = useState(null);
   useDocumentTitle('Museum');
   const open = params.get('piece') || '';
-  if (!own) return <main className="museum museum-room" aria-busy="true"><p className="museum-empty" role="status">Opening your museum…</p></main>;
+  if (!own) return <main className="museum" aria-busy="true"><p className="museum-empty" role="status">Opening your museum…</p></main>;
   const { museum, kept } = own;
-  if (!museum) return <main className="museum museum-room"><p className="museum-empty" role="alert">Your museum could not be reached just now.</p></main>;
+  if (!museum) return <main className="museum"><p className="museum-empty" role="alert">Your museum could not be reached just now.</p></main>;
 
   const order = museum.pieces.map(piece => piece.accession);
   const move = (accession, step) => {
@@ -94,7 +94,7 @@ export default function MuseumEditor() {
     rehang(next);
   };
   const ownerActions = piece => (
-    <div className="museum-placard__owner">
+    <div className="museum-entry__owner">
       <button type="button" onClick={() => setEditing(piece)}>Edit the label</button>
       <button type="button" disabled={piece.accession === order[0]} onClick={() => move(piece.accession, -1)}>Hang earlier</button>
       <button type="button" disabled={piece.accession === order.at(-1)} onClick={() => move(piece.accession, 1)}>Hang later</button>

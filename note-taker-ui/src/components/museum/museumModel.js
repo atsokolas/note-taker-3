@@ -1,8 +1,8 @@
 /*
- * The Museum: one wall of the few pieces that shaped how someone thinks.
+ * The Museum: the few pieces that shaped how someone thinks, and what each led to.
  *
  * The server keeps only what the owner chose. Everything a visitor reads off
- * a frame (its size, its tag, the year it arrived, what it stands on) is
+ * a plate (its size, its tag, the year it arrived, its room's column, what it stands on) is
  * worked out here from those choices, so nothing on the wall can drift from
  * the pieces it describes.
  */
@@ -39,6 +39,37 @@ export const frameOf = (piece = {}) => {
 export const standsOn = (pieces = [], accession = '') => pieces.filter(piece => piece.ledTo?.includes(accession));
 
 export const roomsOf = (pieces = []) => [...new Set(pieces.map(piece => piece.room).filter(Boolean))];
+
+// The tree's columns: one per room, in the order rooms first hang, and an unnamed one for pieces in none.
+export const lanesOf = (pieces = []) => {
+  const rooms = roomsOf(pieces);
+  return !rooms.length || pieces.some(piece => !piece.room) ? [...rooms, ''] : rooms;
+};
+
+// A piece and everything it stands on, all the way back.
+export const lineageOf = (pieces = [], accession = '') => {
+  const lineage = new Set(accession ? [accession] : []);
+  for (const at of lineage) {
+    for (const { accession: under } of standsOn(pieces, at)) lineage.add(under);
+  }
+  return lineage;
+};
+
+const TURN = 84;
+
+/*
+ * A branch drops down its own room's line and turns into the piece it led to,
+ * the way a line on a transit map does. When another piece sits on that line
+ * the branch sweeps across instead, so it never seems to pass through one.
+ */
+export const branchPath = (from, to, blocked = false) => {
+  const rise = to.y - from.y;
+  if (blocked) return `M${from.x} ${from.y}C${from.x} ${from.y + rise / 2} ${to.x} ${to.y - rise / 2} ${to.x} ${to.y}`;
+  if (from.x === to.x) return `M${from.x} ${from.y}V${to.y}`;
+  const turn = Math.sign(rise) * Math.min(TURN, Math.abs(rise) * 0.8);
+  const bend = to.y - turn;
+  return `M${from.x} ${from.y}V${bend}C${from.x} ${bend + turn * 0.55} ${to.x} ${to.y - turn * 0.55} ${to.x} ${to.y}`;
+};
 
 const fragment = text => encodeURIComponent(text).replace(/-/g, '%2D');
 
