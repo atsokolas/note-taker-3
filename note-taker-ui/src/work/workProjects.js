@@ -102,3 +102,29 @@ export function needsYou(records, notes, items, today) {
   const stale = lists.quiet.filter(item => !silent.some(project => project.id === projectOfLine(item, notes)));
   return { ...lists, silent, quiet: stale };
 }
+
+// The brief and the board grow with their words, like a page, never a box with a scrollbar.
+export const grow = node => { if (node) { node.style.height = 'auto'; node.style.height = `${node.scrollHeight}px`; } };
+
+// The board is a project's loose sheet, stored as its text: a line is a thought and a "## " line heads a column.
+// Lines above the first heading are loose. Every change to the board is a change to that text.
+const HEADING = /^##\s+(.*)$/;
+const rowsOf = text => text ? text.split('\n') : [];
+export function boardOf(text = '') {
+  const columns = [{ name: '', lines: [] }];
+  rowsOf(text).forEach((row, at) => {
+    const heading = row.match(HEADING);
+    if (heading) columns.push({ name: heading[1].trim(), at, lines: [] });
+    else if (row.trim()) columns.at(-1).lines.push({ text: row.trim(), at });
+  });
+  return columns;
+}
+// A line put in a column ends it, just above the next heading.
+export function putOnBoard(text, column, line) {
+  const rows = rowsOf(text), next = boardOf(text)[column + 1];
+  rows.splice(next ? next.at : rows.length, 0, line);
+  return rows.join('\n');
+}
+export const takeFromBoard = (text, at) => rowsOf(text).filter((_, index) => index !== at).join('\n');
+export const moveOnBoard = (text, at, column) => putOnBoard(takeFromBoard(text, at), column, rowsOf(text)[at]);
+export const addColumn = (text, name) => [...rowsOf(text), `## ${name}`].join('\n');
