@@ -37,15 +37,24 @@ enum Route: Hashable {
 
 struct Rooms: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("room") private var room: Room = .wiki
     @State private var selection: Route?
     @State private var showingSettings = false
+    @State private var resume: JSON?
+    @State private var readingRevision = 0
 
     var body: some View {
         Group {
             if sizeClass == .regular { split } else { tabs }
         }
         .sheet(isPresented: $showingSettings) { SettingsView() }
+        .task(id: readingRevision) {
+            guard scenePhase == .active, let next = try? await NoeisAPI.shared.readingResume(), !Task.isCancelled else { return }
+            resume = next
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { readingRevision += 1 } }
+        .onReceive(NotificationCenter.default.publisher(for: .noeisReadingPlaceSaved)) { _ in readingRevision += 1 }
     }
 
     // iPhone: a tab per room, each with its own stack.
@@ -53,8 +62,16 @@ struct Rooms: View {
         TabView(selection: $room) {
             ForEach(Room.allCases) { room in
                 NavigationStack {
-                    RoomList(room: room, selection: .constant(nil))
-                        .toolbar { accountButton }
+                    RoomList(room: room, resume: resume, selection: .constant(nil))
+                        .toolbar {
+                            if room != .library, let id = resume?["articleId"]?.string {
+                                ToolbarItem(placement: .topBarLeading) {
+                                    NavigationLink("Resume", value: Route.article(id))
+                                        .accessibilityLabel("Resume reading")
+                                }
+                            }
+                            accountButton
+                        }
                         .navigationDestination(for: Route.self) { RouteView(route: $0) }
                 }
                 .tabItem { Label(room.title, systemImage: room.symbol) }
@@ -73,7 +90,7 @@ struct Rooms: View {
             .toolbar { accountButton }
             .paper()
         } content: {
-            RoomList(room: room, selection: $selection)
+            RoomList(room: room, resume: resume, selection: $selection)
         } detail: {
             NavigationStack {
                 Group {
@@ -111,13 +128,14 @@ private extension Room {
 
 struct RoomList: View {
     let room: Room
+    let resume: JSON?
     @Binding var selection: Route?
 
     var body: some View {
         switch room {
         case .wiki: WikiFront(selection: $selection)
         case .judgment: ViewsList(selection: $selection)
-        case .library: LibraryList(selection: $selection)
+        case .library: LibraryList(resume: resume, selection: $selection)
         case .think: NotesList(selection: $selection)
         }
     }

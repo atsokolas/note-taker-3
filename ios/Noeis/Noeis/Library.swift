@@ -4,6 +4,7 @@ import UIKit
 // MARK: The list
 
 struct LibraryList: View {
+    let resume: JSON?
     @Binding var selection: Route?
     @State private var query = ""
     @State private var saving = false
@@ -14,14 +15,24 @@ struct LibraryList: View {
             let shown = query.isEmpty ? articles : articles.filter {
                 $0["title"].text.localizedCaseInsensitiveContains(query) || $0["siteName"].text.localizedCaseInsensitiveContains(query) || $0["firstGraph"].text.localizedCaseInsensitiveContains(query)
             }
+            let continuation = query.isEmpty ? resume?["articleId"]?.string : nil
             List(selection: $selection) {
+                if let continuation {
+                    NavigationLink(value: Route.article(continuation)) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Label("Resume reading", systemImage: "bookmark").font(.subheadline.weight(.semibold))
+                            Text(resume?["title"].text ?? "").font(.system(.headline, design: .serif)).foregroundStyle(Ink.text)
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
                 ForEach(shown, id: \.id) { article in
                     NavigationLink(value: Route.article(article.id)) { ArticleRow(article: article) }
                 }
             }
             .listStyle(.plain)
             .overlay {
-                if shown.isEmpty {
+                if shown.isEmpty && continuation == nil {
                     ContentUnavailableView(query.isEmpty ? "Nothing saved yet" : "Nothing matches “\(query)”",
                                            systemImage: "books.vertical",
                                            description: Text(query.isEmpty ? "Share a page to Noeis from Safari or any app, or tap + to paste a link." : ""))
@@ -90,9 +101,10 @@ private struct SaveLinkSheet: View {
                     Text("Noeis reads it against the views you hold. If it argues with one, the Wiki will say so.")
                         .font(.callout).foregroundStyle(Ink.muted)
                 } else {
-                    TextField("https://", text: $link)
-                        .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .textFieldStyle(PaperFieldStyle())
+                    PaperLabeledField("Link URL") {
+                        TextField("", text: $link, prompt: Text("https://"))
+                            .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
                     Text("Tip: in Safari or any app, tap Share, then Noeis.").font(.footnote).foregroundStyle(Ink.subtle)
                 }
                 Spacer()
@@ -133,20 +145,27 @@ struct ArticleReader: View {
     @StateObject private var writer = Writer()
     @State private var marks: [String] = []
     @State private var argument: JSON?
+    @State private var nearSavedPlace = false
+    @State private var pendingPlace: JSON?
+    @State private var syncingPlace = false
 
     var body: some View {
-        Loaded(load: { () async throws -> (JSON, [JSON]) in
+        Loaded(load: { () async throws -> (JSON, [JSON], JSON?) in
             async let article = NoeisAPI.shared.article(id)
             async let highlights = (try? await NoeisAPI.shared.highlights(articleId: id)) ?? []
-            return (try await article, await highlights)
+            async let savedPlace: JSON? = passage == nil ? (try? await NoeisAPI.shared.readingPlace(articleId: id)) : nil
+            return (try await article, await highlights, await savedPlace)
         }) { loaded, _ in
-            let (article, highlights) = loaded
+            let (article, highlights, savedPlace) = loaded
             ReaderText(
                 title: article["title"].text,
                 byline: article.byline,
                 paragraphs: Paragraphs.from(article["content"].text),
                 marks: highlights.map { $0.at("anchor.text")?.string ?? $0["text"].text } + marks,
                 focus: passage,
+                savedPlace: savedPlace,
+                onRestore: { exact in nearSavedPlace = !exact },
+                onRead: savePlace,
                 onMark: { selection in
                     writer.run {
                         _ = try await NoeisAPI.shared.mark(articleId: id, text: selection.text, prefix: selection.prefix, suffix: selection.suffix, offset: selection.offset)
@@ -156,6 +175,12 @@ struct ArticleReader: View {
                 }
             )
             .ignoresSafeArea(edges: .bottom)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if nearSavedPlace {
+                    Text("Near your saved place").font(.footnote).foregroundStyle(Ink.muted)
+                        .frame(maxWidth: .infinity).padding(8).background(Ink.paper)
+                }
+            }
             .safeAreaInset(edge: .bottom) {
                 if let argument { ArgumentBanner(reading: argument) { calmly { self.argument = nil } } }
             }
@@ -178,6 +203,30 @@ struct ArticleReader: View {
             }
         }
     }
+
+    private func savePlace(_ place: JSON) {
+        nearSavedPlace = false
+        guard let token = NoeisAuthStore.shared.token else { return }
+        pendingPlace = place
+        guard !syncingPlace else { return }
+        syncingPlace = true
+        Task {
+            defer { syncingPlace = false }
+            while let next = pendingPlace {
+                pendingPlace = nil
+                do {
+                    try await NoeisAPI.shared.saveReadingPlace(next, articleId: id, sessionToken: token)
+                    NotificationCenter.default.post(name: .noeisReadingPlaceSaved, object: nil)
+                } catch {
+                    if pendingPlace == nil { pendingPlace = next; break }
+                }
+            }
+        }
+    }
+}
+
+extension Notification.Name {
+    static let noeisReadingPlaceSaved = Notification.Name("noeisReadingPlaceSaved")
 }
 
 /// "This pushes against your view that …", the same line the extension's save card shows.
@@ -272,15 +321,19 @@ private struct ReaderText: UIViewRepresentable {
     let paragraphs: [Paragraphs.Paragraph]
     let marks: [String]
     let focus: String?
+    let savedPlace: JSON?
+    let onRestore: (Bool) -> Void
+    let onRead: (JSON) -> Void
     let onMark: (MarkedSelection) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+        let view = UITextView(usingTextLayoutManager: false)
         view.isEditable = false
         view.isSelectable = true
         view.backgroundColor = .clear
+        view.accessibilityIdentifier = "Article text"
         view.adjustsFontForContentSizeCategory = true
         view.textContainerInset = UIEdgeInsets(top: 24, left: 20, bottom: 120, right: 20)
         view.delegate = context.coordinator
@@ -291,11 +344,13 @@ private struct ReaderText: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         let coordinator = context.coordinator
         coordinator.onMark = onMark
+        coordinator.onRead = onRead
         let built = build()
         coordinator.bodyStart = built.bodyStart
         if coordinator.rendered != built.signature {
             let offset = view.contentOffset
             view.attributedText = built.text
+            coordinator.readingText = paragraphs.isEmpty ? nil : ReadingText((built.text.string as NSString).substring(from: built.bodyStart))
             if coordinator.rendered != nil { view.setContentOffset(offset, animated: false) }
             coordinator.rendered = built.signature
         }
@@ -304,15 +359,33 @@ private struct ReaderText: UIViewRepresentable {
         if view.textContainerInset.left != side {
             view.textContainerInset = UIEdgeInsets(top: 24, left: side, bottom: 120, right: side)
         }
-        if focus != nil, !coordinator.focused, let range = built.focusRange {
-            coordinator.focused = true
-            DispatchQueue.main.async {
-                view.layoutIfNeeded()
+        guard !coordinator.focused else { return }
+        coordinator.focused = true
+        let restored = savedPlace.flatMap { coordinator.readingText?.restore($0) }
+        DispatchQueue.main.async {
+            view.layoutIfNeeded()
+            if let range = built.focusRange {
                 view.scrollRangeToVisible(range)
                 // Bring it a little below the top, so it reads as arrived at, not cut off.
                 view.setContentOffset(CGPoint(x: 0, y: max(0, view.contentOffset.y - 80)), animated: false)
+            } else if let restored {
+                let character = NSRange(location: built.bodyStart + restored.offset, length: 1)
+                let layout = view.layoutManager
+                layout.ensureLayout(for: view.textContainer)
+                let glyph = layout.glyphRange(forCharacterRange: character, actualCharacterRange: nil)
+                let line = layout.boundingRect(forGlyphRange: glyph, in: view.textContainer)
+                view.layoutIfNeeded()
+                let inset = view.adjustedContentInset
+                let top = line.minY - inset.top
+                let end = max(-inset.top, view.contentSize.height - view.bounds.height + inset.bottom)
+                view.setContentOffset(CGPoint(x: 0, y: min(end, max(-inset.top, top))), animated: false)
+                onRestore(restored.exact)
             }
         }
+    }
+
+    static func dismantleUIView(_ view: UITextView, coordinator: Coordinator) {
+        DispatchQueue.main.async { coordinator.finishReading(view) }
     }
 
     private func build() -> (text: NSAttributedString, bodyStart: Int, focusRange: NSRange?, signature: Int) {
@@ -366,9 +439,43 @@ private struct ReaderText: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var onMark: (MarkedSelection) -> Void = { _ in }
+        var onRead: (JSON) -> Void = { _ in }
         var rendered: Int?
         var bodyStart = 0
         var focused = false
+        var readingText: ReadingText?
+        private var dragStart: NSRange?
+
+        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            dragStart = visibleParagraph(scrollView)
+        }
+
+        func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+            if !decelerate { finishReading(scrollView) }
+        }
+
+        func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+            finishReading(scrollView)
+        }
+
+        func finishReading(_ scrollView: UIScrollView) {
+            guard let start = dragStart else { return }
+            dragStart = nil
+            guard let end = visibleParagraph(scrollView), end != start, let place = readingText?.place(from: end) else { return }
+            onRead(place)
+        }
+
+        private func visibleParagraph(_ scrollView: UIScrollView) -> NSRange? {
+            guard let view = scrollView as? UITextView, let text = view.text else { return nil }
+            let whole = text as NSString
+            guard bodyStart < whole.length else { return nil }
+            let point = CGPoint(x: view.textContainerInset.left + view.textContainer.lineFragmentPadding,
+                                y: view.bounds.minY + view.adjustedContentInset.top + view.textContainerInset.top)
+            guard let position = view.closestPosition(to: point) else { return nil }
+            let location = max(bodyStart, min(whole.length - 1, view.offset(from: view.beginningOfDocument, to: position)))
+            let paragraph = whole.paragraphRange(for: NSRange(location: location, length: 0))
+            return NSRange(location: paragraph.location - bodyStart, length: paragraph.length)
+        }
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
             let whole = textView.text as NSString
