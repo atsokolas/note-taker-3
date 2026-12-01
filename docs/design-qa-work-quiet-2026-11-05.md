@@ -68,3 +68,9 @@ Independent read-only review found mobile-collapse and nested-Escape defects, bo
 Limits: fixture persistence and Chrome acceptance do not prove authenticated production account state or physical iPhone/Safari behavior. No backend changes require a migration. Automatic deployment and exact-head CI status are recorded in the PR/release report after push and merge.
 
 final result: passed
+
+## Mobile action rows and note return line
+
+- At 1440, 1320, 430 and 320 px, inspect Actions with a planned task, an overdue task, a task waiting on someone, and a task with a Someday review date. The row shows relevant status and dates. List and date inputs appear only in **Edit to-do**. Check the action trigger in light and dark themes and at touch widths.
+- Open the inspector from Actions, Today and a project. Move an existing task between Someday, Waiting on and Next. Check the review day, person and due date after reload. Saving the due date alone should preserve the list and its original sort date. Check cancel and Escape return keyboard focus when the row remains visible.
+- Reopen a Work note with a saved next-time line. Check that it appears above the writing and that edits survive reload. Check that continuing the note quotes the same line.

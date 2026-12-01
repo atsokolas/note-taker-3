@@ -1,39 +1,17 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { KeptBeside } from '../components/home/Depths';
-import { InPlace, WorkAppointmentRow, WorkTaskAssignment, WorkTaskRow } from './WorkPlanItem';
+import { WorkAppointmentRow, WorkTaskAssignment, WorkTaskRow } from './WorkPlanItem';
 import WorkItemSource from './WorkItemSource';
-import { CHASE_DAYS, daysBetween, nudge, sortedSince } from './workOutstanding';
+import { WORK_LISTS, nudge, sortTo } from './workOutstanding';
 import { displayDay, shiftDay, writtenDay } from './workPlannerModel';
 import { noteTitle } from './workSession';
 import { projectOfLine } from './workProjects';
 import { TASK_DRAG, acceptsTask } from './workTaskDrag';
 
-export const ACTION_LISTS = { all: 'Everything', new: 'To sort', next: 'Next', waiting: 'Waiting on', someday: 'Someday', upcoming: 'Upcoming' };
-const GTD = ['new', 'next', 'waiting', 'someday'];
+export const ACTION_LISTS = { all: 'Everything', ...WORK_LISTS, upcoming: 'Upcoming' };
+const GTD = Object.keys(WORK_LISTS);
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const noteOf = (item, notes) => notes.find(note => item.noteId && [note._id, note.clientId].includes(item.noteId));
-const sorted = (today, list, waitingOn = '') => ({ list, sortedOn: today, waitingOn, returnOn: null });
-
-// The fields of a line, written where the line is: which list it sits in, who it waits on, when it is due.
-function ActionFields({ item, list, today, onMove, onSort }) {
-  const [asking, setAsking] = useState(false);
-  const waiting = asking || list === 'waiting';
-  const since = daysBetween(sortedSince(item), today);
-  return <span className="work-action-fields">
-    <select aria-label={`List for ${item.title}`} value={waiting ? 'waiting' : list} onChange={event => {
-      const next = event.target.value;
-      setAsking(next === 'waiting');
-      if (next !== 'waiting') onMove(item, next);
-    }}>
-      {GTD.filter(key => key !== 'new' || list === 'new').map(key => <option key={key} value={key} disabled={key === 'new'}>{ACTION_LISTS[key]}</option>)}
-    </select>
-    {waiting ? <InPlace aria-label={`Who is ${item.title} waiting on?`} placeholder="Name" value={item.waitingOn || ''} autoFocus={asking}
-      onCommit={person => { setAsking(false); onMove(item, 'waiting', person); }} onCancel={() => setAsking(false)} /> : null}
-    {list === 'waiting' && since >= CHASE_DAYS ? <small>{plural(since, 'day')}</small> : null}
-    <label className="work-action-due" data-empty={item.dueOn ? undefined : ''}>Due<input type="date" aria-label={`Due date for ${item.title}`} value={item.dueOn || ''} onChange={event => onSort(item.clientId, { dueOn: event.target.value || null })} /></label>
-    {item.dueOn && item.dueOn < today ? <small>Overdue</small> : null}
-  </span>;
-}
 
 export default function WorkActions({ filter, onFilter, needs, items, notes, folders, projects = [], today, onSort, onRename, onAction, onOpen, onEdit, onStart, onNew }) {
   const assignment = useContext(WorkTaskAssignment);
@@ -52,8 +30,7 @@ export default function WorkActions({ filter, onFilter, needs, items, notes, fol
     const operation = onAction(item.clientId, values);
     if (operation && values.type === 'complete') setClosed({ item, operation });
   };
-  const move = (item, list, person) => onSort(item.clientId, sorted(today, list, person));
-  const markToday = item => onAction(item.clientId, { type: 'plan', plannedOn: today }, sorted(today, 'next'));
+  const markToday = item => onAction(item.clientId, { type: 'plan', plannedOn: today }, sortTo(today, 'next'));
   const oneThing = item => {
     if (needs.oneThing && needs.oneThing.id !== item.id) onSort(needs.oneThing.clientId, { oneThingOn: null });
     onSort(item.clientId, { oneThingOn: item.oneThingOn === today ? null : today });
@@ -67,14 +44,10 @@ export default function WorkActions({ filter, onFilter, needs, items, notes, fol
     return <React.Fragment key={item.id}>
       <WorkTaskRow item={item} today={today} notes={notes} folders={folders} canPlan={list === 'next'}
         onOpen={onOpen} onEdit={onEdit} onTitle={onRename} onAction={(_, values) => act(item, values)}
-        aside={<>
-          {list === 'someday' && item.returnOn ? <small>Review {displayDay(item.returnOn)}</small> : item.plannedOn ? <small>Planned {displayDay(item.plannedOn)}</small> : null}
-          <ActionFields item={item} list={list} today={today} onMove={move} onSort={onSort} />
-        </>}
+        aside={list === 'someday' && item.returnOn ? <small>Review {displayDay(item.returnOn)}</small> : item.plannedOn ? <small>Planned {displayDay(item.plannedOn)}</small> : null}
         actions={<>
           {list === 'new' ? <button onClick={() => markToday(item)}>Move to today</button> : null}
           {list === 'waiting' ? <button onClick={() => { setDraft(item.id); setCopied(false); }}>Draft a nudge</button> : null}
-          {list === 'someday' ? <label>Review on<input type="date" aria-label={`Bring back ${item.title} on`} min={shiftDay(today, 1)} value={item.returnOn || ''} onChange={event => onSort(item.clientId, { returnOn: event.target.value || null })} /></label> : null}
           {list === 'next' ? <button aria-pressed={item.oneThingOn === today} onClick={() => oneThing(item)}>{item.oneThingOn === today ? 'Clear today’s focus' : 'Make today’s focus'}</button> : null}
         </>} />
       {item.id === draft ? <div className="work-outstanding-draft"><p>{message}</p><button onClick={async () => {
@@ -158,7 +131,7 @@ export function WorkReviewDetails({ needs, notes, today, onReopen, onOpen, onPro
     })}</dd></React.Fragment>)}</dl></details> : null}
     {needs.silent.length || needs.quiet.length ? <details className="work-needs-rest"><summary>Inactive projects and tasks</summary>
       {needs.silent.map(item => <div className="work-needs-project" key={item.id}><button onClick={() => onProject(item.id)}>{item.name}</button><button onClick={() => onSaveProject(item.record, { paused: true })}>Pause project</button></div>)}
-      {needs.quiet.map(item => <div className="work-outstanding-quiet" key={item.id}><span>{item.title}</span><button onClick={() => onSort(item.clientId, sorted(today, 'next'))}>Keep</button><button onClick={() => onSort(item.clientId, sorted(today, 'someday'))}>Move to Someday</button><button onClick={() => onAction(item.clientId, { type: 'complete' })}>Close item</button></div>)}
+      {needs.quiet.map(item => <div className="work-outstanding-quiet" key={item.id}><span>{item.title}</span><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Keep</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Move to Someday</button><button onClick={() => onAction(item.clientId, { type: 'complete' })}>Close item</button></div>)}
     </details> : null}
     <section className="work-week-recap" aria-label="Weekly recap">
       {drafted ? <button onClick={() => onOpen(drafted.clientId)}>Open weekly recap</button> : null}

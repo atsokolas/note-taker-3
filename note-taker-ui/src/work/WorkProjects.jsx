@@ -7,6 +7,7 @@ import { KeptBeside } from '../components/home/Depths';
 import { monthOf } from '../components/home/homeModel';
 import { noteTitle } from './workSession';
 import WorkIcon from './WorkIcon';
+import { WorkTaskRow } from './WorkPlanItem';
 import './work-project.css';
 import { dayInZone, displayDay, shiftDay, weekDays, writtenDay } from './workPlannerModel';
 import { daysBetween, sortedSince } from './workOutstanding';
@@ -105,7 +106,7 @@ const PROJECT_VIEW = 'noeis:work:project-view';
 
 // One project, laid out the same way every time: what it is, this week's question, its log on the left,
 // and on the right what is next, what is coming, what was decided and what is kept with it.
-export function WorkProject({ record, notes, items, today, onAction, onCapture, onOpenNote, onNewNote, onSave, onEdit, onOpenProject, onRenameNote, onTrashNote, renaming = false, onRenameSave, onRenameCancel, renameBusy = false }) {
+export function WorkProject({ record, notes, items, today, onAction, onCapture, onOpenNote, onNewNote, onSave, onEdit, onEditItem, onOpenProject, onRenameNote, onTrashNote, renaming = false, onRenameSave, onRenameCancel, renameBusy = false }) {
   const item = project(record, notes, items, today);
   const header = useRef(null);
   const wasRenaming = useRef(renaming);
@@ -123,7 +124,6 @@ export function WorkProject({ record, notes, items, today, onAction, onCapture, 
     const key = event => { if (event.key === 'b' && keyed(event)) { event.preventDefault(); read(view === 'board' ? 'page' : 'board'); } };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
   });
-  const noteOf = line => line.noteId && notes.find(note => [note._id, note.clientId].includes(line.noteId));
   const answered = checkInOf(record, today);
   useEffect(() => setBrief(record.brief || ''), [record.brief]);
   const saveBrief = () => { if (brief !== (record.brief || '')) onSave(record, { brief }); };
@@ -148,8 +148,7 @@ export function WorkProject({ record, notes, items, today, onAction, onCapture, 
         {item.log.length ? null : <p className="work-outstanding-line">Nothing written yet. Add a note to {record.name} and it shows up here.</p>}
       </section>
       <div className="work-project-context">
-        <section aria-label="Next"><h2>Next</h2>{item.next.map(line => <Line key={line.id} item={line} onAction={onAction} aside={<>{line.plannedOn ? <time>{short(line.plannedOn)}</time> : null}{noteOf(line) ? <button onClick={() => onOpenNote(noteOf(line).clientId)}>{noteTitle(noteOf(line))}</button> : null}</>} />)}
-          {item.waiting.map(line => <Line key={line.id} item={{ ...line, title: owes(line) }} onAction={onAction} aside={<time>{plural(daysBetween(sortedSince(line), today), 'day')}</time>} />)}
+        <section aria-label="Next"><h2>Next</h2>{[...item.next, ...item.waiting].map(line => <WorkTaskRow key={line.id} item={line} today={today} notes={notes} onOpen={onOpenNote} onEdit={onEditItem} onAction={onAction} canPlan={line.list !== 'waiting'} aside={line.plannedOn ? <small>Planned {displayDay(line.plannedOn)}</small> : null} />)}
           {item.state === 'done' ? null : <form className="work-outstanding-capture" onSubmit={event => { event.preventDefault(); if (line.trim()) { onCapture(line, record._id); setLine(''); } }}><input aria-label={`Add a line to ${record.name}`} placeholder="Add a line" value={line} onChange={event => setLine(event.target.value)} /><small>@name if someone owes you · a day to plan it</small></form>}</section>
         {item.schedule.length ? <section aria-label="Schedule"><h2>Schedule</h2>{item.schedule.map(line => <p className="work-project-decision" key={line.id}>{displayDay(line.on, { weekday: 'short', day: 'numeric', month: 'short' })} · {line.startTime ? `${line.startTime} ` : ''}{line.title}<small>{line.kind === 'appointment' ? 'meeting' : line.on === line.plannedOn ? 'planned' : 'due'}</small></p>)}</section> : null}
         {item.decisions.length ? <section aria-label="Decided"><h2>Decided</h2>{item.decisions.map(({ text, note }, index) => <p className="work-project-decision" key={`${note.clientId}:${index}`}>{text}<button onClick={() => onOpenNote(note.clientId)}>{displayDay(writtenDay(note), { day: 'numeric', month: 'short' })}</button></p>)}</section> : null}
