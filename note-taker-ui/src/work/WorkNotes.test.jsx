@@ -18,7 +18,7 @@ jest.mock('react-router-dom', () => {
   } };
 });
 jest.mock('../api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), put: jest.fn() }, clearStoredTokens: jest.fn(() => global.localStorage.removeItem('token')) }));
-jest.mock('./WorkNoteEditor', () => ({ note, onChange, fresh, heading, footer, onRename, onTrash }) => <>{heading}<button onClick={onRename}>Rename</button><button onClick={onTrash}>Delete note</button><textarea aria-label="Work note writing" autoFocus={fresh} value={note.content || ''} onChange={e => onChange({ content: e.target.value })} />{footer}</>);
+jest.mock('./WorkNoteEditor', () => ({ note, onChange, fresh, heading, returnLine, footer, onRename, onTrash }) => <>{heading}<button onClick={onRename}>Rename</button><button onClick={onTrash}>Delete note</button>{returnLine}<textarea aria-label="Work note writing" autoFocus={fresh} value={note.content || ''} onChange={e => onChange({ content: e.target.value })} />{footer}</>);
 const deviceWords = () => JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith(draftKey('owner'))));
 const source = { _id: 'a', title: 'Charging windows', content: 'Original account', folder: 'f', revision: 2, occurredOn: '2026-10-26', withText: 'Mira', workingState: { revision: 2, nextTimeLine: { text: '  Check the window.\n', target: null } } };
 const older = { ...source, _id: 'b', title: 'Smaller depot', occurredOn: '2026-10-12', workingState: { revision: 1, nextTimeLine: { text: '' } } };
@@ -65,7 +65,12 @@ test('new note is untitled and untouched capture closes without creating anythin
   fireEvent.keyDown(document, { key: 'Escape' }); expect(api.post).not.toHaveBeenCalled();
 });
 test('source confirmation names exact title, date, with text and line; Escape cancels', async () => {
-  await open(); fireEvent.click(screen.getByRole('button', { name: /Continue this note/ }));
+  await open();
+  const returnLine = screen.getByRole('textbox', { name: 'Return line' });
+  const writing = screen.getByRole('textbox', { name: 'Work note writing' });
+  expect(returnLine).toHaveValue(source.workingState.nextTimeLine.text);
+  expect(returnLine.compareDocumentPosition(writing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Continue this note/ }));
   const sheet = await screen.findByRole('dialog', { name: 'Continue from this note' });
   expect(within(sheet).getByText('Charging windows')).toBeInTheDocument(); expect(within(sheet).getByText(/Mon 26 Oct/)).toHaveTextContent('Mira');
   expect(sheet.querySelector('blockquote').textContent).toBe(source.workingState.nextTimeLine.text);

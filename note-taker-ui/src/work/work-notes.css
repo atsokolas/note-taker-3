@@ -132,7 +132,8 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.work-notes
 .work-item-receipt { min-height: 44px; padding-left: 34px; font-size: 13px; color: var(--noeis-ink-muted); animation: work-receipt-in var(--work-receipt-duration) ease-out; }
 .work-item-receipt button { text-decoration: underline; }
 .work-foot { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--noeis-rule); padding-top: 12px; }
-.work-return { flex: 1; min-width: 0; }
+.work-return { display: block; min-width: 0; margin: 0 0 24px; padding-inline-start: 12px; border-inline-start: 2px solid var(--noeis-rule-strong); }
+.work-return > span { color: var(--noeis-ink-muted); font: 500 .78rem var(--font-sans); }
 .work-notes .work-return textarea { display: block; width: 100%; min-height: 32px; field-sizing: content; resize: vertical; padding: 4px 0; margin-top: 3px; border: 0; background: transparent; font: 18px/1.55 var(--font-serif); color: var(--noeis-ink); }
 .work-continue { white-space: nowrap; padding-left: 0 !important; font-size: 13px !important; color: var(--noeis-ink-muted); }
 .work-start-note { color: var(--noeis-thread-strong); font-size: 12px; }
