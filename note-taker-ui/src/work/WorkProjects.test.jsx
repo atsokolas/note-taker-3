@@ -248,3 +248,14 @@ test('a project reads as its board: loose lines come first, arrows move a line b
   expect(page.getByRole('textbox', { name: 'Fund II diligence board' })).toHaveValue('Ask for the cohort file\n## Questions\ntwo colours?');
   expect(localStorage.getItem('noeis:work:project-view')).toBe('page');
 });
+
+test('a line goes to Next only once the board without it is saved', async () => {
+  folders[1].board = 'Ask for the cohort file';
+  work('view=project&folder=f');
+  const page = within(await screen.findByRole('region', { name: 'Fund II diligence' }));
+  fireEvent.click(page.getByRole('button', { name: 'Board' }));
+  api.put.mockRejectedValueOnce({ response: { status: 500, data: { error: 'Offline.' } } });
+  fireEvent.keyDown(within(page.getByRole('region', { name: 'Board' })).getByText('Ask for the cohort file'), { key: 'ArrowRight' });
+  expect(await within(page.getByRole('region', { name: 'Board' })).findByText('Ask for the cohort file', { selector: '[data-line]' })).toBeInTheDocument();
+  expect(records.some(record => record.title === 'Ask for the cohort file')).toBe(false);
+});

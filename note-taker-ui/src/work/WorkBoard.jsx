@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { addColumn, boardOf, grow, moveOnBoard, putOnBoard, takeFromBoard } from './workProjects';
 
 // A project's board: one text read two ways. Sideways, each "## " heading is a column and loose lines come first,
@@ -9,12 +9,14 @@ export default function WorkBoard({ record, next, page, onSave, onToDo }) {
   const [line, setLine] = useState('');
   const [column, setColumn] = useState('');
   const board = useRef(null), refocus = useRef(null);
-  useEffect(() => setText(record.board || ''), [record.board]);
-  const save = value => { setText(value); if (value !== (record.board || '')) onSave(record, { board: value }); };
+  // The board as last sent, not as last saved: a quick run of moves sends each one, and a reply to an earlier move can't undo a later one.
+  const sent = useRef(record.board || '');
+  const save = value => { setText(value); if (value === sent.current) return Promise.resolve(record); sent.current = value; return onSave(record, { board: value }); };
   const columns = boardOf(text), toDo = columns.length;
   const move = (at, to) => {
     const words = columns.flatMap(item => item.lines).find(item => item.at === at).text;
-    if (to === toDo) { save(takeFromBoard(text, at)); onToDo(words); return; }
+    // A line becomes a to-do only once the board without it is saved, so a failed save can't leave it in both places.
+    if (to === toDo) { const before = text; save(takeFromBoard(text, at)).then(saved => { if (saved) onToDo(words); else { sent.current = before; setText(before); } }); return; }
     refocus.current = { to, words };
     save(moveOnBoard(text, at, to));
   };
