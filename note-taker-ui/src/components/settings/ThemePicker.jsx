@@ -40,12 +40,19 @@ export const ThemeSwatch = ({ id }) => {
   );
 };
 
+/* A theme's painting, cropped to the swatch it stands in for. */
+const PaintingSwatch = ({ wall }) => (
+  <span className="theme-swatch theme-swatch--painting" style={{ backgroundImage: `url("${wall.src}")` }} aria-hidden="true" />
+);
+
+const credit = (wall) => `${wall.artist}, ${wall.work}, ${wall.year}`;
+
 const STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 };
 
 /* The theme menu. A choice is the decision: it applies and is kept at once,
    so closing never asks again. The one you came in with stays a click away.
    value is the theme being worn, so a save that fails moves the check back. */
-const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
+const ThemePicker = ({ open, value = 'auto', wall = false, onChoose, onWall, onClose }) => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [origin, setOrigin] = useState(value);
@@ -126,6 +133,7 @@ const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
     }
   };
 
+  const painting = themeById(value)?.wall;
   const tabStop = visible.some((entry) => entry.id === value) ? value : visible[0]?.id;
 
   return (
@@ -165,6 +173,24 @@ const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
           <kbd aria-hidden="true">esc</kbd>
         </label>
 
+        <button
+          type="button"
+          className="theme-picker__wall"
+          aria-pressed={wall}
+          onClick={() => onWall?.(!wall)}
+        >
+          {painting ? <PaintingSwatch wall={painting} /> : <span className="theme-swatch theme-swatch--empty" aria-hidden="true" />}
+          <span className="theme-picker__name">
+            Paintings on the wall
+            <small>
+              {painting
+                ? `${credit(painting)}, in the margins around the page, never behind what you read.`
+                : `${labelFor(value)} has no painting yet.`}
+            </small>
+          </span>
+          {wall ? <span className="theme-picker__check" aria-hidden="true">✓</span> : null}
+        </button>
+
         <div className="theme-picker__filters">
           <div role="group" aria-label="Show">
             {FILTERS.map((option) => (
@@ -195,7 +221,7 @@ const ThemePicker = ({ open, value = 'auto', onChoose, onClose }) => {
               className="theme-picker__option"
               onClick={() => choose(entry.id)}
             >
-              <ThemeSwatch id={entry.id} />
+              {wall && entry.wall ? <PaintingSwatch wall={entry.wall} /> : <ThemeSwatch id={entry.id} />}
               <span className="theme-picker__name">{entry.label}</span>
               {entry.id === value ? <span className="theme-picker__check" aria-hidden="true">✓</span> : null}
             </button>

@@ -21,7 +21,8 @@ describe('uiPreferences', () => {
       typographyScale: 'large',
       density: 'compact',
       theme: 'dark',
-      motion: 'system'
+      motion: 'system',
+      wall: false
     };
 
     persistUiSettingsToStorage(saved);
@@ -34,6 +35,17 @@ describe('uiPreferences', () => {
     expect(document.documentElement.getAttribute('data-ui-scheme')).toBe('dark');
     expect(document.documentElement.getAttribute('data-ui-density')).toBe('compact');
     expect(document.documentElement.getAttribute('data-ui-typography')).toBe('large');
+  });
+
+  it('hangs a painting only when asked and only if the theme has one', () => {
+    const root = document.documentElement;
+    applyUiSettingsToRoot(root, { theme: 'nord', wall: true });
+    expect(root.hasAttribute('data-ui-wall')).toBe(true);
+    expect(root.style.getPropertyValue('--noeis-wall')).toContain('/walls/hunters-in-the-snow.webp');
+    applyUiSettingsToRoot(root, { theme: 'dracula', wall: true });
+    expect(root.hasAttribute('data-ui-wall')).toBe(false);
+    applyUiSettingsToRoot(root, { theme: 'nord', wall: false });
+    expect(root.hasAttribute('data-ui-wall')).toBe(false);
   });
 
   it('default theme is now "auto" (system-tracking)', () => {

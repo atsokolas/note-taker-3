@@ -130,6 +130,36 @@ html[data-hour='lamplight'] body::after {
   html[data-hour='lamplight'] body::after { display: none; }
 }
 
+/* Paintings on the wall: the theme's painting hangs in the margins around
+   the page. The theme's own ground lies over it, and the middle, where the
+   reading is, stays bare paper, so nothing is ever read on top of a picture.
+   Phones have no margins, so they have no painting. */
+html[data-ui-wall]::before {
+  --wall-reach: max(0px, calc((100vw - 54rem) / 2));
+  --wall-ground: color-mix(in srgb, var(--noeis-canvas) 72%, transparent);
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(var(--wall-ground), var(--wall-ground)), var(--noeis-wall) center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
+  mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
+}
+
+/* The ground moves from the page's wrappers to <html>, under the painting. */
+html[data-ui-wall] {
+  background: var(--noeis-canvas);
+}
+
+html[data-ui-wall] :is(body, #root, .app-shell-new, .app-shell-new__main, .app-shell-new__body, .ui-page, .page-area) {
+  background: transparent !important;
+}
+
+@media (max-width: 900px), print {
+  html[data-ui-wall]::before { display: none; }
+}
+
 /* The save mark keeps its place whether empty or speaking (components/SaveMark.jsx). */
 .save-mark {
   display: inline-flex;

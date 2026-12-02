@@ -8,7 +8,8 @@ const UI_SETTINGS_DEFAULTS = Object.freeze({
   theme: 'auto',
   accent: 'electric',
   brandEnergy: true,
-  motion: 'system'
+  motion: 'system',
+  wall: false
 });
 
 const UI_SETTINGS_TYPOGRAPHY_VALUES = new Set(['small', 'default', 'large']);
@@ -73,7 +74,8 @@ const normalizeUiSettingsPayload = (input = {}) => ({
     input.motion,
     UI_SETTINGS_MOTION_VALUES,
     UI_SETTINGS_DEFAULTS.motion
-  )
+  ),
+  wall: input.wall === true
 });
 
 const buildUiSettingsResponse = (doc, scope = { workspaceType: 'global', workspaceId: '' }) => {

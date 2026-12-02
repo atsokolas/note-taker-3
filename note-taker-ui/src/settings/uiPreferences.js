@@ -1,5 +1,5 @@
 import { applySemanticThemeSnapshot, buildSemanticThemeSnapshot } from './semanticTheme';
-import { THEME_CATALOG } from './themeCatalog';
+import { THEME_CATALOG, themeById } from './themeCatalog';
 import { applyOmarchyColors, loadOmarchyColors } from './omarchyColors';
 
 export const UI_SETTINGS_STORAGE_KEY = 'ui-settings.v1';
@@ -8,7 +8,8 @@ export const DEFAULT_UI_SETTINGS = {
   typographyScale: 'default',
   density: 'comfortable',
   theme: 'auto',
-  motion: 'system'
+  motion: 'system',
+  wall: false
 };
 
 const TYPOGRAPHY_VALUES = new Set(['small', 'default', 'large']);
@@ -39,7 +40,8 @@ export const normalizeUiSettings = (input = {}) => ({
   typographyScale: normalizeOption(input.typographyScale, TYPOGRAPHY_VALUES, DEFAULT_UI_SETTINGS.typographyScale),
   density: normalizeOption(input.density, DENSITY_VALUES, DEFAULT_UI_SETTINGS.density),
   theme: normalizeOption(input.theme, THEME_VALUES, DEFAULT_UI_SETTINGS.theme),
-  motion: normalizeOption(input.motion, MOTION_VALUES, DEFAULT_UI_SETTINGS.motion)
+  motion: normalizeOption(input.motion, MOTION_VALUES, DEFAULT_UI_SETTINGS.motion),
+  wall: input.wall === true
 });
 
 export const effectiveReducedMotion = (motionPreference, mediaQuery) => {
@@ -102,6 +104,16 @@ export const applyUiSettingsToRoot = (root, settings) => {
   const omarchy = loadOmarchyColors();
   applyOmarchyColors(root, omarchy);
   if (activeTheme === 'omarchy') root.setAttribute('data-ui-scheme', omarchy.scheme);
+
+  // The painting hangs only when asked for and only if the theme has one.
+  const wall = normalized.wall ? themeById(activeTheme)?.wall : null;
+  if (wall) {
+    root.setAttribute('data-ui-wall', '');
+    root.style.setProperty('--noeis-wall', `url("${wall.src}")`);
+  } else {
+    root.removeAttribute('data-ui-wall');
+    root.style.removeProperty('--noeis-wall');
+  }
 
   const reducedMotion = effectiveReducedMotion(normalized.motion);
   root.setAttribute('data-ui-motion', reducedMotion ? 'reduced' : 'system');

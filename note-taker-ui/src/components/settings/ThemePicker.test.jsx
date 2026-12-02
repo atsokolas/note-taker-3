@@ -89,4 +89,12 @@ describe('ThemePicker', () => {
     expect(screen.getByRole('radio', { name: 'Nord' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('radio', { name: 'Tokyo Midnight' })).toHaveAttribute('aria-checked', 'true');
   });
+
+  it('hangs the theme painting on request and names it', () => {
+    const onWall = jest.fn();
+    render(<ThemePicker open value="nord" onChoose={jest.fn()} onWall={onWall} />);
+    expect(screen.getByText(/Pieter Bruegel the Elder, The Hunters in the Snow, 1565/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Paintings on the wall/ }));
+    expect(onWall).toHaveBeenCalledWith(true);
+  });
 });
