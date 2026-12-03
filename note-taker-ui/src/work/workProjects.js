@@ -9,6 +9,23 @@ import { buildCanonicalArticlePath } from '../utils/sourceRoutes';
 const idOf = value => value?._id || value || '';
 const day = value => value ? dayInZone(value) : '';
 
+// A note is listed in one place: its folder, else its project, else the Inbox.
+export const placeOf = note => idOf(note.folder) || idOf(note.project);
+// A folder can sit inside a project; the project it is under, if any, however deep.
+function projectAround(record, records, seen = new Set()) {
+  if (!record || seen.has(record._id)) return null;
+  if (record.kind === 'project') return record._id;
+  seen.add(record._id);
+  return projectAround(records.find(item => item._id === idOf(record.parentFolderId)), records, seen);
+}
+// Filing a note in a project, or in a folder inside one, makes it part of that project. A folder outside
+// every project leaves the note's project as it was, and the Inbox takes it out of both.
+export function fileIn(id, records) {
+  const record = records.find(item => item._id === id), project = projectAround(record, records);
+  if (!record) return { folder: null, project: null };
+  return { folder: record.kind === 'project' ? null : id, ...(project ? { project } : {}) };
+}
+
 export const projectState = record => record.archivedAt ? 'done' : record.pausedAt ? 'paused' : 'active';
 
 // A line is part of its own project, or of the project of the note it came from.

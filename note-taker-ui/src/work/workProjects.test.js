@@ -1,0 +1,16 @@
+import { fileIn, placeOf } from './workProjects';
+
+const records = [{ _id: 'p', kind: 'project' }, { _id: 'specs', kind: 'folder', parentFolderId: 'p' }, { _id: 'drafts', kind: 'folder', parentFolderId: 'specs' }, { _id: 'meetings', kind: 'folder' }];
+
+test('filing in a project, or any folder inside one, makes the note part of it', () => {
+  expect(fileIn('p', records)).toEqual({ folder: null, project: 'p' });
+  expect(fileIn('drafts', records)).toEqual({ folder: 'drafts', project: 'p' });
+  expect(fileIn('meetings', records)).toEqual({ folder: 'meetings' });
+  expect(fileIn('', records)).toEqual({ folder: null, project: null });
+});
+
+test('a note is listed in its folder, else its project, else the Inbox', () => {
+  expect(placeOf({ folder: { _id: 'meetings' }, project: 'p' })).toBe('meetings');
+  expect(placeOf({ folder: null, project: 'p' })).toBe('p');
+  expect(placeOf({ folder: null, project: null })).toBe('');
+});

@@ -14,7 +14,6 @@ test('the rail opens with Actions, then Today, Projects and Notes, and a note is
   for (const gone of ['Upcoming', 'Outstanding', 'More', 'All notes']) expect(screen.queryByText(gone)).toBeNull();
   expect(screen.queryByRole('combobox')).toBeNull();
   expect(screen.queryByRole('list', { name: 'Notes in Launch' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Expand Launch' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Launch' }));
   expect(props.onScope).toHaveBeenCalledWith('project', 'p');
   expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument();
@@ -74,4 +73,17 @@ test('cyclic legacy places stay reachable', () => {
   expect(screen.getByRole('button', { name: 'A' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Expand A' }));
   expect(screen.getByRole('button', { name: 'B' })).toBeInTheDocument();
+});
+
+test('a project holds its own folders and the notes filed straight in it, so neither shows under Notes or the Inbox', () => {
+  const notes = [{ clientId: 'brief', title: 'Kickoff', project: 'p', takenOn: '2026-11-04' }, { clientId: 'spec', title: 'API spec', folder: 'specs', project: 'p', takenOn: '2026-11-04' }, { clientId: 'loose', title: 'Loose thought', takenOn: '2026-11-04' }];
+  render(<WorkShelf {...props} notes={notes} folders={[{ _id: 'specs', name: 'Specs', parentFolderId: 'p' }]} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Launch' }));
+  expect(within(screen.getByRole('list', { name: 'Notes in Launch' })).getByRole('button', { name: /Kickoff/ })).toBeInTheDocument();
+  const inside = screen.getByRole('list', { name: 'Places in Launch' });
+  fireEvent.click(within(inside).getByRole('button', { name: 'Expand Specs' }));
+  expect(within(screen.getByRole('list', { name: 'Notes in Specs' })).getByRole('button', { name: /API spec/ })).toBeInTheDocument();
+  expect(within(screen.getByRole('navigation', { name: 'Work folders' })).queryByRole('button', { name: 'Specs' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Inbox' }));
+  expect(within(screen.getByRole('list', { name: 'Notes in Inbox' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Loose thought4 Nov']);
 });
