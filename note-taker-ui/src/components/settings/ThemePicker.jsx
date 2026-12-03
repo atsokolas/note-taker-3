@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { THEME_CATALOG, themeById } from '../../settings/themeCatalog';
-import { LANDSCAPES, PAINTINGS, SKY_STYLES, backdropById, skyId } from '../../settings/backdrops';
+import { labelOf } from './WallWalk';
 import '../../styles/theme-picker.css';
 
 const FILTERS = [
@@ -41,69 +41,14 @@ export const ThemeSwatch = ({ id }) => {
   );
 };
 
-/* What hangs around the page, as Avlio's background chooser offers it: a
-   plate for a plain wall, one for each landscape and one for each painting,
-   then the landscape's styles once a sky is up. Every plate is the choice. */
-const Wall = ({ value, onChoose }) => {
-  const hung = backdropById(value);
-  const style = hung?.style || SKY_STYLES[0].id;
-  const plate = (id, label, thumb, pressed) => (
-    <button
-      key={id || 'plain'}
-      type="button"
-      className="theme-picker__plate"
-      aria-pressed={pressed}
-      aria-label={label}
-      title={label}
-      style={thumb ? { backgroundImage: `url("${thumb}")` } : undefined}
-      onClick={() => onChoose?.(id)}
-    />
-  );
-
-  return (
-    <section className="theme-picker__wall" aria-labelledby="theme-picker-wall">
-      <h3 id="theme-picker-wall" className="theme-picker__eyebrow">On the wall</h3>
-      <div className="theme-picker__plates">
-        {plate('', 'Plain', null, !hung)}
-        {LANDSCAPES.map((landscape) => plate(
-          skyId(landscape.id, style),
-          landscape.label,
-          backdropById(skyId(landscape.id, style)).thumb,
-          hung?.landscape === landscape.id
-        ))}
-        {PAINTINGS.map((painting) => plate(painting.id, painting.label, painting.thumb, hung === painting))}
-      </div>
-      {hung?.landscape ? (
-        <div className="theme-picker__styles" role="group" aria-label="Style">
-          {SKY_STYLES.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              className="theme-picker__filter"
-              aria-pressed={option.id === style}
-              onClick={() => onChoose?.(skyId(hung.landscape, option.id))}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <p className="theme-picker__caption">
-        {!hung ? 'Plain. Nothing hangs around the page.'
-          : hung.landscape ? `${hung.label}. The light follows your hour.`
-            : `${hung.label}, ${hung.credit}.`}
-      </p>
-    </section>
-  );
-};
-
 const STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 };
 
 /* The theme menu. A choice is the decision: it applies and is kept at once,
    so closing never asks again. The one you came in with stays a click away.
-   value is the theme being worn and backdrop what hangs around the page, so
-   a save that fails moves the check back. */
-const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onBackdrop, onClose }) => {
+   value is the theme being worn, so a save that fails moves the check back.
+   The menu is for colour; what hangs on the wall is chosen by stepping back
+   from it (WallWalk), which the foot of the menu opens. */
+const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onWall, onClose }) => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [origin, setOrigin] = useState(value);
@@ -263,8 +208,6 @@ const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onBackdrop
           ) : null}
         </div>
 
-        <Wall value={backdrop} onChoose={onBackdrop} />
-
         <footer className="theme-picker__foot" aria-live="polite">
           <span className="theme-picker__status">
             <strong>{labelFor(value)}</strong> · kept on your account
@@ -272,6 +215,11 @@ const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onBackdrop
           {value !== origin ? (
             <button type="button" className="theme-picker__back" onClick={() => choose(origin)}>
               Back to {labelFor(origin)}
+            </button>
+          ) : null}
+          {onWall ? (
+            <button type="button" className="theme-picker__back theme-picker__to-wall" onClick={onWall}>
+              {backdrop ? `On the wall: ${labelOf(backdrop).title}` : 'Hang a painting'}
             </button>
           ) : null}
         </footer>

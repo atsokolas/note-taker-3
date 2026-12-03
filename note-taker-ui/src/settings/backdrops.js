@@ -15,7 +15,6 @@ const painting = (id, label, artist, year) => {
     id,
     label,
     credit: `${artist}, ${year}`,
-    thumb: `/walls/thumbs/${id}.webp`,
     light: Object.freeze({ day: src, golden: src, night: src })
   });
 };
@@ -64,7 +63,6 @@ const sky = (landscape, style) => {
     landscape: landscape.id,
     style: style.id,
     label: `${landscape.label}, ${style.label.toLowerCase()}`,
-    thumb: `/skies/${landscape.id}/thumbs/${style.id}.webp`,
     light: Object.freeze({ day: `${at}-day.webp`, golden: `${at}.webp`, night: `${at}-night.webp` })
   });
 };

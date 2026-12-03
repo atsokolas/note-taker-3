@@ -15,6 +15,7 @@ import CommandPalette from './components/CommandPalette';
 import KeyboardShortcutOverlay from './components/KeyboardShortcutOverlay';
 import ProductFeedbackModal from './components/ProductFeedbackModal';
 import ThemePicker from './components/settings/ThemePicker';
+import WallWalk, { WallLabel } from './components/settings/WallWalk';
 import { clearStoredTokens, hasUsableStoredToken } from './api';
 import { fetchUiSettings, saveUiSettings } from './api/uiSettings';
 import {
@@ -519,8 +520,10 @@ function App() {
   const [shortcutOverlayOpen, setShortcutOverlayOpen] = useState(false);
   const [productFeedbackOpen, setProductFeedbackOpen] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [walking, setWalking] = useState(false);
   const themeOwner = useRef(null);
   const openThemePicker = () => { themeOwner.current = localStorage.getItem('token'); setThemePickerOpen(true); };
+  const openWall = () => { themeOwner.current = localStorage.getItem('token'); setThemePickerOpen(false); setWalking(true); };
   const [uiSettings, setUiSettings] = useState(() => loadUiSettingsFromStorage());
   const systemStatus = useSystemStatus();
   const {
@@ -987,9 +990,17 @@ function App() {
         value={wearing.theme}
         backdrop={wearing.backdrop}
         onChoose={(theme) => chooseAppearance({ theme })}
-        onBackdrop={(backdrop) => chooseAppearance({ backdrop })}
+        onWall={openWall}
         onClose={() => setThemePickerOpen(false)}
       />
+      {walking ? (
+        <WallWalk
+          settings={wearing}
+          onHang={(backdrop) => { chooseAppearance({ backdrop }); setWalking(false); }}
+          onCancel={() => setWalking(false)}
+        />
+      ) : null}
+      {isAuthenticated && !walking ? <WallLabel backdrop={wearing.backdrop} onOpen={openWall} /> : null}
       <Router>
         <Analytics />
         <AppRouterContent
