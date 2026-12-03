@@ -1,5 +1,11 @@
 const { escapeHtml, renderPublicPage, renderLandingBody, renderGuidesBody, renderGuideBody } = require('../../src/seo/publicLayout');
 const examples = require('../../src/seo/publicExamples.json');
+const deskContent = require('../../src/pages/deskContent.json');
+const HOME = require('../../src/seo/homeCopy.json');
+
+const DESK_PAGES = Object.keys(deskContent);
+// The newest dated issue on a desk page; undated pages carry no date at all.
+const deskDate = (page) => (deskContent[page].issues || []).map((issue) => issue.on).sort().at(-1);
 
 const buildUrl = (host, path = '/') => {
   const pathname = String(path || '/').startsWith('/') ? path : `/${path}`;
@@ -60,7 +66,7 @@ const buildArticleSchema = (content, guide, canonical) => ({
   headline: guide.heroTitle,
   description: guide.heroDescription,
   mainEntityOfPage: canonical,
-  datePublished: content.site.lastUpdated,
+  datePublished: content.site.firstPublished,
   dateModified: content.site.lastUpdated,
   author: {
     '@type': 'Person',
@@ -72,14 +78,14 @@ const buildArticleSchema = (content, guide, canonical) => ({
     url: content.site.host
   }
 });
-const buildSoftwareApplicationSchema = (content, canonical) => ({
+const buildSoftwareApplicationSchema = (content) => ({
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: content.site.name,
   applicationCategory: 'ProductivityApplication',
   operatingSystem: 'Web',
-  url: canonical,
-  description: content.site.description,
+  url: content.site.host,
+  description: HOME.description,
   publisher: {
     '@type': 'Organization',
     name: content.site.name,
@@ -192,7 +198,7 @@ const renderGuidePage = (content, slug) => {
   const canonical = buildUrl(content.site.host, `/${guide.slug}`);
   const schemaNodes = [
     buildArticleSchema(content, guide, canonical),
-    buildSoftwareApplicationSchema(content, canonical)
+    buildSoftwareApplicationSchema(content)
   ];
   if (Array.isArray(guide.faq) && guide.faq.length > 0) {
     schemaNodes.push({
@@ -247,20 +253,24 @@ const renderGuidePage = (content, slug) => {
 </html>`;
 };
 
+/* lastmod only where the date is known: a wrong one teaches search engines to
+   ignore the field. Wikis and museums change on their own, so they go without. */
 const renderSitemap = (content) => {
+  const guideDate = content.site.lastUpdated;
   const urls = [
-    '/',
-    '/guides',
-    '/examples',
-    ...content.guides.map((guide) => `/${guide.slug}`),
-    ...examples.map((pack) => pack.href)
+    ['/'],
+    ['/guides', guideDate],
+    ['/examples'],
+    ...content.guides.map((guide) => [`/${guide.slug}`, guideDate]),
+    ...DESK_PAGES.map((page) => [`/${page}`, deskDate(page)]),
+    ...examples.map((pack) => [pack.href])
   ];
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((path) => `  <url>
-    <loc>${buildUrl(content.site.host, path)}</loc>
-    <lastmod>${escapeHtml(content.site.lastUpdated)}</lastmod>
+${urls.map(([path, lastmod]) => `  <url>
+    <loc>${buildUrl(content.site.host, path)}</loc>${lastmod ? `
+    <lastmod>${escapeHtml(lastmod)}</lastmod>` : ''}
   </url>`).join('\n')}
 </urlset>`;
 };
@@ -296,6 +306,31 @@ const CONTENT_SECURITY_POLICY = [
   "worker-src 'self' blob:"
 ].join('; ');
 
+/* Every address the app answers that is not a public page (the rooms, sign-in,
+   typos) serves the homepage's HTML. Search engines are told not to index
+   those, nor a lent book, nor any copy of the site on a host other than noeis.io.
+   Files (anything with a dot) and the public pages stay open. */
+const publicPaths = (content) => [
+  'guides', 'examples', 'proof', 'privacy', 'terms', 'support',
+  ...DESK_PAGES,
+  ...content.guides.map((guide) => guide.slug)
+];
+
+const NOINDEX = { key: 'X-Robots-Tag', value: 'noindex' };
+
+const robotsHeaders = (content) => [
+  {
+    source: `/((?!(?:${publicPaths(content).join('|')})(?:/|$)|share/|museum/.|.*\\.).+)`,
+    headers: [NOINDEX]
+  },
+  { source: '/share/books/:path*', headers: [NOINDEX] },
+  {
+    source: '/(.*)',
+    missing: [{ type: 'host', value: '(?:www\\.)?noeis\\.io' }],
+    headers: [NOINDEX]
+  }
+];
+
 const renderVercelConfig = (content) => JSON.stringify({
   // Agent branches are tested on GitHub; previews there spend the daily build limit.
   git: { deploymentEnabled: { 'claude/**': false } },
@@ -307,7 +342,7 @@ const renderVercelConfig = (content) => JSON.stringify({
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }
     ]
-  }],
+  }, ...robotsHeaders(content)],
   redirects: [{
     source: '/wiki/list',
     destination: '/wiki/workspace?view=list',

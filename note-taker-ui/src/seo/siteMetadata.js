@@ -1,12 +1,15 @@
+import HOME from './homeCopy.json';
+import publishingContent from './publishingContent.json';
+
+const { site } = publishingContent;
+
 export const SITE_NAME = 'Noeis';
 export const PRODUCT_NAME = 'Noeis';
 export const CANONICAL_HOST = 'https://www.noeis.io';
 export const DEFAULT_AUTHOR_NAME = 'Athan Tsokolas';
 export const LOGO_PATH = '/logo512.png';
 export const DEFAULT_SOCIAL_IMAGE_PATH = '/og-image.png';
-export const DEFAULT_LAST_UPDATED = '2026-04-19';
-export const DEFAULT_LAST_UPDATED_LABEL = 'April 19, 2026';
-export const DEFAULT_DESCRIPTION = 'Noeis grows a knowledge base from what you read and checks it against what you believe: passages for and against your views, quoted, and a wiki that shows where your sources disagree.';
+export const DEFAULT_DESCRIPTION = HOME.description;
 
 export const buildCanonicalUrl = (path = '/') => {
   const normalizedPath = String(path || '/').trim();
@@ -42,15 +45,14 @@ export const buildWebsiteSchema = () => ({
 });
 
 export const buildSoftwareApplicationSchema = ({
-  description = DEFAULT_DESCRIPTION,
-  path = '/'
+  description = DEFAULT_DESCRIPTION
 } = {}) => ({
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: PRODUCT_NAME,
   applicationCategory: 'ProductivityApplication',
   operatingSystem: 'Web',
-  url: buildCanonicalUrl(path),
+  url: CANONICAL_HOST,
   description,
   publisher: buildPublisher()
 });
@@ -59,8 +61,8 @@ export const buildArticleSchema = ({
   headline,
   description,
   path,
-  dateModified = DEFAULT_LAST_UPDATED,
-  datePublished = DEFAULT_LAST_UPDATED,
+  dateModified = site.lastUpdated,
+  datePublished = site.firstPublished,
   authorName = DEFAULT_AUTHOR_NAME
 }) => ({
   '@context': 'https://schema.org',
