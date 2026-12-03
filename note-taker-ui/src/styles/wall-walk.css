@@ -1,0 +1,208 @@
+/*
+ * Stepping back from the wall (components/settings/WallWalk.jsx). The page
+ * shrinks to a miniature hung in front of the wall being tried, its margins
+ * painted as they would be; the wall itself, blurred and dimmed, is the room
+ * around it. Controls are museum labels: paper, ink, a hairline, no boxes.
+ */
+#root {
+  transition: transform var(--noeis-motion-deliberate) var(--noeis-ease-standard);
+}
+
+html[data-walking] {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--noeis-canvas) 40%, #000);
+}
+
+/* The miniature is #root, whose ::before carries the wall's margins (the
+   shell's own pseudo-elements are switched off in theme.css). body and the
+   attribute outweigh the rules that make the page's wrappers transparent. */
+html[data-walking] body #root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  transform: scale(0.6);
+  transform-origin: 50% 46%;
+  background: var(--noeis-canvas) !important;
+  box-shadow: 0 40px 120px rgb(0 0 0 / 0.55), 0 0 0 1px var(--noeis-rule-strong);
+}
+
+/* The room: the whole wall, unmasked, blurred behind the miniature. */
+html[data-walking][data-ui-wall]::before {
+  inset: -48px;
+  background: var(--noeis-wall) center / cover no-repeat;
+  filter: blur(28px) brightness(0.5);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.wall-walk {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  color: var(--noeis-ink);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  touch-action: pan-y;
+}
+
+.wall-walk::backdrop {
+  background: none;
+}
+
+.wall-walk button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--noeis-rule);
+  background: var(--noeis-paper);
+  color: var(--noeis-ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wall-walk button:hover,
+.wall-walk button[aria-pressed='true'] {
+  color: var(--noeis-ink);
+}
+
+/* The chosen room and style are underlined, as in the theme menu. */
+.wall-walk button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--noeis-ink);
+}
+
+.wall-walk button:focus-visible {
+  outline: 2px solid var(--noeis-focus);
+  outline-offset: 2px;
+}
+
+.wall-walk__rooms,
+.wall-walk__styles {
+  display: flex;
+  justify-content: center;
+}
+
+.wall-walk__rooms button + button,
+.wall-walk__styles button + button {
+  border-left: 0;
+}
+
+.wall-walk__rooms {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.wall-walk__actions {
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  display: flex;
+  gap: 8px;
+}
+
+.wall-walk .wall-walk__hang {
+  border-color: var(--noeis-ink);
+  background: var(--noeis-ink);
+  color: var(--noeis-paper);
+}
+
+.wall-walk__plaque {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+  width: min(560px, calc(100vw - 32px));
+}
+
+.wall-walk__plaque p {
+  margin: 0;
+  padding: 12px 20px;
+  border: 1px solid var(--noeis-rule);
+  background: var(--noeis-paper);
+  box-shadow: var(--noeis-shadow-float);
+}
+
+.wall-walk__plaque b,
+.wall-label b {
+  display: block;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--noeis-ink);
+}
+
+.wall-walk__plaque b {
+  font-size: 1.35rem;
+}
+
+.wall-walk__plaque small,
+.wall-label small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: var(--noeis-ink-subtle);
+}
+
+.wall-walk .wall-walk__step {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font-size: 1.3rem;
+}
+
+.wall-walk__styles {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}
+
+/* The label in the left margin: what hangs, and the way into the walk. */
+.wall-label {
+  position: fixed;
+  left: 24px;
+  bottom: 20px;
+  z-index: 20;
+  max-width: min(280px, calc((100vw - 54rem) / 2 - 48px));
+  padding: 8px 14px;
+  border: 1px solid var(--noeis-rule);
+  background: var(--noeis-paper);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wall-label b {
+  font-size: 1rem;
+}
+
+.wall-label small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wall-label:focus-visible {
+  outline: 2px solid var(--noeis-focus);
+  outline-offset: 2px;
+}
+
+/* No margins, no wall, no label. */
+@media (max-width: 1100px), print {
+  .wall-label { display: none; }
+}
+
+html[data-ui-motion='reduced'] #root {
+  transition: none;
+}

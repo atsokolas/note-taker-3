@@ -139,7 +139,9 @@ html[data-ui-wall] { --noeis-wall: var(--wall-golden); background: var(--noeis-c
 html[data-ui-wall][data-light='day'] { --noeis-wall: var(--wall-day); }
 html[data-ui-wall][data-light='night'] { --noeis-wall: var(--wall-night); }
 
-html[data-ui-wall]::before {
+/* While stepping back (styles/wall-walk.css) the miniature page wears it too. */
+html[data-ui-wall]::before,
+html[data-walking][data-ui-wall] #root::before {
   --wall-reach: max(0px, calc((100vw - 54rem) / 2));
   --wall-ground: color-mix(in srgb, var(--noeis-canvas) 72%, transparent);
   content: '';

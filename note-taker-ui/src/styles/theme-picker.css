@@ -322,53 +322,9 @@
   border-radius: 0;
 }
 
-.theme-picker__wall {
-  display: grid;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--noeis-rule);
-}
-
-.theme-picker__wall .theme-picker__eyebrow {
-  margin: 0;
-  font-weight: 400;
-}
-
-/* Avlio's plates: Plain, the eight landscapes, the thirteen paintings. */
-.theme-picker__plates {
-  display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.theme-picker__plate {
-  aspect-ratio: 4 / 3;
-  padding: 0;
-  border: 1px solid var(--noeis-rule);
-  background: var(--noeis-canvas) center / cover no-repeat;
-  cursor: pointer;
-}
-
-.theme-picker__plate[aria-pressed='true'] {
-  outline: 2px solid var(--noeis-ink);
-  outline-offset: 2px;
-}
-
-.theme-picker__plate:focus-visible {
-  outline: 2px solid var(--noeis-focus);
-  outline-offset: 2px;
-}
-
-.theme-picker__styles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0;
-}
-
-.theme-picker__caption {
-  margin: 0;
-  font-size: 0.76rem;
-  color: var(--noeis-ink-subtle);
+/* The way to the wall. Phones have no wall, so they have no way to it. */
+@media (max-width: 1100px) {
+  .theme-picker__to-wall { display: none; }
 }
 
 @keyframes theme-picker-scrim {
@@ -391,10 +347,6 @@
     padding: 20px 16px 16px;
     border-radius: 6px 6px 0 0;
     border-bottom: 0;
-  }
-
-  .theme-picker__plates {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .theme-picker__list {

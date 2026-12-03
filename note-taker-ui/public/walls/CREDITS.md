@@ -3,8 +3,7 @@
 Thirteen public-domain paintings that can hang around the page
 (src/settings/backdrops.js), the same set Avlio hangs. Each is a photographic
 reproduction of a two-dimensional work long out of copyright, taken from
-Wikimedia Commons at 1600px and re-encoded to webp. `thumbs/` holds 320px
-copies for the plates in the theme menu.
+Wikimedia Commons at 1600px and re-encoded to webp.
 
 | file | painting | artist |
 | --- | --- | --- |
