@@ -90,12 +90,12 @@ describe('ThemePicker', () => {
     expect(screen.getByRole('radio', { name: 'Tokyo Midnight' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('is for colour; its foot names what hangs and steps back to the wall', () => {
+  it('opens the wall from a row of its own that names what hangs', () => {
     const onWall = jest.fn();
     const { rerender } = render(<ThemePicker open value="nord" onChoose={jest.fn()} onWall={onWall} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Hang a painting' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Hang a painting/ }));
     expect(onWall).toHaveBeenCalled();
     rerender(<ThemePicker open value="nord" backdrop="great-wave" onChoose={jest.fn()} onWall={onWall} />);
-    expect(screen.getByRole('button', { name: 'On the wall: The Great Wave off Kanagawa' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^On the wall: The Great Wave off Kanagawa/ })).toBeInTheDocument();
   });
 });

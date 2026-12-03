@@ -740,3 +740,13 @@ body.noeis-editorial .work-notes .work-inspector input:not([type=checkbox]), bod
   .work-calendar.is-day { display: block; }
   .work-calendar.is-day > .work-calendar-picker { margin-top: 20px; }
 }
+
+/* With a wall hung (styles/global.css), Work stands in it: each sheet and the
+   shelf stay paper, and the room around them is the painting. */
+@media (min-width: 901px) {
+  html[data-ui-wall]:has(.work-notes)::before { -webkit-mask-image: none; mask-image: none; }
+  html[data-ui-wall] .work-page { background: transparent; }
+  html[data-ui-wall] .work-page > * { background: var(--noeis-paper); box-shadow: 0 0 0 24px var(--noeis-paper); }
+  /* The shelf's foot is in the left corner, so the wall's label takes the right. */
+  html:has(.work-notes) .wall-label { left: auto; right: 24px; }
+}

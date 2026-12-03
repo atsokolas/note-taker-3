@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { THEME_CATALOG, themeById } from '../../settings/themeCatalog';
+import { backdropById } from '../../settings/backdrops';
 import { labelOf } from './WallWalk';
 import '../../styles/theme-picker.css';
 
@@ -41,13 +42,34 @@ export const ThemeSwatch = ({ id }) => {
   );
 };
 
+/* The way to the wall: what hangs now, or a strip of what could. */
+const WallRow = ({ backdrop, onWall }) => {
+  const hung = backdropById(backdrop);
+  return (
+    <button type="button" className="theme-picker__to-wall" onClick={onWall}>
+      <span
+        className="theme-picker__wall-view"
+        style={{ backgroundImage: `url("${hung ? hung.light.golden : '/walls/preview.webp'}")` }}
+        aria-hidden="true"
+      />
+      <span className="theme-picker__name">
+        {hung ? `On the wall: ${labelOf(backdrop).title}` : 'Hang a painting'}
+        <small>
+          {hung ? 'Step back to change it.' : 'Eight painted skies and thirteen masterpieces, tried on your own page.'}
+        </small>
+      </span>
+      <span className="theme-picker__go" aria-hidden="true">→</span>
+    </button>
+  );
+};
+
 const STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 };
 
 /* The theme menu. A choice is the decision: it applies and is kept at once,
    so closing never asks again. The one you came in with stays a click away.
    value is the theme being worn, so a save that fails moves the check back.
-   The menu is for colour; what hangs on the wall is chosen by stepping back
-   from it (WallWalk), which the foot of the menu opens. */
+   Colours are chosen here; what hangs on the wall is chosen by stepping back
+   from it (WallWalk), which the row under the heading opens. */
 const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onWall, onClose }) => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -155,6 +177,8 @@ const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onWall, on
           </button>
         </header>
 
+        {onWall ? <WallRow backdrop={backdrop} onWall={onWall} /> : null}
+
         <label className="theme-picker__search">
           <span className="theme-picker__search-icon" aria-hidden="true" />
           <input
@@ -215,11 +239,6 @@ const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onWall, on
           {value !== origin ? (
             <button type="button" className="theme-picker__back" onClick={() => choose(origin)}>
               Back to {labelFor(origin)}
-            </button>
-          ) : null}
-          {onWall ? (
-            <button type="button" className="theme-picker__back theme-picker__to-wall" onClick={onWall}>
-              {backdrop ? `On the wall: ${labelOf(backdrop).title}` : 'Hang a painting'}
             </button>
           ) : null}
         </footer>
