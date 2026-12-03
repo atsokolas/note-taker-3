@@ -118,10 +118,11 @@ function buildWorkNoteRouter({ authenticateToken, NotebookEntry, NotebookFolder,
   async function parentFor(req, folder = null) {
     const id = req.body.parentFolderId;
     if (!id) return null;
-    for (let at = id, seen = new Set(); at; seen.add(String(at))) {
-      const parent = mongoose.isValidObjectId(at) && !seen.has(String(at)) && await inWork(NotebookFolder.findOne({ _id: at, userId: req.user.id, archivedAt: null, $or: [{ deleted: null }, { 'deleted.restoredAt': { $ne: null } }] }));
+    // The parent itself must be live; above it, only the way up is walked, to keep the folder out of its own children.
+    for (let at = id, seen = new Set(); at;) {
+      const parent = mongoose.isValidObjectId(at) && !seen.has(String(at)) && await inWork(NotebookFolder.findOne({ _id: at, userId: req.user.id, ...(at === id ? { archivedAt: null, $or: [{ deleted: null }, { 'deleted.restoredAt': { $ne: null } }] } : {}) }));
       if (!parent || (folder && String(parent._id) === String(folder._id))) throw fail(400, 'Choose one of your projects or folders, outside this one.');
-      at = parent.parentFolderId;
+      seen.add(String(at)); at = parent.parentFolderId;
     }
     return id;
   }
