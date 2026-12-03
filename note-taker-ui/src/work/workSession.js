@@ -283,13 +283,13 @@ export function createWorkSession({ token, api = apiClient, storage = localStora
         throw Object.assign(new Error(detail), { current, cause: error });
       }
     },
-    async addFolder(name, intent = operationId(), kind = 'folder') {
+    async addFolder(name, intent = operationId(), kind = 'folder', parentFolderId = null) {
       if (!isCurrent()) return null;
       await requireServer();
       if (!isCurrent()) return null;
       const request = { ...options };
       try {
-        const { data } = await api.post('/api/work-notes/folders', { name, kind, operationId: intent }, request);
+        const { data } = await api.post('/api/work-notes/folders', { name, kind, parentFolderId, operationId: intent }, request);
         if (!isCurrent() || request.signal.aborted) return null; mergeFolders([data]); emit(); return data;
       } catch (error) {
         if (isCurrent() && !request.signal.aborted) { requestError(error); emit(); }

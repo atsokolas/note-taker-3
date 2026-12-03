@@ -120,10 +120,13 @@ function buildWorkNoteRouter({ authenticateToken, NotebookEntry, NotebookFolder,
     if (typeof req.body?.name !== 'string' || !req.body.name.trim()) throw fail(400, 'Notebook name is required.');
     const operationId = req.body.operationId;
     if (operationId !== undefined && (typeof operationId !== 'string' || !operationId.trim() || operationId.length > 160)) throw fail(400, 'A stable folder request is required.');
+    // A folder can sit inside a project or another folder; a project stands on its own.
+    const kind = req.body.kind === 'project' ? 'project' : 'folder', parentFolderId = kind === 'folder' && req.body.parentFolderId || null;
+    if (parentFolderId && (!mongoose.isValidObjectId(parentFolderId) || !await inWork(NotebookFolder.exists({ _id: parentFolderId, userId: req.user.id, archivedAt: null, $or: [{ deleted: null }, { 'deleted.restoredAt': { $ne: null } }] })))) throw fail(400, 'Choose one of your projects or folders.');
     await ensureFolderIndex();
     let folder = operationId && await inWork(NotebookFolder.findOne({ userId: req.user.id, operationId }));
     if (!folder) {
-      try { folder = await NotebookFolder.create({ name: req.body.name, userId: req.user.id, knowledgeContext: 'work', kind: req.body.kind === 'project' ? 'project' : 'folder', ...(operationId ? { operationId } : {}) }); }
+      try { folder = await NotebookFolder.create({ name: req.body.name, userId: req.user.id, knowledgeContext: 'work', kind, parentFolderId, ...(operationId ? { operationId } : {}) }); }
       catch (error) { if (error.code !== 11000 || !operationId) throw error; folder = await inWork(NotebookFolder.findOne({ userId: req.user.id, operationId })); }
     }
     res.status(201).json(folder);
