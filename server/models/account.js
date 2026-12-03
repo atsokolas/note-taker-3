@@ -127,8 +127,8 @@ const uiSettingsSchema = new mongoose.Schema({
   },
   brandEnergy: { type: Boolean, default: true },
   motion: { type: String, enum: ['system', 'reduced'], default: 'system' },
-  // Hang the theme's painting in the margins (note-taker-ui/public/walls).
-  wall: { type: Boolean, default: false },
+  // What hangs around the page (note-taker-ui/src/settings/backdrops.js).
+  backdrop: { type: String, default: '', trim: true },
   workspaceType: { type: String, default: 'global', trim: true },
   workspaceId: { type: String, default: '', trim: true },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }

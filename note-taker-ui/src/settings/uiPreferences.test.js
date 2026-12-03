@@ -22,7 +22,7 @@ describe('uiPreferences', () => {
       density: 'compact',
       theme: 'dark',
       motion: 'system',
-      wall: false
+      backdrop: 'great-wave'
     };
 
     persistUiSettingsToStorage(saved);
@@ -37,15 +37,18 @@ describe('uiPreferences', () => {
     expect(document.documentElement.getAttribute('data-ui-typography')).toBe('large');
   });
 
-  it('hangs a painting only when asked and only if the theme has one', () => {
+  it('hangs a sky in three lights and a painting in one, whatever the theme', () => {
     const root = document.documentElement;
-    applyUiSettingsToRoot(root, { theme: 'nord', wall: true });
+    applyUiSettingsToRoot(root, { theme: 'dracula', backdrop: 'coast/oil' });
     expect(root.hasAttribute('data-ui-wall')).toBe(true);
-    expect(root.style.getPropertyValue('--noeis-wall')).toContain('/walls/hunters-in-the-snow.webp');
-    applyUiSettingsToRoot(root, { theme: 'dracula', wall: true });
+    expect(root.style.getPropertyValue('--wall-day')).toBe('url("/skies/coast/oil-day.webp")');
+    expect(root.style.getPropertyValue('--wall-golden')).toBe('url("/skies/coast/oil.webp")');
+    expect(root.style.getPropertyValue('--wall-night')).toBe('url("/skies/coast/oil-night.webp")');
+    applyUiSettingsToRoot(root, { theme: 'light', backdrop: 'great-wave' });
+    expect(root.style.getPropertyValue('--wall-night')).toBe('url("/walls/great-wave.webp")');
+    applyUiSettingsToRoot(root, { theme: 'light', backdrop: 'nowhere' });
     expect(root.hasAttribute('data-ui-wall')).toBe(false);
-    applyUiSettingsToRoot(root, { theme: 'nord', wall: false });
-    expect(root.hasAttribute('data-ui-wall')).toBe(false);
+    expect(root.style.getPropertyValue('--wall-day')).toBe('');
   });
 
   it('default theme is now "auto" (system-tracking)', () => {

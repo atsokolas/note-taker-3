@@ -1,5 +1,6 @@
 import { applySemanticThemeSnapshot, buildSemanticThemeSnapshot } from './semanticTheme';
-import { THEME_CATALOG, themeById } from './themeCatalog';
+import { THEME_CATALOG } from './themeCatalog';
+import { backdropById } from './backdrops';
 import { applyOmarchyColors, loadOmarchyColors } from './omarchyColors';
 
 export const UI_SETTINGS_STORAGE_KEY = 'ui-settings.v1';
@@ -9,7 +10,7 @@ export const DEFAULT_UI_SETTINGS = {
   density: 'comfortable',
   theme: 'auto',
   motion: 'system',
-  wall: false
+  backdrop: ''
 };
 
 const TYPOGRAPHY_VALUES = new Set(['small', 'default', 'large']);
@@ -41,7 +42,7 @@ export const normalizeUiSettings = (input = {}) => ({
   density: normalizeOption(input.density, DENSITY_VALUES, DEFAULT_UI_SETTINGS.density),
   theme: normalizeOption(input.theme, THEME_VALUES, DEFAULT_UI_SETTINGS.theme),
   motion: normalizeOption(input.motion, MOTION_VALUES, DEFAULT_UI_SETTINGS.motion),
-  wall: input.wall === true
+  backdrop: backdropById(input.backdrop) ? input.backdrop : ''
 });
 
 export const effectiveReducedMotion = (motionPreference, mediaQuery) => {
@@ -105,15 +106,13 @@ export const applyUiSettingsToRoot = (root, settings) => {
   applyOmarchyColors(root, omarchy);
   if (activeTheme === 'omarchy') root.setAttribute('data-ui-scheme', omarchy.scheme);
 
-  // The painting hangs only when asked for and only if the theme has one.
-  const wall = normalized.wall ? themeById(activeTheme)?.wall : null;
-  if (wall) {
-    root.setAttribute('data-ui-wall', '');
-    root.style.setProperty('--noeis-wall', `url("${wall.src}")`);
-  } else {
-    root.removeAttribute('data-ui-wall');
-    root.style.removeProperty('--noeis-wall');
-  }
+  // The wall around the page: one picture for each light of the day.
+  const backdrop = backdropById(normalized.backdrop);
+  root.toggleAttribute('data-ui-wall', Boolean(backdrop));
+  Object.entries(backdrop?.light || { day: null, golden: null, night: null }).forEach(([light, src]) => {
+    if (src) root.style.setProperty(`--wall-${light}`, `url("${src}")`);
+    else root.style.removeProperty(`--wall-${light}`);
+  });
 
   const reducedMotion = effectiveReducedMotion(normalized.motion);
   root.setAttribute('data-ui-motion', reducedMotion ? 'reduced' : 'system');

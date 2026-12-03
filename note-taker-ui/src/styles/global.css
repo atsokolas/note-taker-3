@@ -130,10 +130,15 @@ html[data-hour='lamplight'] body::after {
   html[data-hour='lamplight'] body::after { display: none; }
 }
 
-/* Paintings on the wall: the theme's painting hangs in the margins around
-   the page. The theme's own ground lies over it, and the middle, where the
-   reading is, stays bare paper, so nothing is ever read on top of a picture.
-   Phones have no margins, so they have no painting. */
+/* The wall: a painting or a painted sky hangs in the margins around the
+   reading column and behind the top bar, under a veil of the theme's own
+   ground, so nothing you read ever sits on it. Skies change with the
+   reader's hour (data-light); paintings hang the same all day. Phones have
+   no margins, so they have no wall. */
+html[data-ui-wall] { --noeis-wall: var(--wall-golden); background: var(--noeis-canvas); }
+html[data-ui-wall][data-light='day'] { --noeis-wall: var(--wall-day); }
+html[data-ui-wall][data-light='night'] { --noeis-wall: var(--wall-night); }
+
 html[data-ui-wall]::before {
   --wall-reach: max(0px, calc((100vw - 54rem) / 2));
   --wall-ground: color-mix(in srgb, var(--noeis-canvas) 72%, transparent);
@@ -147,11 +152,7 @@ html[data-ui-wall]::before {
   mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
 }
 
-/* The ground moves from the page's wrappers to <html>, under the painting. */
-html[data-ui-wall] {
-  background: var(--noeis-canvas);
-}
-
+/* The ground moves from the page's wrappers to <html>, under the wall. */
 html[data-ui-wall] :is(body, #root, .app-shell-new, .app-shell-new__main, .app-shell-new__body, .ui-page, .page-area) {
   background: transparent !important;
 }

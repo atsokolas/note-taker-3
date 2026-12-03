@@ -985,9 +985,9 @@ function App() {
       <ThemePicker
         open={themePickerOpen}
         value={wearing.theme}
-        wall={wearing.wall}
+        backdrop={wearing.backdrop}
         onChoose={(theme) => chooseAppearance({ theme })}
-        onWall={(wall) => chooseAppearance({ wall })}
+        onBackdrop={(backdrop) => chooseAppearance({ backdrop })}
         onClose={() => setThemePickerOpen(false)}
       />
       <Router>

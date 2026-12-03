@@ -9,8 +9,12 @@ const UI_SETTINGS_DEFAULTS = Object.freeze({
   accent: 'electric',
   brandEnergy: true,
   motion: 'system',
-  wall: false
+  backdrop: ''
 });
+
+// What hangs around the page: '', a painting's id or 'landscape/style'. The
+// catalogue lives with the pictures in the web app; here only the shape is kept.
+const BACKDROP_SHAPE = /^[a-z][a-z-]{0,40}(\/[a-z]{1,20})?$/;
 
 const UI_SETTINGS_TYPOGRAPHY_VALUES = new Set(['small', 'default', 'large']);
 const UI_SETTINGS_DENSITY_VALUES = new Set(['comfortable', 'compact']);
@@ -75,7 +79,7 @@ const normalizeUiSettingsPayload = (input = {}) => ({
     UI_SETTINGS_MOTION_VALUES,
     UI_SETTINGS_DEFAULTS.motion
   ),
-  wall: input.wall === true
+  backdrop: typeof input.backdrop === 'string' && BACKDROP_SHAPE.test(input.backdrop) ? input.backdrop : ''
 });
 
 const buildUiSettingsResponse = (doc, scope = { workspaceType: 'global', workspaceId: '' }) => {
