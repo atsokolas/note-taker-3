@@ -1,4 +1,4 @@
-import { fileIn, placeOf } from './workProjects';
+import { fileIn, isWithin, placeOf } from './workProjects';
 
 const records = [{ _id: 'p', kind: 'project' }, { _id: 'specs', kind: 'folder', parentFolderId: 'p' }, { _id: 'drafts', kind: 'folder', parentFolderId: 'specs' }, { _id: 'meetings', kind: 'folder' }];
 
@@ -18,4 +18,10 @@ test('a note is listed in its folder, else its project, else the Inbox', () => {
 test('a done project no longer claims the notes filed in its folders', () => {
   const done = records.map(record => record._id === 'p' ? { ...record, archivedAt: '2026-12-01' } : record);
   expect(fileIn('specs', done)).toEqual({ folder: 'specs' });
+});
+
+test('a folder is within every place above it, and never within its own children', () => {
+  expect(isWithin('drafts', 'p', records)).toBe(true);
+  expect(isWithin('drafts', 'specs', records)).toBe(true);
+  expect(isWithin('specs', 'drafts', records)).toBe(false);
 });

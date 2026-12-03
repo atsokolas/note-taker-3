@@ -87,3 +87,17 @@ test('a project holds its own folders and the notes filed straight in it, so nei
   fireEvent.click(screen.getByRole('button', { name: 'Expand Inbox' }));
   expect(within(screen.getByRole('list', { name: 'Notes in Inbox' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Loose thought4 Nov']);
 });
+
+test('a folder drags into a project, and back to Notes by way of the Inbox', () => {
+  const onMoveFolder = jest.fn(), meetings = { _id: 'f', name: 'Meetings' };
+  render(<WorkShelf {...props} folders={[meetings]} onMoveFolder={onMoveFolder} />);
+  const dataTransfer = { setData: jest.fn(), getData: () => 'f' };
+  fireEvent.dragStart(screen.getByRole('button', { name: 'Meetings' }), { dataTransfer });
+  fireEvent.dragOver(screen.getByRole('button', { name: 'Launch' }).parentElement, { dataTransfer });
+  fireEvent.drop(screen.getByRole('button', { name: 'Launch' }).parentElement, { dataTransfer });
+  expect(onMoveFolder).toHaveBeenCalledWith(meetings, 'p');
+  fireEvent.dragStart(screen.getByRole('button', { name: 'Meetings' }), { dataTransfer });
+  fireEvent.drop(screen.getByRole('button', { name: 'Inbox' }).parentElement, { dataTransfer });
+  expect(onMoveFolder).toHaveBeenLastCalledWith(meetings, '');
+  expect(props.onDropNote).not.toHaveBeenCalled();
+});

@@ -19,7 +19,7 @@ import WorkMargin from './WorkMargin';
 import WorkProjects, { WorkProject } from './WorkProjects.jsx';
 import WorkActions, { ACTION_LISTS, WorkDayClose, WorkReviewDetails } from './WorkActions';
 import { daysBetween, listOf, owes, peopleIn, readOutstanding } from './workOutstanding';
-import { fileIn, needsYou, placeOf } from './workProjects';
+import { fileIn, isWithin, needsYou, placeOf, projectAround } from './workProjects';
 import { KIND_LABEL, dayInZone, deviceTimeZone, displayDay, projectItem, readPlan, shiftDay, validDay, weekDays, writtenDay } from './workPlannerModel';
 import Login from '../components/Login';
 import { useMediaQuery } from '../hooks/useMotionPreferences';
@@ -436,6 +436,20 @@ export default function WorkNotes() {
   const dragLabel = title => { const label = document.createElement('span'); label.className = 'work-drag-label'; label.textContent = title; document.body.appendChild(label); window.setTimeout(() => label.remove()); return label; };
   const drag = entry => ({ draggable: true, 'data-lifted': dragging === entry.clientId || undefined, onDragStart: event => { event.dataTransfer.setData('text/plain', entry.clientId); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setDragImage?.(dragLabel(noteTitle(entry)), 12, 12); setDragging(entry.clientId); }, onDragEnd: () => setDragging('') });
   const dropNote = (clientId, target) => { const entry = session.entry(clientId); setDragging(''); if (entry && placeOf(entry) !== target) fileNote(target, { ...entry, clientId }); };
+  // A folder dragged into a project brings the notes that were part of its old project along; out of one, they leave it.
+  const moveFolder = async (folder, target) => {
+    if (busyRef.current || folder._id === target || (folder.parentFolderId?._id || folder.parentFolderId || '') === target) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      const was = projectAround(folder, session.folders()), saved = await session.updateFolder(folder, { parentFolderId: target || null });
+      if (!saved) return;
+      const records = session.folders(), now = projectAround(saved, records);
+      notes.filter(entry => entry.folder && isWithin(placeOf(entry), saved._id, records) && (entry.project?._id || entry.project || null) === was && was !== now)
+        .forEach(entry => { session.edit(entry.clientId, { project: now }); session.flush(entry.clientId); });
+      setReceipt({ text: `Moved ${saved.name} into ${records.find(item => item._id === target)?.name || 'Notes'}.` });
+    } catch (error) { setReceipt({ text: error?.response?.data?.error || 'Could not move this folder. Retry.' }); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
   const linkedItems = items.filter(item => [note?._id, selected].filter(Boolean).includes(item.noteId));
   const notePending = session.pending().filter(([id]) => id === selected || linkedItems.some(item => item.clientId === id));
   const syncNote = () => Promise.all([selected, ...linkedItems.map(item => item.clientId)].filter(Boolean).map(id => session.flush(id)));
@@ -514,7 +528,7 @@ export default function WorkNotes() {
   return <div className={`work-notes${sheet === 'item' ? ' has-inspector' : ''}`}>
     <div inert={sheet || quick ? true : undefined}>
       <div className={`work-layout ${mobileShelf ? 'is-shelf-open' : ''} ${shelfCollapsed ? 'is-shelf-collapsed' : ''}`}>
-        <WorkShelf showNavigation={!shelfCollapsed && (!narrow || mobileShelf)} onRename={renameNote} onProjectMenu={editProject} onTrash={trashNote} trashedCount={trash.filter(note => !note.deletionBatchId).length + deletedProjects.length} unsorted={needs.new.length} projects={projectRecords} dragging={dragging} drag={drag} onDropNote={dropNote} onClose={() => { setMobileShelf(false); window.requestAnimationFrame(() => shelfTrigger.current?.focus()); }} onCollapse={() => { setMobileShelf(false); setShelfCollapsed(true); window.requestAnimationFrame(() => shelfTrigger.current?.focus()); }} notes={notes} folders={folders} place={writing ? (view === 'project' ? partOf?._id : home?._id) || '' : currentProject?._id || folderScope} current={isWriting} view={view} query={query} onQuery={setQuery} onScope={scope} onOpen={open} onCapture={capture} onNewFolder={() => newFolderDialog()} onFolderMenu={openFolder} timeZone={timeZone} onTimeZone={() => { setZoneInput(timeZone); setSheet('timezone'); }} loading={session.loading()} error={session.error()} onRetry={() => session.load()} />
+        <WorkShelf showNavigation={!shelfCollapsed && (!narrow || mobileShelf)} onRename={renameNote} onProjectMenu={editProject} onTrash={trashNote} trashedCount={trash.filter(note => !note.deletionBatchId).length + deletedProjects.length} unsorted={needs.new.length} projects={projectRecords} dragging={dragging} drag={drag} onDropNote={dropNote} onMoveFolder={moveFolder} onClose={() => { setMobileShelf(false); window.requestAnimationFrame(() => shelfTrigger.current?.focus()); }} onCollapse={() => { setMobileShelf(false); setShelfCollapsed(true); window.requestAnimationFrame(() => shelfTrigger.current?.focus()); }} notes={notes} folders={folders} place={writing ? (view === 'project' ? partOf?._id : home?._id) || '' : currentProject?._id || folderScope} current={isWriting} view={view} query={query} onQuery={setQuery} onScope={scope} onOpen={open} onCapture={capture} onNewFolder={() => newFolderDialog()} onFolderMenu={openFolder} timeZone={timeZone} onTimeZone={() => { setZoneInput(timeZone); setSheet('timezone'); }} loading={session.loading()} error={session.error()} onRetry={() => session.load()} />
         <main className="work-page" ref={page}>
           {!sheet && !quick ? signIn : null}
           <div className="work-mobile-nav"><button ref={shelfTrigger} onClick={() => { setMobileShelf(true); setShelfCollapsed(false); }}>Notes &amp; folders</button><button aria-label="New Work note" onClick={capture}>New note</button></div>

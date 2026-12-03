@@ -11,13 +11,13 @@ const day = value => value ? dayInZone(value) : '';
 
 // A note is listed in one place: its folder, else its project, else the Inbox.
 export const placeOf = note => idOf(note.folder) || idOf(note.project);
-// A folder can sit inside a project; the project it is under, if any, however deep.
-function projectAround(record, records, seen = new Set()) {
-  if (!record || seen.has(record._id)) return null;
-  // A done project lets go of its folders; they stand on their own in Notes.
-  if (record.kind === 'project') return record.archivedAt ? null : record._id;
-  seen.add(record._id);
-  return projectAround(records.find(item => item._id === idOf(record.parentFolderId)), records, seen);
+// A place and every folder or project it sits inside, nearest first.
+const chain = (record, records, seen = new Set()) => !record || seen.has(record._id) ? [] : [record, ...chain(records.find(item => item._id === idOf(record.parentFolderId)), records, seen.add(record._id))];
+export const isWithin = (id, ancestor, records) => chain(records.find(item => item._id === id), records).some(item => item._id === ancestor);
+// The project a place is under, however deep. A done project lets go of its folders; they stand on their own in Notes.
+export function projectAround(record, records) {
+  const project = chain(record, records).find(item => item.kind === 'project');
+  return project && !project.archivedAt ? project._id : null;
 }
 // Filing a note in a project, or in a folder inside one, makes it part of that project. A folder outside
 // every project leaves the note's project as it was, and the Inbox takes it out of both.
