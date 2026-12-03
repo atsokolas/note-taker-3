@@ -14,3 +14,8 @@ test('a note is listed in its folder, else its project, else the Inbox', () => {
   expect(placeOf({ folder: null, project: 'p' })).toBe('p');
   expect(placeOf({ folder: null, project: null })).toBe('');
 });
+
+test('a done project no longer claims the notes filed in its folders', () => {
+  const done = records.map(record => record._id === 'p' ? { ...record, archivedAt: '2026-12-01' } : record);
+  expect(fileIn('specs', done)).toEqual({ folder: 'specs' });
+});

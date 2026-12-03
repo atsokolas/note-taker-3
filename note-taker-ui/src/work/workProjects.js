@@ -14,7 +14,8 @@ export const placeOf = note => idOf(note.folder) || idOf(note.project);
 // A folder can sit inside a project; the project it is under, if any, however deep.
 function projectAround(record, records, seen = new Set()) {
   if (!record || seen.has(record._id)) return null;
-  if (record.kind === 'project') return record._id;
+  // A done project lets go of its folders; they stand on their own in Notes.
+  if (record.kind === 'project') return record.archivedAt ? null : record._id;
   seen.add(record._id);
   return projectAround(records.find(item => item._id === idOf(record.parentFolderId)), records, seen);
 }

@@ -3,12 +3,13 @@ import { matchesQuery, noteTitle } from './workSession';
 import { dayInZone, displayDay, projectItem, writtenDay } from './workPlannerModel';
 import WorkItemSource from './WorkItemSource';
 import WorkIcon from './WorkIcon';
+import { placeOf } from './workProjects';
 
 export default function WorkIndex({ drag, view, folder, folders, notes, items, query, onOpen, onItem, onNew, onFolderMenu }) {
   const [tab, setTab] = useState('notes');
   const title = view === 'folder' ? folder?.name || 'Unavailable folder' : view === 'archive' ? 'Archive' : view === 'inbox' ? 'Inbox' : 'Your Work notes';
   const folderId = note => note.folder?._id || note.folder || '';
-  const inScope = note => view === 'folder' ? folderId(note) === folder?._id : view === 'inbox' ? !folderId(note) : view === 'archive' ? folders.some(item => item._id === folderId(note) && item.archivedAt) : !folders.some(item => item._id === folderId(note) && item.archivedAt);
+  const inScope = note => view === 'folder' ? folderId(note) === folder?._id : view === 'inbox' ? !placeOf(note) : view === 'archive' ? folders.some(item => item._id === folderId(note) && item.archivedAt) : !folders.some(item => item._id === folderId(note) && item.archivedAt);
   const visible = notes.filter(inScope).filter(note => matchesQuery(note, query)).sort((a, b) => writtenDay(b).localeCompare(writtenDay(a)));
   const tasks = items.filter(item => inScope(item) && matchesQuery(item, query)).map(projectItem);
   const notesCount = n => `${n} ${n === 1 ? 'note' : 'notes'}`;
