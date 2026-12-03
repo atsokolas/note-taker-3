@@ -114,15 +114,25 @@ function buildWorkNoteRouter({ authenticateToken, NotebookEntry, NotebookFolder,
   router.get('/api/work-notes/projects', handle(async (req, res) => {
     res.json(await inWork(NotebookFolder.find({ userId: req.user.id, kind: 'project', archivedAt: null, $or: [{ deleted: null }, { 'deleted.restoredAt': { $ne: null } }] })).sort({ sortOrder: 1, name: 1 }));
   }));
+  // A folder can sit inside a project or another folder, never inside itself; a project stands on its own.
+  async function parentFor(req, folder = null) {
+    const id = req.body.parentFolderId;
+    if (!id) return null;
+    // The parent itself must be live; above it, only the way up is walked, to keep the folder out of its own children.
+    for (let at = id, seen = new Set(); at;) {
+      const parent = mongoose.isValidObjectId(at) && !seen.has(String(at)) && await inWork(NotebookFolder.findOne({ _id: at, userId: req.user.id, ...(at === id ? { archivedAt: null, $or: [{ deleted: null }, { 'deleted.restoredAt': { $ne: null } }] } : {}) }));
+      if (!parent || (folder && String(parent._id) === String(folder._id))) throw fail(400, 'Choose one of your projects or folders, outside this one.');
+      seen.add(String(at)); at = parent.parentFolderId;
+    }
+    return id;
+  }
   let folderIndex;
   const ensureFolderIndex = () => folderIndex ||= NotebookFolder.collection.createIndex(workOperationIndex.keys, workOperationIndex.options).catch(() => { folderIndex = null; throw fail(503, 'Folder saving is not ready. Retry shortly.'); });
   router.post('/api/work-notes/folders', handle(async (req, res) => {
     if (typeof req.body?.name !== 'string' || !req.body.name.trim()) throw fail(400, 'Notebook name is required.');
     const operationId = req.body.operationId;
     if (operationId !== undefined && (typeof operationId !== 'string' || !operationId.trim() || operationId.length > 160)) throw fail(400, 'A stable folder request is required.');
-    // A folder can sit inside a project or another folder; a project stands on its own.
-    const kind = req.body.kind === 'project' ? 'project' : 'folder', parentFolderId = kind === 'folder' && req.body.parentFolderId || null;
-    if (parentFolderId && (!mongoose.isValidObjectId(parentFolderId) || !await inWork(NotebookFolder.exists({ _id: parentFolderId, userId: req.user.id, archivedAt: null, $or: [{ deleted: null }, { 'deleted.restoredAt': { $ne: null } }] })))) throw fail(400, 'Choose one of your projects or folders.');
+    const kind = req.body.kind === 'project' ? 'project' : 'folder', parentFolderId = kind === 'folder' ? await parentFor(req) : null;
     await ensureFolderIndex();
     let folder = operationId && await inWork(NotebookFolder.findOne({ userId: req.user.id, operationId }));
     if (!folder) {
@@ -147,6 +157,7 @@ function buildWorkNoteRouter({ authenticateToken, NotebookEntry, NotebookFolder,
     if (req.body.keptBeside !== undefined) { if (typeof req.body.keptBeside !== 'boolean') throw fail(400, 'Choose on or off.'); values.keptBeside = req.body.keptBeside; }
     for (const key of ['brief', 'board', 'closingLine']) if (req.body[key] !== undefined) { if (typeof req.body[key] !== 'string') throw fail(400, `${key} must be text.`); values[key] = req.body[key]; }
     if (req.body.links !== undefined) values.links = projectLinks(req.body.links);
+    if (req.body.parentFolderId !== undefined) { if (current.kind === 'project') throw fail(400, 'A project stands on its own.'); values.parentFolderId = await parentFor(req, current); }
     if (req.body.checkIns !== undefined) values.checkIns = checkIns(req.body.checkIns);
     if (req.body.operationId) values.lastMutationId = req.body.operationId;
     const folder = await inWork(NotebookFolder.findOneAndUpdate({ _id: current._id, userId: req.user.id, $and: [{ $or: [{ deleted: null }, { 'deleted.restoredAt': { $ne: null } }] }, folderRevision(req.body.expectedRevision)] }, { $set: values, $inc: { revision: 1 } }, { new: true, runValidators: true }));

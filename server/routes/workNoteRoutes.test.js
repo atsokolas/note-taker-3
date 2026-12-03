@@ -176,6 +176,11 @@ test('a note sits in one folder and can be part of one project, and a project ke
   const { body: specs } = await call('/folders', 'POST', { name: 'Specs', parentFolderId: project._id });
   assert.equal(specs.parentFolderId, project._id, 'a folder can sit inside a project');
   assert.equal((await call('/folders', 'POST', { name: 'Stray', parentFolderId: new mongoose.Types.ObjectId() })).status, 400);
+  const moved = await call(`/folders/${folder._id}`, 'PUT', { expectedRevision: 0, parentFolderId: specs._id });
+  assert.equal(moved.body.parentFolderId, specs._id, 'a folder moves into a folder inside a project');
+  assert.equal((await call(`/folders/${specs._id}`, 'PUT', { expectedRevision: 0, parentFolderId: folder._id })).status, 400, 'never inside itself');
+  assert.equal((await call(`/folders/${project._id}`, 'PUT', { expectedRevision: 0, parentFolderId: specs._id })).status, 400);
+  assert.equal((await call(`/folders/${folder._id}`, 'PUT', { expectedRevision: 1, parentFolderId: null })).body.parentFolderId, null, 'and back out to Notes');
   const { body: note } = await call('', 'POST', { operationId: 'filed-twice', title: 'Call with Priya', folder: folder._id, project: project._id });
   assert.equal(note.folder, folder._id); assert.equal(note.project, project._id);
   assert.equal((await call('/' + note._id, 'PUT', { expectedRevision: 0, folder: project._id })).status, 400);

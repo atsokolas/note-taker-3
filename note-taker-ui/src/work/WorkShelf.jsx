@@ -8,9 +8,11 @@ import { displayDay, writtenDay } from './workPlannerModel';
 import { placeOf } from './workProjects';
 
 // Two pages look across everything, then projects, then notes. A note is listed once: in its folder, else
-// in its project, else in the Inbox. A folder inside a project is listed under it.
-export default function WorkShelf({ showNavigation = true, unsorted, projects, dragging, drag, onDropNote, notes, folders, place, current, view, query, onQuery, onScope, onOpen, onCapture, onNewFolder, onFolderMenu, timeZone, onTimeZone, loading, error, onRetry, onClose, onCollapse, onTrash, onRename, onProjectMenu, trashedCount = 0 }) {
+// in its project, else in the Inbox. A folder inside a project is listed under it. Notes and folders drag
+// onto any project or folder; a folder dropped on the Inbox goes back to Notes.
+export default function WorkShelf({ showNavigation = true, unsorted, projects, dragging, drag, onDropNote, onMoveFolder, notes, folders, place, current, view, query, onQuery, onScope, onOpen, onCapture, onNewFolder, onFolderMenu, timeZone, onTimeZone, loading, error, onRetry, onClose, onCollapse, onTrash, onRename, onProjectMenu, trashedCount = 0 }) {
   const [over, setOver] = React.useState(null);
+  const [moving, setMoving] = React.useState(null);
   const [expanded, setExpanded] = React.useState({});
   const [sections, setSections] = React.useState({});
   const railId = React.useId();
@@ -19,14 +21,14 @@ export default function WorkShelf({ showNavigation = true, unsorted, projects, d
   const newest = list => list.sort((a, b) => written(b).localeCompare(written(a)));
   const leaf = note => <div className="work-shelf-note-row"><button className="work-shelf-note" {...drag(note)} aria-current={current(note) ? 'page' : undefined} onClick={() => onOpen(note.clientId)}><span>{noteTitle(note)}</span><time className="work-sr-only">{displayDay(writtenDay(note), { day: 'numeric', month: 'short' })}</time></button>{onTrash ? <WorkNoteActions note={note} onRename={onRename} onOpen={onOpen} onTrash={onTrash} /> : null}</div>;
   const inbox = newest(notes.filter(note => !placeOf(note)));
-  const placeRow = (id, name, contents, onName, menu, kind = 'folder', nested = []) => {
+  const placeRow = (id, name, contents, onName, menu, kind = 'folder', nested = [], record = null) => {
     const key = `${kind}:${id}`, childrenId = `${railId}-${key}`;
     const active = kind === 'project' ? view === 'project' && place === id : place === id;
     const open = Boolean(query || over === key || (expanded[key] ?? (active || contents.some(current) || nested.some(child => child.reveal))));
     return <div className="work-place" key={key}>
-      <div className="work-place-row" aria-current={active && !notes.some(current) ? 'page' : undefined} data-drop={over === key ? true : undefined} onDragOver={event => { if (!dragging) return; event.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)} onDrop={event => { event.preventDefault(); setOver(null); onDropNote(event.dataTransfer.getData('text/plain') || dragging, id); }}>
+      <div className="work-place-row" aria-current={active && !notes.some(current) ? 'page' : undefined} data-drop={over === key ? true : undefined} onDragOver={event => { if (!dragging && !moving) return; event.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)} onDrop={event => { event.preventDefault(); setOver(null); if (moving) { setMoving(null); onMoveFolder(moving, id); } else onDropNote(event.dataTransfer.getData('text/plain') || dragging, id); }}>
         <button className="work-place-toggle" aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} aria-expanded={open} aria-controls={childrenId} onClick={() => setExpanded(previous => ({ ...previous, [key]: !open }))}><WorkIcon name="right" /></button>
-        <button className="work-place-name" onClick={() => { setExpanded(previous => ({ ...previous, [key]: true })); onName(); }}><span>{name}</span></button>
+        <button className="work-place-name" {...(kind === 'folder' && record ? { draggable: true, onDragStart: event => { event.dataTransfer.setData('text/plain', record._id); event.dataTransfer.effectAllowed = 'move'; setMoving(record); }, onDragEnd: () => setMoving(null) } : {})} onClick={() => { setExpanded(previous => ({ ...previous, [key]: true })); onName(); }}><span>{name}</span></button>
         {!id && contents.length ? <small aria-label={`${contents.length} unfiled`}>{contents.length}</small> : null}{menu}
       </div>
       <div id={childrenId} className="work-place-children" hidden={!open}>
@@ -46,7 +48,7 @@ export default function WorkShelf({ showNavigation = true, unsorted, projects, d
     const kind = visibleProjects.includes(record) ? 'project' : 'folder';
     const nested = all.filter(child => parent(child) === record._id).map(branch).filter(Boolean);
     const contents = newest(notes.filter(note => placeOf(note) === record._id));
-    return { id: record._id, reveal: place === record._id || contents.some(current) || nested.some(child => child.reveal), element: placeRow(record._id, record.name, contents, () => onScope(kind, record._id), kind === 'folder' ? <button className="work-place-menu" aria-label={`Manage folder ${record.name}`} onClick={() => onFolderMenu(record)}><WorkIcon name="more" /></button> : <WorkProjectActions record={record} onOpen={id => onScope('project', id)} onAction={onProjectMenu} />, kind, nested) };
+    return { id: record._id, reveal: place === record._id || contents.some(current) || nested.some(child => child.reveal), element: placeRow(record._id, record.name, contents, () => onScope(kind, record._id), kind === 'folder' ? <button className="work-place-menu" aria-label={`Manage folder ${record.name}`} onClick={() => onFolderMenu(record)}><WorkIcon name="more" /></button> : <WorkProjectActions record={record} onOpen={id => onScope('project', id)} onAction={onProjectMenu} />, kind, nested, record) };
   };
   const tree = records => records.filter(record => !all.some(candidate => candidate._id === parent(record))).map(branch).filter(Boolean).map(root => root.element);
   const projectTree = tree(visibleProjects), folderTree = tree(folders.filter(item => !item.archivedAt));
