@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import ThemePicker from './ThemePicker';
 
 /* The app wears whatever is chosen, so the picker is shown it back. */
@@ -88,5 +88,29 @@ describe('ThemePicker', () => {
     rerender(<ThemePicker open value="tokyo-midnight" onChoose={jest.fn()} />);
     expect(screen.getByRole('radio', { name: 'Nord' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('radio', { name: 'Tokyo Midnight' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('hangs Avlio’s walls: plain, eight landscapes and thirteen paintings', () => {
+    const onBackdrop = jest.fn();
+    const { rerender } = render(<ThemePicker open value="nord" onChoose={jest.fn()} onBackdrop={onBackdrop} />);
+    const wall = within(screen.getByRole('region', { name: 'On the wall' }));
+    expect(wall.getAllByRole('button')).toHaveLength(22);
+    expect(wall.getByRole('button', { name: 'Plain' })).toHaveAttribute('aria-pressed', 'true');
+    expect(wall.queryByRole('group', { name: 'Style' })).not.toBeInTheDocument();
+    fireEvent.click(wall.getByRole('button', { name: 'Coast' }));
+    expect(onBackdrop).toHaveBeenLastCalledWith('coast/base');
+
+    rerender(<ThemePicker open value="nord" backdrop="coast/oil" onChoose={jest.fn()} onBackdrop={onBackdrop} />);
+    expect(wall.getByRole('button', { name: 'Coast' })).toHaveAttribute('aria-pressed', 'true');
+    expect(wall.getByText('Coast, oil. The light follows your hour.')).toBeInTheDocument();
+    fireEvent.click(wall.getByRole('button', { name: 'Desert' }));
+    expect(onBackdrop).toHaveBeenLastCalledWith('desert/oil');
+    fireEvent.click(within(wall.getByRole('group', { name: 'Style' })).getByRole('button', { name: 'Woodblock' }));
+    expect(onBackdrop).toHaveBeenLastCalledWith('coast/woodblock');
+
+    rerender(<ThemePicker open value="nord" backdrop="great-wave" onChoose={jest.fn()} onBackdrop={onBackdrop} />);
+    expect(wall.getByText('The Great Wave off Kanagawa, Katsushika Hokusai, 1831.')).toBeInTheDocument();
+    fireEvent.click(wall.getByRole('button', { name: 'Plain' }));
+    expect(onBackdrop).toHaveBeenLastCalledWith('');
   });
 });

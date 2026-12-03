@@ -681,29 +681,31 @@ function App() {
     }
   };
 
-  /* A choice shows at once and is kept a beat later, so walking through
-     themes saves only the one you stop on. Saves run one after another,
-     so a slow earlier save can never land over a later choice. */
+  /* A choice in the theme menu shows at once and is kept a beat later, so
+     walking through themes saves only the one you stop on. Saves run one
+     after another, so a slow earlier save can never land over a later choice,
+     and what is being tried is worn until its save settles. */
   const themeSave = useRef(null);
   const themeSaves = useRef(Promise.resolve());
-  const [themeChoice, setThemeChoice] = useState(null);
-  const chooseTheme = (theme) => {
+  const [trying, setTrying] = useState({});
+  const wearing = { ...uiSettings, ...trying };
+  const chooseAppearance = (patch) => {
     const owner = themeOwner.current;
     if (owner !== localStorage.getItem('token')) return;
-    applyUiSettingsToRoot(document.documentElement, { ...uiSettings, theme });
-    setThemeChoice(theme);
+    const next = { ...trying, ...patch };
+    applyUiSettingsToRoot(document.documentElement, { ...uiSettings, ...next });
+    setTrying(next);
     const save = async () => {
       if (owner !== localStorage.getItem('token')) return;
       systemStatus.clearRecoverableFailure();
-      const result = await handleAppearanceCommit({ theme });
-      // Saved or not, the account's theme speaks for itself again.
-      setThemeChoice((current) => (current === theme ? null : current));
+      const result = await handleAppearanceCommit(next);
+      setTrying((current) => (current === next ? {} : current));
       if (!result.ok && !result.stale) {
         systemStatus.setRecoverableFailure({
           stage: 'Theme',
-          message: `${formatAppearanceValue('theme', theme)} did not save, so the theme you had is back.`,
+          message: 'Your theme did not save, so the one you had is back.',
           retryable: true,
-          retry: () => { chooseTheme(theme); }
+          retry: () => { chooseAppearance(next); }
         });
       }
     };
@@ -980,7 +982,14 @@ function App() {
 
   return (
     <SystemStatusProvider value={systemStatusContextValue}>
-      <ThemePicker open={themePickerOpen} value={themeChoice ?? uiSettings.theme} onChoose={chooseTheme} onClose={() => setThemePickerOpen(false)} />
+      <ThemePicker
+        open={themePickerOpen}
+        value={wearing.theme}
+        backdrop={wearing.backdrop}
+        onChoose={(theme) => chooseAppearance({ theme })}
+        onBackdrop={(backdrop) => chooseAppearance({ backdrop })}
+        onClose={() => setThemePickerOpen(false)}
+      />
       <Router>
         <Analytics />
         <AppRouterContent

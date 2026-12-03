@@ -21,7 +21,8 @@ describe('uiPreferences', () => {
       typographyScale: 'large',
       density: 'compact',
       theme: 'dark',
-      motion: 'system'
+      motion: 'system',
+      backdrop: 'great-wave'
     };
 
     persistUiSettingsToStorage(saved);
@@ -34,6 +35,20 @@ describe('uiPreferences', () => {
     expect(document.documentElement.getAttribute('data-ui-scheme')).toBe('dark');
     expect(document.documentElement.getAttribute('data-ui-density')).toBe('compact');
     expect(document.documentElement.getAttribute('data-ui-typography')).toBe('large');
+  });
+
+  it('hangs a sky in three lights and a painting in one, whatever the theme', () => {
+    const root = document.documentElement;
+    applyUiSettingsToRoot(root, { theme: 'dracula', backdrop: 'coast/oil' });
+    expect(root.hasAttribute('data-ui-wall')).toBe(true);
+    expect(root.style.getPropertyValue('--wall-day')).toBe('url("/skies/coast/oil-day.webp")');
+    expect(root.style.getPropertyValue('--wall-golden')).toBe('url("/skies/coast/oil.webp")');
+    expect(root.style.getPropertyValue('--wall-night')).toBe('url("/skies/coast/oil-night.webp")');
+    applyUiSettingsToRoot(root, { theme: 'light', backdrop: 'great-wave' });
+    expect(root.style.getPropertyValue('--wall-night')).toBe('url("/walls/great-wave.webp")');
+    applyUiSettingsToRoot(root, { theme: 'light', backdrop: 'nowhere' });
+    expect(root.hasAttribute('data-ui-wall')).toBe(false);
+    expect(root.style.getPropertyValue('--wall-day')).toBe('');
   });
 
   it('default theme is now "auto" (system-tracking)', () => {
