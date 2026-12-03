@@ -8,6 +8,7 @@
    wiki      pages, sources, proposals, maintenance, schema
    editions  edition profiles and issues
    work      the private work notebook (needs a connection approved for Work)
+   museum    the reader's Museum wall: read it, hang and relabel pieces in pencil
    all       everything */
 export const CORE_TOOLS = Object.freeze([
   'connection_info', 'brief', 'recall', 'read', 'added',
@@ -18,13 +19,14 @@ export const CORE_TOOLS = Object.freeze([
   'list_edition_profiles', 'file_edition_items'
 ]);
 
-export const TOOLSETS = Object.freeze(['core', 'library', 'think', 'wiki', 'editions', 'work', 'all']);
+export const TOOLSETS = Object.freeze(['core', 'library', 'think', 'wiki', 'editions', 'work', 'museum', 'all']);
 
 const core = new Set(CORE_TOOLS);
 
 export const toolsetOf = (name) => {
   if (core.has(name)) return 'core';
   if (/work/.test(name)) return 'work';
+  if (/museum/.test(name)) return 'museum';
   if (/edition/.test(name)) return 'editions';
   if (/article|highlight|folder|source_thought/.test(name)) return 'library';
   if (/notebook|concept|question/.test(name)) return 'think';

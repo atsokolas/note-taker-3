@@ -3,7 +3,8 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { readKept } = require('../services/home');
 const { threadAsItIs } = require('../services/threads');
-const { PASSAGE_MAX, PIECE_DETAIL, SOURCES, nextAccession, ownerMuseum, publicMuseum, sourceOffer } = require('../services/museumShape');
+const { pencilOf } = require('../services/agentTokenService');
+const { PASSAGE_MAX, PIECE_DETAIL, SOURCES, inked, nextAccession, ownerMuseum, publicMuseum, sourceOffer } = require('../services/museumShape');
 
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 // Things you already kept for good, offered on an empty or growing wall. A handful, never a feed.
@@ -21,8 +22,15 @@ const refusal = piece => {
   return '';
 };
 
-// A wall is visible when its owner opened it and it has an address and something on it.
-const visible = museum => Boolean(museum?.open && museum.handle && museum.pieces.length);
+// A wall is visible when its owner opened it and it has an address and something inked on it.
+const visible = museum => Boolean(museum?.open && museum.handle && museum.pieces.some(inked));
+
+/* An agent hangs, relabels and takes down as the owner does, in pencil: what
+   it hangs waits off the public wall until the owner inks it. A piece the
+   owner has inked, the order of inked pieces, and the wall itself (its name,
+   address and door) change what visitors see, so they stay in the owner's hand. */
+const byAgent = req => Boolean(req.agentToken);
+const INKED = 'That piece is inked, so it is the reader\'s. Only they can change it or take it down.';
 
 const safely = handler => async (req, res) => {
   try {
@@ -94,6 +102,7 @@ const buildMuseumRouter = ({ auth, humanOnly, Museum, Article, WikiPage, Noteboo
     const museum = await Museum.findOne({ userId: req.user.id });
     const piece = museum?.pieces.find(candidate => candidate.accession === String(req.params.accession));
     if (!piece) return res.status(404).json({ error: 'No piece on your wall has that number.' });
+    if (byAgent(req) && inked(piece)) return res.status(403).json({ error: INKED });
     return handler(req, res, museum, piece);
   });
 
@@ -122,13 +131,13 @@ const buildMuseumRouter = ({ auth, humanOnly, Museum, Article, WikiPage, Noteboo
     }
     if (req.body?.open !== undefined) museum.open = Boolean(req.body.open);
     if (museum.open && !visible(museum)) {
-      return res.status(400).json({ error: 'Give the wall a name, an address and one piece before you open it.' });
+      return res.status(400).json({ error: 'Give the wall a name, an address and one inked piece before you open it.' });
     }
     await museum.save();
     return res.json({ museum: await shown(museum) });
   }));
 
-  router.post('/api/museum/pieces', auth, humanOnly, safely(async (req, res) => {
+  router.post('/api/museum/pieces', auth, safely(async (req, res) => {
     const { kind, id } = req.body || {};
     const record = await sourceOf(req.user.id, kind, id);
     if (!record) return res.status(404).json({ error: 'That is not one of yours to hang.' });
@@ -136,7 +145,7 @@ const buildMuseumRouter = ({ auth, humanOnly, Museum, Article, WikiPage, Noteboo
     const already = museum.pieces.find(piece => piece.kind === kind && String(piece.targetId) === String(record._id));
     if (already) return res.status(409).json({ error: `Already on your wall as ${already.accession}.`, accession: already.accession });
     const { arrivedAt, passages, ...offer } = sourceOffer(kind, record);
-    const piece = { passage: '', why: '', room: '', ledTo: [], ...offer, ...detailFrom(req.body), kind, targetId: record._id, accession: nextAccession(museum, arrivedAt) };
+    const piece = { passage: '', why: '', room: '', ledTo: [], ...offer, ...detailFrom(req.body), kind, targetId: record._id, accession: nextAccession(museum, arrivedAt), pencil: pencilOf(req) };
     const refused = refusal(piece);
     if (refused) return res.status(400).json({ error: refused });
     museum.pieces.push(piece);
@@ -144,29 +153,38 @@ const buildMuseumRouter = ({ auth, humanOnly, Museum, Article, WikiPage, Noteboo
     return res.status(201).json({ museum: await shown(museum), accession: piece.accession });
   }));
 
-  router.patch('/api/museum/pieces/:accession', auth, humanOnly, withPiece(async (req, res, museum, piece) => {
-    piece.set(detailFrom(req.body));
+  // The label is in the hand that last wrote it: an agent's in pencil, yours in ink.
+  router.patch('/api/museum/pieces/:accession', auth, withPiece(async (req, res, museum, piece) => {
+    piece.set({ ...detailFrom(req.body), pencil: pencilOf(req) });
     const refused = refusal(piece);
     if (refused) return res.status(400).json({ error: refused });
     await museum.save();
     return res.json({ museum: await shown(museum) });
   }));
 
-  // Taking a piece down retires its number: a link already sent says it was taken down.
-  router.delete('/api/museum/pieces/:accession', auth, humanOnly, withPiece(async (req, res, museum, piece) => {
+  /* Taking an inked piece down retires its number: a link already sent says it
+     was taken down. A piece in pencil was never on the public wall, so its number had no link. */
+  router.delete('/api/museum/pieces/:accession', auth, withPiece(async (req, res, museum, piece) => {
     museum.pieces = museum.pieces.filter(candidate => candidate.accession !== piece.accession);
-    museum.retired.push(piece.accession);
+    if (inked(piece)) museum.retired.push(piece.accession);
+    // Its number may be given again, so nothing still says it led there.
+    else museum.pieces.forEach(other => { other.ledTo = other.ledTo.filter(accession => accession !== piece.accession); });
     await museum.save();
     return res.json({ museum: await shown(museum) });
   }));
 
-  // The hang order, as the owner arranged it: every piece once, in the new order.
-  router.put('/api/museum/order', auth, humanOnly, safely(async (req, res) => {
+  /* The hang order: every piece once, in the new order. An agent may place
+     pencil among the pieces, but the inked pieces keep the order their owner gave them. */
+  router.put('/api/museum/order', auth, safely(async (req, res) => {
     const museum = await Museum.findOne({ userId: req.user.id });
     const order = [].concat(req.body?.order || []).map(String);
     const byAccession = new Map((museum?.pieces || []).map(piece => [piece.accession, piece]));
     if (!museum || order.length !== byAccession.size || !order.every(accession => byAccession.has(accession))) {
       return res.status(400).json({ error: 'The new order has to hold every piece on the wall once.' });
+    }
+    const inkedOrder = accessions => accessions.filter(accession => inked(byAccession.get(accession))).join();
+    if (byAgent(req) && inkedOrder(order) !== inkedOrder(museum.pieces.map(piece => piece.accession))) {
+      return res.status(403).json({ error: 'The inked pieces hang in the reader\'s order. Move only what is in pencil.' });
     }
     museum.pieces = order.map(accession => byAccession.get(accession).toObject());
     await museum.save();

@@ -108,7 +108,7 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
                 <li
                   key={piece.accession}
                   data-accession={piece.accession}
-                  className={`museum-plate${piece.own ? ' is-own' : ''}${here ? ' is-open' : ''}${lineage.has(piece.accession) ? ' is-traced' : ''}`}
+                  className={`museum-plate${piece.own ? ' is-own' : ''}${piece.pencil ? ' is-pencil' : ''}${here ? ' is-open' : ''}${lineage.has(piece.accession) ? ' is-traced' : ''}`}
                   onPointerEnter={() => setTouched(piece.accession)}
                   onFocus={() => setTouched(piece.accession)}
                   onBlur={() => setTouched('')}
@@ -118,7 +118,7 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
                     {here ? <span className="museum-plate__close">Close plate {index + 1}</span> : (
                       <>
                         <span className={`museum-plate__words${piece.passage ? '' : ' is-title'}`}>{piece.passage || piece.title}</span>
-                        <span className="museum-plate__by">{[byline(piece, name), piece.passage && piece.title].filter(Boolean).join(', ')}</span>
+                        <span className="museum-plate__by">{[byline(piece, name), piece.passage && piece.title].filter(Boolean).join(', ')}{piece.pencil ? ` · in pencil, hung by ${piece.pencil.agent}` : ''}</span>
                         <span className="museum-plate__number">Plate {index + 1}</span>
                       </>
                     )}
@@ -132,6 +132,7 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
                       <p className="museum-entry__by">{index + 1}. {byline(piece, name)}</p>
                       <h2 id={`plate-${piece.accession}-title`} className="museum-entry__title">{piece.title}</h2>
                       <p className="museum-entry__medium">{[piece.medium, piece.year, piece.room && `${piece.room} room`].filter(Boolean).join('. ')}</p>
+                      {piece.pencil ? <p className="museum-entry__pencil">In pencil. {piece.pencil.agent} hung this; visitors see it once you ink it.</p> : null}
                       <p className="museum-entry__why">{piece.why}</p>
                       <dl className="museum-entry__receipts">
                         {receipts(piece).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}

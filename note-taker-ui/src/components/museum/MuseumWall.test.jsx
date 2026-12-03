@@ -35,6 +35,15 @@ describe('MuseumWall', () => {
     expect(within(plate('Less, but better')).getByText('Plate 3')).toBeInTheDocument();
   });
 
+  it('shows its owner a piece an agent hung as pencil, with whose hand it is in', () => {
+    const pencilled = { ...museum, pieces: [museum.pieces[0], { ...museum.pieces[2], pencil: { agent: 'Codex', at: '2026-12-02T00:00:00Z' } }] };
+    render(<MuseumWall museum={pencilled} open="2021.2" onOpen={() => {}} />);
+    const li = document.querySelector('[data-accession="2021.2"]');
+    expect(li).toHaveClass('is-pencil');
+    expect(screen.getByText('In pencil. Codex hung this; visitors see it once you ink it.')).toBeInTheDocument();
+    expect(document.querySelector('[data-accession="2016.1"]')).not.toHaveClass('is-pencil');
+  });
+
   it('touching a plate traces what it stands on and lets the rest fade', () => {
     render(<Visit />);
     fireEvent.pointerEnter(plate('On taste').closest('li'));

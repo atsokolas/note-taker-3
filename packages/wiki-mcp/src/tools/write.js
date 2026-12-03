@@ -538,6 +538,55 @@ export const writeTools = [
     handler: (client, args) => client.handOff(args)
   },
   {
+    name: 'hang_museum_piece',
+    description: 'Hang anything in the reader\'s Noeis (a reading they saved, or a page, note or kept thread they wrote) on their Museum wall, in pencil: it waits off the public wall, marked as yours, until the reader inks it. Read get_museum first, and prefer what they kept for good. Pick a passage from get_museum_source rather than writing one; it must be their marked words, 400 characters at most. why is what visitors come for: one or two sentences on what this changed in how the reader thinks, in their register, never a summary of the work.',
+    inputSchema: {
+      kind: z.enum(['article', 'wiki', 'note', 'thread']),
+      id: z.string().describe('The article, wiki page, notebook entry or kept thread id.'),
+      why: z.string().min(1).max(700).describe('Why it is on the wall. Required.'),
+      passage: z.string().max(400).optional().describe('A passage the reader marked in it, copied exactly.'),
+      room: z.string().max(60).optional().describe('The room it hangs in, a word or two shared by pieces of a kind.'),
+      ledTo: z.array(z.string()).optional().describe('Accession numbers of pieces on the wall this one led to.'),
+      title: z.string().max(300).optional(),
+      author: z.string().max(200).optional(),
+      medium: z.string().max(200).optional().describe('What it is: a talk, a letter, a book.'),
+      year: z.string().max(40).optional().describe('When the work itself is from.')
+    },
+    handler: (client, args) => client.hangMuseumPiece(args)
+  },
+  {
+    name: 'update_museum_piece',
+    description: 'Relabel a piece you or another agent hung on the Museum wall while it is still in pencil. Only the fields you pass change. A piece the reader inked is theirs: suggest a change in a note instead.',
+    inputSchema: {
+      accession: z.string().describe('The piece\'s accession number, e.g. 2016.1.'),
+      why: z.string().max(700).optional(),
+      passage: z.string().max(400).optional(),
+      room: z.string().max(60).optional(),
+      ledTo: z.array(z.string()).optional().describe('Replaces what it led to.'),
+      title: z.string().max(300).optional(),
+      author: z.string().max(200).optional(),
+      medium: z.string().max(200).optional(),
+      year: z.string().max(40).optional()
+    },
+    handler: (client, args) => client.updateMuseumPiece(args)
+  },
+  {
+    name: 'rehang_museum',
+    description: 'Set the order pieces hang in on the Museum wall: every accession on the wall, once. Place pencilled pieces wherever they read best; the inked pieces must keep the order the reader gave them.',
+    inputSchema: {
+      order: z.array(z.string()).min(1).describe('Every accession on the wall, in the new order.')
+    },
+    handler: (client, args) => client.rehangMuseum(args)
+  },
+  {
+    name: 'take_down_museum_piece',
+    description: 'Take a pencilled piece off the Museum wall. Inked pieces are the reader\'s to take down.',
+    inputSchema: {
+      accession: z.string().describe('The piece\'s accession number.')
+    },
+    handler: (client, args) => client.takeDownMuseumPiece(args)
+  },
+  {
     name: 'create_notebook_entry',
     description: 'Write a new Notebook entry. A note is the reader\'s own thinking, not a saved source — save sources with create_article. Name a folder by folderId or folder (the name, resolved for you). Kind is claim, evidence or note; evidence may name the claim entry it supports.',
     inputSchema: {

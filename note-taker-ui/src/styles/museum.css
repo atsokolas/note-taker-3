@@ -53,6 +53,9 @@
 .museum-plate__words { font: 400 22px/1.28 var(--font-serif); letter-spacing: -0.005em; overflow-wrap: break-word; }
 .museum-plate__words.is-title { font-style: italic; }
 .museum-plate.is-own .museum-plate__words { color: var(--museum-own); }
+/* Pencil: what an agent hung, in graphite, until the owner inks it onto the wall. */
+.museum-plate.is-pencil .museum-plate__words { color: var(--noeis-ink-muted); font-style: italic; }
+.museum-entry__pencil { margin: 14px 0 0; font-size: 13px; font-style: italic; color: var(--noeis-ink-muted); }
 .museum-plate__by { grid-column: 1; margin-top: 3px; font-size: 13px; color: var(--noeis-ink-muted); }
 .museum-plate__number { grid-column: 2; grid-row: 1; padding-top: 6px; font-size: 13px; color: var(--noeis-ink-subtle); white-space: nowrap; }
 .museum-plate__close { font-size: 13px; color: var(--noeis-ink-muted); }
@@ -171,6 +174,7 @@
   :root:has(.museum__wall) :is(.topbar, .app-shell-new__nav, .app-shell-new__skip-link, .agent-rail-drawer) { display: none !important; }
   :root:has(.museum__wall) { color-scheme: light; }
   .museum { --noeis-ink: #111; --noeis-ink-muted: #444; --noeis-ink-subtle: #666; --noeis-paper: #fff; --noeis-rule: #ddd; --noeis-rule-strong: #999; --museum-own: #111; min-height: 0; padding: 0; background: #fff; color: #111; }
+  .museum .museum-plate.is-pencil,
   .museum :is(.museum__print, .museum-settings, .museum-kept, .museum-tree, .museum-plate__year, .museum-plate__open, .museum-entry__actions, .museum-entry__owner, .museum-entry__walk, .museum-entry__copied) { display: none !important; }
   .museum__wall { border: 0; padding: 0; }
   .museum-plate { display: block; opacity: 1 !important; border: 0; break-after: page; }
