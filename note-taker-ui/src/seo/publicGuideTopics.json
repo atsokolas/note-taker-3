@@ -9,7 +9,7 @@
     "id": "find",
     "title": "Find it again",
     "description": "Return to the right passage when you need it.",
-    "guides": ["most-note-apps-solve-capture-not-recall", "ai-answers-quoted-from-your-sources", "personal-knowledge-management-ai", "connect-ai-agent-to-your-reading-mcp", "agent-setup"]
+    "guides": ["most-note-apps-solve-capture-not-recall", "ai-answers-quoted-from-your-sources", "personal-knowledge-management-ai", "connect-ai-agent-to-your-reading-mcp", "shared-workspace-for-ai-agents", "agent-setup"]
   },
   {
     "id": "build",

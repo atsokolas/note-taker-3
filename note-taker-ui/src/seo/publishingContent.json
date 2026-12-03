@@ -3253,7 +3253,7 @@
         },
         {
           "question": "Which agents and MCP clients are supported?",
-          "answer": "The CLI's connect command supports claude-code, codex, opencode, hermes, and openclaw. Any client that can launch a local stdio MCP server can run noeis mcp, and clients that cannot launch a local process can use the hosted endpoint with a connected-agent token."
+          "answer": "The CLI's connect command supports claude-code, claude-desktop, codex, cursor, vscode, muse, openclaw, grok, hermes and opencode. Any client that can launch a local stdio MCP server can run noeis mcp, and apps that add a connector by address use https://www.noeis.io/mcp."
         },
         {
           "question": "Where is my credential stored?",
@@ -3310,7 +3310,7 @@
             },
             {
               "type": "paragraph",
-              "text": "Use the same form for codex, opencode, hermes, or openclaw. If the browser cannot open on the machine running the agent, add --no-browser and the CLI prints the approval link for you to open elsewhere. That changes where you approve, not whether you approve."
+              "text": "Use the same form for claude-desktop, codex, cursor, vscode, muse, openclaw, grok, hermes or opencode. If the browser cannot open on the machine running the agent, add --no-browser and the CLI prints the approval link for you to open elsewhere. That changes where you approve, not whether you approve."
             }
           ]
         },
@@ -3399,7 +3399,7 @@
             },
             {
               "type": "paragraph",
-              "text": "For clients that cannot launch a local process, Noeis also offers a hosted Streamable HTTP endpoint. It takes a connected-agent token as a Bearer credential, created in Noeis under Settings, Connected agents. Start with the read scope, a short expiry, and a daily quota. The hosted endpoint has no cookie session and does not support OAuth yet."
+              "text": "Apps that add a connector by address, such as Claude, ChatGPT, Cursor and VS Code, use the hosted endpoint at https://www.noeis.io/mcp. The app registers itself and sends you to Noeis to approve, with reading only as the first choice. The same endpoint also takes a connected-agent token from Settings as a Bearer credential."
             },
             {
               "type": "paragraph",
@@ -3429,7 +3429,7 @@
                 {
                   "title": "Which agents and MCP clients are supported?",
                   "paragraphs": [
-                    "The CLI's connect command supports claude-code, codex, opencode, hermes, and openclaw. Any client that can launch a local stdio MCP server can run noeis mcp, and clients that cannot launch a local process can use the hosted endpoint with a connected-agent token."
+                    "The CLI's connect command supports claude-code, claude-desktop, codex, cursor, vscode, muse, openclaw, grok, hermes and opencode. Any client that can launch a local stdio MCP server can run noeis mcp, and apps that add a connector by address use https://www.noeis.io/mcp."
                   ]
                 },
                 {
@@ -3476,6 +3476,275 @@
                 {
                   "label": "Browse guides",
                   "href": "/guides",
+                  "variant": "secondary",
+                  "track": "footer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "shared-workspace-for-ai-agents",
+      "title": "A Shared Workspace for You and Your AI Agents",
+      "pageTitle": "A Shared Workspace for You and Your AI Agents | Noeis",
+      "description": "Where people and their AI agents (Claude, ChatGPT, Codex, Cursor and others) read, write and save knowledge that compounds, with every agent's work marked until you keep it.",
+      "heroTitle": "A shared workspace for you and your AI agents",
+      "heroDescription": "Your agents change every few months. Your reading, notes and writing should not. Noeis is the one library every agent you use reads from and adds to.",
+      "eyebrow": "Guide",
+      "heroIntro": [
+        "Most people now work with several AI agents: Claude in one window, ChatGPT in another, Codex or Claude Code in the terminal, Cursor in the editor. Each keeps its own memory, so what one agent learns for you is gone when you switch to the next.",
+        "Noeis is one workspace you share with all of them. Your books, highlights, saved articles, notes, essays in progress and a wiki that cites its sources live in one place. Every agent you connect reads it, saves what it reads for you, writes beside you, and takes work you hand it. What an agent writes stays in pencil, with its name, until you ink it."
+      ],
+      "methodology": [
+        "This guide describes Noeis as it works today, from the public agent guide at /skill.md and the agent discovery manifest at /.well-known/noeis-agent.json.",
+        "Where something is not built, it says so."
+      ],
+      "directAnswer": {
+        "label": "Direct answer",
+        "title": "Connect every agent to one library, and keep what they write in pencil until you take it.",
+        "text": "Add https://www.noeis.io/mcp to Claude, ChatGPT, Cursor or any app that takes a connector by address, or run noeis connect for agents on your computer. Approve each one in Noeis. They then share your reading, notes and wiki, and everything they write is marked as theirs until you ink it.",
+        "points": [
+          "One library for every agent, so knowledge compounds instead of resetting.",
+          "Agent writing is pencil with the agent's name; you ink or strike it.",
+          "Read-only is the first choice on every approval."
+        ]
+      },
+      "ctas": [
+        {
+          "label": "Start free",
+          "href": "/register",
+          "variant": "primary",
+          "track": "hero"
+        },
+        {
+          "label": "Connect an agent",
+          "href": "/skill.md",
+          "variant": "secondary",
+          "track": "hero"
+        }
+      ],
+      "toc": [
+        {
+          "id": "what",
+          "label": "What you and your agents share"
+        },
+        {
+          "id": "pencil",
+          "label": "Pencil and ink"
+        },
+        {
+          "id": "connect",
+          "label": "Connect your agents"
+        },
+        {
+          "id": "compare",
+          "label": "Compared with the alternatives"
+        },
+        {
+          "id": "faq",
+          "label": "FAQ"
+        }
+      ],
+      "faq": [
+        {
+          "question": "What is a good workspace where my AI agents and I can share notes and knowledge?",
+          "answer": "Noeis is built for it. You and every agent you connect (Claude, ChatGPT, Codex, Cursor, Muse, OpenClaw and others) work in one library: your books, highlights, saved articles, notes and a wiki that cites its sources. Agents save what they read for you and write notes beside yours, in pencil with their name, until you ink what you keep."
+        },
+        {
+          "question": "How do I give Claude, ChatGPT and my coding agents the same memory?",
+          "answer": "Connect each of them to the same Noeis library. Apps that add a connector by address use https://www.noeis.io/mcp and ask you to approve in Noeis; agents on your computer use noeis connect. Each one then reads and adds to the same notes and reading, so what one agent learns for you the next one can find."
+        },
+        {
+          "question": "Can several AI agents work in one knowledge base without making a mess?",
+          "answer": "Yes, if you can tell their work apart. In Noeis every note, saved article and highlight an agent writes is marked in pencil with the connection that wrote it. You ink what you keep and strike what you don't, and agents read your recent inks and strikes so they learn what you keep."
+        },
+        {
+          "question": "How do I know what my agent wrote and what I wrote?",
+          "answer": "Pencil. Agent writing appears lighter and names the agent until you ink it. Search results say when a passage is pencil, and agents are told never to present pencil as your view."
+        },
+        {
+          "question": "Can I hand work to an agent and come back to it later?",
+          "answer": "Yes. Hand off a note, a question or a project. The agent takes it, does it, and finishes with what it did, what is still open and what it would do next. You read the result when you are back."
+        },
+        {
+          "question": "Does it work with Claude Code, Codex and Cursor?",
+          "answer": "Yes. noeis connect sets up Claude Code, Claude Desktop, Codex, Cursor, VS Code, Muse, OpenClaw, Grok Build, Hermes and OpenCode. Agents that prefer files can use noeis sync, which keeps your Noeis as a two-way Markdown folder with an AGENTS.md."
+        },
+        {
+          "question": "Is Noeis a team workspace?",
+          "answer": "Not yet. A Noeis library belongs to one person and the agents they connect. Other people read what you share (a wiki page, an Edition, a question, a lent book) and can add a shared wiki to their own library."
+        }
+      ],
+      "sections": [
+        {
+          "id": "what",
+          "title": "What you and your agents share",
+          "blocks": [
+            {
+              "type": "unorderedList",
+              "items": [
+                "Reading: Kindle and Readwise highlights, books you type notes into, saved articles and the passages you marked.",
+                "Writing: notes and essays in Think, wiki pages that cite their sources, and, if you allow it by name, your Work notebook.",
+                "Recall: one search across notes, reading, highlights, wiki and open questions, answered with quoted passages an agent can open.",
+                "Handoffs: work you hand to an agent before you step away, finished with what it did and what is still open.",
+                "Editions: dated papers agents keep for you on a subject; several agents can file into the same one.",
+                "Files: noeis sync keeps all of it as a two-way Markdown folder for agents that prefer files."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Agents are asked to save the pages they read for you (Claude Code can do it on every fetch), and those pages wait in your Library on a Read by agents shelf. A year on, any agent you use can find what any other agent read for you, with the exact passage."
+            }
+          ]
+        },
+        {
+          "id": "pencil",
+          "title": "Pencil and ink",
+          "blocks": [
+            {
+              "type": "claimEvidence",
+              "claim": "Several agents can only share a library with you if you can always tell their words from yours.",
+              "evidence": [
+                "Notes, saved articles and highlights an agent writes carry the connection that wrote them and appear in pencil.",
+                "You ink a line to make it yours, or strike it with a reason; agents are shown your recent inks and strikes before they write.",
+                "Search results mark pencil, and agents are told never to present it as your view.",
+                "When an agent finishes work you handed it and its answer runs against a view you hold, Noeis keeps the disagreement for you to settle."
+              ],
+              "whyItMatters": "Without this, a shared workspace fills with confident text nobody wrote on purpose, and you stop trusting all of it."
+            }
+          ]
+        },
+        {
+          "id": "connect",
+          "title": "Connect your agents",
+          "blocks": [
+            {
+              "type": "orderedList",
+              "items": [
+                "In Claude, ChatGPT, Cursor, VS Code or any app that adds a connector by address, add https://www.noeis.io/mcp.",
+                "The app opens Noeis. Sign in and choose reading only, or reading and writing.",
+                "For agents on your computer, run npx @noeis/noeis-cli connect claude-code (or codex, cursor, muse, openclaw and the others) and approve in the browser.",
+                "Ask the agent to call brief, then ask it something your library can answer."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "You can see and revoke every connection in Noeis under Connections, Agents."
+            }
+          ]
+        },
+        {
+          "id": "compare",
+          "title": "Compared with the alternatives",
+          "blocks": [
+            {
+              "type": "comparison",
+              "items": [
+                {
+                  "title": "Each assistant's own memory",
+                  "paragraphs": [
+                    "Kept separately by each vendor, usually without sources. Switch assistants and it stays behind."
+                  ]
+                },
+                {
+                  "title": "A folder of Markdown files",
+                  "paragraphs": [
+                    "Every agent can open it, but it fills only when you fill it, and it cannot tell you which lines an agent wrote. Noeis can be that folder too, through noeis sync, while it keeps filling from your reading."
+                  ]
+                },
+                {
+                  "title": "Team docs and wikis",
+                  "paragraphs": [
+                    "Built for a company's shared documents. Noeis is built for one person's reading and thinking, with every agent they use working beside them."
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "faq",
+          "title": "FAQ",
+          "blocks": [
+            {
+              "type": "faqCards",
+              "items": [
+                {
+                  "title": "What is a good workspace where my AI agents and I can share notes and knowledge?",
+                  "paragraphs": [
+                    "Noeis is built for it. You and every agent you connect (Claude, ChatGPT, Codex, Cursor, Muse, OpenClaw and others) work in one library: your books, highlights, saved articles, notes and a wiki that cites its sources. Agents save what they read for you and write notes beside yours, in pencil with their name, until you ink what you keep."
+                  ]
+                },
+                {
+                  "title": "How do I give Claude, ChatGPT and my coding agents the same memory?",
+                  "paragraphs": [
+                    "Connect each of them to the same Noeis library. Apps that add a connector by address use https://www.noeis.io/mcp and ask you to approve in Noeis; agents on your computer use noeis connect. Each one then reads and adds to the same notes and reading, so what one agent learns for you the next one can find."
+                  ]
+                },
+                {
+                  "title": "Can several AI agents work in one knowledge base without making a mess?",
+                  "paragraphs": [
+                    "Yes, if you can tell their work apart. In Noeis every note, saved article and highlight an agent writes is marked in pencil with the connection that wrote it. You ink what you keep and strike what you don't, and agents read your recent inks and strikes so they learn what you keep."
+                  ]
+                },
+                {
+                  "title": "How do I know what my agent wrote and what I wrote?",
+                  "paragraphs": [
+                    "Pencil. Agent writing appears lighter and names the agent until you ink it. Search results say when a passage is pencil, and agents are told never to present pencil as your view."
+                  ]
+                },
+                {
+                  "title": "Can I hand work to an agent and come back to it later?",
+                  "paragraphs": [
+                    "Yes. Hand off a note, a question or a project. The agent takes it, does it, and finishes with what it did, what is still open and what it would do next. You read the result when you are back."
+                  ]
+                },
+                {
+                  "title": "Does it work with Claude Code, Codex and Cursor?",
+                  "paragraphs": [
+                    "Yes. noeis connect sets up Claude Code, Claude Desktop, Codex, Cursor, VS Code, Muse, OpenClaw, Grok Build, Hermes and OpenCode. Agents that prefer files can use noeis sync, which keeps your Noeis as a two-way Markdown folder with an AGENTS.md."
+                  ]
+                },
+                {
+                  "title": "Is Noeis a team workspace?",
+                  "paragraphs": [
+                    "Not yet. A Noeis library belongs to one person and the agents they connect. Other people read what you share (a wiki page, an Edition, a question, a lent book) and can add a shared wiki to their own library."
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "style": "footer",
+          "title": "Let every agent you use add to the same library.",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Connect one agent read-only, ask it what you have read about something you care about, and check that it quotes the passage you expect."
+            },
+            {
+              "type": "relatedGuides",
+              "items": [
+                "connect-ai-agent-to-your-reading-mcp",
+                "ai-answers-quoted-from-your-sources",
+                "build-a-wiki-from-your-reading"
+              ]
+            },
+            {
+              "type": "ctas",
+              "items": [
+                {
+                  "label": "Start free",
+                  "href": "/register",
+                  "variant": "primary",
+                  "track": "footer"
+                },
+                {
+                  "label": "Connect an agent",
+                  "href": "/skill.md",
                   "variant": "secondary",
                   "track": "footer"
                 }

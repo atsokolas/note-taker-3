@@ -1,13 +1,25 @@
 {
   "schema": "noeis.agent-discovery.v1",
   "product": "NOEIS",
+  "summary": "Noeis is one workspace a person shares with all of their agents: Claude, ChatGPT, Codex, Cursor, Muse, OpenClaw and others read the same library, save what they read, write notes and pages in pencil, take handed-off work, and keep dated papers. The person inks what they keep.",
   "documentation": {
     "setup": "https://www.noeis.io/skill.md",
     "humanConnections": "https://www.noeis.io/connections#agents",
     "repositoryCli": "packages/cli",
-    "repositoryMcp": "packages/wiki-mcp"
+    "repositoryMcp": "packages/wiki-mcp",
+    "llms": "https://www.noeis.io/llms.txt",
+    "libraryAsFiles": "https://www.noeis.io/library-as-files.md",
+    "guide": "https://www.noeis.io/shared-workspace-for-ai-agents"
   },
   "transports": [
+    {
+      "type": "streamable-http",
+      "url": "https://www.noeis.io/mcp",
+      "authorization": "OAuth 2.1 with dynamic client registration; a signed-in person approves each connection. Connected-agent tokens are also accepted as a Bearer credential.",
+      "protectedResourceMetadata": "https://www.noeis.io/.well-known/oauth-protected-resource",
+      "configuration": "Paste the URL into any app that takes a remote MCP server or custom connector (Claude, ChatGPT, Cursor, VS Code). The app opens Noeis for the person to approve.",
+      "toolDiscovery": "Use the MCP tools/list method. Core tools are listed by default; add ?toolsets=wiki,library,think,editions,work or all."
+    },
     {
       "type": "stdio",
       "command": "noeis",
@@ -15,7 +27,8 @@
         "mcp"
       ],
       "configuration": "The CLI stores the credential once and runtime configuration invokes noeis mcp.",
-      "toolDiscovery": "Use the MCP tools/list method exposed by the installed server."
+      "toolDiscovery": "Use the MCP tools/list method exposed by the installed server.",
+      "package": "@noeis/noeis-cli"
     }
   ],
   "authorization": {
@@ -35,6 +48,43 @@
     "unknownScopeBehavior": "reject"
   },
   "capabilities": {
+    "recall": {
+      "summary": "One search across the person's notes, reading, highlights, wiki and open questions, returning quoted passages with ids. Pencil hits name the agent that wrote them.",
+      "tools": [
+        "brief",
+        "recall",
+        "read",
+        "added"
+      ]
+    },
+    "save": {
+      "summary": "Save what you read for the person and write notes; both land in pencil naming your connection until the person inks them.",
+      "tools": [
+        "create_article",
+        "create_highlight",
+        "create_notebook_entry",
+        "update_notebook_entry",
+        "cite"
+      ],
+      "writeScope": "agent-write"
+    },
+    "handoffs": {
+      "summary": "The person hands work to an agent; take it, do it, finish with what you did and what is still open.",
+      "tools": [
+        "take_handoff",
+        "finish_handoff",
+        "hand_off"
+      ],
+      "writeScope": "agent-write"
+    },
+    "wiki": {
+      "summary": "Pages that cite their sources.",
+      "tools": [
+        "list_pages",
+        "get_page_markdown",
+        "create_page"
+      ]
+    },
     "editions": {
       "summary": "An agent keeps a dated paper of findings for its reader. Every item needs a finding and a boundary; items without a boundary are refused.",
       "tools": [
@@ -47,6 +97,15 @@
       ],
       "writeScope": "agent-write",
       "sharing": "Only the human owner can share an issue publicly, at /share/editions/{slug}."
+    },
+    "work": {
+      "summary": "The person's private work notebook, only when they approve the work scope by name.",
+      "toolset": "work",
+      "scope": "work"
+    },
+    "files": {
+      "summary": "noeis sync keeps the whole workspace as a two-way Markdown folder with an AGENTS.md.",
+      "spec": "https://www.noeis.io/library-as-files.md"
     }
   },
   "verification": {
@@ -64,16 +123,22 @@
     "doesNotProve": "A runtime loaded MCP tools until that runtime reports discovery and calls connection_info itself."
   },
   "runtimeSupport": [
-    "openclaw",
-    "hermes",
-    "codex",
     "claude-code",
+    "claude-desktop",
+    "codex",
+    "cursor",
+    "vscode",
+    "grok",
+    "muse",
+    "hermes",
+    "openclaw",
     "opencode"
   ],
   "packageCompatibility": {
-    "scopedConnectCli": "0.1.11",
-    "connectionInfoMcp": "0.4.3",
-    "publication": "Package publication is a separate release step; inspect installed help before using scoped setup."
+    "cli": "@noeis/noeis-cli 0.1.13 or later",
+    "mcp": "@noeis/wiki-mcp 0.5.1 or later",
+    "remote": "Always current; nothing to install.",
+    "publication": "Package publication is a separate release step; inspect installed help before using a flag."
   },
   "taskBoundary": {
     "setupStartsTask": false,

@@ -1,13 +1,29 @@
 # Connect an agent to NOEIS
 
-Version: 1
+Version: 2
 
-This is the public setup guide for the NOEIS CLI and local stdio MCP server. It
-contains no account identity, credential, or private workspace content. Public
-capabilities are also available at
+Noeis is one workspace a person shares with all of their agents. You read the
+same library they do (their books, highlights, saved articles, notes and wiki),
+you save what you read for them, you write notes beside theirs, and you take
+work they hand you. What you write stays in pencil, with your name, until they
+ink it. This guide holds no account identity, credential or private workspace
+content. Public capabilities are also at
 `https://www.noeis.io/.well-known/noeis-agent.json`.
 
 ## Quick start
+
+**An app that adds a connector by address** (Claude, ChatGPT, Cursor, VS Code,
+or any MCP client that speaks Streamable HTTP): add
+
+```
+https://www.noeis.io/mcp
+```
+
+The app opens Noeis; the person signs in and chooses reading only, or reading
+and writing. Nothing to install. Core tools are listed; ask for more with
+`https://www.noeis.io/mcp?toolsets=wiki,library,think,editions` or `all`.
+
+**An agent on the person's computer:**
 
 ```bash
 npm install -g @noeis/noeis-cli
@@ -17,7 +33,7 @@ noeis connect claude-code --scope read   # or claude-desktop, codex, cursor, vsc
 Approve in the browser, reload the runtime, call `connection_info`. Start a
 session with `brief` (on a topic, or none) for where the reader stands, then ask
 `recall` in plain words ("what have I written about hiring?") and open any hit
-with `read`. Seventeen core tools are listed; add more with
+with `read`. The core tools are listed; add more with
 `noeis mcp --toolsets=wiki,library,think,editions` or `all`.
 
 If `brief` lists anything under `handedToYou`, the reader handed it to you before
@@ -50,10 +66,11 @@ Connection setup does not dispatch the user's separate task or create a schedule
 3. Read the installed `noeis connect --help`. Do not invent commands or flags.
 4. Show the human a minimal redacted plan before installation or configuration changes.
 
-The source implementation supporting scoped setup is CLI 0.1.11 or later. MCP
-`connection_info` is in wiki-mcp 0.4.3 or later. Package publication is a separate
-release step, so verify the installed help before proceeding. If scoped connect is
-not present, stop and explain the version gap; do not accept broader access.
+Scoped setup needs `@noeis/noeis-cli` 0.1.11 or later. A local install can lag
+the tools named here (`brief`, handoffs, `sync`); the address above is always
+current. Discover tools through MCP and verify the installed help before
+proceeding. If scoped connect
+is not present, stop and explain the version gap; do not accept broader access.
 
 ## Request the narrow grant
 
@@ -64,7 +81,9 @@ npm install -g @noeis/noeis-cli
 noeis connect openclaw --scope read
 ```
 
-Use the same form for `hermes`, `codex`, `claude-code`, or `opencode`.
+Use the same form for any runtime `noeis connect --help` lists: `claude-code`,
+`claude-desktop`, `codex`, `cursor`, `vscode`, `grok`, `muse`, `hermes`,
+`openclaw` or `opencode`.
 
 Only when the human explicitly chose broader access:
 
@@ -109,7 +128,12 @@ tool appear.
 
 ## Configuration and transport
 
-The implemented transport is local stdio:
+Two transports. Remote Streamable HTTP at `https://www.noeis.io/mcp`, signed in
+with OAuth (the app registers itself; the person approves; protected-resource
+metadata at `https://www.noeis.io/.well-known/oauth-protected-resource`). A
+connected-agent token from Settings also works there as a Bearer credential.
+
+Local stdio:
 
 ```json
 {

@@ -3,7 +3,7 @@ const { isChatgptRequestAllowed } = require('../chatgptAccessPolicy');
 const { buildAuthenticateAgentToken, hashAgentTokenSecret, sanitizeAgentToken } = require('../agentTokenService');
 const response = () => ({ statusCode: 200, set() {}, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } });
 const secret = 'ntk_at_restricted';
-const baseToken = { _id: 'token', userId: 'owner', hashedSecret: hashAgentTokenSecret(secret), status: 'active', scopes: ['read', 'agent-write'], oauthFamilyId: 'family', oauthClientId: 'client', oauthResource: 'https://api.example/mcp' };
+const baseToken = { _id: 'token', userId: 'owner', hashedSecret: hashAgentTokenSecret(secret), status: 'active', scopes: ['read', 'agent-write'], oauthFamilyId: 'family', runtime: 'chatgpt', oauthClientId: 'client', oauthResource: 'https://api.example/mcp' };
 (async () => {
   for (const path of ['/api/agent-connection', '/api/articles', '/articles/source', '/api/articles/source/highlights', '/api/highlights/highlight', '/api/notebook/entry', '/api/notebook/folders', '/api/concepts/topic/notes', '/api/wiki/pages/page/research-candidate', '/api/editions/issue']) {
     assert.equal(isChatgptRequestAllowed({ method: 'GET', originalUrl: `${path}?limit=5` }), true, path);
@@ -35,5 +35,10 @@ const baseToken = { _id: 'token', userId: 'owner', hashedSecret: hashAgentTokenS
   const revoked = await authorize(baseToken, 'GET', '/api/articles', null);
   assert.equal(revoked.res.statusCode, 401);
   assert.equal(sanitizeAgentToken({ runtime: 'chatgpt' }).accessProfile, null);
+  // An app the person signed in through that is not ChatGPT's reviewed app is a full agent, bounded by its scope.
+  const claude = await authorize({ ...baseToken, runtime: 'mcp' }, 'PATCH', '/api/wiki/pages/page');
+  assert.equal(claude.next, true); assert.equal(claude.req.agentToken.accessProfile, null);
+  const claudeReadOnly = await authorize({ ...baseToken, runtime: 'mcp', scopes: ['read'] }, 'PATCH', '/api/wiki/pages/page');
+  assert.equal(claudeReadOnly.next, false); assert.equal(claudeReadOnly.res.statusCode, 403);
   console.log('ChatGPT REST policy, persisted provenance, scopes and legacy compatibility passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

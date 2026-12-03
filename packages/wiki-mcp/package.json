@@ -2,7 +2,7 @@
   "name": "@noeis/wiki-mcp",
   "version": "0.5.2",
   "mcpName": "io.github.atsokolas/noeis",
-  "description": "MCP server for driving a Noeis wiki from external agents.",
+  "description": "MCP server for Noeis: one workspace you share with all your agents (Claude, ChatGPT, Codex, Cursor). Your reading, notes and cited wiki; agent writes stay in pencil until you ink them.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/atsokolas/note-taker-3.git",
@@ -31,7 +31,20 @@
     "noeis",
     "mcp",
     "wiki",
-    "agent"
+    "agent",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "agent-memory",
+    "knowledge-base",
+    "second-brain",
+    "notes",
+    "claude",
+    "chatgpt",
+    "codex",
+    "cursor",
+    "readwise",
+    "kindle"
   ],
   "license": "ISC",
   "dependencies": {

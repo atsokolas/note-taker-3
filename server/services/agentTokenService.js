@@ -43,7 +43,11 @@ const sanitizeAgentToken = (doc = {}) => {
     userId: object?.userId,
     label: object?.label || '',
     runtime: object?.runtime || '',
-    accessProfile: object?.oauthFamilyId ? CHATGPT_ACCESS_PROFILE : null,
+    // ChatGPT's reviewed app keeps its short list. Any other app a person
+    // signed in through (Claude, Cursor, a self-registered client) works like
+    // a CLI-connected agent: its scope decides, and what it writes is pencil.
+    // runtime is set by the OAuth route from the verified client, never by the caller.
+    accessProfile: object?.oauthFamilyId && object?.runtime === 'chatgpt' ? CHATGPT_ACCESS_PROFILE : null,
     connectionSessionId: object?.connectionSessionId || '',
     scopes: normalizeAgentTokenScopes(object?.scopes || []),
     dailyQuota: object?.dailyQuota ?? null,
@@ -165,7 +169,7 @@ const buildAuthenticateAgentToken = ({
         }
       }
 
-      if (token.oauthFamilyId && !isChatgptRequestAllowed(req)) {
+      if (sanitizeAgentToken(token).accessProfile === CHATGPT_ACCESS_PROFILE && !isChatgptRequestAllowed(req)) {
         return res.status(403).json({ error: 'This connected app cannot perform this action. Wiki changes require review; use NOEIS to accept or publish them.', code: 'CHATGPT_ACTION_NOT_ALLOWED' });
       }
 

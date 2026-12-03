@@ -296,6 +296,19 @@ const CONTENT_SECURITY_POLICY = [
   "worker-src 'self' blob:"
 ].join('; ');
 
+/* One address any agent app can paste: www.noeis.io/mcp. The MCP endpoint and
+   its sign-in live on the API; these pass them through. Any other
+   /.well-known path answers 404 instead of the app, so an agent probing
+   for a file we do not have is told so rather than handed HTML. */
+const API_ORIGIN = 'https://note-taker-3-unrg.onrender.com';
+const AGENT_REWRITES = [
+  { source: '/mcp', destination: `${API_ORIGIN}/mcp` },
+  { source: '/oauth/:path*', destination: `${API_ORIGIN}/oauth/:path*` },
+  ...['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server']
+    .map(path => ({ source: path, destination: `${API_ORIGIN}${path}` })),
+  { source: '/.well-known/:path*', destination: '/.well-known/not-here' }
+];
+
 const renderVercelConfig = (content) => JSON.stringify({
   // Agent branches are tested on GitHub; previews there spend the daily build limit.
   git: { deploymentEnabled: { 'claude/**': false } },
@@ -320,6 +333,7 @@ const renderVercelConfig = (content) => JSON.stringify({
         source: entry.route,
         destination: entry.file
       })),
+    ...AGENT_REWRITES,
     {
       source: '/(.*)',
       destination: '/'
@@ -337,7 +351,12 @@ ${content.home.statements.map((statement) => `- **${statement.title}** ${stateme
 
 ## For agents
 
-${link('/skill.md', 'Connect an agent', 'install the Noeis CLI and MCP server, and request read-only access that a person approves')}
+Noeis is one workspace a person shares with all of their agents. Claude, ChatGPT, Codex, Cursor, Muse, OpenClaw and the rest read the same library, save what they read for the person, write notes and pages beside theirs, and take work the person hands them. What an agent writes stays in pencil, with its name, until the person inks it.
+
+Connect: add the MCP server \`https://www.noeis.io/mcp\` in any app that takes a connector by address (the person approves in Noeis), or run \`npx @noeis/noeis-cli connect claude-code\` on their computer.
+
+${link('/skill.md', 'Connect an agent', 'the remote address, the CLI for local agents, scopes, and how to work in a reader\'s library')}
+${link('/shared-workspace-for-ai-agents', 'A shared workspace for you and your agents', 'what agents can do in Noeis, what stays with the person, and how pencil and ink work')}
 ${link('/.well-known/noeis-agent.json', 'Agent discovery manifest', 'transports, scopes, verification and capabilities')}
 ${link('/skill.md#keep-a-paper-for-your-reader', 'Keep a paper for your reader', 'file dated findings into an edition; every item states its source and what limits it')}
 ${link('/library-as-files.md', 'A library as files', 'the folder layout `noeis sync` keeps: notes, reading and wiki as Markdown any agent can open, and how pencil is marked')}

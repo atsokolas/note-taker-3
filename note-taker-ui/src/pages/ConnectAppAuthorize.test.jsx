@@ -101,6 +101,8 @@ it('names where a self-registered app returns, says its name is unchecked, and c
   const navigate = open();
   expect(await screen.findByText('Claude wants to connect')).toBeInTheDocument();
   expect(screen.getByText('claude.ai').closest('p')).toHaveTextContent("After you choose, you'll return to claude.ai. The name “Claude” comes from the app itself; NOEIS has not checked it.");
+  expect(screen.getByText(/stay in pencil, with its name, until you ink them/)).toBeInTheDocument();
+  expect(screen.queryByText(/Wiki candidates require your review/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Allow reading only' }));
   await waitFor(() => expect(decideConsent).toHaveBeenCalledWith('opaque-id', true, ['read']));
   expect(navigate).toHaveBeenCalledWith('https://claude.ai/api/mcp/auth_callback?code=example');

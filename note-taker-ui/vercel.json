@@ -101,8 +101,36 @@
       "destination": "/connect-ai-agent-to-your-reading-mcp/index.html"
     },
     {
+      "source": "/shared-workspace-for-ai-agents",
+      "destination": "/shared-workspace-for-ai-agents/index.html"
+    },
+    {
       "source": "/ai-answers-quoted-from-your-sources",
       "destination": "/ai-answers-quoted-from-your-sources/index.html"
+    },
+    {
+      "source": "/mcp",
+      "destination": "https://note-taker-3-unrg.onrender.com/mcp"
+    },
+    {
+      "source": "/oauth/:path*",
+      "destination": "https://note-taker-3-unrg.onrender.com/oauth/:path*"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "https://note-taker-3-unrg.onrender.com/.well-known/oauth-protected-resource"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "destination": "https://note-taker-3-unrg.onrender.com/.well-known/oauth-protected-resource/mcp"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "https://note-taker-3-unrg.onrender.com/.well-known/oauth-authorization-server"
+    },
+    {
+      "source": "/.well-known/:path*",
+      "destination": "/.well-known/not-here"
     },
     {
       "source": "/(.*)",

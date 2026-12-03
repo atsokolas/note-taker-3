@@ -73,6 +73,10 @@
       "file": "/connect-ai-agent-to-your-reading-mcp/index.html"
     },
     {
+      "route": "/shared-workspace-for-ai-agents",
+      "file": "/shared-workspace-for-ai-agents/index.html"
+    },
+    {
       "route": "/ai-answers-quoted-from-your-sources",
       "file": "/ai-answers-quoted-from-your-sources/index.html"
     }
