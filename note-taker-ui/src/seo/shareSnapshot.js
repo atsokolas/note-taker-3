@@ -106,7 +106,11 @@ const renderSources = (sources = [], prefix = '') => (sources.length ? `
 export const renderWikiPageSnapshot = (page = {}, path = '') => {
   const body = renderPageBody(page);
   const sources = Array.isArray(page.sourceRefs) ? page.sourceRefs : [];
-  const description = summaryOf(page.plainText) || `A Noeis wiki page with ${sources.length} cited sources.`;
+  // Starter pages' text opens with their own title; the description should not repeat it.
+  const text = String(page.plainText || '').trim();
+  const title = String(page.title || '').trim();
+  const description = summaryOf(title && text.startsWith(title) ? text.slice(title.length) : text)
+    || `A Noeis wiki page with ${sources.length} cited sources.`;
   return {
     title: `${page.title || 'Shared wiki page'} | Noeis`,
     description,
@@ -203,6 +207,8 @@ export const renderEditionSnapshot = (edition = {}, path = '') => {
     title: `${heading} | Noeis`,
     description,
     canonical: `${HOST}${path}`,
+    // A shared paper is unlisted: whoever has the link reads it, indexes do not list it.
+    robots: 'noindex,nofollow',
     schema: {
       '@context': 'https://schema.org',
       '@type': 'Article',
@@ -350,6 +356,7 @@ export const injectSnapshot = (shell = '', snapshot) => {
     .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(snapshot.title)}</title>`)
     .replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1${escapeHtml(snapshot.canonical)}$2`);
   html = replaceMeta(html, 'name', 'description', snapshot.description);
+  if (snapshot.robots) html = replaceMeta(html, 'name', 'robots', snapshot.robots);
   html = replaceMeta(html, 'property', 'og:title', snapshot.title);
   html = replaceMeta(html, 'property', 'og:description', snapshot.description);
   html = replaceMeta(html, 'property', 'og:url', snapshot.canonical);
