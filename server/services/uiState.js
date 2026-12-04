@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 // What a reader who has saved nothing gets: the schema's defaults.
 const UI_SETTINGS_DEFAULTS = Object.freeze(Object.fromEntries(
   ['typographyScale', 'density', 'theme', 'accent', 'brandEnergy', 'motion', 'backdrop']
-    .map((key) => [key, UiSettings.schema.path(key).defaultValue])
+    .map((key) => [key, UiSettings.schema.path(key).options.default])
 ));
 
 // What hangs around the page: '', a painting's id or 'landscape/style'. The
