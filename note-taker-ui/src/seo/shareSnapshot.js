@@ -203,6 +203,8 @@ export const renderEditionSnapshot = (edition = {}, path = '') => {
     title: `${heading} | Noeis`,
     description,
     canonical: `${HOST}${path}`,
+    // A shared paper is unlisted: whoever has the link reads it, indexes do not list it.
+    robots: 'noindex,nofollow',
     schema: {
       '@context': 'https://schema.org',
       '@type': 'Article',
@@ -350,6 +352,7 @@ export const injectSnapshot = (shell = '', snapshot) => {
     .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(snapshot.title)}</title>`)
     .replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1${escapeHtml(snapshot.canonical)}$2`);
   html = replaceMeta(html, 'name', 'description', snapshot.description);
+  if (snapshot.robots) html = replaceMeta(html, 'name', 'robots', snapshot.robots);
   html = replaceMeta(html, 'property', 'og:title', snapshot.title);
   html = replaceMeta(html, 'property', 'og:description', snapshot.description);
   html = replaceMeta(html, 'property', 'og:url', snapshot.canonical);

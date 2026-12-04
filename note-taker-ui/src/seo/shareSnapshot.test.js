@@ -90,6 +90,8 @@ describe('public share snapshots', () => {
     expect(snapshot.html).toContain('Costs fell.');
     expect(snapshot.html).toContain('One benchmark.');
     expect(snapshot.html).toContain('Filed by Claude');
+    // Unlisted, as the app says once it loads.
+    expect(injectSnapshot(shell, snapshot)).toContain('<meta name="robots" content="noindex,nofollow"');
   });
 
   /* The page prints the agent's name, never the label typed for its token. */

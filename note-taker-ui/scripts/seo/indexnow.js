@@ -6,7 +6,10 @@ const path = require('path');
 const publishingContent = require('../../src/seo/publishingContent.json');
 
 const endpoint = String(process.env.INDEXNOW_ENDPOINT || 'https://api.indexnow.org/indexnow').trim();
-const key = String(process.env.INDEXNOW_KEY || '').trim();
+const publicDir = path.resolve(__dirname, '../../public');
+// The key is public by design: search engines fetch it from noeis.io to trust the ping.
+const keyFile = () => require('fs').readdirSync(publicDir).find((name) => /^[0-9a-f]{32}\.txt$/.test(name));
+const key = String(process.env.INDEXNOW_KEY || keyFile()?.replace(/\.txt$/, '') || '').trim();
 const dryRun = process.argv.includes('--dry-run');
 const writeKeyFile = process.argv.includes('--write-key-file');
 
@@ -24,11 +27,9 @@ const run = async () => {
   const keyLocation = String(
     process.env.INDEXNOW_KEY_LOCATION || buildUrl(publishingContent.site.host, `/${key}.txt`)
   ).trim();
-  const urlList = [
-    buildUrl(publishingContent.site.host, '/'),
-    buildUrl(publishingContent.site.host, '/guides'),
-    ...publishingContent.guides.map((guide) => buildUrl(publishingContent.site.host, `/${guide.slug}`))
-  ];
+  // Every page the sitemap lists, so the two never disagree.
+  const sitemap = await fs.readFile(path.join(publicDir, 'sitemap.xml'), 'utf8');
+  const urlList = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc);
 
   const payload = {
     host: hostUrl.host,
@@ -38,7 +39,7 @@ const run = async () => {
   };
 
   if (writeKeyFile) {
-    const filePath = path.resolve(__dirname, '../../public', `${key}.txt`);
+    const filePath = path.join(publicDir, `${key}.txt`);
     await fs.writeFile(filePath, key, 'utf8');
     process.stdout.write(`Wrote IndexNow key file to ${filePath}\n`);
   }
