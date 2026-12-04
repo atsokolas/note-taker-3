@@ -8,12 +8,9 @@
 
 ---
 
-## 0. Already shipped — DO NOT rebuild (verified live)
-A prior review listed these as "to do"; they're done. Don't re-spend:
-- **Graph-aware agent answers** ✅ — cross-concept questions already pull current page + related pages + backlinks + highlights and synthesize with a truthful receipt (*"Searched … 3 related wiki pages, 5 highlights, 4 backlinks. Read X + Y + Z"*). Page-only questions stay fast. (`server/services/wikiAskService.js`, wired via `agentChatRoutes`.) **The remaining graph gap is temporal + contradiction queries — see Ch.1.3.**
-- **Share → adopt** ✅ — "Make this mine," provenance (`adoptedFrom`), starter packs, logged-out→onboarding handoff. (Polish/SEO is Ch.3b.)
-- **Filing suggestions exist** ✅ (partial) — "Review filing suggestions" generates a reviewable plan; the *quality + bulk UX* is Ch.3a.
-- **6h scheduled maintenance** ✅ — `server/services/wikiScheduledMaintenanceWorker.js` runs `maintainWikiPage({trigger:'scheduled'})`. Ch.1 consumes its output; do not rebuild the scheduler.
+## 0. Existing foundations in June 2026
+
+See the implementations for [graph-aware answers](../server/services/wikiAskService.js), [share adoption](../server/routes/wiki/sharingRoutes.js), [reviewable filing proposals](../server/services/agentStructureProposals.js), and [scheduled maintenance](../server/services/wikiScheduledMaintenanceWorker.js). The open questions in this roadmap concerned the quality and use of those capabilities.
 
 ## 0.5 Cross-cutting product layer — Feedback, optimistic UI, and system status
 **Why this is now in scope:** Noeis already has isolated status patterns, but they are inconsistent: `App.js` uses optimistic save/revert for UI settings, Wiki chat streams receipts and errors, `DataIntegrations.jsx` has connector-local busy states and durable `lastSyncResult`, Library filing has a one-off receipt, and public/share pages use simple copy states. Chapter 1 and Chapter 2 will make this worse unless the product gets one shared contract for "what is happening, what changed, what persisted, and what needs user review."
@@ -25,25 +22,7 @@ A prior review listed these as "to do"; they're done. Don't re-spend:
 4. **Recoverable failure** — errors preserve the draft/context, name the failed stage, and offer a retry or a review path.
 5. **Global awareness without noise** — the top-level shell can indicate background work or the latest durable action without turning the product into a notification center.
 
-**Shared vocabulary / object shape:**
-```ts
-type NoeisReceipt = {
-  id: string;
-  kind: 'import' | 'wiki_maintenance' | 'wiki_ask' | 'filing' | 'command' | 'share_adoption';
-  source: 'readwise' | 'notion' | 'evernote' | 'wiki' | 'library' | 'think' | 'system';
-  status: 'queued' | 'running' | 'completed' | 'completed_with_warnings' | 'failed' | 'needs_review';
-  title: string;
-  summary: string;
-  metrics?: Record<string, number>;
-  touched?: Array<{ type: 'page' | 'article' | 'note' | 'highlight' | 'concept' | 'question' | 'folder'; id: string; title: string }>;
-  nextAction?: { label: string; href?: string; intent?: string };
-  error?: { stage: string; message: string; retryable: boolean };
-  createdAt: string;
-  completedAt?: string;
-};
-```
-
-This shape does not require a new big-bang model immediately. Chapter 1.2 can start by normalizing the existing import/session/connection results into this contract, then Wiki maintenance and command actions can adopt it.
+The [receipt schema](../server/models/editions.js) and [status projection](../note-taker-ui/src/system/systemStatusModel.js) own the persisted and rendered shapes.
 
 **System status surfaces to standardize:**
 - **Connections cards:** connected/not connected is not enough. Show current activity, last durable receipt, and the next useful action.

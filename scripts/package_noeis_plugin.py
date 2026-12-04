@@ -9,8 +9,13 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / 'plugins' / 'noeis'
-FILES = [Path('plugin.json'), Path('mcp.json'), Path('assets/icon.svg')] + sorted(
-    path.relative_to(PLUGIN) for path in (PLUGIN / 'skills').glob('*/SKILL.md'))
+FILES = tuple(map(Path, (
+    'plugin.json',
+    'mcp.json',
+    'assets/icon.svg',
+    'skills/maintain-wiki/SKILL.md',
+    'skills/read-and-compare/SKILL.md',
+)))
 
 
 def validate(staging_mcp_url=None):
@@ -36,7 +41,8 @@ def validate(staging_mcp_url=None):
     assert not url.query and not url.fragment
     assert url.path == '/mcp', 'Use the staging server canonical /mcp resource'
     assert url.hostname not in {'note-taker-3-unrg.onrender.com', 'www.noeis.io', 'noeis.io'}, 'This builder produces staging packages only; production requires separate review'
-    assert len(FILES) == 6, 'Review the allowlist before changing package components'
+    skills = {path.relative_to(PLUGIN) for path in (PLUGIN / 'skills').glob('*/SKILL.md')}
+    assert skills == {path for path in FILES if path.name == 'SKILL.md'}, 'Review the allowlist before changing package skills'
     for relative in FILES:
         path = PLUGIN / relative
         assert not path.is_symlink() and path.resolve().is_relative_to(PLUGIN.resolve())

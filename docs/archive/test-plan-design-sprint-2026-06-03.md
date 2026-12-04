@@ -2,7 +2,7 @@
 
 **Scope:** External bridge card redesign, evidence drag affordance, magnetic/smooth UI, dark-mode token polish, responsive bridge layout (≤760px).
 
-**Method:** Local Chrome via Cursor browser MCP on `http://localhost:3000` with API on `:5500`. Seed user `qa_editor_seed` / `QaSeed1234` (`node scripts/seed_editor_qa.js`). Every pass/fail cites DOM read or unit test run — no unverified claims.
+**Method:** Local Chrome via Cursor browser MCP on `http://localhost:3000` with API on `:5500`. Seed user `qa_editor_seed` (`node scripts/seed_editor_qa.js`). Every pass/fail cites DOM read or unit test run — no unverified claims.
 
 **Preconditions**
 
