@@ -1,6 +1,7 @@
 const { serialize, deserialize } = require('bson');
 const { gzipSync, gunzipSync } = require('node:zlib');
 const { createHash } = require('node:crypto');
+const { SNAPSHOT_PAYLOAD, packSnapshots, unpackSnapshots } = require('./wikiRevisionSnapshotPayload');
 
 const FIELD = 'snapshotHistoryArchive';
 const DEFAULT_MINIMUM_SAVINGS_BYTES = 100 * 1024;
@@ -90,7 +91,7 @@ const omitPath = (value, [key, ...rest]) => {
   else omitPath(value[key], rest);
 };
 const projectSnapshots = (row, projection = {}) => {
-  const entries = Object.entries(projection).filter(([key]) => key !== '_id' && key !== FIELD);
+  const entries = Object.entries(projection).filter(([key]) => key !== '_id' && key !== FIELD && key !== SNAPSHOT_PAYLOAD);
   const inclusive = entries.some(([, value]) => value === 1 || value === true);
   for (const side of ['before', 'after']) {
     if (inclusive) {
@@ -120,27 +121,38 @@ const projectSnapshots = (row, projection = {}) => {
 // migrated only by the bounded archival service. Metadata-only queries never
 // fetch or inflate the archive.
 const revisionHistoryArchivePlugin = schema => {
-  schema.add({ [FIELD]: { type: Object, default: undefined, select: false } });
+  schema.add({
+    [FIELD]: { type: Object, default: undefined, select: false },
+    [SNAPSHOT_PAYLOAD]: { type: Object, default: undefined, select: false }
+  });
   const projectionKey = Symbol('snapshotProjection');
   schema.pre(['find', 'findOne', 'findOneAndUpdate'], function () {
     const original = Object.fromEntries(Object.entries(this.projection() || {}).map(([key, value]) =>
       key.startsWith('-') ? [key.slice(1), 0] : [key, value]));
     const inclusive = Object.entries(original).some(([key, value]) => key !== '_id' && Boolean(value));
     if (Object.keys(original).length === 1 && original._id === 1) return;
-    // Judgment/briefing projections that do not request histories can use the
-    // stored fields directly. Never inflate a tiny summary query into full reads.
-    const snapshots = !inclusive || Object.keys(original).some(key =>
+    const snapshotPath = /^(before|after)(\.|$)/;
+    const requestsSnapshots = !inclusive || Object.keys(original).some(key => snapshotPath.test(key));
+    if (!requestsSnapshots) return;
+    const requestsClaimHistories = !inclusive || Object.keys(original).some(key =>
       /^(before|after)(\.claims(\.history(\.|$).*)?)?$/.test(key));
-    if (!snapshots) return;
     for (const [key, value] of Object.entries(original)) {
-      if (/^(before|after)(\.|$)/.test(key) && ![0, 1, true, false].includes(value)) {
+      if (snapshotPath.test(key) && ![0, 1, true, false].includes(value)) {
         throw new Error('Expression projections are unsupported for archived snapshots');
       }
     }
     this[projectionKey] = original;
-    const expanded = Object.fromEntries(Object.entries(original).filter(([key]) => !/^(before|after)(\.|$)/.test(key)));
-    if (inclusive) Object.assign(expanded, { before: 1, after: 1, [FIELD]: 1 });
-    else expanded[`+${FIELD}`] = 1;
+    const expanded = { ...original };
+    if (inclusive) {
+      expanded[SNAPSHOT_PAYLOAD] = 1;
+      if (requestsClaimHistories) {
+        for (const key of Object.keys(original)) if (snapshotPath.test(key)) delete expanded[key];
+        Object.assign(expanded, { before: 1, after: 1, [FIELD]: 1 });
+      }
+    } else {
+      for (const key of Object.keys(original)) if (snapshotPath.test(key)) delete expanded[key];
+      Object.assign(expanded, { [`+${FIELD}`]: 1, [`+${SNAPSHOT_PAYLOAD}`]: 1 });
+    }
     this.projection(expanded);
   });
   schema.post(['find', 'findOne', 'findOneAndUpdate'], function (result) {
@@ -148,13 +160,17 @@ const revisionHistoryArchivePlugin = schema => {
     for (const row of Array.isArray(result) ? result : [result]) {
       if (!row) continue;
       const data = row._doc || row;
-      const archived = Boolean(data[FIELD]);
-      const restored = projectSnapshots(archived ? unpackRevisionHistories(data) : data, this[projectionKey]);
+      const archived = Boolean(data[FIELD] || data[SNAPSHOT_PAYLOAD]);
+      const decoded = data[SNAPSHOT_PAYLOAD]
+        ? { ...data, ...unpackSnapshots(data[SNAPSHOT_PAYLOAD]) }
+        : unpackRevisionHistories(data);
+      const restored = projectSnapshots(decoded, this[projectionKey]);
       for (const side of ['before', 'after']) {
         if (Object.prototype.hasOwnProperty.call(restored, side)) data[side] = restored[side];
         else delete data[side];
       }
       delete data[FIELD];
+      delete data[SNAPSHOT_PAYLOAD];
       if (archived && row.$locals) row.$locals.archivedRevisionHistories = true;
     }
   });
@@ -162,14 +178,18 @@ const revisionHistoryArchivePlugin = schema => {
     if (this.$locals.archivedRevisionHistories && (this.isModified('before') || this.isModified('after'))) {
       throw new Error('Archived revision snapshots are immutable; create a new revision');
     }
-    if (!this.isNew || this[FIELD]) return;
+    if (!this.isNew || this[FIELD] || this[SNAPSHOT_PAYLOAD]) return;
     const original = this.toObject({ depopulate: true, virtuals: false, minimize: false });
-    const result = packWhenWorthwhile(original);
+    const full = process.env.WIKI_SNAPSHOT_COMPRESSION_ENABLED === 'true' ? packSnapshots(original) : null;
+    const result = full
+      ? { revision: full.packed, archived: true, savedBytes: full.savedBytes }
+      : packWhenWorthwhile(original);
     if (!result.archived) return;
     this.$locals.unpackedRevisionHistories = { before: original.before, after: original.after };
     this.before = result.revision.before;
     this.after = result.revision.after;
-    this.set(FIELD, result.revision[FIELD], { strict: false });
+    const archiveField = full ? SNAPSHOT_PAYLOAD : FIELD;
+    this.set(archiveField, result.revision[archiveField], { strict: false });
     this.$locals.archivedRevisionSavingsBytes = result.savedBytes;
   });
   schema.post('save', function () {
@@ -177,7 +197,9 @@ const revisionHistoryArchivePlugin = schema => {
     if (!original) return;
     this.before = original.before;
     this.after = original.after;
-    delete this._doc[FIELD];
+    const stored = this._doc;
+    delete stored[FIELD];
+    delete stored[SNAPSHOT_PAYLOAD];
     delete this.$locals.unpackedRevisionHistories;
     this.$locals.archivedRevisionHistories = true;
     this.unmarkModified('before');
@@ -186,7 +208,7 @@ const revisionHistoryArchivePlugin = schema => {
   schema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], function () {
     const update = this.getUpdate() || {};
     if (update.$set?.before === null && update.$set?.after === null) {
-      update.$unset = { ...update.$unset, [FIELD]: 1 };
+      update.$unset = { ...update.$unset, [FIELD]: 1, [SNAPSHOT_PAYLOAD]: 1 };
     } else if (Object.values(update).some(fields => fields && typeof fields === 'object'
       && Object.keys(fields).some(key => /^(before|after)(\.|$)/.test(key)))) {
       throw new Error('Revision snapshots are immutable; create a new revision');
