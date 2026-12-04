@@ -162,9 +162,10 @@ html[data-ui-wall] :is(body, #root, .app-shell-new, .app-shell-new__main, .app-s
    paper, only as tall as its words. .on-wall marks the element whose children
    are the room's sheets; a child that is .on-wall itself passes the rule on,
    and one that .stands-on-wall (a shelf of spines, a cover) needs no sheet.
-   Other pages keep the wall to their margins, so phones show it only here. */
-html[data-ui-wall]:has(.on-wall)::before { -webkit-mask-image: none; mask-image: none; }
-html[data-ui-wall] .on-wall { --wall-sheet: 24px; display: grid; align-content: start; align-items: start; gap: calc(var(--wall-sheet) * 3); background: transparent; }
+   Other pages, and a room hidden while you read, keep the wall to their
+   margins, so phones show it only in a room. */
+html[data-ui-wall]:has(.on-wall:not([hidden], [hidden] *))::before { -webkit-mask-image: none; mask-image: none; }
+html[data-ui-wall] .on-wall:not([hidden]) { --wall-sheet: 24px; display: grid; align-content: start; align-items: start; gap: calc(var(--wall-sheet) * 3); background: transparent; }
 html[data-ui-wall] .on-wall:not(.on-wall .on-wall) { padding-top: calc(var(--wall-sheet) * 2); }
 html[data-ui-wall] .on-wall > :not(.on-wall, .stands-on-wall) { background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
 
@@ -175,8 +176,8 @@ html[data-ui-wall] .on-wall > :not(.on-wall, .stands-on-wall) { background: var(
 }
 
 @media (max-width: 900px) {
-  html[data-ui-wall]:not(:has(.on-wall))::before { display: none; }
-  html[data-ui-wall] .on-wall { --wall-sheet: 12px; }
+  html[data-ui-wall]:not(:has(.on-wall:not([hidden], [hidden] *)))::before { display: none; }
+  html[data-ui-wall] .on-wall:not([hidden]) { --wall-sheet: 12px; }
 }
 
 @media print {
