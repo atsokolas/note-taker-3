@@ -1,6 +1,13 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import App, { isPublicPage, isPublicSharePath } from './App';
 import { hasUsableStoredToken } from './api';
+
+jest.mock('react-router-dom', () => {
+  const { TextDecoder, TextEncoder } = require('node:util');
+  global.TextDecoder = TextDecoder;
+  global.TextEncoder = TextEncoder;
+  return jest.requireActual('react-router');
+});
 
 jest.mock('axios', () => ({
   create: () => ({
@@ -37,6 +44,11 @@ jest.mock('@vercel/analytics', () => ({
   track: jest.fn()
 }), { virtual: true });
 
+jest.mock('./onboarding/FirstRunGate', () => () => null);
+jest.mock('./pages/Integrations', () => () => <h1>Connections fixture</h1>);
+jest.mock('./pages/SharedWikiPage', () => () => <h1>Shared wiki fixture</h1>);
+jest.mock('./pages/SharedQuestion', () => () => <h1>Shared question fixture</h1>);
+
 beforeEach(() => {
   hasUsableStoredToken.mockReturnValue(false);
   window.history.pushState({}, '', '/');
@@ -66,4 +78,29 @@ test('draws pages that read the same signed in or out from one tree', () => {
   expect(isPublicPage('/design-preview/open-sentence')).toBe(true);
   expect(isPublicPage('/share/concepts/opportunity-cost')).toBe(true);
   expect(isPublicPage('/library')).toBe(false);
+});
+
+test.each([
+  ['/share/wiki/published', 'Shared wiki fixture'],
+  ['/share/questions/published', 'Shared question fixture']
+])('keeps %s outside the authenticated shell', async (path, heading) => {
+  hasUsableStoredToken.mockReturnValue(true);
+  window.history.replaceState({}, '', path);
+  const { container } = render(<App />);
+  expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+  expect(container.querySelector('.app-shell-new')).toBeNull();
+});
+
+test.each([
+  ['/data-integrations?source=readwise&readwise=connected#readwise', '/connections?source=readwise&readwise=connected#readwise'],
+  ['/data-integrations?source=readwise', '/connections?source=readwise#sources'],
+  ['/integrations', '/integrations'],
+  ['/connections', '/connections']
+])('opens Connections from %s without losing the return parameters', async (path, destination) => {
+  hasUsableStoredToken.mockReturnValue(true);
+  window.history.replaceState({}, '', path);
+  const { container } = render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Connections fixture' })).toBeInTheDocument();
+  expect(container.querySelector('.app-shell-new')).toBeInTheDocument();
+  expect(window.location.pathname + window.location.search + window.location.hash).toBe(destination);
 });

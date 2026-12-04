@@ -1,6 +1,6 @@
 # Noeis — Vision & Architecture
 
-**Status:** Source of truth (supersedes the surface-by-surface framing)
+**Status:** July 2026 product direction. The [route tree](../note-taker-ui/src/App.js) and [surface definitions](../note-taker-ui/src/system/noeisSurfaceDefinitions.js) describe the current app.
 **Owner:** Athan
 **Last updated:** 2026-07-19
 **Related:** `docs/prd-llm-native-wiki-reshape.md`, `docs/noeis-research-publication-system-spec-2026-07-19.md`, `docs/noeis-research-operations-runbook-2026-07-19.md`
@@ -52,7 +52,7 @@ There is a soft gravity from raw → settled (intake tends to get metabolized in
 
 ## 4. The three surfaces
 
-Collapsed from five. Each has a one-line identity a stranger would instantly understand.
+The July 2026 design consolidated the experience around these roles.
 
 ### Library — what I've taken in
 Intake. Articles, PDFs, highlights. Low friction, high volume. The compounding store everything else pulls from. **Keep as-is; it works and is loved.**
@@ -119,12 +119,3 @@ Three horizons, each making the loop more real. They are **connective-tissue wor
 **Build-order principle:** build the *one* Think chassis well, express Question/Notebook as variations of it, and invest disproportionately in the connective tissue (pull-in + bidirectional links + ambient agent), because that is the product.
 
 **Seeding note:** the vision is not legible at ~4 wiki pages and sparse links. An early high-leverage move is to seed the corpus from the real Library (batch-metabolize existing saved material) so we judge the experience on a living knowledge base and surface whether provenance/linking hold at scale.
-
----
-
-## Appendix — what changed from the earlier framing
-
-- **Five surfaces → three** (Library, Think, Wiki). Concept/Question/Notebook unified into one **Think** chassis with postures.
-- **Pipeline → graph.** No required entry point or flow; whatever you're working on is the center, everything else is referenceable.
-- **Topic is not the universal atom.** Questions/concepts/sources are first-class centers of gravity too.
-- **Concept is the chassis** (it came out best); Question = chassis + two-sided structure + challenger agent; Notebook = chassis + passive agent (may fold in).

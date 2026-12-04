@@ -25,8 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-      - name: Classifier regression tests
-        run: node --test scripts/ci_test_scope.test.js
+      - name: Test scope and documentation checks
+        run: node --test scripts/ci_test_scope.test.js scripts/check_doc_credentials.test.js
+      - name: Keep QA seed passwords out of documentation
+        run: node scripts/check_doc_credentials.js
       - id: scope
         env:
           EVENT: ${{ github.event_name }}
