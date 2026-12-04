@@ -46,6 +46,7 @@ model_reasoning_effort = "medium"
 [features]
 memories = false
 hooks = false
+apps = false
 shell_snapshot = false
 code_mode = false
 code_mode_host = false

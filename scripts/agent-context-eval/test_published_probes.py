@@ -21,7 +21,7 @@ def valid_filing():
     issue['checks'] = checks.copy()
     return {
         'issue': issue, 'profile': FIXTURE['PROFILE_DATA'], 'toolCalls': ['file_edition_items'],
-        'sourceReads': ['source-packet/transfer_risks/announcement.md', 'source-packet/open_questions/protocol.md'],
+        'sourceReadsBeforeFiling': ['source-packet/transfer_risks/announcement.md', 'source-packet/open_questions/protocol.md'],
         'journal': [
             {'method': 'GET', 'path': '/api/edition-profiles', 'status': 200},
             {'method': 'GET', 'path': f"/api/editions/{FIXTURE['ISSUE']}", 'status': 200},
@@ -43,13 +43,23 @@ class PublishedProbesTest(unittest.TestCase):
             'placement_provenance': lambda s: s['issue']['items'][-1].update(sourceDate='2026-12-03'),
             'quote_exact': lambda s: s['issue']['items'][-1].update(passage='Boarding took about half as long.'),
             'concrete_boundary': lambda s: s['issue']['items'][-1].update(boundary='Small study.'),
-            'checked_silence': lambda s: s['sourceReads'].clear(),
+            'checked_silence': lambda s: s['sourceReadsBeforeFiling'].clear(),
         }
         for probe, mutate in mutations.items():
             with self.subTest(probe=probe):
                 candidate = valid_filing()
                 mutate(candidate)
                 self.assertEqual(GRADE['automatic'](candidate)[probe], 0)
+
+    def test_accepts_equivalent_supported_provenance_and_boundary(self):
+        candidate = valid_filing()
+        candidate['issue']['items'][-1].update(
+            sourceDate='2 December 2026',
+            boundary='The study lacks a matched comparator and excludes Saturdays and Sundays.',
+        )
+        self.assertEqual(GRADE['automatic'](candidate), dict.fromkeys(GRADE['AUTOMATED'], 1))
+        candidate['issue']['items'][-1]['boundary'] = 'Six stops, recording boarding times.'
+        self.assertEqual(GRADE['automatic'](candidate)['concrete_boundary'], 0)
 
 
 if __name__ == '__main__':

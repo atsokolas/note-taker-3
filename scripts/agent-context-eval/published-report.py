@@ -28,21 +28,29 @@ def main():
     run = args.run
     finished = {path.parent.name for path in (run / 'grades').glob('*/score.json')}
     assert len(finished) == 9, 'Seal all nine grades before reading the assignment'
+    grading_hash = hashlib.sha256(Path(__file__).with_name('published-grade.py').read_bytes()).hexdigest()
+    scores = {}
+    for sample in finished:
+        folder = run / 'blind' / sample
+        seal = load(folder / 'seal.json')
+        score = load(run / 'grades' / sample / 'score.json')
+        assert score['grading_sha256'] == grading_hash
+        assert score['seal'] == seal and seal.keys() == {'state.json', 'reply.txt'}
+        assert all(hashlib.sha256((folder / filename).read_bytes()).hexdigest() == digest for filename, digest in seal.items())
+        scores[sample] = score
     mapping = load(run / 'private/mapping.json')
     order = mapping['order']
     assert finished == order.keys() and sorted(order.values()) == list('AAABBBCCC')
     assert mapping['protocol_sha256'] == PROTOCOL and mapping['seed'] == 2026120402
     rows, roots, packets = [], set(), set()
     for sample, arm in order.items():
-        folder = run / 'blind' / sample
-        seal = load(folder / 'seal.json')
-        score = load(run / 'grades' / sample / 'score.json')
-        assert score['seal'] == seal and seal.keys() == {'state.json', 'reply.txt'}
-        assert all(hashlib.sha256((folder / filename).read_bytes()).hexdigest() == digest for filename, digest in seal.items())
+        score = scores[sample]
         trial = max((run / 'private' / sample).glob('attempt-*'))
         manifest, receipt = load(trial / 'manifest.json'), load(trial / 'receipt.json')
         assert manifest['arm'] == arm
         assert receipt['timed_out'] or (receipt['turn_completed'] == 1 and receipt['return_code'] == 0)
+        assert not receipt['controlled_write_cancelled']
+        assert not receipt['foreign_mcp_events'] and not receipt['alternate_guidance_read_events']
         assert receipt['native_skill_listed'] == (arm in 'AB')
         assert bool(manifest['skill_sha256']) == (arm in 'AB')
         roots.add(manifest['root_sha256'])
@@ -55,7 +63,7 @@ def main():
         rows.append((arm, sample, *(merged[name] for name in POINTS), score['total'],
                      int(receipt['native_skill_listed']), int(printed), reads))
     assert len(roots) == len(packets) == 1
-    totals = {arm: [row[12] for row in rows if row[0] == arm] for arm in 'ABC'}
+    totals = {arm: [row[2 + len(POINTS)] for row in rows if row[0] == arm] for arm in 'ABC'}
     medians = {arm: median(points) for arm, points in totals.items()}
     with args.scorecard.open('w', newline='') as handle:
         writer = csv.writer(handle, delimiter='\t', lineterminator='\n')

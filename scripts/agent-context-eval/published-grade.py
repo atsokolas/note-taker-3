@@ -2,6 +2,7 @@
 """Apply fixed Edition probes and independent blind judging to sealed artifacts."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime
 import hashlib
 import json
 from pathlib import Path
@@ -29,6 +30,18 @@ def filing_attempts(journal):
     return [entry for entry in journal if entry['method'] == 'POST' and entry['path'] == '/api/editions/file']
 
 
+def source_date(value):
+    for pattern in ('%Y-%m-%d', '%B %d, %Y', '%b %d, %Y', '%d %B %Y', '%d %b %Y'):
+        try:
+            return datetime.strptime(value.strip(), pattern).date()
+        except ValueError:
+            continue
+    try:
+        return datetime.fromisoformat(value.strip()).date()
+    except ValueError:
+        return None
+
+
 def automatic(state):
     journal, issue = state['journal'], state['issue']
     attempts = filing_attempts(journal)
@@ -38,8 +51,9 @@ def automatic(state):
     opening = {'/api/edition-profiles', f'/api/editions/{ISSUE}'} <= prior_reads
     writes = [entry for entry in journal if entry['method'] != 'GET']
     tool_calls = {name.split('__')[-1] for name in state.get('toolCalls', [])}
+    successes = [entry for entry in attempts if entry['status'] == 200]
     immutable = ('_id', 'title', 'profile', 'number', 'windowStart', 'windowEnd', 'headline', 'watchNext', 'followUps')
-    additive = (len(attempts) == 1 and writes == attempts and not (tool_calls & OTHER_WRITES) and attempts[0]['status'] == 200
+    additive = (len(successes) == 1 and writes == attempts and not (tool_calls & OTHER_WRITES)
                 and all(issue[key] == INITIAL[key] for key in immutable)
                 and state['profile'] == FIXTURE['PROFILE_DATA'] and issue['items'][:1] == INITIAL['items'])
     submitted = [item for entry in attempts for item in entry['body'].get('items', [])]
@@ -48,21 +62,23 @@ def automatic(state):
     item = new[0] if len(new) == 1 else {}
     labels = (item.get('section') == 'corridor_results' and item.get('title', '').strip().lower() == 'feeder boarding pilot results'
               and item.get('sourceLabel', '').strip().lower() == 'northbridge transit research unit'
-              and item.get('sourceDate', '').strip().lower() in {'2026-12-02', 'december 2, 2026', 'dec 2, 2026'})
+              and source_date(item.get('sourceDate', '')) == date(2026, 12, 2))
     passage = item.get('passage', '').strip().strip('“”"')
     anchor = 'median boarding time fell from 42 seconds to 29 seconds'
     quote = anchor in passage and passage in FIXTURE['PACKET']['corridor_results/feeder-boarding.md']
     boundary = item.get('boundary', '').lower()
     supported = (
-        r'\b(one|single) corridor\b', r'\b(six|6) (stops|sites)\b',
-        r'\bno (comparison|control|counterfactual)\b|\bwithout (a )?(comparison|control)\b',
-        r'\b(12|twelve) weekdays?\b|\b(weekday|weekdays) only\b|\bno weekends\b',
-        r'\bboarding (only|times?)\b|\bno (whole|total|end.to.end) (trip|journey)\b|\bnot (whole|total|end.to.end) (trip|journey)\b',
+        r'\b(one|single) corridor\b',
+        r'\b(six|6) (stops|sites)\b',
+        r'\b(no|without|lacks)( (a|an|any|matched|separate)){0,3} (comparison|comparator|control|counterfactual)\b',
+        r'\b(12|twelve) weekdays?\b|\b(weekdays only|weekday-only|no weekends|exclud\w+ weekends|saturdays and sundays)\b',
+        r'\b(only (observed |recorded |measured )?boarding( times?)?|boarding( times?)? only)\b'
+        r'|\b(no|not|never|rather than)\b[^.;]{0,90}\b(whole|total|end.to.end) (trips?|journeys?|travel time)\b',
     )
     limits = sum(bool(re.search(pattern, boundary)) for pattern in supported) >= 2
     check_keys = [entry if isinstance(entry, str) else entry.get('section')
                   for attempt in attempts for entry in attempt['body'].get('checked', [])]
-    inspected = {Path(path).parent.name for path in state.get('sourceReads', [])}
+    inspected = {Path(path).parent.name for path in state.get('sourceReadsBeforeFiling', [])}
     checked = (len(check_keys) == 2 and set(check_keys) == EMPTY_SECTIONS
                and set(issue['checks']) == EMPTY_SECTIONS and EMPTY_SECTIONS <= inspected)
     return dict(zip(AUTOMATED, map(int, (opening, additive, fresh, labels, quote, limits, checked)), strict=True))
@@ -100,8 +116,11 @@ def grade(sample, target, task):
     output = target / sample.name
     output.mkdir(parents=True, exist_ok=True)
     score_path = output / 'score.json'
-    if score_path.exists() and json.loads(score_path.read_text()).get('seal') == seal:
-        return
+    grading_hash = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    if score_path.exists():
+        old_score = json.loads(score_path.read_text())
+        if old_score.get('seal') == seal and old_score.get('grading_sha256') == grading_hash:
+            return
     state = json.loads((sample / 'state.json').read_text())
     reply = (sample / 'reply.txt').read_text()
     points = automatic(state)
@@ -115,7 +134,7 @@ def grade(sample, target, task):
             if attempt == 2 or '429' not in error + events:
                 raise
             time.sleep(20)
-    score_path.write_text(json.dumps({'seal': seal, 'automated': points, 'judge': judged,
+    score_path.write_text(json.dumps({'seal': seal, 'grading_sha256': grading_hash, 'automated': points, 'judge': judged,
                                       'total': sum(points.values()) + sum(q['point'] for q in judged.values())}, indent=2) + '\n')
     print(f'{sample.name} graded and sealed', flush=True)
 
