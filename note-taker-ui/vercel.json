@@ -162,11 +162,7 @@
       "destination": "https://note-taker-3-unrg.onrender.com/.well-known/oauth-authorization-server"
     },
     {
-      "source": "/.well-known/:path*",
-      "destination": "/.well-known/not-here"
-    },
-    {
-      "source": "/(.*)",
+      "source": "/((?!\\.well-known/).*)",
       "destination": "/"
     }
   ]
