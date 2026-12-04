@@ -927,7 +927,7 @@ const wikiClaimReviewSchema = new mongoose.Schema({
 const wikiRevisionSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   pageId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiPage', required: true, index: true },
-  reason: { type: String, enum: ['created', 'user_edit', 'agent_maintenance', 'agent_candidate', 'source_event', 'valuation_refreshed', 'archived'], default: 'user_edit' },
+  reason: { type: String, enum: ['created', 'user_edit', 'agent_maintenance', 'agent_candidate', 'source_event', 'valuation_refreshed', 'archived', 'external_agent_undo'], default: 'user_edit' },
   actorType: { type: String, enum: ['user', 'agent', 'system'], default: 'user' },
   sourceEventId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiSourceEvent', default: null },
   maintenanceRunId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiMaintenanceRun', default: null },

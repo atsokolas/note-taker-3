@@ -2,6 +2,7 @@ const { randomUUID } = require('crypto');
 const { calculateObjectSize } = require('bson');
 const { buildWikiRevisionRetentionPlan, collectPageRetentionReferences } = require('./wikiRevisionRetentionService');
 const { readRetentionReferences } = require('./wikiRetentionReferences');
+const { SNAPSHOT_PAYLOAD } = require('./wikiRevisionSnapshotPayload');
 const { readStorageMetrics } = require('./wikiStorageGovernorService');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -147,16 +148,18 @@ const runDailyWikiRetention = async ({ db, now = new Date(), dryRun = false, rea
             || JSON.stringify(row.claimReview) !== JSON.stringify(candidate.claimReview)) { result.changed++; continue; }
           const remaining = { ...row, before: null, after: null, snapshotPrunedAt: now, snapshotExpiryPolicy: STATE_ID };
           delete remaining.snapshotHistoryArchive;
+          delete remaining[SNAPSHOT_PAYLOAD];
           // CAS also protects native writes that do not update Mongoose timestamps.
           const changed = await collection.updateOne({
             _id: row._id, userId: row.userId, pageId: row.pageId, updatedAt: row.updatedAt ?? null,
             claimReview: row.claimReview ?? null, promotionStatus: row.promotionStatus,
             actorType: row.actorType, reason: row.reason, snapshotPrunedAt: null,
             before: row.before ?? null, after: row.after ?? null,
-            snapshotHistoryArchive: row.snapshotHistoryArchive ?? null
+            snapshotHistoryArchive: row.snapshotHistoryArchive ?? null,
+            [SNAPSHOT_PAYLOAD]: row[SNAPSHOT_PAYLOAD] ?? null
           }, {
             $set: { before: null, after: null, snapshotPrunedAt: now, snapshotExpiryPolicy: STATE_ID },
-            $unset: { snapshotHistoryArchive: '' }
+            $unset: { snapshotHistoryArchive: '', [SNAPSHOT_PAYLOAD]: '' }
           });
           if (changed.modifiedCount) {
             result.expired++;

@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { MongoClient, ObjectId } = require('mongodb');
 const { runDailyWikiRetention, acquireWikiWriteBudget, readWikiStorageStatus, STATE_ID, DAY_MS } = require('../server/services/wikiAutomaticRetentionService');
+const { SNAPSHOT_PAYLOAD, packSnapshots } = require('../server/services/wikiRevisionSnapshotPayload');
 const { readRetentionReferences } = require('../server/services/wikiRetentionReferences');
 
 (async () => {
@@ -18,6 +19,8 @@ const { readRetentionReferences } = require('../server/services/wikiRetentionRef
       summary: `Version ${index}`, before: { plainText: 'old'.repeat(10000) }, after: { plainText: `Version ${index}`.repeat(10000) },
       ...(index === 8 ? { snapshotHistoryArchive: { data: Buffer.alloc(1000), format: 'test' } } : {})
     }));
+    originals[12].after.plainText = 'large restorable snapshot '.repeat(8000);
+    originals[12] = packSnapshots(originals[12]).packed;
     await db.collection('wikirevisions').insertMany(originals);
     await db.collection('noeisreceipts').insertOne({ nested: [{ proof: { revisionId: ids[6] } }] });
     await db.collection('wikimaintenanceruns').insertMany([
@@ -66,14 +69,16 @@ const { readRetentionReferences } = require('../server/services/wikiRetentionRef
       assert((await db.collection('wikirevisions').findOne({ _id: ids[index] })).after, `protected ${index}`);
     }
     const expired = await db.collection('wikirevisions').find({ snapshotPrunedAt: { $ne: null } }).toArray();
+    assert(expired.some(row => row._id.equals(ids[12])), 'compressed payloads can expire normally');
     assert(expired.some(row => row._id.equals(ids[7])), 'terminal job links do not retain obsolete bodies');
     for (const row of expired) {
       assert.equal(row.after, null); assert.equal(row.before, null); assert.equal(row.snapshotHistoryArchive, undefined);
       const original = originals.find(value => value._id.equals(row._id));
-      const { before, after, snapshotHistoryArchive, ...metadata } = original;
+      const { before, after, snapshotHistoryArchive, [SNAPSHOT_PAYLOAD]: compressed, ...metadata } = original;
       const { before: ignoredBefore, after: ignoredAfter, snapshotPrunedAt, snapshotExpiryPolicy, ...remaining } = row;
       assert.deepEqual(remaining, metadata, 'all other native metadata remains exact');
       assert.equal(snapshotExpiryPolicy, STATE_ID);
+      assert.equal(row[SNAPSHOT_PAYLOAD], undefined);
     }
     assert.equal(await db.collection('wikirevisions').countDocuments(), originals.length);
     assert.equal((await db.collection('wikipages').findOne({ _id: pageId })).title, 'Unchanged current page');
