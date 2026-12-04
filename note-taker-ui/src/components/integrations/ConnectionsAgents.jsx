@@ -2,13 +2,22 @@ import React, { useMemo, useState } from 'react';
 import { createConnectionHandoff, projectAgentGrant } from './connectionsModel';
 import { Button } from '../ui';
 
+// Every runtime `noeis connect` knows, in the order people tend to have them.
 const RUNTIMES = [
-  ['openclaw', 'OpenClaw'],
-  ['codex', 'Codex'],
-  ['hermes', 'Hermes'],
   ['claude-code', 'Claude Code'],
+  ['claude-desktop', 'Claude Desktop'],
+  ['codex', 'Codex'],
+  ['cursor', 'Cursor'],
+  ['vscode', 'VS Code'],
+  ['muse', 'Muse Code'],
+  ['openclaw', 'OpenClaw'],
+  ['grok', 'Grok Build'],
+  ['hermes', 'Hermes'],
   ['opencode', 'OpenCode']
 ];
+
+// The one address any app that takes a connector can use; it asks you here to approve.
+const CONNECTOR_URL = 'https://www.noeis.io/mcp';
 
 const TASKS = [
   'Connect and verify only',
@@ -40,7 +49,7 @@ export default function ConnectionsAgents({ tokenModel }) {
   const [copyFallback, setCopyFallback] = useState('');
   const [draft, setDraft] = useState({
     label: 'Research companion',
-    runtime: 'openclaw',
+    runtime: 'claude-code',
     scope: 'read',
     task: 'Connect and verify only',
     target: ''
@@ -235,6 +244,21 @@ export default function ConnectionsAgents({ tokenModel }) {
           Connect an agent
         </Button>
       </div>
+
+      <div className="connections-paste-address">
+        <p>
+          In Claude, ChatGPT, Cursor or any app that adds a connector by address, paste
+          {' '}<code>{CONNECTOR_URL}</code>. It brings you back here to approve.
+        </p>
+        <button
+          type="button"
+          className="connections-text-button"
+          onClick={() => copy(CONNECTOR_URL, 'Address copied.')}
+        >
+          Copy address
+        </button>
+      </div>
+      {copyStatus ? <p className="connections-copy-status" role="status">{copyStatus}</p> : null}
 
       {tokenModel.tokensLoading ? <p className="connections-empty">Loading agents…</p> : null}
       {!tokenModel.tokensLoading && grants.length === 0 ? (

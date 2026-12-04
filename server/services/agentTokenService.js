@@ -43,7 +43,8 @@ const sanitizeAgentToken = (doc = {}) => {
     userId: object?.userId,
     label: object?.label || '',
     runtime: object?.runtime || '',
-    accessProfile: object?.oauthFamilyId ? CHATGPT_ACCESS_PROFILE : null,
+    // Only ChatGPT's reviewed app keeps the short list; the OAuth route sets runtime from the verified client.
+    accessProfile: object?.oauthFamilyId && object?.runtime === 'chatgpt' ? CHATGPT_ACCESS_PROFILE : null,
     connectionSessionId: object?.connectionSessionId || '',
     scopes: normalizeAgentTokenScopes(object?.scopes || []),
     dailyQuota: object?.dailyQuota ?? null,
@@ -165,7 +166,7 @@ const buildAuthenticateAgentToken = ({
         }
       }
 
-      if (token.oauthFamilyId && !isChatgptRequestAllowed(req)) {
+      if (sanitizeAgentToken(token).accessProfile === CHATGPT_ACCESS_PROFILE && !isChatgptRequestAllowed(req)) {
         return res.status(403).json({ error: 'This connected app cannot perform this action. Wiki changes require review; use NOEIS to accept or publish them.', code: 'CHATGPT_ACTION_NOT_ALLOWED' });
       }
 

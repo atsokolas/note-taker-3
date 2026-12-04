@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.atsokolas/noeis",
   "title": "Noeis",
-  "description": "Your reading, cited wiki and agent-kept editions in Noeis. Read-only unless you grant more.",
+  "description": "One workspace for you and all your agents: reading, notes, wiki. Agent writes stay in pencil.",
   "websiteUrl": "https://www.noeis.io",
   "repository": {
     "url": "https://github.com/atsokolas/note-taker-3",
@@ -27,6 +27,12 @@
           "format": "string"
         }
       ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://www.noeis.io/mcp"
     }
   ]
 }

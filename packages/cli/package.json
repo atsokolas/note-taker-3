@@ -1,7 +1,7 @@
 {
   "name": "@noeis/noeis-cli",
   "version": "0.1.14",
-  "description": "Command-line client for scripting a Noeis wiki.",
+  "description": "Noeis CLI: connect Claude Code, Codex, Cursor and other agents to the workspace you share with them; search, save, note, hand off and sync it as Markdown.",
   "type": "module",
   "bin": {
     "noeis": "bin/noeis"
@@ -20,7 +20,21 @@
     "noeis",
     "wiki",
     "cli",
-    "agent"
+    "agent",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "agent-memory",
+    "knowledge-base",
+    "second-brain",
+    "notes",
+    "claude",
+    "chatgpt",
+    "codex",
+    "cursor",
+    "readwise",
+    "kindle"
   ],
   "license": "ISC",
   "dependencies": {

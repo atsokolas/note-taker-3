@@ -16,5 +16,6 @@ export const GUIDE_SLUGS = [
   'from-saved-article-to-draft-in-noeis',
   'build-a-wiki-from-your-reading',
   'connect-ai-agent-to-your-reading-mcp',
+  'shared-workspace-for-ai-agents',
   'ai-answers-quoted-from-your-sources'
 ];

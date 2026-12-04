@@ -24,7 +24,7 @@
       ]
     },
     {
-      "source": "/((?!(?:guides|examples|proof|privacy|terms|support|changelog|manifesto|ai-second-brain|second-brain-app|ai-note-taking-workflow|personal-knowledge-management-ai|most-note-apps-solve-capture-not-recall|readwise-is-not-a-second-brain|highlights-into-concepts|ai-reading-without-losing-judgment|best-second-brain-app-for-founders|best-second-brain-app-for-researchers|source-backed-synthesis-workflow|import-reading-archive-into-noeis|from-saved-article-to-draft-in-noeis|build-a-wiki-from-your-reading|connect-ai-agent-to-your-reading-mcp|ai-answers-quoted-from-your-sources)(?:/|$)|share/|museum/.|.*\\.).+)",
+      "source": "/((?!(?:guides|examples|proof|privacy|terms|support|changelog|manifesto|ai-second-brain|second-brain-app|ai-note-taking-workflow|personal-knowledge-management-ai|most-note-apps-solve-capture-not-recall|readwise-is-not-a-second-brain|highlights-into-concepts|ai-reading-without-losing-judgment|best-second-brain-app-for-founders|best-second-brain-app-for-researchers|source-backed-synthesis-workflow|import-reading-archive-into-noeis|from-saved-article-to-draft-in-noeis|build-a-wiki-from-your-reading|connect-ai-agent-to-your-reading-mcp|shared-workspace-for-ai-agents|ai-answers-quoted-from-your-sources)(?:/|$)|share/|museum/.|.*\\.).+)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -134,8 +134,36 @@
       "destination": "/connect-ai-agent-to-your-reading-mcp/index.html"
     },
     {
+      "source": "/shared-workspace-for-ai-agents",
+      "destination": "/shared-workspace-for-ai-agents/index.html"
+    },
+    {
       "source": "/ai-answers-quoted-from-your-sources",
       "destination": "/ai-answers-quoted-from-your-sources/index.html"
+    },
+    {
+      "source": "/mcp",
+      "destination": "https://note-taker-3-unrg.onrender.com/mcp"
+    },
+    {
+      "source": "/oauth/:path*",
+      "destination": "https://note-taker-3-unrg.onrender.com/oauth/:path*"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "https://note-taker-3-unrg.onrender.com/.well-known/oauth-protected-resource"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "destination": "https://note-taker-3-unrg.onrender.com/.well-known/oauth-protected-resource/mcp"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "https://note-taker-3-unrg.onrender.com/.well-known/oauth-authorization-server"
+    },
+    {
+      "source": "/.well-known/:path*",
+      "destination": "/.well-known/not-here"
     },
     {
       "source": "/(.*)",

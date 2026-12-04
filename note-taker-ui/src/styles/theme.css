@@ -951,6 +951,25 @@ body.noeis-editorial .palette-list {
   font-size: 0.78rem;
 }
 
+.connections-paste-address {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 14px 0 18px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.connections-paste-address p {
+  margin: 0;
+}
+
+.connections-paste-address code {
+  color: var(--text-primary);
+  user-select: all;
+}
+
 .connections-source-group + .connections-source-group {
   margin-top: 26px;
 }
