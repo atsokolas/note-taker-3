@@ -1,6 +1,7 @@
 import {
   applyUiSettingsToRoot,
   loadUiSettingsFromStorage,
+  normalizeUiSettings,
   persistUiSettingsToStorage,
   resolveActiveTheme,
   THEME_OPTIONS,
@@ -51,8 +52,10 @@ describe('uiPreferences', () => {
     expect(root.style.getPropertyValue('--wall-day')).toBe('');
   });
 
-  it('default theme is now "auto" (system-tracking)', () => {
-    expect(DEFAULT_UI_SETTINGS.theme).toBe('auto');
+  it('opens a reader who has saved nothing on Omarchy with the winding road on the wall', () => {
+    expect(DEFAULT_UI_SETTINGS).toMatchObject({ theme: 'omarchy', backdrop: 'road/base' });
+    expect(loadUiSettingsFromStorage()).toMatchObject({ theme: 'omarchy', backdrop: 'road/base' });
+    expect(normalizeUiSettings({ theme: 'auto', backdrop: '' })).toMatchObject({ theme: 'auto', backdrop: '' });
     expect(THEME_OPTIONS.map((option) => option.value)).toEqual([
       'auto', 'light', 'dark', 'tokyo-midnight',
       'tokyo-night', 'catppuccin', 'dracula', 'nord', 'gruvbox-dark',
@@ -129,7 +132,7 @@ describe('uiPreferences', () => {
     expect(loadUiSettingsFromStorage().theme).toBe('light');
 
     persistUiSettingsToStorage({ ...DEFAULT_UI_SETTINGS, theme: 'not-a-theme' });
-    expect(loadUiSettingsFromStorage().theme).toBe('auto');
+    expect(loadUiSettingsFromStorage().theme).toBe('omarchy');
   });
 
   it('keeps Tokyo Midnight when the OS color scheme changes', () => {
