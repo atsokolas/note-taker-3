@@ -16,7 +16,7 @@ const htmlOf = blocks => (blocks || []).map(block => `<p>${escapeHtml(String(blo
    is kept, with what it was about, and that log is what an agent reads as
    the reader's taste. Only the reader gives a verdict. */
 const buildPencilRouter = ({
-  authenticateToken, humanOnly, Article, NotebookEntry, Verdict,
+  authenticateToken, humanOnly, Article, NotebookEntry, Museum = null, Verdict,
   EntryRevision = null, ReferenceEdge = null, ArticleReadingState = null,
   deleteArticleEmbeddingState = async () => {}, deleteHighlightEmbeddingState = async () => {}
 }) => {
@@ -75,11 +75,27 @@ const buildPencilRouter = ({
         await deleteHighlightEmbeddingState({ userId, highlightId });
         return 'removed';
       }
+    },
+    // A piece an agent hung in the Museum, named by its accession. Ink puts it on the public wall.
+    piece: {
+      find: async ({ userId, id }) => {
+        const museum = await Museum?.findOne({ userId, 'pieces.accession': id }, { 'pieces.$': 1 }).lean();
+        const piece = museum?.pieces?.[0];
+        return piece && { pencil: piece.pencil, title: piece.title, text: piece.why };
+      },
+      ink: ({ userId, id }) => Museum.updateOne({ userId, 'pieces.accession': id }, { $set: { 'pieces.$.pencil': null } }),
+      // Never on the public wall, so its number had no link to retire.
+      strike: async ({ userId, id }) => {
+        await Museum.updateOne({ userId }, { $pull: { pieces: { accession: id } } });
+        await Museum.updateOne({ userId }, { $pull: { 'pieces.$[].ledTo': id } });
+        return 'removed';
+      }
     }
   };
 
   const named = (body = {}) => {
     const { kind, id, highlightId } = body;
+    if (kind === 'piece') return typeof id === 'string' && /^\d{4}\.\d+$/.test(id) ? { kind, id } : null;
     if (!KINDS[kind] || !valid(id) || (kind === 'highlight' && !valid(highlightId))) return null;
     return { kind, id, ...(kind === 'highlight' ? { highlightId } : {}) };
   };
@@ -97,7 +113,7 @@ const buildPencilRouter = ({
   // Everything still in pencil, newest first, for the reader to take up.
   router.get('/api/pencil', authenticateToken, humanOnly, async (req, res) => {
     try {
-      return res.json({ pencil: await pencilled({ Article, NotebookEntry, userId: req.user.id }) });
+      return res.json({ pencil: await pencilled({ Article, NotebookEntry, Museum, userId: req.user.id }) });
     } catch (error) {
       console.error('[pencil] list failed', error.message);
       return res.status(500).json({ error: 'What is in pencil could not be listed.' });
@@ -106,7 +122,7 @@ const buildPencilRouter = ({
 
   router.post('/api/ink', authenticateToken, humanOnly, async (req, res) => {
     const target = named(req.body);
-    if (!target) return res.status(400).json({ error: 'Name a note, an article or a highlight of yours to ink.' });
+    if (!target) return res.status(400).json({ error: 'Name a note, an article, a highlight or a Museum piece of yours to ink.' });
     try {
       const scope = { userId: req.user.id, ...target };
       const found = await KINDS[target.kind].find(scope);
@@ -122,7 +138,7 @@ const buildPencilRouter = ({
 
   router.post('/api/strike', authenticateToken, humanOnly, async (req, res) => {
     const target = named(req.body);
-    if (!target) return res.status(400).json({ error: 'Name a note, an article or a highlight in pencil to strike.' });
+    if (!target) return res.status(400).json({ error: 'Name a note, an article, a highlight or a Museum piece in pencil to strike.' });
     try {
       const scope = { userId: req.user.id, ...target };
       const found = await KINDS[target.kind].find(scope);

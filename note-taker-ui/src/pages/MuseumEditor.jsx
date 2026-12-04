@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { rehang, saveMuseum } from '../api/museum';
+import { inkPiece, rehang, saveMuseum, strikePiece } from '../api/museum';
 import HangInMuseum from '../components/museum/HangInMuseum';
 import MuseumWall from '../components/museum/MuseumWall';
 import PieceSheet from '../components/museum/PieceSheet';
@@ -95,6 +95,12 @@ export default function MuseumEditor() {
   };
   const ownerActions = piece => (
     <div className="museum-entry__owner">
+      {piece.pencil ? (
+        <>
+          <button type="button" className="is-primary" onClick={() => inkPiece(piece.accession)}>Ink it onto the wall</button>
+          <button type="button" onClick={() => strikePiece(piece.accession)}>Strike it</button>
+        </>
+      ) : null}
       <button type="button" onClick={() => setEditing(piece)}>Edit the label</button>
       <button type="button" disabled={piece.accession === order[0]} onClick={() => move(piece.accession, -1)}>Hang earlier</button>
       <button type="button" disabled={piece.accession === order.at(-1)} onClick={() => move(piece.accession, 1)}>Hang later</button>

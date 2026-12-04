@@ -22,6 +22,39 @@
           "value": "strict-origin-when-cross-origin"
         }
       ]
+    },
+    {
+      "source": "/((?!(?:guides|examples|proof|privacy|terms|support|changelog|manifesto|ai-second-brain|second-brain-app|ai-note-taking-workflow|personal-knowledge-management-ai|most-note-apps-solve-capture-not-recall|readwise-is-not-a-second-brain|highlights-into-concepts|ai-reading-without-losing-judgment|best-second-brain-app-for-founders|best-second-brain-app-for-researchers|source-backed-synthesis-workflow|import-reading-archive-into-noeis|from-saved-article-to-draft-in-noeis|build-a-wiki-from-your-reading|connect-ai-agent-to-your-reading-mcp|shared-workspace-for-ai-agents|ai-answers-quoted-from-your-sources)(?:/|$)|share/|museum/.|.*\\.).+)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/share/books/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "(?:www\\.)?noeis\\.io"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "redirects": [

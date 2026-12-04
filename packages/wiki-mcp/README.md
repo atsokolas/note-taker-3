@@ -228,7 +228,7 @@ every listed tool costs context on each turn. Core is eighteen tools:
 `create_page`, `create_article`, `create_highlight`, `create_notebook_entry`,
 `update_notebook_entry`, `list_edition_profiles` and `file_edition_items`.
 Every other tool below stays callable and is listed when you ask for its
-toolset: `library`, `think`, `wiki`, `editions`, `work` or `all`.
+toolset: `library`, `think`, `wiki`, `editions`, `work`, `museum` or `all`.
 
 ```bash
 noeis mcp --toolsets=wiki,library     # local, or NOEIS_TOOLSETS=wiki,library
@@ -369,6 +369,22 @@ four need read-write:
 
 Every Work change names the revision it read, so an agent never saves over
 what the reader typed since. ChatGPT connections never see these tools.
+
+### Museum
+
+The Museum is the reader's wall of the few pieces that shaped how they think.
+An agent hangs, relabels and takes down pieces as the reader does, in pencil:
+a pencilled piece is marked as the agent's and stays off the public wall until
+the reader inks it. It may place pencil anywhere in the hang order. The wall
+itself (its name, address and whether it is open), the order of inked pieces
+and every inked piece stay in the reader's hand.
+
+- `get_museum`
+- `get_museum_source`
+- `hang_museum_piece`
+- `update_museum_piece`
+- `rehang_museum`
+- `take_down_museum_piece`
 
 `delete_article`, `delete_highlight`, `delete_notebook_entry` and
 `delete_concept_note` are the tools with no undo. Each says so in its description and each expects the reader to have

@@ -527,7 +527,7 @@ const runConnect = async (args, context) => {
 
 const runMcp = async (args, context) => {
   if (args.includes('--help') || args.includes('-h')) {
-    context.io.stdout.write(`Noeis MCP bridge\n\nUsage: noeis mcp [--toolsets=wiki,library,...]\n\nReads token/API settings from NOEIS_CONFIG_DIR or ~/.config/noeis/config.json.\nLists the core tools; add library, think, wiki, editions, work or all to list more.\n`);
+    context.io.stdout.write(`Noeis MCP bridge\n\nUsage: noeis mcp [--toolsets=wiki,library,...]\n\nReads token/API settings from NOEIS_CONFIG_DIR or ~/.config/noeis/config.json.\nLists the core tools; add library, think, wiki, editions, work, museum or all to list more.\n`);
     return;
   }
   const auth = resolveAuth(context);

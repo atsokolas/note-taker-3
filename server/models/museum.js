@@ -1,5 +1,6 @@
 // The Museum: the few pieces that shaped how someone thinks, hung on one wall others can visit.
 const mongoose = require('mongoose');
+const { pencilSchema } = require('./pieces');
 
 /* A piece is what the owner chose to show, frozen as they chose it. The
    passage is a copy, not a pointer: editing a highlight in the reader must
@@ -19,7 +20,9 @@ const museumPieceSchema = new mongoose.Schema({
   room: { type: String, default: '', maxlength: 60 },
   url: { type: String, default: '', maxlength: 2000 },
   ledTo: { type: [String], default: [] },
-  hungAt: { type: Date, default: Date.now }
+  hungAt: { type: Date, default: Date.now },
+  // Hung by an agent and not yet inked: visitors never see it until the owner takes it up.
+  pencil: { type: pencilSchema, default: null }
 }, { _id: false });
 
 const museumSchema = new mongoose.Schema({

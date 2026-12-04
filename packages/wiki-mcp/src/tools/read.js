@@ -11,6 +11,21 @@ const pageIdShape = {
 
 export const readTools = [
   {
+    name: 'get_museum',
+    description: 'The reader\'s Museum: the few pieces that shaped how they think, hung in their order, each with its accession number, passage, why it is there, room and what it led to. Pieces in pencil (hung by an agent, not yet inked) carry pencil.agent and are not on the public wall. keptNotHung lists what the reader kept for good and has not hung: the first place to look for what belongs on the wall.',
+    inputSchema: {},
+    handler: (client) => client.getMuseum()
+  },
+  {
+    name: 'get_museum_source',
+    description: 'What one of the reader\'s things would bring to the Museum wall before you hang it: its title, author, year, and the passages they marked in it (each at most 400 characters), plus the piece it already is if it hangs there. own is true only for what the reader wrote themselves (a page, a note, a thread); a reading by someone else has own false and hangs just the same. An article offers its highlights; a wiki page or note its opening; a thread hangs only once the reader kept it.',
+    inputSchema: {
+      kind: z.enum(['article', 'wiki', 'note', 'thread']),
+      id: z.string().describe('The article, wiki page, notebook entry or thread id.')
+    },
+    handler: (client, args) => client.getMuseumSource(args)
+  },
+  {
     name: 'connection_info',
     description: 'Verify this exact NOEIS grant with a metadata-only authenticated read. Returns stable workspace identity and enforced scopes without reading or creating user content.',
     inputSchema: {},

@@ -14,6 +14,21 @@ test('an accession is the year a piece arrived and its place that year, and a re
   assert.equal(nextAccession(museum, '2023-01-09T00:00:00Z'), '2023.1');
 });
 
+test('a number is one past the highest given that year, so a gap is never filled by another piece', () => {
+  assert.equal(nextAccession({ pieces: [piece('2016.3')], retired: [] }, '2016-05-01T00:00:00Z'), '2016.4');
+});
+
+test('pencil never reaches a visitor, and the owner sees whose hand it is in', () => {
+  const museum = { name: 'A', handle: 'a', intro: '', open: true, retired: [], pieces: [
+    piece('2016.1', { ledTo: ['2016.2'] }),
+    piece('2016.2', { why: 'An agent thinks so.', pencil: { agent: 'Codex', at: new Date('2026-12-01') } })
+  ] };
+  const wall = publicMuseum(museum);
+  assert.deepEqual(wall.pieces.map(shown => [shown.accession, shown.ledTo]), [['2016.1', []]]);
+  assert.equal(JSON.stringify(wall).includes('An agent thinks so'), false);
+  assert.deepEqual(ownerMuseum(museum).pieces.map(shown => [shown.accession, shown.ledTo, shown.pencil?.agent || null]), [['2016.1', ['2016.2'], null], ['2016.2', [], 'Codex']]);
+});
+
 test('a reading offers only the passages its reader marked that still read as passages', () => {
   const offer = sourceOffer('article', {
     title: 'You and Your Research', author: '', siteName: 'Bell Labs', url: 'https://example.com/hamming',

@@ -1108,7 +1108,8 @@ export class NoeisClient {
       wiki_page: `${app}/wiki/workspace?page=${id}`,
       edition: `${app}/editions/${id}`,
       thread: `${app}/threads/${id}`,
-      handoff: `${app}/away?handoff=${id}`
+      handoff: `${app}/away?handoff=${id}`,
+      piece: `${app}/museum?piece=${id}`
     }[hit.kind] || app;
   }
 
@@ -1159,6 +1160,44 @@ export class NoeisClient {
   /* Work handed to an agent. Taking one brings the brief on it, so the agent
      starts where the reader stopped; finishing says what it did, what is
      still open and what it would do next, and lists what it wrote. */
+  /* The Museum: the reader's wall of the few pieces that shaped how they
+     think. An agent hangs, relabels and takes down pieces as the reader does,
+     in pencil: a pencilled piece stays off the public wall until the reader
+     inks it. Each piece comes back linked to where the reader sees it. */
+  museumWall(payload) {
+    const museum = payload?.museum || {};
+    return {
+      ...museum,
+      pieces: (museum.pieces || []).map(piece => ({ ...piece, link: this.linkFor({ kind: 'piece', id: piece.accession }) })),
+      ...(payload?.kept ? { keptNotHung: payload.kept } : {}),
+      ...(payload?.accession ? { accession: payload.accession } : {})
+    };
+  }
+
+  getMuseum() {
+    return this.request('/api/museum').then(payload => this.museumWall(payload));
+  }
+
+  getMuseumSource({ kind, id } = {}) {
+    return this.request(`/api/museum/sources/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`);
+  }
+
+  hangMuseumPiece({ kind, id, ...detail } = {}) {
+    return this.request('/api/museum/pieces', { method: 'POST', body: { kind, id, ...detail } }).then(payload => this.museumWall(payload));
+  }
+
+  updateMuseumPiece({ accession, ...detail } = {}) {
+    return this.request(`/api/museum/pieces/${encodeURIComponent(accession)}`, { method: 'PATCH', body: detail }).then(payload => this.museumWall(payload));
+  }
+
+  rehangMuseum({ order } = {}) {
+    return this.request('/api/museum/order', { method: 'PUT', body: { order } }).then(payload => this.museumWall(payload));
+  }
+
+  takeDownMuseumPiece({ accession } = {}) {
+    return this.request(`/api/museum/pieces/${encodeURIComponent(accession)}`, { method: 'DELETE' }).then(payload => this.museumWall(payload));
+  }
+
   handOff({ ask, context, to } = {}) {
     return this.request('/api/handoffs', { method: 'POST', body: { ask, context, to } })
       .then(handoff => ({ ...handoff, link: this.linkFor(handoff) }));

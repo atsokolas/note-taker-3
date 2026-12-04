@@ -5,7 +5,10 @@ const http = require('http');
 const mongoose = require('mongoose');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const { buildMuseumRouter } = require('./museumRoutes');
+const { buildPencilRouter } = require('./pencilRoutes');
 const { requireHumanReader } = require('../services/agentTokenService');
+
+const AGENT = new mongoose.Types.ObjectId();
 
 const listen = app => new Promise(resolve => {
   const server = http.createServer(app);
@@ -15,7 +18,7 @@ const listen = app => new Promise(resolve => {
 // The signed-in reader is named by a header; an agent token is marked the way the real middleware marks it.
 const auth = (req, _res, next) => {
   req.user = { id: req.get('x-user') };
-  if (req.get('x-agent')) req.agentToken = { id: 'agent' };
+  if (req.get('x-agent')) req.agentToken = { id: AGENT, label: 'Codex', scopes: ['agent-write'] };
   next();
 };
 
@@ -86,7 +89,6 @@ test('real Mongo: a wall shows the one passage its owner hung, and nothing else 
 
     const passage = 'Luck favors the prepared mind.';
     const hang = { kind: 'article', id: String(hamming._id), passage, why: 'It taught me to choose the problem first.', room: 'Craft' };
-    assert.equal((await call('POST', '/api/museum/pieces', hang, { agent: true })).status, 403);
     assert.equal((await call('POST', '/api/museum/pieces', { ...hang, id: String(theirs._id) })).status, 404);
     assert.equal((await call('POST', '/api/museum/pieces', { ...hang, why: ' ' })).status, 400);
 
@@ -97,7 +99,7 @@ test('real Mongo: a wall shows the one passage its owner hung, and nothing else 
     assert.equal((await call('POST', '/api/museum/pieces', hang)).status, 409);
     assert.deepEqual(hung.body.museum.pieces[0], {
       accession: `${year}.1`, own: false, passage, why: hang.why, title: 'You and Your Research', author: 'Richard Hamming', medium: '', year: '1986',
-      room: 'Craft', ledTo: [], url: 'https://example.com/hamming', reviewedAt: null, kind: 'article', id: String(hamming._id)
+      room: 'Craft', ledTo: [], url: 'https://example.com/hamming', reviewedAt: null, kind: 'article', id: String(hamming._id), pencil: null
     });
     const ownPage = await call('POST', '/api/museum/pieces', { kind: 'wiki', id: String(page._id), passage: 'A collection of compounding businesses.', why: 'My first public dossier.' });
     assert.equal(ownPage.status, 201);
@@ -134,6 +136,82 @@ test('real Mongo: a wall shows the one passage its owner hung, and nothing else 
 
     await call('PUT', '/api/museum', { open: false });
     assert.deepEqual(await call('GET', '/api/public/museums/athan'), { status: 404, body: { error: 'This museum is closed.' } });
+  } finally {
+    server?.close();
+    await mongoose.disconnect();
+    await mongo.stop();
+  }
+});
+
+test('real Mongo: an agent hangs in pencil, off the public wall, until the owner inks it', async () => {
+  const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 }, instanceOpts: [{ launchTimeout: 60000 }] });
+  let server;
+  try {
+    await mongoose.connect(mongo.getUri());
+    const { Museum, Article, WikiPage, NotebookEntry, Thread, Verdict } = require('../models');
+    await Museum.init();
+    const owner = new mongoose.Types.ObjectId();
+    const hamming = await Article.create({ userId: owner, title: 'You and Your Research', author: 'Richard Hamming', url: 'https://example.com/hamming' });
+    const rams = await Article.create({ userId: owner, title: 'Ten principles for good design', url: 'https://example.com/rams' });
+    const feynman = await Article.create({ userId: owner, title: 'Cargo Cult Science', url: 'https://example.com/feynman' });
+
+    const app = express();
+    app.use(express.json());
+    app.use(buildMuseumRouter({ auth, humanOnly: requireHumanReader, Museum, Article, WikiPage, NotebookEntry, Thread }));
+    app.use(buildPencilRouter({ authenticateToken: auth, humanOnly: requireHumanReader, Article, NotebookEntry, Museum, Verdict }));
+    let url;
+    ({ server, url } = await listen(app));
+    const call = async (method, path, body, { agent = false } = {}) => {
+      const response = await fetch(`${url}${path}`, {
+        method,
+        headers: { 'content-type': 'application/json', 'x-user': String(owner), ...(agent ? { 'x-agent': '1' } : {}) },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    const year = String(hamming.createdAt.getFullYear());
+
+    const mine = await call('POST', '/api/museum/pieces', { kind: 'article', id: String(hamming._id), why: 'Choose the problem first.' });
+    assert.equal(mine.body.museum.pieces[0].pencil, null);
+    const pencilled = await call('POST', '/api/museum/pieces', { kind: 'article', id: String(rams._id), why: 'Less, but better.', ledTo: [`${year}.1`] }, { agent: true });
+    assert.equal(pencilled.status, 201);
+    assert.equal(pencilled.body.accession, `${year}.2`);
+    assert.equal(pencilled.body.museum.pieces[1].pencil.agent, 'Codex');
+
+    // The wall's name, address, order and door are the owner's; so is an inked piece.
+    assert.equal((await call('PUT', '/api/museum', { name: 'Codex was here' }, { agent: true })).status, 403);
+    // Pencil may be placed anywhere; the inked order is the owner's.
+    assert.equal((await call('PUT', '/api/museum/order', { order: [`${year}.2`, `${year}.1`] }, { agent: true })).status, 200);
+    assert.equal((await call('PATCH', `/api/museum/pieces/${year}.1`, { why: 'Rewritten.' }, { agent: true })).status, 403);
+    assert.equal((await call('DELETE', `/api/museum/pieces/${year}.1`, null, { agent: true })).status, 403);
+    await call('PUT', '/api/museum/order', { order: [`${year}.1`, `${year}.2`] });
+    const relabelled = await call('PATCH', `/api/museum/pieces/${year}.2`, { room: 'Craft' }, { agent: true });
+    assert.equal(relabelled.body.museum.pieces[1].room, 'Craft');
+
+    await call('PUT', '/api/museum', { name: 'Athan', handle: 'athan', open: true });
+    const visitor = await call('GET', '/api/public/museums/athan');
+    assert.deepEqual(visitor.body.museum.pieces.map(piece => piece.accession), [`${year}.1`]);
+    assert.equal(JSON.stringify(visitor.body).includes('Less, but better'), false);
+
+    // The pencil tray lists it; ink puts it on the wall and the verdict is kept.
+    const tray = await call('GET', '/api/pencil');
+    assert.deepEqual(tray.body.pencil.map(item => [item.kind, item.id, item.agent]), [['piece', `${year}.2`, 'Codex']]);
+    assert.equal((await call('POST', '/api/ink', { kind: 'piece', id: `${year}.2` }, { agent: true })).status, 403);
+    assert.equal((await call('POST', '/api/ink', { kind: 'piece', id: `${year}.2` })).status, 200);
+    assert.deepEqual((await call('GET', '/api/public/museums/athan')).body.museum.pieces.map(piece => [piece.accession, piece.ledTo]), [[`${year}.1`, []], [`${year}.2`, [`${year}.1`]]]);
+    assert.equal(await Verdict.countDocuments({ userId: owner, kind: 'piece', verdict: 'ink', agent: 'Codex' }), 1);
+
+    // A struck piece leaves no number behind and no lineage pointing at it.
+    await call('POST', '/api/museum/pieces', { kind: 'article', id: String(feynman._id), why: 'Do not fool yourself.' }, { agent: true });
+    await call('PATCH', `/api/museum/pieces/${year}.2`, { ledTo: [`${year}.3`] });
+    assert.equal((await call('POST', '/api/strike', { kind: 'piece', id: `${year}.1` })).status, 409);
+    const struck = await call('POST', '/api/strike', { kind: 'piece', id: `${year}.3`, why: 'Not yet.' });
+    assert.equal(struck.body.struck, 'removed');
+    const after = (await call('GET', '/api/museum')).body.museum;
+    assert.deepEqual(after.pieces.map(piece => [piece.accession, piece.ledTo]), [[`${year}.1`, []], [`${year}.2`, []]]);
+    assert.deepEqual(after.retired, []);
+    // Two inked pieces now: an agent may not swap them.
+    assert.equal((await call('PUT', '/api/museum/order', { order: [`${year}.2`, `${year}.1`] }, { agent: true })).status, 403);
   } finally {
     server?.close();
     await mongoose.disconnect();

@@ -79,6 +79,7 @@ const run = async () => {
   assert.strictEqual(toolsetOf('delete_highlight'), 'library');
   assert.strictEqual(toolsetOf('list_concept_notes'), 'think');
   assert.strictEqual(toolsetOf('lint_wiki'), 'wiki');
+  assert.strictEqual(toolsetOf('hang_museum_piece'), 'museum');
 };
 
 run().then(() => console.log('toolset tests passed')).catch((error) => {

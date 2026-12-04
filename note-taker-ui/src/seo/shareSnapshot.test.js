@@ -1,12 +1,16 @@
 const fs = require('fs');
 const path = require('path');
 const homeCopy = require('./homeCopy.json');
+const deskContent = require('../pages/deskContent.json');
 const {
-  SHARE_ROUTES,
   injectSnapshot,
+  renderDeskSnapshot,
   renderEditionSnapshot,
+  renderMuseumSnapshot,
+  renderWikiCollectionEntrySnapshot,
   renderWikiCollectionSnapshot,
-  renderWikiPageSnapshot
+  renderWikiPageSnapshot,
+  routeFor
 } = require('./shareSnapshot');
 
 const shell = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'index.html'), 'utf8');
@@ -66,7 +70,7 @@ describe('public share snapshots', () => {
     );
 
     expect(snapshot.html).toContain('<h1>Value Investing</h1>');
-    expect(snapshot.html.match(/<h2>Margin of safety<\/h2>/g)).toHaveLength(1);
+    expect(snapshot.html.match(/>Margin of safety<\/(a|h2)>/g)).toHaveLength(1);
     expect(snapshot.schema['@type']).toBe('CollectionPage');
   });
 
@@ -114,14 +118,82 @@ describe('public share snapshots', () => {
     expect(page.html).not.toContain('My laptop');
   });
 
-  it('routes each public address to its API', () => {
-    const match = (pathname) => {
-      const route = SHARE_ROUTES.find((entry) => entry.pattern.test(pathname));
-      return route ? route.api(pathname.match(route.pattern)[1]) : null;
+  it('gives every page of a collection its own address and its own sources', () => {
+    const pages = [
+      { ...page, _id: 'starter:value-investing:margin-of-safety' },
+      { ...page, _id: 'starter:value-investing:moats', title: 'Moats', sourceRefs: [{ title: 'Berkshire letter', url: 'https://example.com/b' }] }
+    ];
+    const snapshot = renderWikiCollectionSnapshot({ name: 'Value Investing', pages }, '/share/wiki/collection/value-investing');
+
+    expect(snapshot.html).toContain('<h2><a href="/share/wiki/collection/value-investing/starter%3Avalue-investing%3Amoats">Moats</a></h2>');
+    expect(snapshot.html).toContain('<a href="#p2-source-1">[1]</a>');
+    expect(snapshot.html).toContain('<li id="p2-source-1"><a href="https://example.com/b"');
+    expect(snapshot.html).not.toContain('href="#source-');
+    expect(snapshot.schema.hasPart[1].url).toBe('https://www.noeis.io/share/wiki/collection/value-investing/starter%3Avalue-investing%3Amoats');
+
+    const entry = renderWikiCollectionEntrySnapshot({ name: 'Value Investing', pages }, '/share/wiki/collection/value-investing/starter%3Avalue-investing%3Amoats', 'starter:value-investing:moats');
+    expect(entry.title).toBe('Moats · Value Investing | Noeis');
+    expect(entry.canonical).toBe('https://www.noeis.io/share/wiki/collection/value-investing/starter%3Avalue-investing%3Amoats');
+    expect(entry.html).toContain('From <a href="/share/wiki/collection/value-investing">Value Investing</a>');
+    expect(entry.html).toContain('<li id="source-1"><a href="https://example.com/b"');
+    expect(renderWikiCollectionEntrySnapshot({ name: 'Value Investing', pages }, '/x/y', 'nowhere')).toBeNull();
+  });
+
+  it('prints the desk pages written into the app', () => {
+    const changelog = renderDeskSnapshot('changelog', '/changelog');
+    expect(changelog.canonical).toBe('https://www.noeis.io/changelog');
+    expect(changelog.html).toContain(`<h1>${deskContent.changelog.title}</h1>`);
+    expect(changelog.html).toContain('<a href="/manifesto">manifesto</a>');
+    expect(changelog.schema.dateModified).toBe(deskContent.changelog.issues[0].on);
+    expect(renderDeskSnapshot('manifesto', '/manifesto').html).toContain(deskContent.manifesto.title);
+  });
+
+  it('hangs a museum wall, and each piece at its own address', () => {
+    const museum = {
+      name: 'Athan',
+      handle: 'athan',
+      intro: 'What made me.',
+      pieces: [
+        { accession: '2026.1', title: 'Poor Charlie’s Almanack', author: 'Charles T. Munger', passage: 'Invert, always invert.', why: 'It taught me to look backwards.', url: '/share/wiki/inversion' },
+        { accession: '2026.2', title: 'Middlemarch', why: 'Patience <and> scale.', url: 'javascript:alert(1)' }
+      ]
     };
-    expect(match('/share/wiki/collection/value-investing')).toBe('/api/public/wiki/collections/value-investing');
-    expect(match('/share/wiki/margin-of-safety')).toBe('/api/public/wiki/pages/margin-of-safety');
-    expect(match('/share/editions/twia-4')).toBe('/api/public/editions/twia-4');
-    expect(match('/share/wiki/margin-of-safety/comparison')).toBeNull();
+    const wall = renderMuseumSnapshot(museum, '/museum/athan', 'athan');
+    expect(wall.title).toBe('Athan’s wall · Noeis');
+    expect(wall.html).toContain('<h1>Athan’s wall</h1>');
+    expect(wall.html).toContain('<a href="/museum/athan/2026.1">Poor Charlie’s Almanack</a>');
+    expect(wall.html).toContain('<a href="/share/wiki/inversion">Read it</a>');
+    expect(wall.html).toContain('Patience &lt;and&gt; scale.');
+    expect(wall.html).not.toContain('javascript:');
+
+    const piece = renderMuseumSnapshot(museum, '/museum/athan/2026.1', 'athan', '2026.1');
+    expect(piece.canonical).toBe('https://www.noeis.io/museum/athan/2026.1');
+    expect(piece.description).toBe('It taught me to look backwards.');
+    expect(piece.html).toContain('<h1><a href="/museum/athan/2026.1">Poor Charlie’s Almanack</a></h1>');
+    expect(piece.html).not.toContain('Middlemarch');
+    expect(renderMuseumSnapshot(museum, '/museum/athan/1999.9', 'athan', '1999.9')).toBeNull();
+  });
+
+  it('routes each public address to its API, with its parts decoded', () => {
+    const api = (pathname) => {
+      const found = routeFor(pathname);
+      return found ? (found.route.api ? found.route.api(...found.params) : 'in the app') : null;
+    };
+    expect(api('/share/wiki/collection/value-investing')).toBe('/api/public/wiki/collections/value-investing');
+    expect(routeFor('/share/wiki/collection/value-investing/starter%3Avalue-investing%3Amoats').params).toEqual(['value-investing', 'starter:value-investing:moats']);
+    expect(api('/share/wiki/margin-of-safety')).toBe('/api/public/wiki/pages/margin-of-safety');
+    expect(api('/share/editions/twia-4')).toBe('/api/public/editions/twia-4');
+    expect(api('/museum/Athan')).toBe('/api/public/museums/athan');
+    expect(routeFor('/museum/athan/2026.1').params).toEqual(['athan', '2026.1']);
+    expect(api('/manifesto')).toBe('in the app');
+    expect(api('/museum')).toBeNull();
+    expect(api('/share/wiki/margin-of-safety/comparison')).toBeNull();
+  });
+
+  /* The matcher is spelled out for the build; it must still reach every route. */
+  it('sends every public address through the middleware', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', '..', 'middleware.js'), 'utf8');
+    Object.keys(deskContent).forEach((page) => expect(source).toContain(`'/${page}'`));
+    expect(source).toContain(`'/museum/:handle/:path*'`);
   });
 });

@@ -92,7 +92,22 @@ describe('publishing renderers', () => {
     expect(xml).toContain('<loc>https://www.noeis.io/guides</loc>');
     expect(xml).toContain('<loc>https://www.noeis.io/examples</loc>');
     expect(xml).toContain('<loc>https://www.noeis.io/ai-second-brain</loc>');
-    expect(xml).toContain('<lastmod>2026-04-19</lastmod>');
+    expect(xml).toContain(`<loc>https://www.noeis.io/ai-second-brain</loc>
+    <lastmod>${content.site.lastUpdated}</lastmod>`);
+    expect(xml).toContain('<loc>https://www.noeis.io/manifesto</loc>');
+    // A date nobody knows is left out rather than guessed.
+    expect(xml).toContain(`<loc>https://www.noeis.io/</loc>
+  </url>`);
+  });
+
+  /* Only the public pages may be indexed; the rooms, typos and other hosts may not. */
+  it('marks every app address but the public pages noindex', () => {
+    const [rule] = JSON.parse(renderVercelConfig(content)).headers
+      .filter((entry) => entry.headers.some((header) => header.key === 'X-Robots-Tag') && !entry.missing && !entry.source.startsWith('/share/books'));
+    const noindex = new RegExp(`^${rule.source}$`);
+    ['/library', '/login', '/museum', '/think', '/nowhere', '/guidesx'].forEach((path) => expect(path).toMatch(noindex));
+    ['/', '/guides', '/manifesto', '/ai-second-brain', '/share/wiki/collection/mental-models', '/museum/athan', '/llms.txt', '/.well-known/noeis-agent.json']
+      .forEach((path) => expect(path).not.toMatch(noindex));
   });
 
   it('renders a prerender manifest for marketing routes', () => {
