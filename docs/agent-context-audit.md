@@ -6,7 +6,7 @@ December 4, 2026. The inventory and experiment use source commit `e3fb9b94630d7c
 
 [The inventory](agent-context-inventory.tsv) records exact Git blob bytes for 279 tracked paths (2,303,055 bytes) and separately records four local files. It includes the repository instructions, distributed skills, discovery assets, developer docs, archived specs, public documentation, and document-shaped fixtures. The tracked checkout had one automatically injected development instruction file, `AGENTS.md`, and no tracked Cursor rule files.
 
-There are 156 direct claim classifications and 112 reviewed archive section classifications across 52 files. Archived sections group related claims. The inventory covers the remaining paths at file level. Implementation evidence is cited for inspected claims. Deployment and historical observations have their original proof boundaries.
+The completed claim inventory indexes 13,150 applicable source units. Manual review bands and explicit metadata labels cover 8,100 units. The remaining 5,050 use local semantic labels for historical material, with current implementation and deployment unverified unless cited. Six paths changed on the subsequent main snapshot and are recorded separately. The inventory keeps the original bytes and proof boundaries for dated material.
 
 ## Enforcement
 
