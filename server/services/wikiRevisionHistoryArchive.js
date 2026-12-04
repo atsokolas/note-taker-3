@@ -197,8 +197,9 @@ const revisionHistoryArchivePlugin = schema => {
     if (!original) return;
     this.before = original.before;
     this.after = original.after;
-    delete this._doc[FIELD];
-    delete this._doc[SNAPSHOT_PAYLOAD];
+    const stored = this._doc;
+    delete stored[FIELD];
+    delete stored[SNAPSHOT_PAYLOAD];
     delete this.$locals.unpackedRevisionHistories;
     this.$locals.archivedRevisionHistories = true;
     this.unmarkModified('before');
