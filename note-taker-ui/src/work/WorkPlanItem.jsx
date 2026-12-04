@@ -45,7 +45,11 @@ export function WorkTaskRow({ item, today, folders = [], notes = [], onOpen, onA
   // Like a sheet of paper picked up and put back: a click anywhere else sets the open to-do down.
   useEffect(() => {
     if (!opened) return undefined;
-    const away = event => { if (!place.current?.contains(event.target) && !event.target.closest?.('dialog, .work-menu-body')) cards.toggle(item.clientId); };
+    const away = event => {
+      if (place.current?.contains(event.target) || event.target.closest?.('dialog, .work-menu-body')) return;
+      if (place.current?.contains(document.activeElement)) document.activeElement.blur(); // a field commits on blur, so let it before the card folds away
+      cards.toggle(item.clientId);
+    };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [opened, cards, item.clientId]);

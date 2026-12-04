@@ -72,8 +72,8 @@ export default function WorkActions({ filter, onFilter, needs, items, notes, fol
     : (everything ? GTD : [filter]).flatMap(key => needs[key]);
   // An open to-do stays where you opened it until you close it, even once you've sorted it elsewhere.
   const opened = items.find(item => item.clientId === cards?.open);
-  if (opened && listed.includes(opened)) openedIn.current = `${filter}:${opened.clientId}`;
-  const list = opened && !listed.includes(opened) && openedIn.current === `${filter}:${opened.clientId}` ? [...listed, opened] : listed;
+  if (listed.includes(opened)) openedIn.current = filter;
+  const list = opened && !listed.includes(opened) && openedIn.current === filter ? [...listed, opened] : listed;
   // A to-do linked to one of this week's priorities sits beneath it; the rest keep their list.
   const under = priority => priority.taskIds.map(id => list.find(item => item._id === id)).filter(Boolean);
   const nested = priorities.map(priority => ({ priority, lines: under(priority) })).filter(group => everything || group.lines.length);
@@ -96,7 +96,7 @@ export default function WorkActions({ filter, onFilter, needs, items, notes, fol
       {Object.entries(ACTION_LISTS).map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => { setDraft(null); onFilter(key); }}>
         {label}{key === 'new' && needs.new.length ? <small>{needs.new.length}</small> : null}
       </button>)}
-    </nav><WorkLineComposer label="Add action" onLine={onCapture} onMore={title => onNew({ kind: 'task', ...(title ? { title } : {}) })} /></div>
+    </nav><WorkLineComposer label="Add action" onLine={text => { openedIn.current = filter; onCapture(text); }} onMore={title => onNew({ kind: 'task', ...(title ? { title } : {}) })} /></div>
     {/* Every linked to-do sits under its priority's heading here, so rows leave out their own priority link. */}
     <WorkTaskAssignment.Provider value={assignment && { ...assignment, onWeek: null }}><section aria-label={ACTION_LISTS[filter]}>
       {nested.map(({ priority, lines }) => <section key={priority.id} aria-label={priority.title} className={`work-action-group is-priority${dropTarget === priority.id ? ' is-drop-target' : ''}`} {...drop(priority)}>

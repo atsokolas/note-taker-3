@@ -497,7 +497,9 @@ export default function WorkNotes() {
   const historyItem = itemDraft?.item && session.items().find(item => item.clientId === itemDraft.item.clientId);
   // Away from its row (a note's follow-ups, the week), a to-do opens the same card in the side sheet.
   const openedInSheet = itemDraft?.item && ['task', 'question'].includes(itemDraft.item.kind) && items.find(item => item.clientId === itemDraft.item.clientId);
-  const cards = { open: openTask, toggle: id => setOpenTask(current => current === id ? '' : id), plan: (id, plannedOn) => action(id, { type: 'plan', plannedOn }), review: editItem, taken: occupiedPriorities, folders, projects: projectRecords, notes,
+  // A to-do captured a moment ago takes its saved id once the server answers; the open card follows it.
+  const openId = items.some(item => item.clientId === openTask) ? openTask : session.entry(openTask)?._id || openTask;
+  const cards = { open: openId, toggle: id => setOpenTask(id === openId ? '' : id), plan: (id, plannedOn) => action(id, { type: 'plan', plannedOn }), review: editItem, taken: occupiedPriorities, folders, projects: projectRecords, notes,
     patch: (id, { workItem, ...values }) => editItemPatch(id, { ...values, ...(workItem ? { workItem: { ...session.entry(id).workItem, ...workItem } } : {}) }) };
   const predecessor = note?.continuesFromEntryId && notes.find(item => item._id === note.continuesFromEntryId);
   const stillOpen = items.filter(item => ['task', 'question'].includes(item.kind) && !item.completed && predecessor && item.noteId === predecessor._id);

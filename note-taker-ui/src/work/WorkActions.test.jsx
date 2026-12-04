@@ -347,3 +347,23 @@ test('an open to-do takes steps, pasted as a list, and keys move between rows an
   fireEvent.keyDown(opener, { key: '.', metaKey: true });
   await waitFor(() => expect(records.find(x => x._id === 'task').workItem.history.at(-1)).toMatchObject({ type: 'complete' }));
 });
+
+test('a rename commits when you click away, and a line added from Waiting on opens where you added it', async () => {
+  work('needs');
+  const task = await openTask(within(await screen.findByRole('region', { name: 'To sort' })), 'Confirm service-training dates');
+  const title = task.getByRole('textbox', { name: 'Rename Confirm service-training dates' });
+  title.focus();
+  fireEvent.change(title, { target: { value: 'Confirm training dates' } });
+  fireEvent.mouseDown(document.body);
+  expect(screen.queryByRole('group', { name: /, open$/ })).toBeNull();
+  await saved('task', { title: 'Confirm training dates' });
+
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Action lists' })).getByRole('button', { name: /Waiting on/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add action' }));
+  const line = screen.getByRole('textbox', { name: 'Add a line' });
+  fireEvent.change(line, { target: { value: 'Draft the pilot memo' } });
+  fireEvent.submit(line.form);
+  // The row takes its saved id once the server answers; the card stays open through it.
+  await saved('new-3', { title: 'Draft the pilot memo' });
+  expect(await screen.findByRole('group', { name: 'Draft the pilot memo, open' })).toBeInTheDocument();
+});
