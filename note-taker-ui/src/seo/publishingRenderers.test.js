@@ -146,10 +146,10 @@ describe('publishing renderers', () => {
         expect.objectContaining({ source: '/examples', destination: '/examples/index.html' }),
         expect.objectContaining({ source: '/best-second-brain-app-for-founders', destination: '/best-second-brain-app-for-founders/index.html' }),
         expect.objectContaining({ source: '/from-saved-article-to-draft-in-noeis', destination: '/from-saved-article-to-draft-in-noeis/index.html' }),
-        expect.objectContaining({ source: '/(.*)', destination: '/' })
+        expect.objectContaining({ source: '/((?!\\.well-known/).*)', destination: '/' })
       ])
     );
-    expect(vercel.rewrites[vercel.rewrites.length - 1]).toEqual({ source: '/(.*)', destination: '/' });
+    expect(vercel.rewrites[vercel.rewrites.length - 1]).toEqual({ source: '/((?!\\.well-known/).*)', destination: '/' });
   });
 
   it('renders a Bing verification XML payload from a token', () => {

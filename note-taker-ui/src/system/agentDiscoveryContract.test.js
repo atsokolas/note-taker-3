@@ -42,9 +42,11 @@ describe('public NOEIS agent discovery', () => {
     const at = source => rewrites.findIndex(rule => rule.source === source);
     for (const source of ['/mcp', '/oauth/:path*', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server']) {
       expect(rewrites[at(source)].destination).toMatch(/^https:\/\/note-taker-3-unrg\.onrender\.com\//);
-      expect(at(source)).toBeLessThan(at('/.well-known/:path*'));
     }
-    expect(at('/.well-known/:path*')).toBeLessThan(at('/(.*)'));
+    const app = rewrites[rewrites.length - 1];
+    expect(app.destination).toBe('/');
+    expect(new RegExp(`^${app.source}$`).test('/.well-known/mcp.json')).toBe(false);
+    expect(new RegExp(`^${app.source}$`).test('/library')).toBe(true);
   });
 
   it('links the agent setup guide from the public guides index', () => {

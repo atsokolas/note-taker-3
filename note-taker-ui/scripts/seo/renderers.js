@@ -307,16 +307,15 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 /* One address any agent app can paste: www.noeis.io/mcp. The MCP endpoint and
-   its sign-in live on the API; these pass them through. Any other
-   /.well-known path answers 404 instead of the app, so an agent probing
-   for a file we do not have is told so rather than handed HTML. */
+   its sign-in live on the API; these pass them through. The app never
+   answers under /.well-known, so an agent probing for a file we do not
+   have gets a 404 rather than HTML. */
 const API_ORIGIN = 'https://note-taker-3-unrg.onrender.com';
 const AGENT_REWRITES = [
   { source: '/mcp', destination: `${API_ORIGIN}/mcp` },
   { source: '/oauth/:path*', destination: `${API_ORIGIN}/oauth/:path*` },
   ...['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server']
-    .map(path => ({ source: path, destination: `${API_ORIGIN}${path}` })),
-  { source: '/.well-known/:path*', destination: '/.well-known/not-here' }
+    .map(path => ({ source: path, destination: `${API_ORIGIN}${path}` }))
 ];
 
 /* Every address the app answers that is not a public page (the rooms, sign-in,
@@ -370,7 +369,7 @@ const renderVercelConfig = (content) => JSON.stringify({
       })),
     ...AGENT_REWRITES,
     {
-      source: '/(.*)',
+      source: '/((?!\\.well-known/).*)',
       destination: '/'
     }
   ]
