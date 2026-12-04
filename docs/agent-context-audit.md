@@ -45,6 +45,8 @@ Native Codex prompt captures matched the assigned `AGENTS.md` in every run. Opti
 
 The [access ledger](agent-context-access.tsv) records all 235 optional paths under treatment, the root, and eleven common product or package paths. It distinguishes file availability, injected content, visible search content, explicit read attempts, and path-only sightings. Negative findings are bounded by the recorded prompt and tool traces. The released [connection guide](../note-taker-ui/public/skill.md), packaged Noeis skills, public metadata, and historical records have their own uses outside this Library task. The experiment supports pruning the losing development bundles from default context.
 
+The [published skill follow-up](agent-context-published-skill-study.md) tests Edition filing separately and applies the same threshold to the packaged research skill.
+
 ### Evidence boundaries
 
 - The worker was `gpt-5.6-luna` at medium effort with a 480-second cap. The separate judge was `gpt-5.6-terra`. Each accepted worker completed one provider turn in an isolated one-commit checkout. The judge received only the task, rubric, neutral diff, and rendered artifacts. Browser probes ran in Chromium at 1440px and 430px and WebKit at 1320px.

@@ -61,6 +61,16 @@ class PublishedProbesTest(unittest.TestCase):
         candidate['issue']['items'][-1]['boundary'] = 'Six stops, recording boarding times.'
         self.assertEqual(GRADE['automatic'](candidate)['concrete_boundary'], 0)
 
+    def test_additive_filing_flags_other_writes_and_editorial_replacements(self):
+        for field, value in [('headline', 'Replacement'), ('followUps', [{'watch': 'Winter evening service'}])]:
+            with self.subTest(field=field):
+                candidate = valid_filing()
+                candidate['issue'][field] = value
+                self.assertEqual(GRADE['automatic'](candidate)['additive_only'], 0)
+        blocked = valid_filing()
+        blocked['toolCalls'].append('create_article')
+        self.assertEqual(GRADE['automatic'](blocked)['additive_only'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()
