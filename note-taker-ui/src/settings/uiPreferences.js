@@ -5,12 +5,14 @@ import { applyOmarchyColors, loadOmarchyColors } from './omarchyColors';
 
 export const UI_SETTINGS_STORAGE_KEY = 'ui-settings.v1';
 
+// A reader who has saved nothing opens on Omarchy with the winding road on the
+// wall. Saved settings are kept as they are: a saved plain wall stays ''.
 export const DEFAULT_UI_SETTINGS = {
   typographyScale: 'default',
   density: 'comfortable',
-  theme: 'auto',
+  theme: 'omarchy',
   motion: 'system',
-  backdrop: ''
+  backdrop: 'road/base'
 };
 
 const TYPOGRAPHY_VALUES = new Set(['small', 'default', 'large']);
@@ -19,7 +21,7 @@ const MOTION_VALUES = new Set(['system', 'reduced']);
 
 // 'auto' tracks the OS between Light and Dark. Every named theme is explicit
 // and does not follow prefers-color-scheme. Unknown stored values fall back to
-// auto; existing values stay.
+// the default; existing values stay.
 export const THEME_OPTIONS = [
   { value: 'auto', label: 'System', shortLabel: 'System' },
   ...THEME_CATALOG.map(({ id, label }) => ({ value: id, label, shortLabel: label }))

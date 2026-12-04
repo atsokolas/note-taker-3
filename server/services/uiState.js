@@ -2,15 +2,11 @@
 const { UiSettings, TourState } = require('../models/index');
 const mongoose = require('mongoose');
 
-const UI_SETTINGS_DEFAULTS = Object.freeze({
-  typographyScale: 'default',
-  density: 'comfortable',
-  theme: 'auto',
-  accent: 'electric',
-  brandEnergy: true,
-  motion: 'system',
-  backdrop: ''
-});
+// What a reader who has saved nothing gets: the schema's defaults.
+const UI_SETTINGS_DEFAULTS = Object.freeze(Object.fromEntries(
+  ['typographyScale', 'density', 'theme', 'accent', 'brandEnergy', 'motion', 'backdrop']
+    .map((key) => [key, UiSettings.schema.path(key).defaultValue])
+));
 
 // What hangs around the page: '', a painting's id or 'landscape/style'. The
 // catalogue lives with the pictures in the web app; here only the shape is kept.
@@ -83,10 +79,8 @@ const normalizeUiSettingsPayload = (input = {}) => ({
 });
 
 const buildUiSettingsResponse = (doc, scope = { workspaceType: 'global', workspaceId: '' }) => {
-  const normalized = normalizeUiSettingsPayload(doc || {});
   return {
-    ...UI_SETTINGS_DEFAULTS,
-    ...normalized,
+    ...(doc ? normalizeUiSettingsPayload(doc) : UI_SETTINGS_DEFAULTS),
     workspaceType: scope.workspaceType || 'global',
     workspaceId: scope.workspaceId || '',
     updatedAt: doc?.updatedAt ? new Date(doc.updatedAt).toISOString() : null

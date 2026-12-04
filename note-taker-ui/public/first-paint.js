@@ -3,7 +3,7 @@
 (function () {
   try {
     var defaults = {
-      theme: 'auto',
+      theme: 'omarchy',
       density: 'comfortable',
       typographyScale: 'default'
     };
