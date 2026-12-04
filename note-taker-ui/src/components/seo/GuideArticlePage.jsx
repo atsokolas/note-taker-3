@@ -13,11 +13,9 @@ const guideSchema = guide => [
     headline: guide.heroTitle,
     description: guide.heroDescription,
     path: `/${guide.slug}`,
-    authorName: site.authorName,
-    datePublished: site.lastUpdated,
-    dateModified: site.lastUpdated
+    authorName: site.authorName
   }),
-  buildSoftwareApplicationSchema({ description: site.description, path: `/${guide.slug}` }),
+  buildSoftwareApplicationSchema(),
   ...(guide.faq?.length ? [{
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

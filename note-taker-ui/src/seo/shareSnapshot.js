@@ -7,6 +7,8 @@
    app still mounts over it as before. */
 
 import { agentOf } from '../components/editions/editionAgent';
+import { museumPath, wallTitle } from '../components/museum/museumModel';
+import deskContent from '../pages/deskContent.json';
 
 /* "Codex’s reading", or a plain one when the paper does not name its agent. */
 const readingBy = ({ filedBy, filedByRuntime }, unnamed) => {
@@ -14,7 +16,7 @@ const readingBy = ({ filedBy, filedByRuntime }, unnamed) => {
   return agent ? `${agent.name}’s reading` : unnamed;
 };
 
-const HOST = 'https://www.noeis.io';
+export const HOST = 'https://www.noeis.io';
 
 const escapeHtml = (value = '') => String(value)
   .replace(/&/g, '&amp;')
@@ -91,11 +93,11 @@ const renderPageBody = (page = {}) => {
     || `<p>${escapeHtml(page.plainText || '')}</p>`;
 };
 
-const renderSources =(sources = []) => (sources.length ? `
-      <section class="card" id="sources">
+const renderSources = (sources = [], prefix = '') => (sources.length ? `
+      <section class="card" id="${prefix}sources">
         <h2>Sources</h2>
         <ol>${sources.map((source, index) => `
-          <li id="source-${index + 1}">${/^https?:\/\//.test(source.url || '')
+          <li id="${prefix}source-${index + 1}">${/^https?:\/\//.test(source.url || '')
             ? `<a href="${escapeHtml(source.url)}" rel="nofollow noopener">${escapeHtml(source.title || source.url)}</a>`
             : escapeHtml(source.title)}${source.snippet ? `<blockquote>${escapeHtml(source.snippet)}</blockquote>` : ''}</li>`).join('')}
         </ol>
@@ -137,6 +139,10 @@ export const renderWikiPageSnapshot = (page = {}, path = '') => {
   };
 };
 
+/* Every page in a collection numbers its citations from 1, so each page's
+   marks point at its own sources. */
+const entryPath = (path, page) => `${path.replace(/\/$/, '')}/${encodeURIComponent(page._id || page.id || page.slug || '')}`;
+
 export const renderWikiCollectionSnapshot = (collection = {}, path = '') => {
   const pages = Array.isArray(collection.pages) ? collection.pages : [];
   const description = summaryOf(collection.description)
@@ -151,7 +157,7 @@ export const renderWikiCollectionSnapshot = (collection = {}, path = '') => {
       name: collection.name || 'Shared wiki',
       description,
       url: `${HOST}${path}`,
-      hasPart: pages.map((page) => ({ '@type': 'Article', headline: page.title }))
+      hasPart: pages.map((page) => ({ '@type': 'Article', headline: page.title, url: `${HOST}${entryPath(path, page)}` }))
     },
     html: `
     <main class="seo-page">
@@ -160,13 +166,30 @@ export const renderWikiCollectionSnapshot = (collection = {}, path = '') => {
           <p class="eyebrow">Shared Noeis wiki</p>
           <h1>${escapeHtml(collection.name || 'Shared wiki')}</h1>
           ${collection.description ? `<p class="lede">${escapeHtml(collection.description)}</p>` : ''}
-        </header>${pages.map((page) => `
+        </header>${pages.map((page, index) => `
         <section class="card">
-          <h2>${escapeHtml(page.title)}</h2>
-          ${renderPageBody(page)}
-        </section>`).join('')}
+          <h2><a href="${escapeHtml(entryPath(path, page))}">${escapeHtml(page.title)}</a></h2>
+          ${renderPageBody(page).replace(/href="#source-/g, `href="#p${index + 1}-source-`)}
+        </section>${renderSources(page.sourceRefs || [], `p${index + 1}-`)}`).join('')}
       </article>
     </main>`
+  };
+};
+
+/* One page of a collection, at its own address, with the way back. */
+export const renderWikiCollectionEntrySnapshot = (collection = {}, path = '', entryId = '') => {
+  const page = (collection.pages || []).find((candidate) => [candidate._id, candidate.id, candidate.slug].includes(entryId));
+  if (!page) return null;
+  const collectionPath = path.replace(/\/[^/]+\/?$/, '');
+  const snapshot = renderWikiPageSnapshot(page, path);
+  return {
+    ...snapshot,
+    title: `${page.title} · ${collection.name || 'Shared wiki'} | Noeis`,
+    schema: { ...snapshot.schema, isPartOf: { '@type': 'CollectionPage', name: collection.name, url: `${HOST}${collectionPath}` } },
+    html: snapshot.html.replace(
+      '<p class="eyebrow">Shared Noeis wiki</p>',
+      `<p class="eyebrow">From <a href="${escapeHtml(collectionPath)}">${escapeHtml(collection.name || 'a shared Noeis wiki')}</a></p>`
+    )
   };
 };
 
@@ -220,6 +243,102 @@ export const renderEditionSnapshot = (edition = {}, path = '') => {
   };
 };
 
+/* The desk's pages are written by hand in the app; links in them are Markdown. */
+const deskLine = (text = '') => escapeHtml(text)
+  .replace(/\[([^\]]+)\]\((\/[^)\s]*|https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+
+export const renderDeskSnapshot = (page, path = '') => {
+  const desk = deskContent[page];
+  if (!desk) return null;
+  const issues = desk.issues || [];
+  const description = summaryOf(desk.standfirst);
+  return {
+    title: `${desk.title} | Noeis`,
+    description,
+    canonical: `${HOST}${path}`,
+    schema: {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: desk.title,
+      description,
+      mainEntityOfPage: `${HOST}${path}`,
+      ...(issues[0]?.on ? { dateModified: issues[0].on, datePublished: issues.at(-1).on } : {}),
+      ...(desk.signed ? { author: { '@type': 'Person', name: desk.signed } } : {}),
+      publisher: { '@type': 'Organization', name: 'Noeis', url: HOST }
+    },
+    html: `
+    <main class="seo-page">
+      <article class="seo-shell">
+        <header class="seo-hero">
+          <p class="eyebrow">${escapeHtml(desk.kicker)}</p>
+          <h1>${escapeHtml(desk.title)}</h1>
+          <p class="lede">${escapeHtml(desk.standfirst)}</p>
+        </header>${(desk.paragraphs || []).map((line) => `
+        <p>${deskLine(line)}</p>`).join('')}${issues.map((issue) => `
+        <section class="card">
+          <h2><time datetime="${escapeHtml(issue.on)}">${escapeHtml(issue.on)}</time> ${escapeHtml(issue.headline)}</h2>${(issue.paragraphs || []).map((line) => `
+          <p>${deskLine(line)}</p>`).join('')}
+        </section>`).join('')}
+        ${desk.signed ? `<p>${escapeHtml(desk.signed)}</p>` : ''}
+      </article>
+    </main>`
+  };
+};
+
+const pieceByline = (piece) => [piece.author, piece.medium, piece.year].filter(Boolean).join(', ');
+
+const renderPiece = (piece, handle, heading = 'h2') => `
+        <section class="card" id="${escapeHtml(piece.accession)}">
+          <${heading}><a href="${escapeHtml(museumPath(handle, piece.accession))}">${escapeHtml(piece.title)}</a></${heading}>
+          ${pieceByline(piece) ? `<p>${escapeHtml(pieceByline(piece))}</p>` : ''}
+          ${piece.passage ? `<blockquote>${escapeHtml(piece.passage)}</blockquote>` : ''}
+          ${piece.why ? `<p><strong>Why it hangs here:</strong> ${escapeHtml(piece.why)}</p>` : ''}
+          ${/^(https?:\/)?\//.test(piece.url || '') ? `<p><a href="${escapeHtml(piece.url)}"${piece.url.startsWith('/') ? '' : ' rel="nofollow noopener"'}>Read it</a></p>` : ''}
+        </section>`;
+
+/* A museum wall, or one piece on it at its own address. */
+export const renderMuseumSnapshot = (museum = {}, path = '', handle = '', accession = '') => {
+  const pieces = Array.isArray(museum.pieces) ? museum.pieces : [];
+  const piece = accession ? pieces.find((hung) => hung.accession === accession) : null;
+  if (accession && !piece) return null;
+  const wall = wallTitle(museum.name);
+  const title = [piece?.title, wall, 'Noeis'].filter(Boolean).join(' · ');
+  const description = summaryOf(piece?.why || museum.intro)
+    || 'The pieces that shaped how someone thinks, and why each one is there.';
+  const canonical = `${HOST}${museumPath(handle, accession)}`;
+  return {
+    title,
+    description,
+    canonical,
+    schema: piece ? {
+      '@context': 'https://schema.org',
+      '@type': 'CreativeWork',
+      name: piece.title,
+      ...(piece.author ? { author: piece.author } : {}),
+      description,
+      url: canonical,
+      isPartOf: { '@type': 'CollectionPage', name: wall, url: `${HOST}${museumPath(handle)}` }
+    } : {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: wall,
+      description,
+      url: canonical,
+      hasPart: pieces.map((hung) => ({ '@type': 'CreativeWork', name: hung.title, url: `${HOST}${museumPath(handle, hung.accession)}` }))
+    },
+    html: `
+    <main class="seo-page">
+      <article class="seo-shell">
+        <header class="seo-hero">
+          <p class="eyebrow">${piece ? `From <a href="${escapeHtml(museumPath(handle))}">${escapeHtml(wall)}</a>` : 'A Noeis museum'}</p>
+          ${piece ? '' : `<h1>${escapeHtml(wall)}</h1>`}
+          ${!piece && museum.intro ? `<p class="lede">${escapeHtml(museum.intro)}</p>` : ''}
+        </header>${piece ? renderPiece(piece, handle, 'h1') : pieces.map((hung) => renderPiece(hung, handle)).join('')}
+      </article>
+    </main>`
+  };
+};
+
 const replaceMeta = (shell, attr, key, value) => shell.replace(
   new RegExp(`(<meta\\s+${attr}="${key}"\\s+content=")[^"]*(")`),
   `$1${escapeHtml(value)}$2`
@@ -247,6 +366,9 @@ export const injectSnapshot = (shell = '', snapshot) => {
   return `${html.slice(0, open)}<div id="root">${snapshot.html}${html.slice(close)}`;
 };
 
+/* Each public address, the API that holds its page (none for pages written
+   into the app), and how to draw it. Captured parts of the address arrive
+   decoded, in order. */
 export const SHARE_ROUTES = [
   {
     pattern: /^\/share\/editions\/([^/]+)\/?$/,
@@ -259,8 +381,30 @@ export const SHARE_ROUTES = [
     render: (payload, path) => (payload?.collection ? renderWikiCollectionSnapshot(payload.collection, path) : null)
   },
   {
+    pattern: /^\/share\/wiki\/collection\/([^/]+)\/([^/]+)\/?$/,
+    api: (slug) => `/api/public/wiki/collections/${encodeURIComponent(slug)}`,
+    render: (payload, path, slug, entryId) => (payload?.collection ? renderWikiCollectionEntrySnapshot(payload.collection, path, entryId) : null)
+  },
+  {
     pattern: /^\/share\/wiki\/([^/]+)\/?$/,
     api: (slug) => `/api/public/wiki/pages/${encodeURIComponent(slug)}`,
     render: (payload, path) => (payload?.page ? renderWikiPageSnapshot(payload.page, path) : null)
-  }
+  },
+  {
+    pattern: /^\/museum\/([^/]+)(?:\/([^/]+))?\/?$/,
+    api: (handle) => `/api/public/museums/${encodeURIComponent(handle.toLowerCase())}`,
+    render: (payload, path, handle, accession) => (payload?.museum ? renderMuseumSnapshot(payload.museum, path, payload.museum.handle || handle, accession) : null)
+  },
+  ...Object.keys(deskContent).map((page) => ({
+    pattern: new RegExp(`^/${page}/?$`),
+    render: () => renderDeskSnapshot(page, `/${page}`)
+  }))
 ];
+
+/* The route for an address, with its captured parts decoded. */
+export const routeFor = (pathname = '') => {
+  const route = SHARE_ROUTES.find((entry) => entry.pattern.test(pathname));
+  if (!route) return null;
+  const params = pathname.match(route.pattern).slice(1).map((part) => (part === undefined ? '' : decodeURIComponent(part)));
+  return { route, params };
+};
