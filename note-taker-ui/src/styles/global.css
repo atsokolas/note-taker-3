@@ -133,8 +133,7 @@ html[data-hour='lamplight'] body::after {
 /* The wall: a painting or a painted sky hangs in the margins around the
    reading column and behind the top bar, under a veil of the theme's own
    ground, so nothing you read ever sits on it. Skies change with the
-   reader's hour (data-light); paintings hang the same all day. Phones have
-   no margins, so they have no wall. */
+   reader's hour (data-light); paintings hang the same all day. */
 html[data-ui-wall] { --noeis-wall: var(--wall-golden); background: var(--noeis-canvas); }
 html[data-ui-wall][data-light='day'] { --noeis-wall: var(--wall-day); }
 html[data-ui-wall][data-light='night'] { --noeis-wall: var(--wall-night); }
@@ -159,7 +158,28 @@ html[data-ui-wall] :is(body, #root, .app-shell-new, .app-shell-new__main, .app-s
   background: transparent !important;
 }
 
-@media (max-width: 900px), print {
+/* Rooms stand in the wall: the painting fills the room and each sheet stays
+   paper, only as tall as its words. .on-wall marks the element whose children
+   are the room's sheets; a child that is .on-wall itself passes the rule on,
+   and one that .stands-on-wall (a shelf of spines, a cover) needs no sheet.
+   Other pages keep the wall to their margins, so phones show it only here. */
+html[data-ui-wall]:has(.on-wall)::before { -webkit-mask-image: none; mask-image: none; }
+html[data-ui-wall] .on-wall { --wall-sheet: 24px; display: grid; align-content: start; align-items: start; gap: calc(var(--wall-sheet) * 3); background: transparent; }
+html[data-ui-wall] .on-wall:not(.on-wall .on-wall) { padding-top: calc(var(--wall-sheet) * 2); }
+html[data-ui-wall] .on-wall > :not(.on-wall, .stands-on-wall) { background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
+
+/* A room's shelf is the frame, like the top bar: solid ground from the bar to
+   the foot of the page. Phones fold the shelf away. */
+@media (min-width: 901px) {
+  html[data-ui-wall] .wall-shelf { border-image: conic-gradient(var(--noeis-canvas) 0 0) fill 0 // 100vh 0 100vh 100vw; }
+}
+
+@media (max-width: 900px) {
+  html[data-ui-wall]:not(:has(.on-wall))::before { display: none; }
+  html[data-ui-wall] .on-wall { --wall-sheet: 12px; }
+}
+
+@media print {
   html[data-ui-wall]::before { display: none; }
 }
 

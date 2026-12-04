@@ -171,7 +171,7 @@ html[data-walking][data-ui-wall]::before {
 /* The label in the left margin: what hangs, and the way into the walk. */
 .wall-label {
   position: fixed;
-  left: 24px;
+  right: 24px;
   bottom: 20px;
   z-index: 20;
   max-width: min(280px, calc((100vw - 54rem) / 2 - 48px));
