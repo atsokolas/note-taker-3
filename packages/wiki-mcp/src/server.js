@@ -235,7 +235,7 @@ const printHelp = () => {
   process.stdout.write(`  NOEIS_TOKEN       Agent token from Noeis Settings -> Connected agents\n`);
   process.stdout.write(`  NOEIS_API_URL     Optional API URL, defaults to ${DEFAULT_API_URL}\n`);
   process.stdout.write(`  NOEIS_CONFIG_DIR  Optional config directory, defaults to ~/.config/noeis\n`);
-  process.stdout.write(`  NOEIS_TOOLSETS    Tools to list besides core: library, think, wiki, editions, work, all\n\n`);
+  process.stdout.write(`  NOEIS_TOOLSETS    Tools to list besides core: library, think, wiki, editions, work, museum, all\n\n`);
   process.stdout.write(`Without NOEIS_TOKEN, both are read from ${resolveConfigPath()},\n`);
   process.stdout.write(`which \`noeis login --token ntk_at_...\` writes.\n\n`);
 };

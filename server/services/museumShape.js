@@ -52,50 +52,56 @@ const sourceOffer = (kind, record) => ({
 });
 
 /* "2016.1": the year it arrived in the collection, then its place among that
-   year's arrivals. Numbers of pieces taken down stay spent. */
+   year's arrivals. Numbers of pieces taken down stay spent, so the next is
+   one past the highest ever given, never a count that a gap could repeat. */
 const nextAccession = ({ pieces = [], retired = [] }, arrivedAt) => {
   const year = yearOf(arrivedAt);
-  const taken = [...pieces.map(piece => piece.accession), ...retired].filter(accession => accession.startsWith(`${year}.`));
-  return `${year}.${taken.length + 1}`;
+  const given = [...pieces.map(piece => piece.accession), ...retired]
+    .filter(accession => accession.startsWith(`${year}.`))
+    .map(accession => Number(accession.slice(year.length + 1)) || 0);
+  return `${year}.${Math.max(0, ...given) + 1}`;
 };
 
-/* Everything a visitor may see, and nothing else: the wall is an allow-list.
-   A page of your own links to its public share only while it is shared. */
-const publicMuseum = (museum, pages = new Map()) => {
-  const hung = new Set(museum.pieces.map(piece => piece.accession));
+// Ink is the absence of pencil: a piece an agent hung waits for its owner.
+const inked = piece => !piece.pencil?.agent;
+
+// A piece as it reads on the wall. A page of your own links to its public share only while it is shared.
+const plate = (piece, pages, hung) => {
+  const page = piece.kind === 'wiki' ? pages.get(String(piece.targetId)) : null;
   return {
-    name: museum.name,
-    handle: museum.handle,
-    intro: museum.intro,
-    retired: museum.retired,
-    pieces: museum.pieces.map(piece => {
-      const page = piece.kind === 'wiki' ? pages.get(String(piece.targetId)) : null;
-      return {
-        accession: piece.accession,
-        own: piece.own,
-        passage: piece.passage,
-        why: piece.why,
-        title: piece.title,
-        author: piece.author,
-        medium: piece.medium,
-        year: piece.year,
-        room: piece.room,
-        ledTo: piece.ledTo.filter(accession => hung.has(accession)),
-        url: page ? (page.visibility === 'shared' ? `/share/wiki/${page.slug || page._id}` : '') : piece.url,
-        reviewedAt: page?.lastReviewedAt || null
-      };
-    })
+    accession: piece.accession,
+    own: piece.own,
+    passage: piece.passage,
+    why: piece.why,
+    title: piece.title,
+    author: piece.author,
+    medium: piece.medium,
+    year: piece.year,
+    room: piece.room,
+    ledTo: piece.ledTo.filter(accession => hung.has(accession)),
+    url: page ? (page.visibility === 'shared' ? `/share/wiki/${page.slug || page._id}` : '') : piece.url,
+    reviewedAt: page?.lastReviewedAt || null
   };
 };
 
-// The owner sees the same wall, plus what each piece came from and whether the door is open.
-const ownerMuseum = (museum, pages) => {
-  const wall = publicMuseum(museum, pages);
-  return {
-    ...wall,
-    open: museum.open,
-    pieces: wall.pieces.map((piece, at) => ({ ...piece, kind: museum.pieces[at].kind, id: String(museum.pieces[at].targetId) }))
-  };
+const wallOf = (museum, pieces, pages, shape) => {
+  const hung = new Set(pieces.map(piece => piece.accession));
+  return { name: museum.name, handle: museum.handle, intro: museum.intro, retired: museum.retired, pieces: pieces.map(piece => shape(piece, plate(piece, pages, hung))) };
 };
 
-module.exports = { PASSAGE_MAX, PIECE_DETAIL, SOURCES, nextAccession, ownerMuseum, publicMuseum, sourceOffer };
+/* Everything a visitor may see, and nothing else: the wall is an allow-list,
+   and pencil is not on it. */
+const publicMuseum = (museum, pages = new Map()) => wallOf(museum, museum.pieces.filter(inked), pages, (_piece, shown) => shown);
+
+// The owner sees every piece, ink and pencil, with what each came from and whether the door is open.
+const ownerMuseum = (museum, pages = new Map()) => ({
+  ...wallOf(museum, museum.pieces, pages, (piece, shown) => ({
+    ...shown,
+    kind: piece.kind,
+    id: String(piece.targetId),
+    pencil: inked(piece) ? null : { agent: piece.pencil.agent, at: piece.pencil.at }
+  })),
+  open: museum.open
+});
+
+module.exports = { PASSAGE_MAX, PIECE_DETAIL, SOURCES, inked, nextAccession, ownerMuseum, publicMuseum, sourceOffer };

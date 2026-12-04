@@ -64,13 +64,13 @@ const waitingFor = async ({ Handoff, req }) => (
   await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).sort({ createdAt: 1 }).limit(10).lean()
 ).map(shown);
 
-const buildHandoffRouter = ({ authenticateToken, humanOnly, Handoff, Article, NotebookEntry, onHandedToNoeis = () => {}, onFinished = () => {} }) => {
+const buildHandoffRouter = ({ authenticateToken, humanOnly, Handoff, Article, NotebookEntry, Museum = null, onHandedToNoeis = () => {}, onFinished = () => {} }) => {
   const router = express.Router();
   const valid = id => mongoose.isValidObjectId(id);
 
   // What a handoff wrote: its taker's pencil between taking and finishing.
   const wroteDuring = ({ userId, takenBy, takenAt, finishedAt }) => (takenBy
-    ? pencilled({ Article, NotebookEntry, userId, tokenId: takenBy.tokenId, during: { $gte: takenAt, $lte: finishedAt || new Date() } })
+    ? pencilled({ Article, NotebookEntry, Museum, userId, tokenId: takenBy.tokenId, during: { $gte: takenAt, $lte: finishedAt || new Date() } })
     : []);
 
   router.post('/api/handoffs', authenticateToken, async (req, res) => {

@@ -9,6 +9,7 @@ const hrefOf = item => ({
   note: `/think?tab=notebook&entryId=${item.id}`,
   article: `/articles/${item.id}`,
   highlight: `/library?articleId=${item.id}&highlightId=${item.highlightId}`,
+  piece: `/museum?piece=${encodeURIComponent(item.id)}`,
   work_note: `/work?note=${encodeURIComponent(item.id)}`,
   work_task: item.href?.startsWith('/work?') ? item.href : '/work',
   wiki_page: `/wiki/workspace?page=${item.id}`

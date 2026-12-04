@@ -30,6 +30,9 @@ export const readSource = async (kind, id) => (
 export const hangPiece = piece => changed(api.post('/api/museum/pieces', piece));
 export const editPiece = (accession, detail) => changed(api.patch(`/api/museum/pieces/${encodeURIComponent(accession)}`, detail));
 export const takeDown = accession => changed(api.delete(`/api/museum/pieces/${encodeURIComponent(accession)}`));
+// A piece an agent hung waits in pencil: inking puts it on the public wall, striking takes it away.
+export const inkPiece = accession => changed(api.post('/api/ink', { kind: 'piece', id: accession }));
+export const strikePiece = accession => changed(api.post('/api/strike', { kind: 'piece', id: accession }));
 export const rehang = order => changed(api.put('/api/museum/order', { order }));
 export const saveMuseum = async settings => {
   const saved = await changed(api.put('/api/museum', settings));
