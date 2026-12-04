@@ -4,9 +4,14 @@ Releases of `@noeis/wiki-mcp` on npm. The hosted endpoint at `<api>/mcp` runs
 the source in this folder and updates when the API redeploys; this file tracks
 what reaches `noeis mcp` and `noeis-wiki-mcp` through npm.
 
-## 0.5.2 (unreleased)
+## 0.5.2 (2026-12-03)
 
 ### Added
+
+- A `museum` toolset: `get_museum`, `get_museum_source`, `hang_museum_piece`,
+  `update_museum_piece`, `rehang_museum` and `take_down_museum_piece`. An agent
+  hangs, relabels and places pieces on the reader's Museum wall in pencil; they
+  stay off the public wall until the reader inks them.
 
 - `added`, in core: what one source added to what the reader holds, the
   passages it echoes or argues with, the questions it answers and the wiki pages it belongs

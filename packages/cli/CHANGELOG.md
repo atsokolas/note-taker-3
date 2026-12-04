@@ -2,7 +2,7 @@
 
 Releases of `@noeis/noeis-cli` on npm.
 
-## 0.1.14 (unreleased)
+## 0.1.14 (2026-12-03)
 
 ### Added
 
