@@ -494,3 +494,7 @@
 html[data-day='sunday-morning'] .front .front__masthead { font-size: clamp(52px, 7.4vw, 128px); letter-spacing: -.045em; }
 html[data-day='sunday-morning'] .front__papers { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); column-rule: 1px solid var(--reading-rule); }
 html[data-day='sunday-morning'] .front__folio::after { content: ' · Sunday edition'; }
+
+/* On the wall the covers and back issues stand on paper shelves; the heading between them is a tag. */
+html[data-ui-wall] .stand__shelf { background: var(--noeis-paper); }
+html[data-ui-wall] .stand__back { width: fit-content; padding: 4px 10px; background: var(--noeis-paper); }

@@ -37,12 +37,12 @@ export default function Home() {
   const reading = home.forNow.find(work => work.book);
   const place = resume?.account === account ? resume : null;
   return (
-    <main className="home">
+    <main className="home on-wall">
       <header className="home__masthead">
         <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
       </header>
 
-      <div className="home__depths" data-forming={Boolean(home.forming) || undefined}>
+      <div className="home__depths on-wall" data-forming={Boolean(home.forming) || undefined}>
         <section className="home__reading" aria-label="Continue reading">
           {place ? <>
             <h2>Continue reading</h2>

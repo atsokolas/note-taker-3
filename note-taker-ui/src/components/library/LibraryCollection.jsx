@@ -357,7 +357,7 @@ export default function LibraryCollection({
   return (
     <section
       ref={root}
-      className="library-collection"
+      className="library-collection on-wall"
       hidden={Boolean(selectedArticleId)}
       aria-label="Source collection"
     >
@@ -389,7 +389,7 @@ export default function LibraryCollection({
         />
         <kbd>/</kbd>
       </label>
-      <div className="library-catalogue-layout">
+      <div className="library-catalogue-layout on-wall">
         {shelves}
         <div className="library-collection-controls">
           <span>{LABELS[scope] || folderName || 'All sources'}</span>
@@ -405,7 +405,7 @@ export default function LibraryCollection({
             }))}
           />
         </div>
-        <div className="library-catalogue-main">
+        <div className="library-catalogue-main on-wall">
           {readingRoom ? (
             <details className="library-catalogue-reading" open={readingRoomOpen} onToggle={event => setReadingRoomOpen(event.currentTarget.open)}>
               <summary>Reading room</summary>

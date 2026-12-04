@@ -261,7 +261,7 @@ const Shelf = () => {
   const markQuery = mark?.id ? `?highlight=${encodeURIComponent(mark.id)}` : '';
 
   return (
-    <main className="books books--catalogue" aria-labelledby="books-title" aria-busy={!books && !error}>
+    <main className="books books--catalogue on-wall" aria-labelledby="books-title" aria-busy={!books && !error}>
       <header className="books__catalogue-head">
         <div><p className="books__author">Books</p><h1 id="books-title" tabIndex={-1}>Your library</h1></div>
         <form className="books__start" onSubmit={start}>
@@ -284,7 +284,7 @@ const Shelf = () => {
       {returning ? <Returning book={returning} /> : null}
 
       {(home && (home.forNow.length || home.kept.length || home.asks.length)) || comingBack ? (
-        <div className={`home home--band home__depths books__depths${comingBack ? ' books__depths--back' : ''}`}>
+        <div className={`home home--band home__depths books__depths on-wall${comingBack ? ' books__depths--back' : ''}`}>
           {home ? <>
             <section aria-labelledby="books-desk">
               <h2 id="books-desk">On the desk <span>for now</span></h2>
@@ -316,8 +316,8 @@ const Shelf = () => {
           ))}
         </div>
         {selected ? (
-          <div className="books__catalogue">
-            <ol className="books__shelf" aria-label="Books on this shelf">
+          <div className="books__catalogue on-wall">
+            <ol className="books__shelf stands-on-wall" aria-label="Books on this shelf">
               {entries.map((book, index) => (
                 <Volume key={book.id} book={book} kept={keptIn(book.id)} pulled={selected.id === book.id} onPull={() => preview(book.id)}
                   bookend={index && entries[index - 1].status !== book.status ? book.status : ''} />

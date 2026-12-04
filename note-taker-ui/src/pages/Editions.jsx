@@ -145,7 +145,7 @@ export default function Editions() {
     <div className="edition-reading" data-testid="editions-stand">
       {/* With no paper there is nothing to zoom through, so no ladder. */}
       {level === 4 && editions?.length === 0 ? null : <EditionZoom rungs={rungs} at={4 - level} power={powerPath} {...zoom} />}
-      <div className="edition-reading__page">
+      <div className="edition-reading__page on-wall">
         {error ? <p role="alert">{error}</p> : null}
         {!editions && !error ? <p role="status">Opening your papers…</p> : null}
         {level === 4 && editions?.length === 0 ? (

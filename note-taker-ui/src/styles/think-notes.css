@@ -401,7 +401,7 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
 .think-notes__shelf { grid-column: 1; grid-row: 1; padding-top: 32px; }
 .think-notes__note { grid-column: 3; grid-row: 1; width: 100%; max-width: 740px; padding-inline: clamp(24px, 3vw, 48px); justify-self: center; }
 .think-notes__partner { grid-column: 4; grid-row: 1; padding-left: 20px; }
-.think-notes__toggles { position: absolute; top: 0; left: 0; display: flex; gap: 16px; }
+.think-notes__toggles { position: absolute; top: 0; left: 0; z-index: 1; display: flex; gap: 16px; }
 .think-notes__shelf-toggle { min-height: 32px; padding: 0; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--text-secondary); font: .72rem var(--noeis-ui-font, system-ui); cursor: pointer; }
 .think-notes__shelf-toggle[aria-pressed='true'] { border-bottom-color: currentColor; color: var(--text-primary); }
 .think-notes__alternatives { grid-column: 2; grid-row: 1; position: sticky; top: 104px; max-height: calc(100dvh - 120px); overflow: auto; overscroll-behavior: contain; min-width: 0; padding: 36px 20px 20px; border-right: 1px solid var(--vellum-line); }
@@ -970,6 +970,8 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
 @keyframes think-desk-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .think-desk__resume[data-line]::before { animation: none; } }
 .think-desk__kept { background: var(--noeis-active); border-inline-start: 1px solid var(--vellum-line); }
+/* On the wall the lead and what you kept are two sheets, so the frame between them goes. */
+html[data-ui-wall] .think-desk__spread, html[data-ui-wall] .think-desk__kept { border: 0; }
 .think-desk ul { padding: 0; margin: 0; list-style: none; }
 .think-desk li { border-top: 1px solid var(--vellum-line); padding-block: var(--space-2); }
 .think-notes .think-desk .think-desk__row { display: flex; align-items: center; min-height: 36px; padding: 0; color: var(--text-primary); font: 1.12rem/1.15 var(--font-serif); text-decoration: none; overflow-wrap: anywhere; }
