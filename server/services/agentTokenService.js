@@ -43,10 +43,7 @@ const sanitizeAgentToken = (doc = {}) => {
     userId: object?.userId,
     label: object?.label || '',
     runtime: object?.runtime || '',
-    // ChatGPT's reviewed app keeps its short list. Any other app a person
-    // signed in through (Claude, Cursor, a self-registered client) works like
-    // a CLI-connected agent: its scope decides, and what it writes is pencil.
-    // runtime is set by the OAuth route from the verified client, never by the caller.
+    // Only ChatGPT's reviewed app keeps the short list; the OAuth route sets runtime from the verified client.
     accessProfile: object?.oauthFamilyId && object?.runtime === 'chatgpt' ? CHATGPT_ACCESS_PROFILE : null,
     connectionSessionId: object?.connectionSessionId || '',
     scopes: normalizeAgentTokenScopes(object?.scopes || []),

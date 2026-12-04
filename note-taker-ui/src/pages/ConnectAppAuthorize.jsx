@@ -6,19 +6,15 @@ import ConnectionRecovery, { AGENT_CONNECTIONS, connectionExpired, connectionLoa
 
 const READ = { title: 'Read your sources', detail: 'Search and read your Library, exact source passages, highlights, notes, and Wikis.' };
 // ChatGPT's reviewed app keeps a short list; any other app works like an agent you connected yourself.
-const SCOPES = {
+const KINDS = {
   reviewed: {
-    read: READ,
-    'agent-write': { title: 'Write to your workspace', detail: 'Save private thoughts on source passages, add research with its sources to Editions, and prepare Wiki sources and candidates for your review. Wiki publication, sharing, deletion, and changes to accepted pages remain in NOEIS.' }
+    scopes: { read: READ, 'agent-write': { title: 'Write to your workspace', detail: 'Save private thoughts on source passages, add research with its sources to Editions, and prepare Wiki sources and candidates for your review. Wiki publication, sharing, deletion, and changes to accepted pages remain in NOEIS.' } },
+    note: 'Wiki candidates require your review and acceptance in NOEIS.'
   },
   agent: {
-    read: READ,
-    'agent-write': { title: 'Work in your workspace', detail: 'Save what it reads, write notes, draft and edit Wiki pages, file to Editions, and take work you hand it. Notes and reading it saves stay in pencil, with its name, until you ink them.' }
+    scopes: { read: READ, 'agent-write': { title: 'Work in your workspace', detail: 'Save what it reads, write notes, draft and edit Wiki pages, file to Editions, and take work you hand it. Notes and reading it saves stay in pencil, with its name, until you ink them.' } },
+    note: 'It can do what an agent you connect from Noeis can do; read-only is the safer start.'
   }
-};
-const NOTES = {
-  reviewed: 'Wiki candidates require your review and acceptance in NOEIS.',
-  agent: 'It can do what an agent you connect from Noeis can do; read-only is the safer start.'
 };
 const redirect = (url) => window.location.assign(url);
 
@@ -86,8 +82,8 @@ export default function ConnectAppAuthorize({ navigateToClient = redirect }) {
   };
   const recovery = problem || (connectionExpired(request?.expiresAt) ? 'expired' : '');
   const scopes = Array.isArray(request?.scopes) ? request.scopes : [];
-  const kind = request?.clientVerified ? 'reviewed' : 'agent';
-  const supported = scopes.length > 0 && scopes.every((scope) => Boolean(SCOPES[kind][scope]));
+  const kind = KINDS[request?.clientVerified ? 'reviewed' : 'agent'];
+  const supported = scopes.length > 0 && scopes.every((scope) => Boolean(kind.scopes[scope]));
   const asksToWrite = scopes.includes('agent-write') && scopes.includes('read');
   const blocked = submitting || !supported;
 
@@ -106,9 +102,9 @@ export default function ConnectAppAuthorize({ navigateToClient = redirect }) {
             <h2>{app} wants to connect</h2>
             {request.returnTo ? <p>{returnLine(request.returnTo)}{request.clientVerified === false ? ` The name “${app}” comes from the app itself; NOEIS has not checked it.` : null}</p> : null}
             <div className="agent-connect-authorize-card__scope-list">
-              {scopes.map((scope) => <div key={scope} className="agent-connect-authorize-card__scope"><strong>{SCOPES[kind][scope]?.title || scope}</strong><p>{SCOPES[kind][scope]?.detail || 'This permission is not supported by this screen.'}</p></div>)}
+              {scopes.map((scope) => <div key={scope} className="agent-connect-authorize-card__scope"><strong>{kind.scopes[scope]?.title || scope}</strong><p>{kind.scopes[scope]?.detail || 'This permission is not supported by this screen.'}</p></div>)}
             </div>
-            <p className="connections-approval-note">Connect only if you just asked this app to connect. Connection does not start research or a recurring task. The app must follow your instructions before saving or changing your work. {NOTES[kind]} You can revoke access in Connections.</p>
+            <p className="connections-approval-note">Connect only if you just asked this app to connect. Connection does not start research or a recurring task. The app must follow your instructions before saving or changing your work. {kind.note} You can revoke access in Connections.</p>
             {!supported ? <p role="alert">These permissions cannot be approved. Start a new connection request.</p> : null}
             <div className="settings-actions">
               {asksToWrite ? <>

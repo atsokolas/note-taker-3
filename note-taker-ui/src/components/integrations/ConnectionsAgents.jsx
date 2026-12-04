@@ -17,7 +17,7 @@ const RUNTIMES = [
 ];
 
 // The one address any app that takes a connector can use; it asks you here to approve.
-export const CONNECTOR_URL = 'https://www.noeis.io/mcp';
+const CONNECTOR_URL = 'https://www.noeis.io/mcp';
 
 const TASKS = [
   'Connect and verify only',
