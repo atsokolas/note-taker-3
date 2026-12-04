@@ -140,12 +140,24 @@ test('arrow keys move between days in the week', async () => {
   fireEvent.keyDown(monday, { key: 'ArrowRight' });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tue 27 Oct', exact: true })).toHaveAttribute('aria-pressed', 'true'));
 });
-test.each(['task', 'appointment'])('standalone %s conflicts open both versions rather than a save dead end', async kind => {
-  records.push({ _id: 'standalone', revision: 0, title: 'Standalone work', content: '', workItem: { kind, plannedOn: '2026-10-26', startTime: '15:00', endTime: '15:30', history: [] } });
+test('a standalone to-do edited in place offers both versions when another device changed it', async () => {
+  records.push({ _id: 'standalone', revision: 0, title: 'Standalone work', content: '', workItem: { kind: 'task', plannedOn: '2026-10-26', history: [] } });
   today(); fireEvent.click(await screen.findByRole('button', { name: 'Week', exact: true }));
-  if (kind !== 'appointment') fireEvent.click(screen.getByLabelText('Actions for Standalone work'));
-  fireEvent.click(kind === 'appointment' ? screen.getByRole('button', { name: 'Edit appointment Standalone work', exact: true }) : within(screen.getByLabelText('Actions for Standalone work').closest('details')).getByRole('button', { name: 'Edit to-do' }));
-  const form = await screen.findByRole('dialog', { name: kind === 'appointment' ? 'Edit appointment' : 'Edit to-do' });
+  fireEvent.click(screen.getByRole('button', { name: 'Standalone work', exact: true }));
+  const card = within((await screen.findByRole('group', { name: 'Standalone work, open' })).closest('[data-work-row]'));
+  api.put.mockRejectedValueOnce({ response: { status: 409, data: { current: { ...records.find(x => x._id === 'standalone'), revision: 1, title: 'Other device version' } } } });
+  const title = card.getByRole('textbox', { name: 'Rename Standalone work' });
+  fireEvent.change(title, { target: { value: 'My version' } }); fireEvent.blur(title);
+  fireEvent.click(await within(screen.getByRole('group', { name: 'My version, open' })).findByRole('button', { name: 'Review both versions' }, { timeout: 3000 }));
+  const review = await screen.findByRole('dialog', { name: 'Two versions' }); expect(review).toHaveTextContent('Other device version'); expect(review).toHaveTextContent('My version');
+  fireEvent.click(within(review).getByRole('button', { name: 'Use the other one' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+test('a standalone appointment conflict opens both versions rather than a save dead end', async () => {
+  records.push({ _id: 'standalone', revision: 0, title: 'Standalone work', content: '', workItem: { kind: 'appointment', plannedOn: '2026-10-26', startTime: '15:00', endTime: '15:30', history: [] } });
+  today(); fireEvent.click(await screen.findByRole('button', { name: 'Week', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit appointment Standalone work', exact: true }));
+  const form = await screen.findByRole('dialog', { name: 'Edit appointment' });
   api.put.mockRejectedValueOnce({ response: { status: 409, data: { current: { ...records.find(x => x._id === 'standalone'), revision: 1, title: 'Other device version' } } } });
   fireEvent.change(within(form).getByLabelText('Item'), { target: { value: 'My version' } }); fireEvent.click(within(form).getByRole('button', { name: 'Save', exact: true }));
   const review = await screen.findByRole('dialog', { name: 'Two versions' }); expect(review).toHaveTextContent('Other device version'); expect(review).toHaveTextContent('My version');
@@ -181,10 +193,11 @@ test('a semantically rejected action stays in review and can use the saved versi
 test('review resolution stays locked while its accepted change is being acknowledged', async () => {
   await open(); const current = records.find(x => x._id === 'task'), remote = { ...current, revision: 1, title: 'Other device wording' };
   fireEvent.click(within(screen.getByRole('region', { name: 'Open' })).getByRole('button', { name: 'Edit Confirm service-training dates', exact: true }));
-  const form = await screen.findByRole('dialog', { name: 'Edit to-do' });
-  fireEvent.change(within(form).getByLabelText('Item'), { target: { value: 'My reviewed wording' } });
+  const sheet = within(await screen.findByRole('dialog', { name: 'Edit to-do' }));
   api.put.mockRejectedValueOnce({ response: { status: 409, data: { current: remote } } });
-  fireEvent.click(within(form).getByRole('button', { name: 'Save', exact: true }));
+  const title = sheet.getByRole('textbox', { name: 'Rename Confirm service-training dates' });
+  fireEvent.change(title, { target: { value: 'My reviewed wording' } }); fireEvent.blur(title);
+  fireEvent.click(await sheet.findByRole('button', { name: 'Review both versions' }, { timeout: 3000 }));
   const review = await screen.findByRole('dialog', { name: 'Two versions' });
   let acknowledge; api.put.mockImplementationOnce((_, body) => new Promise(resolve => { acknowledge = () => { const data = { ...current, revision: 2, workItem: { ...current.workItem, history: (body.workActions || []).map(action => ({ ...action, recordedAt: new Date().toISOString() })) } }; records[records.findIndex(x => x._id === 'task')] = data; resolve({ data }); }; }));
   fireEvent.click(within(review).getByRole('button', { name: 'Use mine' }));

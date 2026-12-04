@@ -19,7 +19,8 @@ export function dayTasks(items, notes, day, today) {
   };
 }
 
-export default function WorkDayTasks({ day, today, timeZone, items, notes, folders, onAction, onEdit, onOpen, onPlan, onNew }) {
+// One typed line, read the way people say it; More details opens the full form with what was typed.
+export function WorkLineComposer({ label, onLine, onMore }) {
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -34,13 +35,17 @@ export default function WorkDayTasks({ day, today, timeZone, items, notes, folde
     const finish = result => { if (result === false) failed(); else close(Boolean(text.trim())); };
     setError('');
     try {
-      const result = text.trim() ? onPlan(text) : onNew({ plannedOn: day });
+      const result = text.trim() ? onLine(text) : onMore('');
       if (result?.then) {
         submitting.current = true; setSaving(true);
         Promise.resolve(result).then(finish, failed).finally(() => { submitting.current = false; setSaving(false); });
       } else finish(result);
     } catch (failure) { failed(failure); }
   };
+  return adding ? <form className="work-plan-new work-rail-composer" onSubmit={submit}><input autoFocus disabled={saving} name="plan" aria-label="Add a line" placeholder="What needs doing?" title="Try ‘IC meeting thu 2pm’, ‘@Sam the deck’ or ‘someday’. Enter on an empty line opens the full form." /><div><button disabled={saving}>{saving ? 'Adding…' : 'Add'}</button><button disabled={saving} type="button" onClick={event => { onMore(event.currentTarget.form.elements.plan.value); close(false); }}>More details</button><button disabled={saving} type="button" onClick={() => close()}>Cancel</button></div>{error ? <p role="alert">{error}</p> : null}</form> : <button ref={trigger} className="work-add-day-task" onClick={() => { setError(''); setAdding(true); }}><WorkIcon name="plus" />{label}</button>;
+}
+
+export default function WorkDayTasks({ day, today, timeZone, items, notes, folders, onAction, onEdit, onOpen, onPlan, onNew }) {
   const { planned, carried } = dayTasks(items, notes, day, today);
   const tomorrow = day === today && new Date().getHours() >= PENCILS_DOWN ? dayTasks(items, notes, shiftDay(today, 1), today).planned.filter(item => !item.completed) : null;
   const row = (item, aside = null, ink) => {
@@ -52,7 +57,7 @@ export default function WorkDayTasks({ day, today, timeZone, items, notes, folde
   const label = day === today ? 'Today’s to-dos' : `${displayDay(day, { weekday: 'long' })}’s to-dos`;
   return <details className="work-day-tasks" open>
     <summary aria-label={label}>To-dos</summary>
-    {adding ? <form className="work-plan-new work-rail-composer" onSubmit={submit}><input autoFocus disabled={saving} name="plan" aria-label="Add a line" placeholder="What needs doing?" title="Try ‘IC meeting thu 2pm’, ‘@Sam the deck’ or ‘someday’. Enter on an empty line opens the full form." /><div><button disabled={saving}>{saving ? 'Adding…' : 'Add'}</button><button disabled={saving} type="button" onClick={event => { const title = event.currentTarget.form.elements.plan.value; onNew({ plannedOn: day, ...(title ? { title } : {}) }); close(false); }}>More details</button><button disabled={saving} type="button" onClick={() => close()}>Cancel</button></div>{error ? <p role="alert">{error}</p> : null}</form> : <button ref={trigger} className="work-add-day-task" onClick={() => { setError(''); setAdding(true); }}><WorkIcon name="plus" />Add to-do</button>}
+    <WorkLineComposer label="Add to-do" onLine={onPlan} onMore={title => onNew({ plannedOn: day, ...(title ? { title } : {}) })} />
     <div className="work-day-lines"><section className="work-priorities" aria-label={label}>{planned.filter(item => !item.completed).map(item => row(item))}</section></div>
     {tomorrow ? <p className="work-empty-line">Pencils down. {tomorrow.length ? <>Tomorrow starts with <b>{tomorrow[0].title}</b>.</> : 'Tomorrow is clear.'}</p> : null}
     {day === today && !carried.length && planned.every(item => item.completed) ? <p className="work-empty-line">{planned.length ? 'All done.' : 'Nothing on the desk.'} <Link to="/library">Go read something.</Link></p> : null}
