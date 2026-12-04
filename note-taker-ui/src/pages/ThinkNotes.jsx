@@ -532,7 +532,7 @@ const ThinkNotes = () => {
       <div className="think-notes__toggles">
         <button type="button" className="think-notes__shelf-toggle" aria-expanded={!notesCollapsed} aria-controls="think-notes-shelf" onClick={() => setNotesCollapsed(value => !value)}>{notesCollapsed ? 'Show sidebar' : 'Hide sidebar'}</button>
       </div>
-      <aside id="think-notes-shelf" hidden={notesCollapsed} className={`think-notes__shelf ${step(1)}`} data-writing-rail="left" inert={contextTakesFocus ? '' : undefined} aria-hidden={contextTakesFocus || undefined}>
+      <aside id="think-notes-shelf" hidden={notesCollapsed} className={`think-notes__shelf wall-shelf ${step(1)}`} data-writing-rail="left" inert={contextTakesFocus ? '' : undefined} aria-hidden={contextTakesFocus || undefined}>
         <ThinkBar
           view={view}
           views={views}

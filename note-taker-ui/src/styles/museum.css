@@ -185,3 +185,13 @@
   .museum-tree__branch.is-inked { animation: none; stroke-dashoffset: 0; }
   .museum-plate { transition: none; }
 }
+
+/* On the wall the catalogue's margin (years and tree) is one paper column, and each plate hangs beside it as its own sheet. */
+html[data-ui-wall] .museum__wall { border-top: 0; padding-top: 0; }
+html[data-ui-wall] .museum__wall::before { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--museum-year) + var(--museum-tree)); background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
+html[data-ui-wall] .museum__plates { position: relative; }
+html[data-ui-wall] .museum-plate { border-bottom: 0; margin-bottom: calc(var(--wall-sheet) * 3); }
+html[data-ui-wall] :is(.museum-plate__open, .museum-spread) { width: auto; margin-left: calc(var(--wall-sheet) * 3); background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
+@media (max-width: 900px) {
+  html[data-ui-wall] .museum-plate__year { margin: 0 0 var(--wall-sheet) calc(var(--wall-sheet) * 3); background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
+}

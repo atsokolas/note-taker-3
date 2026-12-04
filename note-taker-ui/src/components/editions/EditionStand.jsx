@@ -62,7 +62,7 @@ export default function EditionStand({ papers, resume = null }) {
     : '';
   const news = newsLine(papers);
   return (
-    <div className={`edition-stand edition-stand--${view}`}>
+    <div className={`edition-stand edition-stand--${view} on-wall`}>
       <div className="edition-stand__bar">
         <div className="edition-stand__views" role="group" aria-label="Read your papers as">
           {Object.entries(VIEWS).map(([key, label]) => (

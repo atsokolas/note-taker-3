@@ -65,6 +65,9 @@
   border-bottom: 1px solid var(--border-subtle-2);
 }
 
+/* On the wall each section is its own sheet, so its edge is the rule. */
+html[data-ui-wall] .home__depths > section { padding-block: 0; border-bottom: 0; }
+
 .home__reading { grid-area: resume; }
 .home__kept { grid-area: kept; }
 .home__forming { grid-area: thread; }

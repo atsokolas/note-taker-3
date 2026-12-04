@@ -808,3 +808,8 @@
 .home__depths.books__depths { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
 .home__depths.books__depths--back { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr); }
 @media (max-width: 900px) { .home__depths.books__depths, .home__depths.books__depths--back { grid-template-columns: minmax(0, 1fr); } }
+
+/* On the wall the books stand on a paper ledge; the bookend's word is a tag. */
+html[data-ui-wall] .books__shelf { border-bottom-color: var(--noeis-paper); box-shadow: none; }
+html[data-ui-wall] .books__volume[data-bookend]::after { padding: 2px 6px; background: var(--noeis-paper); }
+html[data-ui-wall] .books__preview { border: 0; }

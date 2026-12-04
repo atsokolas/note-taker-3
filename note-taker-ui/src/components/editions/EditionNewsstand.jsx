@@ -122,7 +122,7 @@ export default function EditionNewsstand({ papers, opened }) {
     .sort((left, right) => Date.parse(right.issue.windowStart) - Date.parse(left.issue.windowStart))
     .slice(0, SHELF);
   return (
-    <section className="stand" aria-label="Newsstand">
+    <section className="stand stands-on-wall" aria-label="Newsstand">
       <div className="stand__rack">
         {papers.map(paper => <Cover key={paper.profile} papers={papers} paper={paper} opened={opened} />)}
       </div>
