@@ -135,6 +135,7 @@ describe('public share snapshots', () => {
 
     const entry = renderWikiCollectionEntrySnapshot({ name: 'Value Investing', pages }, '/share/wiki/collection/value-investing/starter%3Avalue-investing%3Amoats', 'starter:value-investing:moats');
     expect(entry.title).toBe('Moats · Value Investing | Noeis');
+    expect(renderWikiPageSnapshot({ title: 'Inversion', plainText: 'Inversion Invert, always invert.' }, '/x').description).toBe('Invert, always invert.');
     expect(entry.canonical).toBe('https://www.noeis.io/share/wiki/collection/value-investing/starter%3Avalue-investing%3Amoats');
     expect(entry.html).toContain('From <a href="/share/wiki/collection/value-investing">Value Investing</a>');
     expect(entry.html).toContain('<li id="source-1"><a href="https://example.com/b"');

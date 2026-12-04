@@ -106,7 +106,11 @@ const renderSources = (sources = [], prefix = '') => (sources.length ? `
 export const renderWikiPageSnapshot = (page = {}, path = '') => {
   const body = renderPageBody(page);
   const sources = Array.isArray(page.sourceRefs) ? page.sourceRefs : [];
-  const description = summaryOf(page.plainText) || `A Noeis wiki page with ${sources.length} cited sources.`;
+  // Starter pages' text opens with their own title; the description should not repeat it.
+  const text = String(page.plainText || '').trim();
+  const title = String(page.title || '').trim();
+  const description = summaryOf(title && text.startsWith(title) ? text.slice(title.length) : text)
+    || `A Noeis wiki page with ${sources.length} cited sources.`;
   return {
     title: `${page.title || 'Shared wiki page'} | Noeis`,
     description,
