@@ -25,13 +25,11 @@ test('Today shows only its planned work and keeps earlier to-dos folded', () => 
   for (const item of items.slice(0, 2)) expect(rail.getAllByRole('checkbox', { name: item.title })).toHaveLength(1);
   expect(rail.queryByText('Next task')).not.toBeInTheDocument();
 });
-test('row menu retains editing, replanning and keyboard assignment without a repeated task tray', async () => {
+test('a row opens by its title, and its menu keeps replanning and keyboard assignment without a repeated task tray', async () => {
   const { rail, session, onEdit, onAction } = setup();
   fireEvent.click(rail.getByText('Earlier to-dos'));
-  const trigger = rail.getByLabelText('Actions for Earlier task');
-  const menu = within(trigger.closest('details'));
-  fireEvent.click(trigger);
-  fireEvent.click(menu.getByRole('button', { name: 'Edit to-do' }));
+  const menu = within(rail.getByLabelText('Actions for Earlier task').closest('details'));
+  fireEvent.click(rail.getByRole('button', { name: 'Earlier task' }));
   expect(onEdit).toHaveBeenCalledWith(items[1]);
   fireEvent.click(rail.getByLabelText('Actions for Earlier task'));
   fireEvent.click(menu.getByRole('button', { name: 'Move to today' }));

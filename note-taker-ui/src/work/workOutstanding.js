@@ -1,4 +1,4 @@
-import { dayInZone, readPlan, weekDays, writtenDay } from './workPlannerModel';
+import { dayInZone, displayDay, readPlan, weekDays, writtenDay } from './workPlannerModel';
 
 // Outstanding is a reading of the same lines notes and days hold. Each line carries
 // at most a list, who it waits on and the days it was sorted or comes back; the rest is derived.
@@ -8,6 +8,22 @@ export const sortTo = (today, list, waitingOn = '') => ({ list, sortedOn: today,
 export const daysBetween = (from, to) => from && to ? Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000) : 0;
 const doneDay = item => dayInZone(item.completedAt, item.completedTimeZone || item.timeZone);
 export const sortedSince = item => item.sortedOn || writtenDay(item);
+
+// A deadline read against today, the way Things reads it: "Due today", "3 days left", "2 days overdue".
+export const COUNTDOWN_DAYS = 14, NEAR_DAYS = 3;
+export function dueIn(item, today) {
+  const days = daysBetween(today, item.dueOn), plural = count => `${count} ${count === 1 ? 'day' : 'days'}`;
+  const text = days < 0 ? `${plural(-days)} overdue` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : days <= COUNTDOWN_DAYS ? `${plural(days)} left` : `Due ${displayDay(item.dueOn)}`;
+  return { text, near: !item.completed && days <= NEAR_DAYS };
+}
+
+// A line's own text is its note, and its "- [ ]" lines are its steps: one field, read two ways.
+const STEP = /^- \[( |x)\] (.*)$/;
+export function stepsOf(content = '') {
+  const lines = content.split('\n'), steps = lines.map(line => line.match(STEP)).filter(Boolean).map(([, mark, text]) => ({ done: mark === 'x', text }));
+  return { note: lines.filter(line => !STEP.test(line)).join('\n'), steps };
+}
+export const withSteps = (note, steps) => [...(note ? [note] : []), ...steps.map(step => `- [${step.done ? 'x' : ' '}] ${step.text}`)].join('\n');
 
 // Where an open line sits: new from a recent note, Next, Waiting on, or Someday until its day comes back.
 export function listOf(item, notes, today) {

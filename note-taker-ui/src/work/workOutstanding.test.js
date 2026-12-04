@@ -1,4 +1,4 @@
-import { listOf, nudge, outstanding, owes, peopleIn, readOutstanding } from './workOutstanding';
+import { dueIn, listOf, nudge, outstanding, owes, peopleIn, readOutstanding, stepsOf, withSteps } from './workOutstanding';
 
 const done = (day, extra = {}) => ({ kind: 'task', completed: true, completedAt: `${day}T15:00:00Z`, completedTimeZone: 'UTC', ...extra });
 const notes = [{ _id: 'recent', takenOn: '2026-10-26' }, { _id: 'old', takenOn: '2026-09-01' }];
@@ -43,4 +43,19 @@ test('a nudge is two plain lines from the line and its note, and people in a not
   const lines = [{ list: 'waiting', waitingOn: 'Sam', title: 'Bands' }, { list: 'waiting', waitingOn: 'Priya', title: 'Room' }, { list: 'next', title: 'Mine' }];
   expect(peopleIn('Priya Shah, Sam and Ana')).toEqual(['Priya Shah', 'Sam', 'Ana']);
   expect(owes(lines, peopleIn('Sam')).map(item => item.title)).toEqual(['Bands']);
+});
+
+test('a deadline counts down, and the last few days are marked', () => {
+  const read = dueOn => dueIn({ dueOn }, '2026-12-04');
+  expect(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-07', '2026-12-18', '2026-12-25'].map(day => read(day).text))
+    .toEqual(['2 days overdue', '1 day overdue', 'Due today', 'Due tomorrow', '3 days left', '14 days left', 'Due Fri 25 Dec']);
+  expect([read('2026-12-07').near, read('2026-12-08').near, dueIn({ dueOn: '2026-12-01', completed: true }, '2026-12-04').near]).toEqual([true, false, false]);
+});
+
+test('a line keeps its note and steps in its own words, read both ways', () => {
+  const content = 'Use the charger plan as the skeleton.\n\n- [x] Pull the failure list\n- [ ] Thermal cases';
+  expect(stepsOf(content)).toEqual({ note: 'Use the charger plan as the skeleton.\n', steps: [{ done: true, text: 'Pull the failure list' }, { done: false, text: 'Thermal cases' }] });
+  expect(withSteps(stepsOf(content).note, stepsOf(content).steps)).toBe(content);
+  expect(withSteps('', [{ done: false, text: 'One' }])).toBe('- [ ] One');
+  expect(stepsOf(undefined)).toEqual({ note: '', steps: [] });
 });

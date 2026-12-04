@@ -1,7 +1,8 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { KeptBeside } from '../components/home/Depths';
-import { WorkAppointmentRow, WorkTaskAssignment, WorkTaskRow } from './WorkPlanItem';
+import { WorkAppointmentRow, WorkTaskAssignment, WorkTaskCards, WorkTaskRow } from './WorkPlanItem';
 import WorkItemSource from './WorkItemSource';
+import { WorkLineComposer } from './WorkDayTasks';
 import { WORK_LISTS, nudge, sortTo } from './workOutstanding';
 import { displayDay, shiftDay, writtenDay } from './workPlannerModel';
 import { noteTitle } from './workSession';
@@ -13,8 +14,10 @@ const GTD = Object.keys(WORK_LISTS);
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const noteOf = (item, notes) => notes.find(note => item.noteId && [note._id, note.clientId].includes(item.noteId));
 
-export default function WorkActions({ filter, onFilter, needs, items, notes, folders, projects = [], today, onSort, onRename, onAction, onOpen, onEdit, onStart, onNew }) {
+export default function WorkActions({ filter, onFilter, needs, items, notes, folders, projects = [], today, onSort, onCapture, onAction, onOpen, onEdit, onStart, onNew }) {
   const assignment = useContext(WorkTaskAssignment);
+  const cards = useContext(WorkTaskCards);
+  const openedIn = useRef('');
   const { priorities = [], link, onWeek } = assignment || {};
   const [draft, setDraft] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -43,7 +46,7 @@ export default function WorkActions({ filter, onFilter, needs, items, notes, fol
     const message = item.id === draft ? nudge(item, name && displayDay(writtenDay(name))) : '';
     return <React.Fragment key={item.id}>
       <WorkTaskRow item={item} today={today} notes={notes} folders={folders} canPlan={list === 'next'}
-        onOpen={onOpen} onEdit={onEdit} onTitle={onRename} onAction={(_, values) => act(item, values)}
+        onOpen={onOpen} onEdit={onEdit} onAction={(_, values) => act(item, values)}
         aside={list === 'someday' && item.returnOn ? <small>Review {displayDay(item.returnOn)}</small> : item.plannedOn ? <small>Planned {displayDay(item.plannedOn)}</small> : null}
         actions={<>
           {list === 'new' ? <button onClick={() => markToday(item)}>Move to today</button> : null}
@@ -63,10 +66,14 @@ export default function WorkActions({ filter, onFilter, needs, items, notes, fol
   };
 
   const everything = filter === 'all';
-  const list = filter === 'upcoming'
+  const listed = filter === 'upcoming'
     ? items.filter(item => !item.completed && ['task', 'question', 'appointment'].includes(item.kind) && (item.plannedOn > today || item.dueOn > today))
       .sort((a, b) => firstFuture(a, today).localeCompare(firstFuture(b, today)))
     : (everything ? GTD : [filter]).flatMap(key => needs[key]);
+  // An open to-do stays where you opened it until you close it, even once you've sorted it elsewhere.
+  const opened = items.find(item => item.clientId === cards?.open);
+  if (listed.includes(opened)) openedIn.current = filter;
+  const list = opened && !listed.includes(opened) && openedIn.current === filter ? [...listed, opened] : listed;
   // A to-do linked to one of this week's priorities sits beneath it; the rest keep their list.
   const under = priority => priority.taskIds.map(id => list.find(item => item._id === id)).filter(Boolean);
   const nested = priorities.map(priority => ({ priority, lines: under(priority) })).filter(group => everything || group.lines.length);
@@ -89,7 +96,7 @@ export default function WorkActions({ filter, onFilter, needs, items, notes, fol
       {Object.entries(ACTION_LISTS).map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => { setDraft(null); onFilter(key); }}>
         {label}{key === 'new' && needs.new.length ? <small>{needs.new.length}</small> : null}
       </button>)}
-    </nav><button className="work-add-day-task" onClick={() => onNew({ kind: 'task' })}>Add action</button></div>
+    </nav><WorkLineComposer label="Add action" onLine={text => { openedIn.current = filter; onCapture(text); }} onMore={title => onNew({ kind: 'task', ...(title ? { title } : {}) })} /></div>
     {/* Every linked to-do sits under its priority's heading here, so rows leave out their own priority link. */}
     <WorkTaskAssignment.Provider value={assignment && { ...assignment, onWeek: null }}><section aria-label={ACTION_LISTS[filter]}>
       {nested.map(({ priority, lines }) => <section key={priority.id} aria-label={priority.title} className={`work-action-group is-priority${dropTarget === priority.id ? ' is-drop-target' : ''}`} {...drop(priority)}>
