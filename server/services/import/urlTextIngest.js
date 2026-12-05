@@ -117,17 +117,18 @@ const normalizeIngestText = (value = '', maxLength = 120000) => (
 
 const extractPdf = async (buffer) => {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const loading = getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, verbosity: 0 });
+  const loading = getDocument({ data: new Uint8Array(buffer), verbosity: 0 });
   try {
     const pdf = await loading.promise;
     const { info = {} } = await pdf.getMetadata();
+    const meta = /** @type {{ Title?: string }} */ (info);
     const pages = [];
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const page = await pdf.getPage(number);
       const content = await page.getTextContent();
-      pages.push(content.items.map(item => item.str + (item.hasEOL ? '\n' : ' ')).join(''));
+      pages.push(content.items.map(item => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '')).join(''));
     }
-    return { title: info.Title, text: pages.join('\n\n') };
+    return { title: meta.Title, text: pages.join('\n\n') };
   } finally {
     await loading.destroy();
   }
@@ -139,6 +140,7 @@ const extractPdf = async (buffer) => {
  * no localhost, no private address, every redirect re-checked, the read bounded.
  * Without it a paste of http://169.254.169.254/ would have the server read its
  * own metadata service and file the answer in the reader's library.
+ * @param {{ url?: string, fetchImpl?: typeof fetch, lookup?: (host: string, options: { all: true, verbatim: true }) => Promise<{ address: string }[]>, timeoutMs?: number }} [options]
  */
 const fetchUrlForIngest = async ({ url, fetchImpl, lookup, timeoutMs = 12000 } = {}) => {
   const { text: raw, url: finalUrl, contentType } = await fetchPublicText({
@@ -165,14 +167,15 @@ const fetchUrlForIngest = async ({ url, fetchImpl, lookup, timeoutMs = 12000 } =
       return { url: finalUrl, title: hostname, text: normalizeIngestText(raw.toString('utf8')) };
     }
   }
+  const text = typeof raw === 'string' ? raw : raw.toString('utf8');
   const isHtml = String(contentType || '').includes('html');
   const title = isHtml
-    ? stripSiteSuffix(extractTitle(raw, hostname), { siteName: extractSiteName(raw), hostname })
+    ? stripSiteSuffix(extractTitle(text, hostname), { siteName: extractSiteName(text), hostname })
     : hostname;
   return {
     url: finalUrl,
     title: title || hostname,
-    text: normalizeIngestText(isHtml ? extractReadableText(raw) : normalizeIngestText(raw))
+    text: normalizeIngestText(isHtml ? extractReadableText(text) : normalizeIngestText(text))
   };
 };
 

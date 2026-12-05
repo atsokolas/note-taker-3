@@ -118,7 +118,7 @@ const paragraphsToHtml = (text = '') => String(text || '')
 
 const fetchReadableArticle = async ({ url, fetchImpl, lookup } = {}) => {
   try {
-    const { text: html, url: finalUrl } = await fetchPublicText({
+    const { text: rawHtml, url: finalUrl } = await fetchPublicText({
       url,
       subject: 'That source',
       accept: 'text/html,application/xhtml+xml',
@@ -129,6 +129,7 @@ const fetchReadableArticle = async ({ url, fetchImpl, lookup } = {}) => {
       fetchImpl,
       lookup
     });
+    const html = typeof rawHtml === 'string' ? rawHtml : rawHtml.toString('utf8');
     const content = bodyFrom(html).slice(0, MAX_CONTENT_LENGTH);
     return { ok: true, url: finalUrl, title: titleFrom(html), content, error: '' };
   } catch (error) {

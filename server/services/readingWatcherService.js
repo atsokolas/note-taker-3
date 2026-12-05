@@ -54,7 +54,8 @@ const fetchFeedXml = async ({ feedUrl, fetchImpl, lookup } = {}) => {
     fetchImpl,
     lookup
   });
-  return { xml: text, canonicalFeedUrl: url };
+  const xml = typeof text === 'string' ? text : text.toString('utf8');
+  return { xml, canonicalFeedUrl: url };
 };
 
 const tagValue = (block, names = []) => {
