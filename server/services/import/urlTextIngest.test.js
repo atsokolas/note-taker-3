@@ -1,4 +1,5 @@
 const assert = require('assert');
+const PDFDocument = require('pdfkit');
 const {
   extractReadableText,
   extractTitle,
@@ -54,6 +55,33 @@ const run = async () => {
   assert.strictEqual(result.url, 'https://example.com/post');
   assert.strictEqual(result.title, 'Example & Test');
   assert.ok(result.text.includes('Second & third.'));
+
+  const pdfBytes = await new Promise((resolve) => {
+    const doc = new PDFDocument({ info: { Title: 'A PDF title' } });
+    const chunks = [];
+    doc.on('data', chunk => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.text('Readable PDF text.');
+    doc.end();
+  });
+  const pdfFetch = async () => new Response(pdfBytes, { headers: { 'content-type': 'application/pdf' } });
+  const pdf = await fetchUrlForIngest({ url: 'https://example.com/paper.pdf', lookup: publicLookup, fetchImpl: pdfFetch });
+  assert.strictEqual(pdf.title, 'A PDF title');
+  assert.ok(pdf.text.includes('Readable PDF text.'));
+  const largePdf = await fetchUrlForIngest({
+    url: 'https://example.com/paper.pdf', lookup: publicLookup,
+    fetchImpl: async () => new Response(Buffer.concat([pdfBytes, Buffer.alloc(2 * 1024 * 1024)]), { headers: { 'content-type': 'application/pdf' } })
+  });
+  assert.ok(largePdf.text.includes('Readable PDF text.'));
+  const brokenPdf = await fetchUrlForIngest({
+    url: 'https://example.com/broken.pdf', lookup: publicLookup,
+    fetchImpl: async () => new Response('broken PDF', { headers: { 'content-type': 'application/pdf' } })
+  });
+  assert.strictEqual(brokenPdf.text, 'broken PDF');
+  await assert.rejects(() => fetchUrlForIngest({
+    url: 'https://example.com/large', lookup: publicLookup,
+    fetchImpl: async () => new Response('', { headers: { 'content-type': 'text/plain', 'content-length': String(2 * 1024 * 1024 + 1) } })
+  }), error => error.statusCode === 413 && error.message === 'That URL exceeds the size limit.');
 
   // Still refused, now by the guard and in its words rather than ours.
   await assert.rejects(
