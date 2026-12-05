@@ -109,14 +109,19 @@ const validatePublicUrl = async (value, { lookup = dns.promises.lookup, subject 
  * about the other.
  */
 /** @param {Response} response */
-const readBoundedBody = async (response, maxBytes = DEFAULT_MAX_BYTES, subject = 'The response') => {
-  const tooBig = () => { throw new Error(`${subject} exceeds the size limit.`); };
+const readBoundedBody = async (response, maxBytes = DEFAULT_MAX_BYTES, subject = 'The response', binary = false) => {
+  const tooBig = () => { throw Object.assign(new Error(`${subject} exceeds the size limit.`), { statusCode: 413 }); };
   const declared = Number(response.headers?.get?.('content-length') || 0);
   if (declared > maxBytes) tooBig();
   if (!response.body?.getReader) {
+    if (binary && response.arrayBuffer) {
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > maxBytes) tooBig();
+      return buffer;
+    }
     const text = await response.text();
     if (Buffer.byteLength(text) > maxBytes) tooBig();
-    return text;
+    return binary ? Buffer.from(text) : text;
   }
   const reader = response.body.getReader();
   const chunks = [];
@@ -131,7 +136,8 @@ const readBoundedBody = async (response, maxBytes = DEFAULT_MAX_BYTES, subject =
     }
     chunks.push(Buffer.from(value));
   }
-  return Buffer.concat(chunks).toString('utf8');
+  const buffer = Buffer.concat(chunks);
+  return binary ? buffer : buffer.toString('utf8');
 };
 
 /**
@@ -186,11 +192,12 @@ const requestPublic = async ({
 };
 
 /** Fetch a public URL and return its text. */
-/** @param {PublicRequest & { contentTypePattern?: RegExp | null, contentTypeMessage?: string, maxBytes?: number, deadlineMs?: number }} [request] */
+/** @param {PublicRequest & { contentTypePattern?: RegExp | null, contentTypeMessage?: string, maxBytes?: number | ((contentType: string) => number), binaryContentType?: RegExp | null, deadlineMs?: number }} [request] */
 const fetchPublicText = async ({
   contentTypePattern = null,
   contentTypeMessage = '',
   maxBytes = DEFAULT_MAX_BYTES,
+  binaryContentType = null,
   subject = 'This URL',
   deadlineMs = DEFAULT_DEADLINE_MS,
   ...request
@@ -208,7 +215,8 @@ const fetchPublicText = async ({
     if (contentTypePattern && contentType && !contentTypePattern.test(contentType)) {
       throw new Error(contentTypeMessage || `${subject} did not return the expected content type.`);
     }
-    return { text: await readBoundedBody(response, maxBytes, subject), url, contentType };
+    const limit = typeof maxBytes === 'function' ? maxBytes(contentType) : maxBytes;
+    return { text: await readBoundedBody(response, limit, subject, Boolean(binaryContentType?.test(contentType))), url, contentType };
   } finally {
     clearTimeout(timer);
   }

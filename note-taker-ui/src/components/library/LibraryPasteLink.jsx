@@ -79,7 +79,7 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
         phase: 'problem',
         line: status === 422 || status === 400
           ? 'Noeis could not read that page. Some sites only show their text to a signed-in browser.'
-          : 'That did not save. Try it again.'
+          : error.response?.data?.error || 'That did not save. Try it again.'
       });
     }
   };
