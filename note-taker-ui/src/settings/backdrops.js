@@ -6,10 +6,8 @@
  * one for the reader's hour (roomHours sets data-light). A painting is the
  * same at every hour.
  *
- * The choice is kept as one string: '' for a plain wall, a painting's id,
- * 'landscape/style' for a sky, or 'desktop' for the desktop itself, which
- * hangs only where the window can show it (the Noeis app for Omarchy) and is
- * a plain wall anywhere else.
+ * The choice is kept as one string: '' for a plain wall, a painting's id, or
+ * 'landscape/style' for a sky.
  */
 const painting = (id, label, artist, year) => {
   const src = `/walls/${id}.webp`;
@@ -69,10 +67,8 @@ const sky = (landscape, style) => {
   });
 };
 
-export const DESKTOP = Object.freeze({ id: 'desktop', label: 'Your desktop', credit: 'Your Omarchy background, through the window' });
-
 const SKIES = LANDSCAPES.flatMap((landscape) => SKY_STYLES.map((style) => sky(landscape, style)));
-const BY_ID = new Map([...PAINTINGS, ...SKIES, DESKTOP].map((backdrop) => [backdrop.id, backdrop]));
+const BY_ID = new Map([...PAINTINGS, ...SKIES].map((backdrop) => [backdrop.id, backdrop]));
 
 export const backdropById = (id) => BY_ID.get(id) || null;
 export const skyId = (landscape, style = SKY_STYLES[0].id) => `${landscape}/${style}`;

@@ -1,6 +1,6 @@
 import { applySemanticThemeSnapshot, buildSemanticThemeSnapshot } from './semanticTheme';
 import { THEME_CATALOG } from './themeCatalog';
-import { DESKTOP, backdropById } from './backdrops';
+import { backdropById } from './backdrops';
 import { applyOmarchyColors, loadOmarchyColors } from './omarchyColors';
 
 export const UI_SETTINGS_STORAGE_KEY = 'ui-settings.v1';
@@ -93,12 +93,6 @@ export const resolveActiveTheme = (preferredTheme, mediaQuery) => {
   return 'light';
 };
 
-/* Whether a wall hangs on this device: the desktop only where the window shows it. */
-export const wallHangsHere = (id, omarchy = loadOmarchyColors()) => {
-  const backdrop = backdropById(id);
-  return backdrop === DESKTOP ? omarchy.clear : Boolean(backdrop);
-};
-
 export const applyUiSettingsToRoot = (root, settings) => {
   if (!root) return normalizeUiSettings(settings);
   const normalized = normalizeUiSettings(settings);
@@ -114,10 +108,12 @@ export const applyUiSettingsToRoot = (root, settings) => {
   applyOmarchyColors(root, omarchy);
   if (activeTheme === 'omarchy') root.setAttribute('data-ui-scheme', omarchy.scheme);
 
-  // The wall around the page: one picture for each light of the day, or the
-  // desktop itself where the window shows it.
+  // The wall around the page: one picture for each light of the day. Where the
+  // window paints the desktop's background (the Noeis app for Omarchy), a
+  // plain wall is left clear for it.
   const backdrop = backdropById(normalized.backdrop);
-  if (wallHangsHere(normalized.backdrop, omarchy)) root.setAttribute('data-ui-wall', backdrop === DESKTOP ? DESKTOP.id : '');
+  if (backdrop) root.setAttribute('data-ui-wall', '');
+  else if (omarchy.clear) root.setAttribute('data-ui-wall', 'desktop');
   else root.removeAttribute('data-ui-wall');
   Object.entries(backdrop?.light || { day: null, golden: null, night: null }).forEach(([light, src]) => {
     if (src) root.style.setProperty(`--wall-${light}`, `url("${src}")`);

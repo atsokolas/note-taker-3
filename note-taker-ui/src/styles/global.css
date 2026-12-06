@@ -153,9 +153,10 @@ html[data-walking][data-ui-wall] #root::before {
   mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
 }
 
-/* Your desktop hangs as nothing at all: the html ground goes clear, the veil
-   alone stays in the margins over whatever the window shows, and the column
-   keeps the theme's ground. Only the Noeis app for Omarchy shows it. */
+/* A plain wall in the Noeis app for Omarchy is the desktop's background,
+   which the window paints behind the page: the html ground goes clear, the
+   veil alone stays in the margins over it, and the column keeps the theme's
+   ground. */
 html[data-ui-wall='desktop'] { background: transparent; }
 html[data-ui-wall='desktop']::before {
   -webkit-mask-image: none;
@@ -188,7 +189,7 @@ html[data-ui-wall] .on-wall > :not(.on-wall, .stands-on-wall) { background: var(
 
 @media (max-width: 900px) {
   html[data-ui-wall]:not(:has(.on-wall:not([hidden], [hidden] *)))::before { display: none; }
-  /* Without the wall layer your desktop has no ground of its own: the page's comes back. */
+  /* Without the wall layer the desktop's background has no ground over it: the page's comes back. */
   html[data-ui-wall='desktop']:not(:has(.on-wall:not([hidden], [hidden] *))) { background: var(--noeis-canvas); }
   html[data-ui-wall] .on-wall:not([hidden]) { --wall-sheet: 12px; }
 }

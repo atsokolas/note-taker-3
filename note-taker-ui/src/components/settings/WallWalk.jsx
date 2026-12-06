@@ -1,47 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DESKTOP, LANDSCAPES, PAINTINGS, SKY_STYLES, backdropById, skyId } from '../../settings/backdrops';
+import { LANDSCAPES, PAINTINGS, SKY_STYLES, backdropById, skyId } from '../../settings/backdrops';
 import { loadOmarchyColors } from '../../settings/omarchyColors';
-import { applyUiSettingsToRoot, wallHangsHere } from '../../settings/uiPreferences';
+import { applyUiSettingsToRoot } from '../../settings/uiPreferences';
 import '../../styles/wall-walk.css';
 
 /* Stepping back from the wall, as Avlio does it: the page shrinks to a
    miniature in front of each sky and painting in turn, so each one is judged
    on your own page. Hang it keeps one; Cancel or Escape puts the old one back. */
 
-/* The walk: every landscape, then every painting, then the plain wall, and
-   the desktop last where the window can show it. */
-const DESKTOP_STOP = { id: DESKTOP.id };
-const stopsFor = (clear) => [
+/* The walk: every landscape, then every painting, then the plain wall. */
+const STOPS = [
   ...LANDSCAPES.map((landscape) => ({ landscape: landscape.id })),
   ...PAINTINGS.map((painting) => ({ id: painting.id })),
-  { id: '' },
-  ...(clear ? [DESKTOP_STOP] : [])
+  { id: '' }
 ];
 
-const stopOf = (stops, id) => {
+const stopOf = (id) => {
   const landscape = backdropById(id)?.landscape;
-  return stops.findIndex((stop) => (landscape ? stop.landscape === landscape : stop.id === id));
+  return STOPS.findIndex((stop) => (landscape ? stop.landscape === landscape : stop.id === id));
 };
 
-/* The walk's rooms, each named by where it begins. */
-const roomsFor = (stops) => [
-  ['Skies', stops[0]], ['Paintings', { id: PAINTINGS[0].id }], ['Plain', { id: '' }],
-  ...(stops.includes(DESKTOP_STOP) ? [[DESKTOP.label, DESKTOP_STOP]] : [])
-];
-const roomOf = (stop) => (stop.landscape ? 'Skies' : stop === DESKTOP_STOP ? DESKTOP.label : stop.id ? 'Paintings' : 'Plain');
+/* The walk's three rooms, each named by where it begins. */
+const ROOMS = [['Skies', STOPS[0]], ['Paintings', { id: PAINTINGS[0].id }], ['Plain', { id: '' }]];
+const roomOf = (stop) => (stop.landscape ? 'Skies' : stop.id ? 'Paintings' : 'Plain');
 
 /* The museum label for what hangs. */
 export const labelOf = (id) => {
   const hung = backdropById(id);
+  if (!hung && loadOmarchyColors().clear) return { title: 'Your Omarchy background', by: 'The desktop’s own, behind the page' };
   if (!hung) return { title: 'Plain wall', by: 'Your theme’s own ground' };
   if (hung.landscape) return { title: hung.label, by: 'A painted sky. It follows your hour.' };
   return { title: hung.label, by: hung.credit };
 };
 
 const WallWalk = ({ settings, onHang, onCancel }) => {
-  const [stops] = useState(() => stopsFor(loadOmarchyColors().clear));
-  const [trying, setTrying] = useState(() => (wallHangsHere(settings.backdrop) ? settings.backdrop : ''));
+  const [trying, setTrying] = useState(settings.backdrop);
   const [style, setStyle] = useState(backdropById(settings.backdrop)?.style || SKY_STYLES[0].id);
   const dialog = useRef(null);
   const swipeFrom = useRef(0);
@@ -65,7 +59,7 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
   }, [trying]);
 
   const at = (stop, withStyle = style) => (stop.landscape ? skyId(stop.landscape, withStyle) : stop.id);
-  const walk = (by) => setTrying(at(stops[(stopOf(stops, trying) + by + stops.length) % stops.length]));
+  const walk = (by) => setTrying(at(STOPS[(stopOf(trying) + by + STOPS.length) % STOPS.length]));
   const cancel = () => {
     applyUiSettingsToRoot(document.documentElement, settings);
     onCancel();
@@ -76,7 +70,7 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
   };
 
   const { title, by } = labelOf(trying);
-  const here = stops[stopOf(stops, trying)];
+  const here = STOPS[stopOf(trying)];
   const sky = backdropById(trying)?.landscape;
 
   // Outside #root, which is the page that steps back.
@@ -100,7 +94,7 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
       }}
     >
       <div className="wall-walk__rooms" role="group" aria-label="Collections">
-        {roomsFor(stops).map(([name, start]) => (
+        {ROOMS.map(([name, start]) => (
           <button key={name} type="button" aria-pressed={roomOf(here) === name} onClick={() => setTrying(at(start))}>
             {name}
           </button>
@@ -132,7 +126,7 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
 
 /* The label in the margin names what hangs and opens the walk. */
 export const WallLabel = ({ backdrop, onOpen }) => {
-  if (!wallHangsHere(backdrop)) return null;
+  if (!backdropById(backdrop)) return null;
   const { title, by } = labelOf(backdrop);
   return (
     <button type="button" className="wall-label" onClick={onOpen} aria-label={`Change what hangs on the wall. Now: ${title}`}>

@@ -4,8 +4,8 @@
  *
  *   https://www.noeis.io/#omarchy-colors&background=1a1b26&foreground=a9b1d6&accent=7aa2f7&color1=f7768e&color2=9ece6a&color3=e0af68
  *
- * The Noeis app for Omarchy adds `window=clear`: its window shows the desktop
- * through whatever the page leaves clear, so the wall can be the desktop's own.
+ * The Noeis app for Omarchy adds `window=clear`: its window paints the desktop's
+ * background behind the page, so a plain wall is left clear to show it.
  *
  * They are this machine's, so they stay on this device and are never synced:
  * choosing "Omarchy" is the setting, the colours are the desktop's. A device
