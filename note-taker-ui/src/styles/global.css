@@ -188,6 +188,8 @@ html[data-ui-wall] .on-wall > :not(.on-wall, .stands-on-wall) { background: var(
 
 @media (max-width: 900px) {
   html[data-ui-wall]:not(:has(.on-wall:not([hidden], [hidden] *)))::before { display: none; }
+  /* Without the wall layer your desktop has no ground of its own: the page's comes back. */
+  html[data-ui-wall='desktop']:not(:has(.on-wall:not([hidden], [hidden] *))) { background: var(--noeis-canvas); }
   html[data-ui-wall] .on-wall:not([hidden]) { --wall-sheet: 12px; }
 }
 
