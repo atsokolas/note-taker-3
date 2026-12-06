@@ -48,6 +48,27 @@ describe('WallWalk', () => {
   });
 });
 
+describe('WallWalk where the window shows the desktop', () => {
+  beforeEach(() => { window.scrollTo = jest.fn(); });
+  afterEach(() => localStorage.clear());
+
+  it('ends the walk at your desktop only in the Omarchy app, and starts a desktop it cannot show at the plain wall', () => {
+    const { unmount } = walk('desktop');
+    expect(screen.queryByRole('button', { name: 'Your desktop' })).not.toBeInTheDocument();
+    expect(plaque()).toBe('Plain wallYour theme’s own ground');
+    unmount();
+
+    localStorage.setItem('omarchy-colors.v1', JSON.stringify({ background: '#1a1b26', clear: true }));
+    const { onHang } = walk('');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(plaque()).toBe('Your desktopYour Omarchy background, through the window');
+    expect(screen.getByRole('button', { name: 'Your desktop' })).toHaveAttribute('aria-pressed', 'true');
+    expect(root.getAttribute('data-ui-wall')).toBe('desktop');
+    fireEvent.click(screen.getByRole('button', { name: 'Hang it' }));
+    expect(onHang).toHaveBeenCalledWith('desktop');
+  });
+});
+
 describe('WallLabel', () => {
   it('names what hangs in the margin and says nothing on a plain wall', () => {
     const onOpen = jest.fn();

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { THEME_CATALOG, themeById } from '../../settings/themeCatalog';
 import { backdropById } from '../../settings/backdrops';
 import { labelOf } from './WallWalk';
+import { wallHangsHere } from '../../settings/uiPreferences';
 import '../../styles/theme-picker.css';
 
 const FILTERS = [
@@ -44,12 +45,12 @@ export const ThemeSwatch = ({ id }) => {
 
 /* The way to the wall: what hangs now, or a strip of what could. */
 const WallRow = ({ backdrop, onWall }) => {
-  const hung = backdropById(backdrop);
+  const hung = wallHangsHere(backdrop) ? backdropById(backdrop) : null;
   return (
     <button type="button" className="theme-picker__to-wall" onClick={onWall}>
       <span
         className="theme-picker__wall-view"
-        style={{ backgroundImage: `url("${hung ? hung.light.golden : '/walls/preview.webp'}")` }}
+        style={{ backgroundImage: hung?.light ? `url("${hung.light.golden}")` : hung ? 'none' : 'url("/walls/preview.webp")' }}
         aria-hidden="true"
       />
       <span className="theme-picker__name">

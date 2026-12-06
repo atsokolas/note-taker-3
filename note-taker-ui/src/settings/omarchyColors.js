@@ -4,6 +4,9 @@
  *
  *   https://www.noeis.io/#omarchy-colors&background=1a1b26&foreground=a9b1d6&accent=7aa2f7&color1=f7768e&color2=9ece6a&color3=e0af68
  *
+ * The Noeis app for Omarchy adds `window=clear`: its window shows the desktop
+ * through whatever the page leaves clear, so the wall can be the desktop's own.
+ *
  * They are this machine's, so they stay on this device and are never synced:
  * choosing "Omarchy" is the setting, the colours are the desktop's. A device
  * that never received any wears Omarchy's default (Tokyo Night) from the
@@ -32,13 +35,13 @@ export const colorsFromHash = (hash) => {
   const params = new URLSearchParams(String(hash || '').replace(/^#/, ''));
   if (!params.has('omarchy-colors')) return null;
   const colors = known(Object.fromEntries(params));
-  return colors.background ? { ...colors, scheme: schemeOf(colors.background) } : null;
+  return colors.background ? { ...colors, scheme: schemeOf(colors.background), clear: params.get('window') === 'clear' } : null;
 };
 
 export const loadOmarchyColors = (storage = window.localStorage) => {
   try {
     const saved = JSON.parse(storage.getItem(OMARCHY_COLORS_STORAGE_KEY) || '{}');
-    return { ...known(saved), scheme: saved.scheme === 'light' ? 'light' : 'dark' };
+    return { ...known(saved), scheme: saved.scheme === 'light' ? 'light' : 'dark', clear: saved.clear === true };
   } catch (_error) {
     return { scheme: 'dark' };
   }

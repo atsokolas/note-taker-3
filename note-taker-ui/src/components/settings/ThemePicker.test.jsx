@@ -98,4 +98,13 @@ describe('ThemePicker', () => {
     rerender(<ThemePicker open value="nord" backdrop="great-wave" onChoose={jest.fn()} onWall={onWall} />);
     expect(screen.getByRole('button', { name: /^On the wall: The Great Wave off Kanagawa/ })).toBeInTheDocument();
   });
+
+  it('names your desktop on the wall only where the window shows it', () => {
+    const { rerender } = render(<ThemePicker open value="omarchy" backdrop="desktop" onChoose={jest.fn()} onWall={jest.fn()} />);
+    expect(screen.getByRole('button', { name: /^Hang a painting/ })).toBeInTheDocument();
+    localStorage.setItem('omarchy-colors.v1', JSON.stringify({ background: '#1a1b26', clear: true }));
+    rerender(<ThemePicker open value="omarchy" backdrop="desktop" onChoose={jest.fn()} onWall={jest.fn()} />);
+    expect(screen.getByRole('button', { name: /^On the wall: Your desktop/ })).toBeInTheDocument();
+    localStorage.clear();
+  });
 });

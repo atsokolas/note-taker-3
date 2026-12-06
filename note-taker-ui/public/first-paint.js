@@ -48,7 +48,7 @@
     if (activeTheme === 'omarchy') {
       var omarchy = JSON.parse(window.localStorage.getItem('omarchy-colors.v1') || '{}');
       Object.keys(omarchy).forEach(function (key) {
-        if (key !== 'scheme') root.style.setProperty('--omarchy-' + key, omarchy[key]);
+        if (key !== 'scheme' && key !== 'clear') root.style.setProperty('--omarchy-' + key, omarchy[key]);
       });
       if (omarchy.scheme === 'light') root.setAttribute('data-ui-scheme', 'light');
       if (themeColor && omarchy.background) themeColor.setAttribute('content', omarchy.background);
