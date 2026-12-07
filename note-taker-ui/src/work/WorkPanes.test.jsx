@@ -12,16 +12,16 @@ const needs = {
   next: [line('t2', 'Send the timeline to Ruth', { noteId: 'N1' }), line('t3', 'Pricing for the pilot', { noteId: 'N2' })],
   waiting: [], someday: []
 };
-const props = { account: 'a', records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
+const props = { paper: <article>The page</article>, open: '', onClose: jest.fn(), onWrite: jest.fn(), account: 'a', records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
 const SHAPE = { order: ['projects', 'notes', 'actions'], sizes: {}, folded: {} };
 
 beforeEach(() => localStorage.clear());
 
 test('a pane two behind the one you are in folds, unless you sized it', () => {
-  expect(isFolded('projects', { ...SHAPE, project: 'bms', note: '' })).toBe(false);
-  expect(isFolded('projects', { ...SHAPE, project: 'bms', note: 'n1' })).toBe(true);
-  expect(isFolded('projects', { ...SHAPE, project: 'bms', note: 'n1', sizes: { projects: 300 } })).toBe(false);
-  expect(isFolded('actions', { ...SHAPE, project: '', note: '', folded: { actions: true } })).toBe(true);
+  expect(isFolded('projects', { ...SHAPE, project: 'bms' }, '')).toBe(false);
+  expect(isFolded('projects', { ...SHAPE, project: 'bms' }, 'n1')).toBe(true);
+  expect(isFolded('projects', { ...SHAPE, project: 'bms', sizes: { projects: 300 } }, 'n1')).toBe(false);
+  expect(isFolded('actions', { ...SHAPE, project: '', folded: { actions: true } }, '')).toBe(true);
 });
 
 test('lines nobody has placed come first, and only those of the chosen project or note', () => {
@@ -30,17 +30,29 @@ test('lines nobody has placed come first, and only those of the chosen project o
   expect(linesIn({ project: 'bms', note: 'n1' }, needs, notes).flatMap(group => group.lines.map(item => item.id))).toEqual(['t1', 't2']);
 });
 
-test('drilling from a project to a note folds Projects to a spine that names the project, and the shape is remembered', () => {
-  const { unmount } = render(<WorkPanes {...props} />);
+test('a note opens in the Notes pane as a page, Projects folds to a spine that names it, and the shape is remembered', () => {
+  const { rerender, unmount } = render(<WorkPanes {...props} />);
   fireEvent.click(screen.getByRole('button', { name: /BMS 5.0/ }));
-  fireEvent.click(within(screen.getByRole('region', { name: 'Notes' })).getByRole('button', { name: 'Thu 3 Dec Firmware sync' }));
+  fireEvent.click(within(screen.getByRole('region', { name: 'Notes' })).getByRole('button', { name: /Firmware sync/ }));
+  expect(props.onOpen).toHaveBeenCalledWith('n1');
+  rerender(<WorkPanes {...props} open="n1" />);
+  expect(within(screen.getByRole('region', { name: 'Notes' })).getByText('The page')).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Projects' })).getByRole('button')).toHaveTextContent('BMS 5.0');
   fireEvent.click(screen.getByRole('button', { name: 'Stacked' }));
   fireEvent.click(screen.getByRole('button', { name: 'Move Actions up' }));
   unmount();
-  render(<WorkPanes {...props} />);
+  render(<WorkPanes {...props} open="n1" />);
   expect(screen.getByRole('button', { name: 'Stacked' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(['Actions', 'Notes']);
+});
+
+test('a fresh page is written into the project you are in, or with no project', () => {
+  render(<WorkPanes {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Write' }));
+  expect(props.onWrite).toHaveBeenLastCalledWith('');
+  fireEvent.click(screen.getByRole('button', { name: /BMS 5.0/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Write in BMS 5.0' }));
+  expect(props.onWrite).toHaveBeenLastCalledWith('bms');
 });
 
 test('a line nobody has placed is placed from where it rose', () => {
@@ -51,15 +63,14 @@ test('a line nobody has placed is placed from where it rose', () => {
 });
 
 test('where you were survives the moment before Work has loaded', () => {
-  localStorage.setItem('noeis:work-panes:a', JSON.stringify({ project: 'bms', note: 'n1' }));
+  localStorage.setItem('noeis:work-panes:a', JSON.stringify({ project: 'bms' }));
   const { rerender } = render(<WorkPanes {...props} loading records={[]} notes={[]} />);
   rerender(<WorkPanes {...props} />);
-  expect(within(screen.getByRole('region', { name: 'Projects' })).getByRole('button')).toHaveTextContent('BMS 5.0');
+  expect(screen.getByRole('button', { name: 'Write in BMS 5.0' })).toBeInTheDocument();
 });
 
 test('a phone stacks the panes, and a note keeps its own lines without a composer that would hide new ones', () => {
-  localStorage.setItem('noeis:work-panes:a', JSON.stringify({ project: 'bms', note: 'n1' }));
-  const { container } = render(<WorkPanes {...props} narrow />);
+  const { container } = render(<WorkPanes {...props} narrow open="n1" />);
   expect(container.querySelector('.work-panes')).toHaveClass('is-stacked');
   expect(screen.getByRole('button', { name: 'Side by side' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('button', { name: 'Add action' })).toBeNull();

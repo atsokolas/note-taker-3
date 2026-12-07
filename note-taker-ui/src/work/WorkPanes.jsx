@@ -8,21 +8,24 @@ import { noteTitle } from './workSession';
 import './work-panes.css';
 
 // Work read the way you think about it: a project, then its notes, then what they asked of you.
-// The pane you are in takes the room; one you have gone two past folds to a spine with your choice on it.
+// A note opens in its own pane as a page to write on. The pane you are in takes the room; one you have
+// gone two past folds to a spine with your choice on it.
 // The shape is yours: sideways or stacked, any order, any pane sized by its edge or folded away.
 export const PANES = ['projects', 'notes', 'actions'];
 const TITLE = { projects: 'Projects', notes: 'Notes', actions: 'Actions' };
 const depth = kind => PANES.indexOf(kind);
 const NO_PROJECT = 'none';
-const SHAPE = { direction: 'across', order: PANES, sizes: {}, folded: {}, project: '', note: '' };
+const SHAPE = { direction: 'across', order: PANES, sizes: {}, folded: {}, project: '' };
 const STEP = 24, SMALLEST = 280;
 
 const idOf = value => value?._id || value || '';
 const shapeKey = account => `noeis:work-panes:${account}`;
 const remembered = account => { try { return { ...SHAPE, ...JSON.parse(localStorage.getItem(shapeKey(account)) || '{}') }; } catch (_) { return SHAPE; } };
 
-export const focusOf = ({ project, note }) => note ? 'actions' : project ? 'notes' : 'projects';
-export const isFolded = (kind, shape) => Boolean(shape.folded[kind]) || (!shape.sizes[kind] && depth(kind) <= depth(focusOf(shape)) - 2);
+const reach = ({ project, note }) => note ? 2 : project ? 1 : 0;
+// You write in Notes, so an open note keeps the room there.
+export const focusOf = place => PANES[Math.min(reach(place), 1)];
+export const isFolded = (kind, shape, note) => Boolean(shape.folded[kind]) || (!shape.sizes[kind] && depth(kind) <= reach({ ...shape, note }) - 2);
 
 // What a choice holds, read from the records every time.
 export const notesIn = (project, notes) => notes
@@ -35,7 +38,7 @@ export function linesIn({ project, note }, needs, notes) {
   return Object.keys(WORK_LISTS).map(list => ({ list, lines: needs[list].filter(belongs) })).filter(group => group.lines.length);
 }
 
-export default function WorkPanes({ account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
+export default function WorkPanes({ paper, open, onClose, onWrite, account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
   const [shape, setShape] = useState(() => remembered(account));
   useEffect(() => { try { localStorage.setItem(shapeKey(account), JSON.stringify(shape)); } catch (_) { /* The shape is a preference; losing it costs nothing. */ } }, [account, shape]);
   const reshape = patch => setShape(current => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }));
@@ -43,11 +46,15 @@ export default function WorkPanes({ account, loading, narrow, records, notes, ne
   const across = shape.direction === 'across' && !narrow;
   const projects = records.filter(record => !record.archivedAt);
   const projectName = shape.project === NO_PROJECT ? 'No project' : projects.find(record => record._id === shape.project)?.name;
-  // A project or note deleted elsewhere lets go of the choice instead of opening an empty pane.
-  const lost = !loading && ((shape.project && !projectName) || (shape.note && !notes.some(note => note.clientId === shape.note)));
-  useEffect(() => { if (lost) setShape(current => ({ ...current, project: '', note: '' })); }, [lost]);
+  const writing = notes.find(note => note.clientId === open), place = { project: shape.project, note: open };
+  // A project deleted elsewhere lets go of the choice instead of opening an empty pane.
+  const lost = !loading && shape.project && !projectName;
+  useEffect(() => { if (lost) setShape(current => ({ ...current, project: '' })); }, [lost]);
+  // A note opened from anywhere brings its project with it.
+  const home = writing && (idOf(writing.project) || NO_PROJECT);
+  useEffect(() => { if (home) setShape(current => ({ ...current, project: home })); }, [home]);
 
-  const choose = (project, note = '') => reshape({ project, note });
+  const choose = project => { if (open) onClose(); reshape({ project }); };
   const move = (kind, step) => reshape(({ order }) => {
     const next = [...order], at = next.indexOf(kind), to = at + step;
     if (to < 0 || to >= next.length) return {};
@@ -56,7 +63,7 @@ export default function WorkPanes({ account, loading, narrow, records, notes, ne
   });
   const size = (kind, value) => reshape(({ sizes }) => ({ sizes: { ...sizes, [kind]: value && Math.max(SMALLEST, Math.round(value)) } }));
   const fold = (kind, folded) => reshape(({ folded: all }) => ({ folded: { ...all, [kind]: folded } }));
-  const spineOf = kind => kind === 'projects' ? projectName : kind === 'notes' ? noteTitle(notes.find(note => note.clientId === shape.note)) : '';
+  const spineOf = kind => kind === 'projects' ? projectName : kind === 'notes' && writing ? noteTitle(writing) : '';
 
   const body = {
     projects: <ul className="work-panes-list">
@@ -65,25 +72,31 @@ export default function WorkPanes({ account, loading, narrow, records, notes, ne
         <span>{record.name}</span><small>{record.pausedAt ? 'paused' : notesIn(record._id, notes).length}</small>
       </button></li>)}
     </ul>,
-    notes: shape.project ? <ul className="work-panes-list">
-      {notesIn(shape.project, notes).map(note => <li key={note.clientId}><button aria-current={shape.note === note.clientId || undefined} onClick={() => choose(shape.project, note.clientId)} onDoubleClick={() => onOpen(note.clientId)}>
-        <small>{displayDay(writtenDay(note))}</small><span>{noteTitle(note)}</span>
-      </button><button className="work-panes-open" aria-label={`Open ${noteTitle(note)}`} onClick={() => onOpen(note.clientId)}>Open</button></li>)}
-    </ul> : <p className="work-panes-empty">Choose a project and its notes open here.</p>,
+    notes: writing ? <>
+      <button className="work-panes-back" onClick={onClose}>All notes in {projectName}</button>
+      {paper}
+    </> : <>
+      <button className="work-panes-write" onClick={() => onWrite(shape.project === NO_PROJECT ? '' : shape.project)}>Write{projectName ? ` in ${projectName}` : ''}</button>
+      {shape.project ? <ul className="work-panes-list">
+        {notesIn(shape.project, notes).map(note => <li key={note.clientId}><button onClick={() => onOpen(note.clientId)}>
+          <small>{displayDay(writtenDay(note))}</small><span>{noteTitle(note)}</span>
+        </button></li>)}
+      </ul> : <p className="work-panes-empty">Choose a project and its notes open here, or write on a fresh page.</p>}
+    </>,
     actions: <>
-      {shape.project && shape.project !== NO_PROJECT && !shape.note ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
-      {linesIn(shape, needs, notes).map(({ list, lines }) => <section key={list} className={`work-panes-group is-${list}`} aria-label={WORK_LISTS[list]}>
+      {shape.project && shape.project !== NO_PROJECT && !open ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
+      {linesIn(place, needs, notes).map(({ list, lines }) => <section key={list} className={`work-panes-group is-${list}`} aria-label={WORK_LISTS[list]}>
         <h3>{WORK_LISTS[list]}</h3>
         {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={list === 'next'} onOpen={onOpen} onAction={onAction} onEdit={onEdit}
           actions={list === 'new' ? <><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Next</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Someday</button></> : null} />)}
       </section>)}
-      {linesIn(shape, needs, notes).length ? null : <p className="work-panes-empty">Nothing open here.</p>}
+      {linesIn(place, needs, notes).length ? null : <p className="work-panes-empty">Nothing open here.</p>}
     </>
   };
 
   return <section className={`work-panes is-${across ? 'across' : 'stacked'}`} aria-label="Projects, notes and actions">
     <header className="work-panes-head">
-      <nav aria-label="Where you are"><button onClick={() => choose('')}>Work</button>{projectName ? <> / <button onClick={() => choose(shape.project)}>{projectName}</button></> : null}{shape.note ? <> / <span>{spineOf('notes')}</span></> : null}</nav>
+      <nav aria-label="Where you are"><button onClick={() => choose('')}>Work</button>{projectName ? <> / <button onClick={() => choose(shape.project)}>{projectName}</button></> : null}{writing ? <> / <span>{noteTitle(writing)}</span></> : null}</nav>
       <div role="group" aria-label="Lay the panes out">
         <button aria-pressed={shape.direction === 'across'} onClick={() => reshape({ direction: 'across' })}>Side by side</button>
         <button aria-pressed={shape.direction === 'stacked'} onClick={() => reshape({ direction: 'stacked' })}>Stacked</button>
@@ -92,9 +105,9 @@ export default function WorkPanes({ account, loading, narrow, records, notes, ne
     </header>
     <div className="work-panes-row">
       {shape.order.map((kind, at) => {
-        const folded = isFolded(kind, shape), last = at === shape.order.length - 1;
+        const folded = isFolded(kind, shape, open), last = at === shape.order.length - 1;
         return <React.Fragment key={kind}>
-          <section className={`work-pane${folded ? ' is-folded' : ''}${focusOf(shape) === kind ? ' is-focus' : ''}`} aria-label={TITLE[kind]}
+          <section className={`work-pane${folded ? ' is-folded' : ''}${focusOf(place) === kind ? ' is-focus' : ''}`} aria-label={TITLE[kind]}
             style={!folded && shape.sizes[kind] ? { flex: `0 0 ${shape.sizes[kind]}px` } : undefined}>
             {folded ? <button className="work-pane-spine" onClick={() => shape.folded[kind] ? fold(kind, false) : choose(shape.project)}>
               <small>{TITLE[kind]}</small><span>{spineOf(kind) || TITLE[kind]}</span>

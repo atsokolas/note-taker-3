@@ -18,7 +18,12 @@
 .work-notes .work-pane-head button { min-width: 44px; min-height: 44px; padding: 0 6px; font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
 .work-notes .work-pane-head button:hover:not(:disabled) { color: var(--noeis-ink); }
 .work-pane-head button:disabled { visibility: hidden; }
-.work-pane-body { flex: 1; overflow: auto; padding: 0 20px 24px; }
+.work-pane-body { flex: 1; overflow: auto; padding: 0 20px 24px; container: work-page / inline-size; }
+/* An open note is the pane's page: the same paper as anywhere in Work, its dates hanging in the pane's own margin. */
+.work-pane-body > .work-note-paper { display: flex; flex-direction: column; max-width: var(--work-reading-width); }
+@container work-page (min-width: 760px) { .work-pane-body > .work-note-paper:has(h2.work-entry-date) { max-width: calc(var(--work-reading-width) + var(--work-hang)); padding-left: var(--work-hang); } }
+.work-notes .work-panes-write, .work-notes .work-panes-back { min-height: 44px; padding: 0; margin: 4px 0 8px; background: none; font: italic 17px/1.4 var(--font-serif); color: var(--noeis-ink-muted); text-decoration: underline; text-decoration-color: var(--noeis-rule); text-underline-offset: 4px; }
+.work-notes .work-panes-write:hover, .work-notes .work-panes-back:hover { color: var(--noeis-ink); text-decoration-color: currentColor; }
 
 /* A folded pane is its spine: what you chose there, set like a book's title. Stacked, it is one ruled line. */
 .work-notes .work-pane-spine { flex: 1; display: flex; align-items: center; gap: 12px; padding: 18px 0; font: inherit; color: var(--noeis-ink); }
@@ -40,8 +45,6 @@
 .work-panes-list span { flex: 1; min-width: 0; }
 .work-panes-list small { font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
 .work-panes-list .is-loose span { font-style: italic; }
-.work-notes .work-panes-open { min-height: 44px; background: none; padding: 0 4px; font: 12px var(--font-mono); color: var(--noeis-ink-muted); opacity: 0; }
-.work-panes-list li:hover .work-panes-open, .work-panes-open:focus-visible { opacity: 1; background: none; }
 .work-panes-empty { margin: 32px 0; font: italic 17px/1.5 var(--font-serif); color: var(--noeis-ink-muted); }
 
 /* What nobody has placed yet rises to the top, in pencil, until you place it. */
