@@ -12,7 +12,7 @@ const needs = {
   next: [line('t2', 'Send the timeline to Ruth', { noteId: 'N1' }), line('t3', 'Pricing for the pilot', { noteId: 'N2' })],
   waiting: [], someday: []
 };
-const props = { paper: <article>The page</article>, open: '', onClose: jest.fn(), onWrite: jest.fn(), account: 'a', records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
+const props = { paper: <article>The page</article>, open: '', onClose: jest.fn(), onWrite: jest.fn(), onSaveProject: jest.fn(), account: 'a', records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
 const SHAPE = { order: ['projects', 'notes', 'actions'], sizes: {}, folded: {} };
 
 beforeEach(() => localStorage.clear());
@@ -33,6 +33,8 @@ test('lines nobody has placed come first, and only those of the chosen project o
 test('a note opens in the Notes pane as a page, Projects folds to a spine that names it, and the shape is remembered', () => {
   const { rerender, unmount } = render(<WorkPanes {...props} />);
   fireEvent.click(screen.getByRole('button', { name: /BMS 5.0/ }));
+  expect(screen.getByRole('region', { name: 'BMS 5.0 board' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
   fireEvent.click(within(screen.getByRole('region', { name: 'Notes' })).getByRole('button', { name: /Firmware sync/ }));
   expect(props.onOpen).toHaveBeenCalledWith('n1');
   rerender(<WorkPanes {...props} open="n1" />);

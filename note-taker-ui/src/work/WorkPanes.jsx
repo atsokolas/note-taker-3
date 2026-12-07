@@ -5,17 +5,18 @@ import { WORK_LISTS, sortTo } from './workOutstanding';
 import { displayDay, writtenDay } from './workPlannerModel';
 import { projectOfLine } from './workProjects';
 import { noteTitle } from './workSession';
+import WorkWall from './WorkWall';
 import './work-panes.css';
 
 // Work read the way you think about it: a project, then its notes, then what they asked of you.
-// A note opens in its own pane as a page to write on. The pane you are in takes the room; one you have
+// A project's board hangs in the Notes pane as a whiteboard; a note opens there as a page to write on. The pane you are in takes the room; one you have
 // gone two past folds to a spine with your choice on it.
 // The shape is yours: sideways or stacked, any order, any pane sized by its edge or folded away.
 export const PANES = ['projects', 'notes', 'actions'];
 const TITLE = { projects: 'Projects', notes: 'Notes', actions: 'Actions' };
 const depth = kind => PANES.indexOf(kind);
 const NO_PROJECT = 'none';
-const SHAPE = { direction: 'across', order: PANES, sizes: {}, folded: {}, project: '' };
+const SHAPE = { direction: 'across', order: PANES, sizes: {}, folded: {}, project: '', list: false };
 const STEP = 24, SMALLEST = 280;
 
 const idOf = value => value?._id || value || '';
@@ -38,15 +39,20 @@ export function linesIn({ project, note }, needs, notes) {
   return Object.keys(WORK_LISTS).map(list => ({ list, lines: needs[list].filter(belongs) })).filter(group => group.lines.length);
 }
 
-export default function WorkPanes({ paper, open, onClose, onWrite, account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
+export default function WorkPanes({ paper, open, onClose, onWrite, onSaveProject, account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
   const [shape, setShape] = useState(() => remembered(account));
   useEffect(() => { try { localStorage.setItem(shapeKey(account), JSON.stringify(shape)); } catch (_) { /* The shape is a preference; losing it costs nothing. */ } }, [account, shape]);
   const reshape = patch => setShape(current => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }));
   // A phone has no room for panes side by side, so it stacks them whatever the shape says.
   const across = shape.direction === 'across' && !narrow;
   const projects = records.filter(record => !record.archivedAt);
-  const projectName = shape.project === NO_PROJECT ? 'No project' : projects.find(record => record._id === shape.project)?.name;
-  const writing = notes.find(note => note.clientId === open), place = { project: shape.project, note: open };
+    const project = projects.find(record => record._id === shape.project);
+  const projectName = shape.project === NO_PROJECT ? 'No project' : project?.name;
+  const writing = notes.find(note => note.clientId === open);
+  // The board is a page of the project like a note, so standing at it folds Projects the same way.
+  const onWall = Boolean(project) && !shape.list && !writing;
+  const place = { project: shape.project, note: open || (onWall ? 'board' : '') };
+  const groups = linesIn({ project: shape.project, note: open }, needs, notes);
   // A project deleted elsewhere lets go of the choice instead of opening an empty pane.
   const lost = !loading && shape.project && !projectName;
   useEffect(() => { if (lost) setShape(current => ({ ...current, project: '' })); }, [lost]);
@@ -63,7 +69,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
   });
   const size = (kind, value) => reshape(({ sizes }) => ({ sizes: { ...sizes, [kind]: value && Math.max(SMALLEST, Math.round(value)) } }));
   const fold = (kind, folded) => reshape(({ folded: all }) => ({ folded: { ...all, [kind]: folded } }));
-  const spineOf = kind => kind === 'projects' ? projectName : kind === 'notes' && writing ? noteTitle(writing) : '';
+  const spineOf = kind => kind === 'projects' ? projectName : kind === 'notes' && writing ? noteTitle(writing) : kind === 'notes' && onWall ? 'Board' : '';
 
   const body = {
     projects: <ul className="work-panes-list">
@@ -76,8 +82,13 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
       <button className="work-panes-back" onClick={onClose}>All notes in {projectName}</button>
       {paper}
     </> : <>
-      <button className="work-panes-write" onClick={() => onWrite(shape.project === NO_PROJECT ? '' : shape.project)}>Write{projectName ? ` in ${projectName}` : ''}</button>
-      {shape.project ? <ul className="work-panes-list">
+      <div className="work-panes-notes-head">
+        {project ? <><button aria-pressed={!shape.list} onClick={() => reshape({ list: false })}>Board</button><button aria-pressed={shape.list} onClick={() => reshape({ list: true })}>Notes</button></> : null}
+        <button className="work-panes-write" onClick={() => onWrite(shape.project === NO_PROJECT ? '' : shape.project)}>Write{projectName ? ` in ${projectName}` : ''}</button>
+      </div>
+      {onWall ? <WorkWall account={account} project={project} actions={groups.flatMap(group => group.lines)}
+        onSave={board => onSaveProject(project, { board })} onCircle={line => onCapture(line, project._id)} />
+      : shape.project ? <ul className="work-panes-list">
         {notesIn(shape.project, notes).map(note => <li key={note.clientId}><button onClick={() => onOpen(note.clientId)}>
           <small>{displayDay(writtenDay(note))}</small><span>{noteTitle(note)}</span>
         </button></li>)}
@@ -85,12 +96,12 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
     </>,
     actions: <>
       {shape.project && shape.project !== NO_PROJECT && !open ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
-      {linesIn(place, needs, notes).map(({ list, lines }) => <section key={list} className={`work-panes-group is-${list}`} aria-label={WORK_LISTS[list]}>
+      {groups.map(({ list, lines }) => <section key={list} className={`work-panes-group is-${list}`} aria-label={WORK_LISTS[list]}>
         <h3>{WORK_LISTS[list]}</h3>
         {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={list === 'next'} onOpen={onOpen} onAction={onAction} onEdit={onEdit}
           actions={list === 'new' ? <><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Next</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Someday</button></> : null} />)}
       </section>)}
-      {linesIn(place, needs, notes).length ? null : <p className="work-panes-empty">Nothing open here.</p>}
+      {groups.length ? null : <p className="work-panes-empty">Nothing open here.</p>}
     </>
   };
 
@@ -105,7 +116,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
     </header>
     <div className="work-panes-row">
       {shape.order.map((kind, at) => {
-        const folded = isFolded(kind, shape, open), last = at === shape.order.length - 1;
+        const folded = isFolded(kind, shape, place.note), last = at === shape.order.length - 1;
         return <React.Fragment key={kind}>
           <section className={`work-pane${folded ? ' is-folded' : ''}${focusOf(place) === kind ? ' is-focus' : ''}`} aria-label={TITLE[kind]}
             style={!folded && shape.sizes[kind] ? { flex: `0 0 ${shape.sizes[kind]}px` } : undefined}>

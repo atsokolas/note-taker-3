@@ -55,3 +55,26 @@
 @keyframes work-pane-rise { from { transform: translateY(14px); opacity: .2; } }
 
 @media (prefers-reduced-motion: reduce) { .work-pane, .work-panes-group.is-new > * { transition: none; animation: none; } }
+
+/* The Notes pane's head: the board or the list, and a fresh page. */
+.work-panes-notes-head { display: flex; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; }
+.work-notes .work-panes-notes-head button[aria-pressed] { min-height: 44px; padding: 0; background: none; font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
+.work-notes .work-panes-notes-head button[aria-pressed="true"] { color: var(--noeis-ink); text-decoration: underline; text-underline-offset: 4px; }
+.work-panes-notes-head .work-panes-write { margin-left: auto; }
+
+/* The whiteboard: lines where you put them, in the reading face, fading with the days nobody touches them. */
+.work-wall { display: flex; flex-direction: column; min-height: calc(100% - 52px); }
+.work-wall-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--noeis-rule); }
+.work-wall-head p { flex: 1; margin: 6px 0; font: 12px/1.4 var(--font-mono); color: var(--noeis-ink-muted); }
+.work-notes .work-wall-head button { min-height: 44px; padding: 0; background: none; font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
+.work-notes .work-wall-head button:hover { color: var(--noeis-ink); }
+.work-wall-surface { position: relative; flex: 1; min-height: 480px; cursor: text; touch-action: none; }
+.work-wall-empty { position: absolute; inset: 24px auto auto 24px; margin: 0; max-width: 32em; font: italic 18px/1.5 var(--font-serif); color: var(--noeis-ink-muted); }
+.work-wall-mark { position: absolute; display: flex; align-items: baseline; gap: 10px; cursor: grab; width: max-content; max-width: 22em; font: 21px/1.3 var(--font-serif); color: var(--noeis-ink); transition: opacity 600ms ease; user-select: none; }
+.work-wall-mark:active { cursor: grabbing; }
+.work-wall-mark.is-heading { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--noeis-ink-muted); font-family: var(--font-sans); }
+.work-wall-mark.is-circled { font-style: italic; color: var(--noeis-thread); }
+.work-notes .work-wall-mark button { width: 22px; height: 22px; min-width: 0; min-height: 0; flex: none; padding: 0; border: 1.5px solid var(--noeis-rule-strong); border-radius: 50%; background: none; transform: translateY(3px); cursor: pointer; }
+.work-notes .work-wall-mark button:hover:not(:disabled) { border-color: var(--noeis-thread); }
+.work-notes .work-wall-mark button:disabled { border-color: var(--noeis-thread); cursor: default; }
+.work-notes .work-wall-draft { position: absolute; width: min(360px, 80%); padding: 2px 0; border: 0; border-bottom: 1px solid var(--noeis-action); background: none; color: var(--noeis-ink); font: 21px/1.3 var(--font-serif); outline: none; }
