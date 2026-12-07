@@ -52,4 +52,3 @@
 @keyframes work-pane-rise { from { transform: translateY(14px); opacity: .2; } }
 
 @media (prefers-reduced-motion: reduce) { .work-pane, .work-panes-group.is-new > * { transition: none; animation: none; } }
-@media (max-width: 900px) { .work-panes.is-across .work-panes-row { flex-direction: column; } .work-panes.is-across .work-pane-spine { flex-direction: row; } .work-panes.is-across .work-pane-spine span { writing-mode: horizontal-tb; } }

@@ -35,15 +35,16 @@ export function linesIn({ project, note }, needs, notes) {
   return Object.keys(WORK_LISTS).map(list => ({ list, lines: needs[list].filter(belongs) })).filter(group => group.lines.length);
 }
 
-export default function WorkPanes({ account, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
+export default function WorkPanes({ account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
   const [shape, setShape] = useState(() => remembered(account));
   useEffect(() => { try { localStorage.setItem(shapeKey(account), JSON.stringify(shape)); } catch (_) { /* The shape is a preference; losing it costs nothing. */ } }, [account, shape]);
   const reshape = patch => setShape(current => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }));
-  const across = shape.direction === 'across';
+  // A phone has no room for panes side by side, so it stacks them whatever the shape says.
+  const across = shape.direction === 'across' && !narrow;
   const projects = records.filter(record => !record.archivedAt);
   const projectName = shape.project === NO_PROJECT ? 'No project' : projects.find(record => record._id === shape.project)?.name;
   // A project or note deleted elsewhere lets go of the choice instead of opening an empty pane.
-  const lost = (shape.project && !projectName) || (shape.note && !notes.some(note => note.clientId === shape.note));
+  const lost = !loading && ((shape.project && !projectName) || (shape.note && !notes.some(note => note.clientId === shape.note)));
   useEffect(() => { if (lost) setShape(current => ({ ...current, project: '', note: '' })); }, [lost]);
 
   const choose = (project, note = '') => reshape({ project, note });
@@ -70,7 +71,7 @@ export default function WorkPanes({ account, records, notes, needs, today, folde
       </button><button className="work-panes-open" aria-label={`Open ${noteTitle(note)}`} onClick={() => onOpen(note.clientId)}>Open</button></li>)}
     </ul> : <p className="work-panes-empty">Choose a project and its notes open here.</p>,
     actions: <>
-      {shape.project && shape.project !== NO_PROJECT ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
+      {shape.project && shape.project !== NO_PROJECT && !shape.note ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
       {linesIn(shape, needs, notes).map(({ list, lines }) => <section key={list} className={`work-panes-group is-${list}`} aria-label={WORK_LISTS[list]}>
         <h3>{WORK_LISTS[list]}</h3>
         {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={list === 'next'} onOpen={onOpen} onAction={onAction} onEdit={onEdit}
@@ -80,12 +81,12 @@ export default function WorkPanes({ account, records, notes, needs, today, folde
     </>
   };
 
-  return <section className={`work-panes is-${shape.direction}`} aria-label="Projects, notes and actions">
+  return <section className={`work-panes is-${across ? 'across' : 'stacked'}`} aria-label="Projects, notes and actions">
     <header className="work-panes-head">
       <nav aria-label="Where you are"><button onClick={() => choose('')}>Work</button>{projectName ? <> / <button onClick={() => choose(shape.project)}>{projectName}</button></> : null}{shape.note ? <> / <span>{spineOf('notes')}</span></> : null}</nav>
       <div role="group" aria-label="Lay the panes out">
-        <button aria-pressed={across} onClick={() => reshape({ direction: 'across' })}>Side by side</button>
-        <button aria-pressed={!across} onClick={() => reshape({ direction: 'stacked' })}>Stacked</button>
+        <button aria-pressed={shape.direction === 'across'} onClick={() => reshape({ direction: 'across' })}>Side by side</button>
+        <button aria-pressed={shape.direction === 'stacked'} onClick={() => reshape({ direction: 'stacked' })}>Stacked</button>
         <button onClick={() => reshape({ direction: shape.direction, order: PANES, sizes: {}, folded: {} })}>Reset</button>
       </div>
     </header>

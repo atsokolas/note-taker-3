@@ -49,3 +49,18 @@ test('a line nobody has placed is placed from where it rose', () => {
   fireEvent.click(within(toSort).getByRole('button', { name: 'Next' }));
   expect(props.onSort).toHaveBeenCalledWith('t1', expect.objectContaining({ list: 'next' }));
 });
+
+test('where you were survives the moment before Work has loaded', () => {
+  localStorage.setItem('noeis:work-panes:a', JSON.stringify({ project: 'bms', note: 'n1' }));
+  const { rerender } = render(<WorkPanes {...props} loading records={[]} notes={[]} />);
+  rerender(<WorkPanes {...props} />);
+  expect(within(screen.getByRole('region', { name: 'Projects' })).getByRole('button')).toHaveTextContent('BMS 5.0');
+});
+
+test('a phone stacks the panes, and a note keeps its own lines without a composer that would hide new ones', () => {
+  localStorage.setItem('noeis:work-panes:a', JSON.stringify({ project: 'bms', note: 'n1' }));
+  const { container } = render(<WorkPanes {...props} narrow />);
+  expect(container.querySelector('.work-panes')).toHaveClass('is-stacked');
+  expect(screen.getByRole('button', { name: 'Side by side' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('button', { name: 'Add action' })).toBeNull();
+});
