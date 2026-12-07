@@ -1,0 +1,51 @@
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import WorkPanes, { isFolded, linesIn } from './WorkPanes';
+
+const notes = [
+  { clientId: 'n1', _id: 'N1', title: 'Firmware sync', project: 'bms', occurredOn: '2026-12-03' },
+  { clientId: 'n2', _id: 'N2', title: 'Hallway with Dana', occurredOn: '2026-12-07' }
+];
+const line = (id, title, extra) => ({ id, clientId: id, title, kind: 'task', ...extra });
+const needs = {
+  new: [line('t1', 'Decide who owns the thermal doc', { noteId: 'N1' })],
+  next: [line('t2', 'Send the timeline to Ruth', { noteId: 'N1' }), line('t3', 'Pricing for the pilot', { noteId: 'N2' })],
+  waiting: [], someday: []
+};
+const props = { account: 'a', records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
+const SHAPE = { order: ['projects', 'notes', 'actions'], sizes: {}, folded: {} };
+
+beforeEach(() => localStorage.clear());
+
+test('a pane two behind the one you are in folds, unless you sized it', () => {
+  expect(isFolded('projects', { ...SHAPE, project: 'bms', note: '' })).toBe(false);
+  expect(isFolded('projects', { ...SHAPE, project: 'bms', note: 'n1' })).toBe(true);
+  expect(isFolded('projects', { ...SHAPE, project: 'bms', note: 'n1', sizes: { projects: 300 } })).toBe(false);
+  expect(isFolded('actions', { ...SHAPE, project: '', note: '', folded: { actions: true } })).toBe(true);
+});
+
+test('lines nobody has placed come first, and only those of the chosen project or note', () => {
+  expect(linesIn({ project: '', note: '' }, needs, notes).map(group => group.list)).toEqual(['new', 'next']);
+  expect(linesIn({ project: 'none', note: '' }, needs, notes).flatMap(group => group.lines.map(item => item.id))).toEqual(['t3']);
+  expect(linesIn({ project: 'bms', note: 'n1' }, needs, notes).flatMap(group => group.lines.map(item => item.id))).toEqual(['t1', 't2']);
+});
+
+test('drilling from a project to a note folds Projects to a spine that names the project, and the shape is remembered', () => {
+  const { unmount } = render(<WorkPanes {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: /BMS 5.0/ }));
+  fireEvent.click(within(screen.getByRole('region', { name: 'Notes' })).getByRole('button', { name: 'Thu 3 Dec Firmware sync' }));
+  expect(within(screen.getByRole('region', { name: 'Projects' })).getByRole('button')).toHaveTextContent('BMS 5.0');
+  fireEvent.click(screen.getByRole('button', { name: 'Stacked' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move Actions up' }));
+  unmount();
+  render(<WorkPanes {...props} />);
+  expect(screen.getByRole('button', { name: 'Stacked' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(['Actions', 'Notes']);
+});
+
+test('a line nobody has placed is placed from where it rose', () => {
+  render(<WorkPanes {...props} />);
+  const toSort = screen.getByRole('region', { name: 'To sort' });
+  fireEvent.click(within(toSort).getByRole('button', { name: 'Next' }));
+  expect(props.onSort).toHaveBeenCalledWith('t1', expect.objectContaining({ list: 'next' }));
+});

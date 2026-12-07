@@ -1,0 +1,55 @@
+/* Three panes on one sheet. Room moves to the pane you are in; a pane two behind folds to a spine. */
+.work-page > .work-panes { --pane-ease: 320ms cubic-bezier(0.2, 0.8, 0.2, 1); display: flex; flex-direction: column; height: calc(100svh - var(--noeis-topbar-height, 64px) - 140px); min-height: 520px; max-width: none; }
+.work-panes-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding-bottom: 10px; border-bottom: 1px solid var(--noeis-rule); font: 12px/1.4 var(--font-mono); color: var(--noeis-ink-muted); }
+.work-notes .work-panes-head button { min-height: 44px; padding: 0 6px; font: inherit; color: var(--noeis-ink-muted); }
+.work-notes .work-panes-head button:hover, .work-notes .work-panes-head button[aria-pressed="true"] { color: var(--noeis-ink); }
+.work-panes-head button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
+
+.work-panes-row { flex: 1; display: flex; min-height: 0; }
+.work-panes.is-stacked .work-panes-row { flex-direction: column; }
+.work-pane { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; transition: flex var(--pane-ease); }
+.work-pane.is-focus { flex-grow: 1.7; }
+.work-pane.is-folded { flex: 0 0 56px; }
+.work-panes.is-across .work-pane + .work-pane, .work-panes.is-across .work-pane-edge + .work-pane { border-left: 1px solid var(--noeis-rule); }
+.work-panes.is-stacked .work-pane + .work-pane, .work-panes.is-stacked .work-pane-edge + .work-pane { border-top: 1px solid var(--noeis-rule); }
+
+.work-pane-head { display: flex; align-items: center; gap: 2px; padding: 10px 8px 4px 20px; }
+.work-pane-head h2 { flex: 1; margin: 0; font: 400 22px/1.2 var(--font-serif); letter-spacing: -.02em; color: var(--noeis-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.work-notes .work-pane-head button { min-width: 44px; min-height: 44px; padding: 0 6px; font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
+.work-notes .work-pane-head button:hover:not(:disabled) { color: var(--noeis-ink); }
+.work-pane-head button:disabled { visibility: hidden; }
+.work-pane-body { flex: 1; overflow: auto; padding: 0 20px 24px; }
+
+/* A folded pane is its spine: what you chose there, set like a book's title. Stacked, it is one ruled line. */
+.work-notes .work-pane-spine { flex: 1; display: flex; align-items: center; gap: 12px; padding: 18px 0; font: inherit; color: var(--noeis-ink); }
+.work-panes.is-across .work-pane-spine { flex-direction: column; }
+.work-panes.is-across .work-pane-spine > * { writing-mode: vertical-rl; }
+.work-panes.is-stacked .work-pane-spine { padding: 0 20px; }
+.work-pane-spine small { font: 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--noeis-ink-muted); }
+.work-pane-spine span { font: 400 19px/1.2 var(--font-serif); max-height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.work-notes .work-pane-edge { flex: 0 0 9px; min-width: 0; min-height: 0; margin: 0 -5px 0 -4px; z-index: 1; padding: 0; background: none; border: 0; cursor: col-resize; touch-action: none; }
+.work-notes .is-stacked .work-pane-edge { margin: -5px 0 -4px; cursor: row-resize; }
+.work-notes .work-pane-edge:hover, .work-notes .work-pane-edge:focus-visible { background: linear-gradient(var(--noeis-action), var(--noeis-action)) center / 1px 100% no-repeat; }
+.work-notes .is-stacked .work-pane-edge:hover, .work-notes .is-stacked .work-pane-edge:focus-visible { background-size: 100% 1px; }
+
+.work-panes-list { margin: 0; padding: 0; list-style: none; }
+.work-panes-list li { display: flex; align-items: baseline; border-bottom: 1px solid var(--noeis-rule); }
+.work-notes .work-panes-list li > button:first-child { flex: 1; display: flex; align-items: baseline; gap: 12px; min-height: 44px; padding: 10px 0; font: 18px/1.35 var(--font-serif); color: var(--noeis-ink-muted); text-align: left; }
+.work-notes .work-panes-list li > button[aria-current] { color: var(--noeis-ink); box-shadow: inset 0 -1px var(--noeis-action); }
+.work-panes-list span { flex: 1; min-width: 0; }
+.work-panes-list small { font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
+.work-panes-list .is-loose span { font-style: italic; }
+.work-notes .work-panes-open { min-height: 44px; background: none; padding: 0 4px; font: 12px var(--font-mono); color: var(--noeis-ink-muted); opacity: 0; }
+.work-panes-list li:hover .work-panes-open, .work-panes-open:focus-visible { opacity: 1; background: none; }
+.work-panes-empty { margin: 32px 0; font: italic 17px/1.5 var(--font-serif); color: var(--noeis-ink-muted); }
+
+/* What nobody has placed yet rises to the top, in pencil, until you place it. */
+.work-panes-group h3 { margin: 22px 0 2px; font: 11px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--noeis-ink-muted); }
+.work-panes-group.is-new h3 { color: var(--noeis-thread); }
+.work-panes-group.is-new .work-task-title { font-style: italic; }
+.work-panes-group.is-new > * { animation: work-pane-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes work-pane-rise { from { transform: translateY(14px); opacity: .2; } }
+
+@media (prefers-reduced-motion: reduce) { .work-pane, .work-panes-group.is-new > * { transition: none; animation: none; } }
+@media (max-width: 900px) { .work-panes.is-across .work-panes-row { flex-direction: column; } .work-panes.is-across .work-pane-spine { flex-direction: row; } .work-panes.is-across .work-pane-spine span { writing-mode: horizontal-tb; } }

@@ -8,7 +8,7 @@ const props = { notes, folders: [{ _id: 'f', name: 'Meetings' }], projects: [{ _
 
 test('the rail opens with Actions, then Today, Projects and Notes, and a note is listed once, in its folder', () => {
   render(<WorkShelf {...props} />);
-  expect(within(screen.getByRole('navigation', { name: 'Work navigation' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Actions3', 'Today', 'Review']);
+  expect(within(screen.getByRole('navigation', { name: 'Work navigation' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Actions3', 'Panes', 'Today', 'Review']);
   fireEvent.click(screen.getByRole('button', { name: /Today/ }));
   expect(props.onScope).toHaveBeenCalledWith('today');
   for (const gone of ['Upcoming', 'Outstanding', 'More', 'All notes']) expect(screen.queryByText(gone)).toBeNull();
