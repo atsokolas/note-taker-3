@@ -58,14 +58,19 @@ const asPiece = (href, base, title = '') => {
   }
 };
 
-// The biggest family of same-shaped links, in the order the page lists them.
+/* The biggest family of same-shaped links, in the order the page lists them.
+   A piece linked twice sits where it is listed last: an index that features
+   a few favourites above its dated list (paulgraham.com) still has each one
+   in its dated place further down. It keeps the first title it was given. */
 const biggestFamily = (pieces) => {
   const families = new Map();
   for (const piece of pieces) {
     const shape = shapeOf(piece.url);
     if (!families.has(shape)) families.set(shape, new Map());
     const family = families.get(shape);
-    if (!family.has(piece.url)) family.set(piece.url, piece);
+    const earlier = family.get(piece.url);
+    family.delete(piece.url);
+    family.set(piece.url, earlier || piece);
   }
   const best = [...families.values()].reduce((most, family) => (family.size > most.size ? family : most), new Map());
   return best.size >= FEWEST ? [...best.values()] : [];
@@ -101,19 +106,25 @@ const fetcher = ({ fetchImpl, lookup }) => async (url, accept = 'text/html,appli
   return { body: typeof text === 'string' ? text : text.toString('utf8'), url: landed };
 };
 
+/* Substack pages its archive by cursor, twenty at a time ({ posts, nextCursor });
+   older publications still answer with a bare list by offset. */
 const fromSubstack = async (origin, get) => {
   const pieces = [];
+  let cursor = '';
   while (pieces.length < MOST_PIECES) {
-    const { body } = await get(`${origin}/api/v1/archive?sort=new&offset=${pieces.length}&limit=50`, 'application/json');
+    const { body } = await get(`${origin}/api/v1/archive?sort=new&limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, 'application/json');
     const page = JSON.parse(body);
+    const posts = Array.isArray(page) ? page : page?.posts || [];
     // An empty page, or one that only repeats, is the end of the archive.
-    if (!Array.isArray(page) || !page.some(post => !pieces.some(piece => piece.url === post.canonical_url))) break;
-    pieces.push(...page.map(post => ({
+    if (!posts.some(post => !pieces.some(piece => piece.url === post.canonical_url))) break;
+    pieces.push(...posts.map(post => ({
       url: post.canonical_url,
       title: clean(post.title || ''),
       publishedAt: post.post_date || null,
       author: post.publishedBylines?.[0]?.name || ''
     })));
+    cursor = Array.isArray(page) ? '' : page?.nextCursor || '';
+    if (!cursor) break;
   }
   return pieces.filter(piece => piece.url && piece.title);
 };
@@ -148,11 +159,12 @@ const fromFeed = async (page, get) => {
 };
 
 const dated = piece => (piece.publishedAt && !Number.isNaN(new Date(piece.publishedAt).getTime()) ? new Date(piece.publishedAt) : null);
+const timeOf = piece => dated(piece)?.getTime() || 0;
 
 /* Oldest first. Dates when every piece has one; otherwise an index lists
    newest first, as nearly every one does, and a sitemap is already in order. */
 const oldestFirst = (pieces, foundIn) => {
-  if (pieces.length && pieces.every(dated)) return [...pieces].sort((a, b) => dated(a) - dated(b));
+  if (pieces.length && pieces.every(dated)) return [...pieces].sort((a, b) => timeOf(a) - timeOf(b));
   return foundIn === 'index' ? [...pieces].reverse() : pieces;
 };
 
@@ -169,7 +181,8 @@ const nameOf = (home, page, pieces) => {
 /* Everything a site has to read: who wrote it, where they were found, and
    the pieces oldest first. Throws when the site cannot be read; an empty list
    means it was read and holds no archive we can see. */
-const findArchive = async ({ url: typed, fetchImpl, lookup } = {}) => {
+/** @param {{ url: string, fetchImpl?: Function, lookup?: Function }} site */
+const findArchive = async ({ url: typed, fetchImpl, lookup }) => {
   const get = fetcher({ fetchImpl, lookup });
   const page = await get(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`);
   const { origin } = new URL(page.url);
@@ -212,7 +225,9 @@ const bindIn = (writer, found) => {
     // A piece the site no longer lists stays where you have it, at the end.
     ...[...held.values()].filter(piece => piece.articleId || piece.readAt)
   ];
-  writer.ribbon = Math.max(0, writer.pieces.findIndex(piece => piece.url === current));
+  // Your piece gone from the site and never opened: the first unread one instead.
+  const kept = writer.pieces.findIndex(piece => piece.url === current);
+  writer.ribbon = kept >= 0 ? kept : Math.max(0, readingOrder(writer).find(index => !writer.pieces[index].readAt) ?? 0);
   return writer;
 };
 
@@ -249,14 +264,14 @@ const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = 
       .filter(index => !writer.pieces[index].readAt && (places.get(String(writer.pieces[index].articleId)) || 0) >= FINISHED);
     if (finishedNow.length) {
       // Finish the others first, so the ribbon passes over them too.
-      finishedNow.sort((a, b) => (a === writer.ribbon) - (b === writer.ribbon)).forEach(index => finish(writer, index));
+      finishedNow.sort((a, b) => Number(a === writer.ribbon) - Number(b === writer.ribbon)).forEach(index => finish(writer, index));
       await writer.save();
     }
     return { writer, places, lengths };
   }));
 };
 
-const pieceView = (writer, index, { places, lengths }) => {
+const pieceView = (writer, index, { places, lengths = null }) => {
   const piece = writer.pieces[index];
   const ratio = places.get(String(piece.articleId));
   const length = lengths?.get(String(piece.articleId));
