@@ -77,3 +77,19 @@ test('a phone stacks the panes, and a note keeps its own lines without a compose
   expect(screen.getByRole('button', { name: 'Side by side' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('button', { name: 'Add action' })).toBeNull();
 });
+
+test('with no project chosen the Notes pane is your own open board, kept on this computer; Notes lists every note', () => {
+  const { unmount } = render(<WorkPanes {...props} />);
+  fireEvent.click(document.querySelector('.work-wall-surface'), { clientX: 100, clientY: 100 });
+  const input = screen.getByRole('textbox', { name: 'Write on the board' });
+  fireEvent.change(input, { target: { value: 'tomorrow: start with the harness\nthen Ruth' } });
+  fireEvent.blur(input);
+  expect(props.onSaveProject).not.toHaveBeenCalled();
+  unmount();
+  render(<WorkPanes {...props} />);
+  expect(screen.getByRole('region', { name: 'Your board' })).toHaveTextContent('tomorrow: start with the harness then Ruth');
+  expect(screen.getByRole('button', { name: /BMS 5.0/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
+  const list = within(screen.getByRole('region', { name: 'Notes' }));
+  expect(list.getAllByRole('button', { name: /Firmware sync|Hallway with Dana/ })).toHaveLength(2);
+});
