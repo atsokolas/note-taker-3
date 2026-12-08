@@ -17,7 +17,7 @@ html[data-ui-theme='light'] {
   --noeis-floating: rgba(255, 253, 248, 0.94);
   --noeis-ink: #332f29;
   --noeis-ink-muted: #5f625f;
-  --noeis-ink-subtle: #7a756c;
+  --noeis-ink-subtle: #6b665e;
   --noeis-rule: rgba(91, 80, 63, 0.16);
   --noeis-rule-strong: rgba(91, 80, 63, 0.28);
   --noeis-thread: #b1862e;
@@ -229,7 +229,7 @@ html[data-ui-theme='tokyo-night'] {
   --noeis-chrome: #16161e;
   --noeis-ink: #c0caf5;
   --noeis-ink-muted: #a9b1d6;
-  --noeis-ink-subtle: #737aa2;
+  --noeis-ink-subtle: #7b83ab;
   --noeis-rule: #292e42;
   --noeis-rule-strong: #3b4261;
   --noeis-action: #7aa2f7;
@@ -348,12 +348,12 @@ html[data-ui-theme='monokai'] {
 html[data-ui-theme='solarized-dark'] {
   color-scheme: dark;
   --noeis-paper: #002b36;
-  --noeis-ink: #839496;
-  --noeis-ink-muted: #93a1a1;
-  --noeis-ink-subtle: #657b83;
+  --noeis-ink: #93a1a1;
+  --noeis-ink-subtle: #839496;
   --noeis-rule: #073642;
   --noeis-rule-strong: #586e75;
-  --noeis-action: #268bd2;
+  /* Solarized's blue, lifted an eighth toward base2 so a link reads on base03. */
+  --noeis-action: #4097d2;
   --noeis-thread: #b58900;
   --noeis-success: #859900;
   --noeis-warning: #cb4b16;
@@ -364,11 +364,13 @@ html[data-ui-theme='solarized-light'] {
   color-scheme: light;
   --noeis-paper: #fdf6e3;
   --noeis-chrome: #eee8d5;
-  --noeis-ink: #586e75;
-  --noeis-ink-subtle: #657b83;
+  --noeis-ink: #30525c;
+  --noeis-ink-subtle: #4e6a73;
   --noeis-rule: #eee8d5;
   --noeis-rule-strong: #93a1a1;
-  --noeis-action: #268bd2;
+  /* Solarized's blue, deepened a quarter toward base02 so a link and a
+     button's word read on the cream. */
+  --noeis-action: #1e75ad;
   --noeis-thread: #b58900;
   --noeis-success: #859900;
   --noeis-warning: #cb4b16;
@@ -407,7 +409,7 @@ html[data-ui-theme='omarchy'] {
   --noeis-ink: var(--omarchy-foreground);
   --noeis-chrome: color-mix(in srgb, var(--noeis-paper) 92%, #000);
   --noeis-ink-muted: color-mix(in srgb, var(--noeis-ink) 82%, var(--noeis-paper));
-  --noeis-ink-subtle: color-mix(in srgb, var(--noeis-ink) 58%, var(--noeis-paper));
+  --noeis-ink-subtle: color-mix(in srgb, var(--noeis-ink) 72%, var(--noeis-paper));
   --noeis-rule: color-mix(in srgb, var(--noeis-ink) 14%, var(--noeis-paper));
   --noeis-rule-strong: color-mix(in srgb, var(--noeis-ink) 26%, var(--noeis-paper));
   --noeis-action: var(--omarchy-accent);

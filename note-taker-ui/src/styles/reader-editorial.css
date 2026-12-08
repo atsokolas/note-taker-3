@@ -262,19 +262,36 @@ body.noeis-editorial .article-reader ::selection {
   color: inherit;
 }
 
-/* For, Against, Keep: the named inks carry their word on their colour. The
-   inks are pale in every theme, so their word is always dark. */
+/* For, Against, Keep: the word in the menu's own ink, underscored in the
+   colour it marks. A pale ink filled behind pale words was unreadable on every
+   dark theme, and a row of coloured lozenges was louder than the passage. */
 body.noeis-editorial .selection-menu__ink:has(> span) {
   width: auto;
   height: auto;
-  padding: 1px 8px;
-  border-radius: 999px;
-  color: #2b2722;
-  font: 500 11px/1.5 var(--noeis-ui-font, ui-sans-serif, system-ui, sans-serif);
+  padding: 2px 2px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: 500 12px/1.5 var(--noeis-ui-font, ui-sans-serif, system-ui, sans-serif);
+  text-decoration: underline 3px var(--ink);
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
+}
+
+/* On paper the inks are near the paper, so they take a little of the ink. */
+html[data-ui-scheme='light'] body.noeis-editorial .selection-menu__ink:has(> span) {
+  text-decoration-color: color-mix(in srgb, var(--ink) 72%, var(--noeis-ink));
 }
 
 body.noeis-editorial .selection-menu__ink:has(> span):is(:hover, :focus-visible) {
   transform: none;
+  box-shadow: none;
+  text-decoration-thickness: 5px;
+}
+
+body.noeis-editorial .selection-menu__ink:has(> span):focus-visible {
+  outline: 2px solid var(--noeis-pointer, var(--noeis-focus));
+  outline-offset: 2px;
 }
 
 body.noeis-editorial .selection-menu__more {
@@ -291,9 +308,9 @@ body.noeis-editorial .selection-menu__more {
 body.noeis-editorial .selection-menu__key {
   margin-left: 6px;
   padding: 0 4px;
-  border: 1px solid color-mix(in srgb, var(--noeis-rule, var(--vellum-line)) 80%, transparent);
+  border: 1px solid var(--noeis-rule-strong);
   border-radius: 3px;
-  color: var(--text-muted, var(--vellum-subtle));
+  color: var(--noeis-ink-muted);
   font: 10px/1.4 var(--noeis-ui-font, ui-sans-serif, system-ui, sans-serif);
 }
 

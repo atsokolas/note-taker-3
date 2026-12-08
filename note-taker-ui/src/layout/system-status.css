@@ -17,7 +17,7 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: color-mix(in srgb, var(--vellum-ink, #1a1a1a) 72%, transparent);
+  color: var(--noeis-ink-muted);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -136,7 +136,7 @@
   font-family: var(--font-sans);
   font-size: 0.72rem;
   line-height: 1.4;
-  color: color-mix(in srgb, var(--vellum-ink, #1a1a1a) 72%, transparent);
+  color: var(--noeis-ink-muted);
 }
 
 .system-status__retry {

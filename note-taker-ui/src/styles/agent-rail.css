@@ -558,7 +558,7 @@ body.noeis-editorial .agent-ticker__lines {
   font-family: var(--font-mono);
   font-size: 0.76rem;
   line-height: 1.45;
-  color: color-mix(in srgb, var(--vellum-ink) 72%, transparent);
+  color: var(--noeis-ink-muted);
 }
 
 body.noeis-editorial .agent-ticker__lines--history {
@@ -650,7 +650,7 @@ body.noeis-editorial .agent-thought-partner__draft-meta span {
   font-size: 0.56rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--vellum-ink) 72%, transparent);
+  color: var(--noeis-ink-muted);
   overflow-wrap: anywhere;
   white-space: normal;
 }

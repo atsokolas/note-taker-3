@@ -591,7 +591,7 @@ body.noeis-editorial .topbar__search-slot {
 /* One voice across the bar: Connections, Settings and More read in the same
    serif as Library and Think, not as shouted labels. */
 body.noeis-editorial .topbar__right .topbar__button {
-  color: color-mix(in srgb, var(--vellum-ink) 72%, transparent) !important;
+  color: var(--noeis-ink-muted) !important;
   font-family: var(--font-serif);
   font-size: 0.98rem;
   font-weight: 400;
@@ -609,7 +609,7 @@ body.noeis-editorial .topbar__right .topbar__button.is-active {
 }
 
 body.noeis-editorial .topbar__primary-link {
-  color: color-mix(in srgb, var(--vellum-ink) 72%, transparent);
+  color: var(--noeis-ink-muted);
   font-family: var(--font-serif);
   font-size: 1.04rem;
   line-height: 1;
@@ -726,7 +726,7 @@ body.noeis-editorial .topbar__icon-button {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: color-mix(in srgb, var(--vellum-ink) 72%, transparent);
+  color: var(--noeis-ink-muted);
 }
 
 body.noeis-editorial .topbar__icon-button:hover,
@@ -817,7 +817,7 @@ body.noeis-editorial .topbar__menu-popover .topbar__menu-item {
   justify-content: flex-start;
   width: 100%;
   min-height: 40px;
-  color: color-mix(in srgb, var(--vellum-ink) 72%, transparent) !important;
+  color: var(--noeis-ink-muted) !important;
   font: 400 0.98rem/1.2 var(--font-serif);
   letter-spacing: 0;
   text-transform: none;

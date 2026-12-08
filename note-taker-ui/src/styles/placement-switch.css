@@ -74,13 +74,13 @@
 /* Seed for Later, sap for Set aside — the two parked inks, flat, no gradient,
    no shadow, no glow. */
 .placement-switch__position:nth-child(2).is-active {
-  color: var(--paper, #fff);
-  background: var(--noeis-living-seed);
+  color: var(--noeis-ink);
+  background: color-mix(in srgb, var(--noeis-living) 22%, var(--noeis-paper));
 }
 
 .placement-switch__position:nth-child(3).is-active {
-  color: var(--paper, #fff);
-  background: var(--noeis-living-sap);
+  color: var(--noeis-ink);
+  background: color-mix(in srgb, var(--noeis-living) 40%, var(--noeis-paper));
 }
 
 /* Home carries no fill, only full ink, so a piece at rest looks at rest. */
