@@ -11,6 +11,7 @@ const readAloud = (text) => {
 const COMMAND_MAP = {
   paragraph: {
     id: 'paragraph',
+    group: 'Text',
     label: 'Paragraph',
     description: 'Plain body text for drafting.',
     keywords: ['text', 'body', 'plain'],
@@ -19,6 +20,8 @@ const COMMAND_MAP = {
   },
   title: {
     id: 'title',
+    group: 'Text',
+    hint: '#',
     label: 'Title',
     description: 'Large title-style heading.',
     keywords: ['h1', 'heading', 'headline'],
@@ -27,6 +30,8 @@ const COMMAND_MAP = {
   },
   heading: {
     id: 'heading',
+    group: 'Text',
+    hint: '##',
     label: 'Heading',
     description: 'Primary section heading.',
     keywords: ['h2', 'section', 'header'],
@@ -35,6 +40,8 @@ const COMMAND_MAP = {
   },
   subhead: {
     id: 'subhead',
+    group: 'Text',
+    hint: '###',
     label: 'Subhead',
     description: 'Smaller secondary heading.',
     keywords: ['h3', 'subheading', 'subheader'],
@@ -43,6 +50,8 @@ const COMMAND_MAP = {
   },
   bold: {
     id: 'bold',
+    group: 'Style',
+    hint: '⌘B',
     label: 'Bold',
     description: 'Emphasize the selected text.',
     keywords: ['strong', 'emphasis'],
@@ -51,6 +60,8 @@ const COMMAND_MAP = {
   },
   italic: {
     id: 'italic',
+    group: 'Style',
+    hint: '⌘I',
     label: 'Italic',
     description: 'Add softer inline emphasis.',
     keywords: ['emphasis', 'style'],
@@ -59,6 +70,8 @@ const COMMAND_MAP = {
   },
   highlight: {
     id: 'highlight',
+    group: 'Style',
+    hint: '⌘⇧H',
     label: 'Highlight',
     description: 'Mark the words that matter.',
     keywords: ['highlighter', 'mark', 'yellow'],
@@ -68,6 +81,8 @@ const COMMAND_MAP = {
   },
   bulletList: {
     id: 'bulletList',
+    group: 'Blocks',
+    hint: '-',
     label: 'Bulleted list',
     description: 'Capture grouped points quickly.',
     keywords: ['list', 'bullets', 'unordered', 'ul'],
@@ -76,6 +91,8 @@ const COMMAND_MAP = {
   },
   orderedList: {
     id: 'orderedList',
+    group: 'Blocks',
+    hint: '1.',
     label: 'Numbered list',
     description: 'Sequence steps or ranked points.',
     keywords: ['list', 'numbers', 'ordered', 'ol'],
@@ -84,6 +101,8 @@ const COMMAND_MAP = {
   },
   quote: {
     id: 'quote',
+    group: 'Blocks',
+    hint: '>',
     label: 'Quote',
     description: 'Call out a quotation or key excerpt.',
     keywords: ['blockquote', 'citation', 'pullquote'],
@@ -92,6 +111,7 @@ const COMMAND_MAP = {
   },
   readAloud: {
     id: 'readAloud',
+    group: 'More',
     label: 'Read it aloud',
     description: 'Hear the piece in a voice that is not yours. Again to stop.',
     keywords: ['aloud', 'speak', 'listen', 'hear', 'read'],

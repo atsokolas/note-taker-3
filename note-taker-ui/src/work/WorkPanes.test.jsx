@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import WorkPanes, { isFolded, linesIn } from './WorkPanes';
+import WorkPanes, { isFolded, linesIn, sortedBy } from './WorkPanes';
 
 const notes = [
   { clientId: 'n1', _id: 'N1', title: 'Firmware sync', project: 'bms', occurredOn: '2026-12-03' },
@@ -112,4 +112,11 @@ test('an action row says when it is planned and, outside a project, which projec
   expect(row).toHaveTextContent('BMS 5.0');
   fireEvent.click(screen.getByRole('button', { name: /BMS 5.0/ }));
   expect(screen.getByRole('checkbox', { name: 'Send the timeline to Ruth' }).closest('.work-task-place')).not.toHaveTextContent('BMS 5.0');
+});
+
+test('actions read by day or by project, with To sort still on top', () => {
+  const groups = [{ list: 'new', lines: [line('a', 'Unplaced')] }, { list: 'next', lines: [line('b', 'Later one', { plannedOn: '2026-12-30' }), line('c', 'Today one', { plannedOn: '2026-12-07' }), line('d', 'Loose')] }, { list: 'waiting', lines: [line('e', 'Late', { plannedOn: '2026-12-01' })] }];
+  const named = item => ({ b: 'CPO', c: 'BMS 5.0', e: 'BMS 5.0' }[item.id]);
+  expect(sortedBy(groups, 'day', '2026-12-07', named).map(group => [group.label, group.lines.map(item => item.id).join('')])).toEqual([['To sort', 'a'], ['Earlier', 'e'], ['Today', 'c'], ['Later', 'b'], ['No day', 'd']]);
+  expect(sortedBy(groups, 'project', '2026-12-07', named).map(group => [group.label, group.lines.map(item => item.id).join('')])).toEqual([['To sort', 'a'], ['BMS 5.0', 'ce'], ['CPO', 'b'], ['No project', 'd']]);
 });

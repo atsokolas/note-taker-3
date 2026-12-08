@@ -769,8 +769,8 @@ body.noeis-editorial :is([role='menu'], [role='listbox'], .topbar__menu-popover,
 body.noeis-editorial :is([role='menu'], [role='listbox'], .topbar__menu-popover, .work-utility > div) :is(button, a, [role='option'], [role='menuitem'], .think-slash-menu__item-description) {
   color: var(--noeis-choice-ink) !important;
 }
-body.noeis-editorial :is([role='menu'], [role='listbox'], .topbar__menu-popover, .work-utility > div) :is(button, a, [role='option'], [role='menuitem']):not(.selection-menu__ink) { background: transparent !important; }
-body.noeis-editorial :is([role='menu'], [role='listbox'], .topbar__menu-popover, .work-utility > div) :is(button, a, [role='option'], [role='menuitem']):not(.selection-menu__ink):is(:hover, [aria-selected='true'], [aria-current='page'], .is-active) {
+body.noeis-editorial :is([role='menu'], [role='listbox'], .topbar__menu-popover, .work-utility > div) :is(button, a, [role='option'], [role='menuitem']):not(.selection-menu__ink, .think-slash-menu__item) { background: transparent !important; }
+body.noeis-editorial :is([role='menu'], [role='listbox'], .topbar__menu-popover, .work-utility > div) :is(button, a, [role='option'], [role='menuitem']):not(.selection-menu__ink, .think-slash-menu__item):is(:hover, [aria-selected='true'], [aria-current='page'], .is-active) {
   background: var(--noeis-choice-hover) !important;
   box-shadow: inset 2px 0 0 var(--noeis-choice-focus);
 }

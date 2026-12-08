@@ -22,22 +22,17 @@ describe('SlashCommandMenu', () => {
     expect(screen.queryByText('navigate')).not.toBeInTheDocument();
   });
 
-  it('renders items, marks the active one, and shows keyboard hints', () => {
-    render(<SlashCommandMenu open items={sampleItems} activeIndex={2} />);
+  it('renders items under their group, marks the active one, and shows each one\'s keys', () => {
+    const grouped = sampleItems.map((item, i) => ({ ...item, group: i < 4 ? 'Text' : 'Style', hint: i === 1 ? '#' : undefined }));
+    render(<SlashCommandMenu open items={grouped} activeIndex={2} />);
     const items = screen.getAllByRole('menuitem');
     expect(items).toHaveLength(8);
     expect(items[2].className).toMatch(/is-active/);
     expect(items[2].getAttribute('aria-current')).toBe('true');
     expect(items[0].getAttribute('aria-current')).toBeNull();
-
-    // ↵ hint only on the active item
-    expect(items[2].textContent).toContain('↵');
-    expect(items[0].textContent).not.toContain('↵');
-
-    // Footer hints render
-    expect(screen.getByText('navigate')).toBeInTheDocument();
-    expect(screen.getByText('select')).toBeInTheDocument();
-    expect(screen.getByText('close')).toBeInTheDocument();
+    expect(items[1]).toHaveTextContent('Command 1#');
+    expect(items[1]).toHaveAttribute('title', 'Insert command 1 into the document');
+    expect(screen.getAllByText(/^(Text|Style)$/).map(node => node.textContent)).toEqual(['Text', 'Style']);
   });
 
   it('scrolls the active item into view when activeIndex changes', () => {

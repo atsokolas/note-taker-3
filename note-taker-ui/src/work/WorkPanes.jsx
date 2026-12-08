@@ -16,7 +16,7 @@ export const PANES = ['projects', 'notes', 'actions'];
 const TITLE = { projects: 'Projects', notes: 'Notes', actions: 'Actions' };
 const depth = kind => PANES.indexOf(kind);
 const NO_PROJECT = 'none';
-const SHAPE = { direction: 'across', order: PANES, sizes: {}, folded: {}, project: '', list: false };
+const SHAPE = { direction: 'across', order: PANES, sizes: {}, folded: {}, project: '', list: false, by: 'list' };
 const STEP = 24, SMALLEST = 280;
 
 const idOf = value => value?._id || value || '';
@@ -37,6 +37,19 @@ export function linesIn({ project, note }, needs, notes) {
     : project ? item => projectOfLine(item, notes) === (project === NO_PROJECT ? '' : project) : () => true;
   // To sort comes first: a line nobody has placed yet rises above everything placed.
   return Object.keys(WORK_LISTS).map(list => ({ list, lines: needs[list].filter(belongs) })).filter(group => group.lines.length);
+}
+
+// Actions read by list, by day or by project. To sort stays on top whichever way: nobody has placed it yet.
+const BY = { list: 'Lists', day: 'Days', project: 'Projects' };
+const DAYS = ['Earlier', 'Today', 'Tomorrow', 'This week', 'Later', 'No day'];
+const dayOf = (day, today) => !day ? 'No day' : day < today ? 'Earlier' : day === today ? 'Today' : day === shiftDay(today, 1) ? 'Tomorrow' : day <= shiftDay(today, 6) ? 'This week' : 'Later';
+export function sortedBy(groups, by, today, projectName) {
+  if (by === 'list') return groups.map(({ list, lines }) => ({ key: list, label: WORK_LISTS[list], lines }));
+  const unsorted = groups.filter(group => group.list === 'new').map(({ lines }) => ({ key: 'new', label: WORK_LISTS.new, lines }));
+  const placed = groups.filter(group => group.list !== 'new').flatMap(group => group.lines);
+  const label = item => by === 'day' ? dayOf(item.plannedOn, today) : projectName(item) || 'No project';
+  const labels = by === 'day' ? DAYS : [...new Set(placed.map(label))].sort((a, b) => (a === 'No project') - (b === 'No project') || a.localeCompare(b));
+  return [...unsorted, ...labels.map(name => ({ key: name, label: name, lines: placed.filter(item => label(item) === name) })).filter(group => group.lines.length)];
 }
 
 export default function WorkPanes({ paper, open, onClose, onWrite, account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
@@ -64,9 +77,12 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
   useEffect(() => { if (home) setShape(current => ({ ...current, project: home })); }, [home]);
 
   // Each row says when it is planned and, outside a project, whose it is: words on the line it already has.
+  const projectOf = item => projects.find(record => record._id === projectOfLine(item, notes))?.name;
+  const listOf = new Map(groups.flatMap(({ list, lines }) => lines.map(item => [item.id, list])));
   const whereAndWhen = item => {
-    const day = item.plannedOn === today ? 'Today' : item.plannedOn === shiftDay(today, 1) ? 'Tomorrow' : item.plannedOn && displayDay(item.plannedOn);
-    const home = !project && projects.find(record => record._id === projectOfLine(item, notes))?.name;
+    const grouped = listOf.get(item.id) !== 'new' && shape.by;
+    const day = grouped !== 'day' && item.plannedOn === today ? 'Today' : item.plannedOn === shiftDay(today, 1) ? 'Tomorrow' : item.plannedOn && displayDay(item.plannedOn);
+    const home = !project && grouped !== 'project' && projectOf(item);
     return <>{day ? <small className="work-panes-when">{day}</small> : null}{home ? <small className="work-panes-where">{home}</small> : null}</>;
   };
   const choose = project => { if (open) onClose(); reshape({ project }); };
@@ -105,10 +121,11 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
     </>,
     actions: <>
       {shape.project && shape.project !== NO_PROJECT && !open ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
-      {groups.map(({ list, lines }) => <section key={list} className={`work-panes-group is-${list}`} aria-label={WORK_LISTS[list]}>
-        <h3>{WORK_LISTS[list]}</h3>
-        {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={list === 'next'} aside={whereAndWhen(item)} onOpen={onOpen} onAction={onAction} onEdit={onEdit}
-          actions={list === 'new' ? <><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Next</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Someday</button></> : null} />)}
+      <div className="work-panes-notes-head">{Object.entries(BY).map(([by, label]) => <button key={by} aria-pressed={shape.by === by} onClick={() => reshape({ by })}>{label}</button>)}</div>
+      {sortedBy(groups, shape.by, today, projectOf).map(({ key, label, lines }) => <section key={key} className={`work-panes-group is-${key === 'new' ? 'new' : 'placed'}`} aria-label={label}>
+        <h3>{label}</h3>
+        {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={listOf.get(item.id) === 'next'} aside={whereAndWhen(item)} onOpen={onOpen} onAction={onAction} onEdit={onEdit}
+          actions={listOf.get(item.id) === 'new' ? <><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Next</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Someday</button></> : null} />)}
       </section>)}
       {groups.length ? null : <p className="work-panes-empty">Nothing open here.</p>}
     </>
