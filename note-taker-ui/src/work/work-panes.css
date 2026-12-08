@@ -68,6 +68,13 @@
 .work-wall-head { margin: 4px 0 0; font: italic 15px/1.4 var(--font-serif); color: var(--noeis-ink-muted); }
 .work-wall-page .think-editor-slash-hint { display: none; }
 .work-wall-page { flex: 1; min-height: 420px; padding-top: 4px; cursor: text; }
-.work-wall-page .think-notebook-editor-body { min-height: 400px; outline: none; }.work-panes-group .work-rail-source :is(.work-panes-when, .work-panes-where) { order: -1; }
+.work-wall-page .think-notebook-editor-body { min-height: 400px; outline: none; }.work-panes-group .work-rail-source .work-panes-fact { order: -1; }
 .work-panes-group .work-rail-source { column-gap: 12px; }
-.work-panes-group .work-rail-source .work-panes-when { color: var(--noeis-ink); }
+
+/* A row's day and project read as words; each hides its own picker, so a click changes it in place. */
+.work-panes-group .work-planner-task .work-panes-fact { position: relative; display: inline-flex; flex: none; gap: 0; padding: 0; white-space: nowrap; color: var(--noeis-ink); cursor: pointer; }
+.work-panes-group .work-planner-task .work-panes-fact.is-empty { color: var(--noeis-ink-subtle); }
+.work-panes-fact:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.work-notes .work-panes-fact > :is(input, select) { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.work-panes-group.is-over { box-shadow: inset 2px 0 var(--noeis-action); background: color-mix(in srgb, var(--noeis-paper) 92%, var(--noeis-ink)); }
+.work-panes-fact:focus-within > span { outline: 2px solid var(--noeis-focus, var(--noeis-action)); outline-offset: 2px; }

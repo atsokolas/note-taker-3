@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { WorkTaskRow } from './WorkPlanItem';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { WorkTaskCards, WorkTaskRow, moveToList } from './WorkPlanItem';
+import { TASK_DRAG, acceptsTask } from './workTaskDrag';
 import { WorkLineComposer } from './WorkDayTasks';
 import { WORK_LISTS, sortTo } from './workOutstanding';
 import { displayDay, shiftDay, writtenDay } from './workPlannerModel';
@@ -43,13 +44,24 @@ export function linesIn({ project, note }, needs, notes) {
 const BY = { list: 'Lists', day: 'Days', project: 'Projects' };
 const DAYS = ['Earlier', 'Today', 'Tomorrow', 'This week', 'Later', 'No day'];
 const dayOf = (day, today) => !day ? 'No day' : day < today ? 'Earlier' : day === today ? 'Today' : day === shiftDay(today, 1) ? 'Tomorrow' : day <= shiftDay(today, 6) ? 'This week' : 'Later';
-export function sortedBy(groups, by, today, projectName) {
+// A project group's key is the project, so dropping a row on the group files it there.
+export function sortedBy(groups, by, today, homeOf) {
   if (by === 'list') return groups.map(({ list, lines }) => ({ key: list, label: WORK_LISTS[list], lines }));
   const unsorted = groups.filter(group => group.list === 'new').map(({ lines }) => ({ key: 'new', label: WORK_LISTS.new, lines }));
   const placed = groups.filter(group => group.list !== 'new').flatMap(group => group.lines);
-  const label = item => by === 'day' ? dayOf(item.plannedOn, today) : projectName(item) || 'No project';
-  const labels = by === 'day' ? DAYS : [...new Set(placed.map(label))].sort((a, b) => (a === 'No project') - (b === 'No project') || a.localeCompare(b));
-  return [...unsorted, ...labels.map(name => ({ key: name, label: name, lines: placed.filter(item => label(item) === name) })).filter(group => group.lines.length)];
+  const keyOf = item => by === 'day' ? dayOf(item.plannedOn, today) : homeOf(item)?._id || NO_PROJECT;
+  const names = by === 'day' ? Object.fromEntries(DAYS.map(day => [day, day])) : Object.fromEntries(placed.map(item => [keyOf(item), homeOf(item)?.name || 'No project']));
+  const keys = by === 'day' ? DAYS : Object.keys(names).sort((a, b) => (a === NO_PROJECT) - (b === NO_PROJECT) || names[a].localeCompare(names[b]));
+  return [...unsorted, ...keys.map(key => ({ key, label: names[key], lines: placed.filter(item => keyOf(item) === key) })).filter(group => group.lines.length)];
+}
+
+// An action ticked here stays where it was, crossed out, until you leave: unticking it is the undo.
+export function withClosed(groups, closed) {
+  return Object.keys(WORK_LISTS).map(list => {
+    const lines = [...(groups.find(group => group.list === list)?.lines || [])];
+    closed.filter(shut => shut.list === list && !lines.some(item => item.id === shut.item.id)).forEach(shut => lines.splice(shut.at, 0, shut.item));
+    return { list, lines };
+  }).filter(group => group.lines.length);
 }
 
 export default function WorkPanes({ paper, open, onClose, onWrite, account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
@@ -68,7 +80,16 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
   const place = { project: shape.project, note: open || (onWall && project ? 'board' : '') };
   // A board up is where you are, so its pane is the wide one even before you pick a project.
   const focus = onWall ? 'notes' : focusOf(place);
-  const groups = linesIn({ project: shape.project, note: open }, needs, notes);
+  const cards = useContext(WorkTaskCards);
+  const [closed, setClosed] = useState([]);
+  useEffect(() => setClosed([]), [shape.project, open]);
+  const groups = withClosed(linesIn({ project: shape.project, note: open }, needs, notes), closed);
+  const act = (id, values) => {
+    const group = groups.find(({ lines }) => lines.some(item => item.clientId === id));
+    if (values.type === 'complete' && group) setClosed(current => [...current, { list: group.list, at: group.lines.findIndex(item => item.clientId === id), item: { ...group.lines.find(item => item.clientId === id), completed: true } }]);
+    if (values.type === 'reopen') setClosed(current => current.filter(shut => shut.item.clientId !== id));
+    return onAction(id, values);
+  };
   // A project deleted elsewhere lets go of the choice instead of opening an empty pane.
   const lost = !loading && shape.project && !projectName;
   useEffect(() => { if (lost) setShape(current => ({ ...current, project: '' })); }, [lost]);
@@ -76,14 +97,32 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
   const home = writing && (idOf(writing.project) || NO_PROJECT);
   useEffect(() => { if (home) setShape(current => ({ ...current, project: home })); }, [home]);
 
-  // Each row says when it is planned and, outside a project, whose it is: words on the line it already has.
-  const projectOf = item => projects.find(record => record._id === projectOfLine(item, notes))?.name;
+  // Every row carries its day and its project, each one a click from changing.
+  const homeOf = item => projects.find(record => record._id === projectOfLine(item, notes));
   const listOf = new Map(groups.flatMap(({ list, lines }) => lines.map(item => [item.id, list])));
-  const whereAndWhen = item => {
-    const grouped = listOf.get(item.id) !== 'new' && shape.by;
-    const day = grouped !== 'day' && item.plannedOn === today ? 'Today' : item.plannedOn === shiftDay(today, 1) ? 'Tomorrow' : item.plannedOn && displayDay(item.plannedOn);
-    const home = !project && grouped !== 'project' && projectOf(item);
-    return <>{day ? <small className="work-panes-when">{day}</small> : null}{home ? <small className="work-panes-where">{home}</small> : null}</>;
+  const plan = (item, plannedOn) => act(item.clientId, { type: 'plan', plannedOn });
+  const file = (item, id) => cards?.patch(item.clientId, { project: id || null });
+  const dayWord = day => day === today ? 'Today' : day === shiftDay(today, 1) ? 'Tomorrow' : displayDay(day);
+  const facts = item => <>
+    <label className={`work-panes-fact${item.plannedOn ? '' : ' is-empty'}`}><span>{item.plannedOn ? dayWord(item.plannedOn) : 'No date'}</span>
+      <input type="date" aria-label={`Day for ${item.title}`} onClick={event => event.currentTarget.showPicker?.()} value={item.plannedOn || ''} onChange={event => plan(item, event.target.value || null)} /></label>
+    <label className={`work-panes-fact${homeOf(item) ? '' : ' is-empty'}`}><span>{homeOf(item)?.name || 'No project'}</span>
+      <select aria-label={`Project for ${item.title}`} value={homeOf(item)?._id || ''} onChange={event => file(item, event.target.value)}>
+        <option value="">No project</option>{projects.map(record => <option key={record._id} value={record._id}>{record.name}</option>)}
+      </select></label>
+  </>;
+  // Dragging a row onto a group puts it there: a list, a day, or a project.
+  const [over, setOver] = useState('');
+  const DAY_DROPS = { Today: today, Tomorrow: shiftDay(today, 1), 'No day': null };
+  const dropInto = key => shape.by === 'list' ? ['next', 'waiting', 'someday'].includes(key) && (item => moveToList(cards, item, key, today)) : shape.by === 'day' ? key in DAY_DROPS && (item => plan(item, DAY_DROPS[key])) : key !== 'new' && (item => file(item, key === NO_PROJECT ? null : key));
+  const dropProps = key => {
+    const drop = dropInto(key);
+    if (!drop) return {};
+    return {
+      onDragOver: event => { if (!acceptsTask(event)) return; event.preventDefault(); setOver(key); },
+      onDragLeave: event => { if (!event.currentTarget.contains(event.relatedTarget)) setOver(''); },
+      onDrop: event => { event.preventDefault(); setOver(''); const id = event.dataTransfer.getData(TASK_DRAG); const item = groups.flatMap(group => group.lines).find(line => line._id === id); if (item) drop(item); }
+    };
   };
   const choose = project => { if (open) onClose(); reshape({ project }); };
   const move = (kind, step) => reshape(({ order }) => {
@@ -122,9 +161,9 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
     actions: <>
       {shape.project && shape.project !== NO_PROJECT && !open ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
       <div className="work-panes-notes-head">{Object.entries(BY).map(([by, label]) => <button key={by} aria-pressed={shape.by === by} onClick={() => reshape({ by })}>{label}</button>)}</div>
-      {sortedBy(groups, shape.by, today, projectOf).map(({ key, label, lines }) => <section key={key} className={`work-panes-group is-${key === 'new' ? 'new' : 'placed'}`} aria-label={label}>
+      {sortedBy(groups, shape.by, today, homeOf).map(({ key, label, lines }) => <section key={key} className={`work-panes-group is-${key === 'new' ? 'new' : 'placed'}${over === key ? ' is-over' : ''}`} aria-label={label} {...dropProps(key)}>
         <h3>{label}</h3>
-        {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={listOf.get(item.id) === 'next'} aside={whereAndWhen(item)} onOpen={onOpen} onAction={onAction} onEdit={onEdit}
+        {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={listOf.get(item.id) === 'next'} aside={facts(item)} onOpen={onOpen} onAction={act} onEdit={onEdit}
           actions={listOf.get(item.id) === 'new' ? <><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Next</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Someday</button></> : null} />)}
       </section>)}
       {groups.length ? null : <p className="work-panes-empty">Nothing open here.</p>}

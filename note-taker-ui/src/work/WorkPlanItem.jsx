@@ -88,8 +88,14 @@ function WorkTaskWhen({ item, today, plan }) {
     <label className="work-menu-day"><span>On</span><input type="date" aria-label={`Plan ${item.title} on`} value={item.plannedOn || ''} onChange={event => plan(event.target.value || null)} /></label>
   </>;
 }
+// Waiting on needs a name, which the open to-do asks for.
+export const moveToList = ({ patch, toggle }, item, key, today) => {
+  patch(item.clientId, { workItem: sortTo(today, key, item.waitingOn || '') });
+  if (key === 'waiting' && !item.waitingOn) toggle(item.clientId);
+};
 function WorkTaskPlace({ item, today, notes }) {
-  const { patch, projects } = useContext(WorkTaskCards);
+  const { patch, projects, toggle } = useContext(WorkTaskCards);
+  const sort = key => moveToList({ patch, toggle }, item, key, today);
   const list = listOf(item, notes, today), project = item.project?._id || item.project || '';
   const choice = (key, label, chosen, onPick) => <button key={key} role="menuitemradio" aria-checked={chosen} onClick={onPick}><span>{label}</span>{chosen ? <WorkIcon name="check" /> : null}</button>;
   return <>
@@ -98,7 +104,7 @@ function WorkTaskPlace({ item, today, notes }) {
       {projects.filter(record => !record.archivedAt || record._id === project).map(record => choice(record._id, record.name, record._id === project, () => patch(item.clientId, { project: record._id })))}
       {choice('none', 'No project', !project, () => patch(item.clientId, { project: null }))}</> : null}
     {list === 'new' ? null : <><p className="work-menu-group">List</p>
-      {Object.entries(WORK_LISTS).filter(([key]) => key !== 'new').map(([key, label]) => choice(key, label, key === list, () => patch(item.clientId, { workItem: sortTo(today, key, item.waitingOn || '') })))}</>}
+      {Object.entries(WORK_LISTS).filter(([key]) => key !== 'new').map(([key, label]) => choice(key, label, key === list, () => sort(key)))}</>}
     <hr />
   </>;
 }

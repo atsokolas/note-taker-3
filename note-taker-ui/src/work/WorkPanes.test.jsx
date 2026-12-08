@@ -104,19 +104,51 @@ test("a to-do's menu plans it, files it under a project and moves it between lis
   expect(patch).toHaveBeenLastCalledWith('t9', { workItem: expect.objectContaining({ list: 'someday' }) });
 });
 
-test('an action row says when it is planned and, outside a project, which project it belongs to', () => {
-  const planned = { ...needs, next: [line('t2', 'Send the timeline to Ruth', { noteId: 'N1', plannedOn: '2026-12-08' })] };
-  render(<WorkPanes {...props} needs={planned} />);
+test('every action row names its day and project, and changes either in place', () => {
+  const patch = jest.fn();
+  const { WorkTaskCards } = require('./WorkPlanItem');
+  const planned = { ...needs, next: [line('t2', 'Send the timeline to Ruth', { noteId: 'N1', plannedOn: '2026-12-08' }), line('t3', 'Pricing for the pilot', { noteId: 'N2' })] };
+  render(<WorkTaskCards.Provider value={{ patch, toggle: jest.fn(), projects: [] }}><WorkPanes {...props} needs={planned} /></WorkTaskCards.Provider>);
   const row = screen.getByRole('checkbox', { name: 'Send the timeline to Ruth' }).closest('.work-task-place');
   expect(row).toHaveTextContent('Tomorrow');
   expect(row).toHaveTextContent('BMS 5.0');
-  fireEvent.click(screen.getByRole('button', { name: /BMS 5.0/ }));
-  expect(screen.getByRole('checkbox', { name: 'Send the timeline to Ruth' }).closest('.work-task-place')).not.toHaveTextContent('BMS 5.0');
+  expect(screen.getByRole('checkbox', { name: 'Pricing for the pilot' }).closest('.work-task-place')).toHaveTextContent('No dateNo project');
+  fireEvent.change(screen.getByLabelText('Day for Pricing for the pilot'), { target: { value: '2026-12-09' } });
+  expect(props.onAction).toHaveBeenLastCalledWith('t3', { type: 'plan', plannedOn: '2026-12-09' });
+  fireEvent.change(screen.getByLabelText('Project for Pricing for the pilot'), { target: { value: 'bms' } });
+  expect(patch).toHaveBeenCalledWith('t3', { project: 'bms' });
+});
+
+test('dragging a row onto a group puts it there', () => {
+  const patch = jest.fn();
+  const { WorkTaskCards } = require('./WorkPlanItem');
+  const saved = { ...needs, next: [line('t3', 'Pricing for the pilot', { _id: 'T3', noteId: 'N2' })] };
+  render(<WorkTaskCards.Provider value={{ patch, toggle: jest.fn(), projects: [] }}><WorkPanes {...props} needs={saved} /></WorkTaskCards.Provider>);
+  const dataTransfer = { types: ['application/x-noeis-week-task'], getData: () => 'T3' };
+  const next = screen.getByRole('region', { name: 'Next' });
+  fireEvent.dragOver(next, { dataTransfer });
+  fireEvent.drop(next, { dataTransfer });
+  expect(patch).toHaveBeenCalledWith('t3', { workItem: expect.objectContaining({ list: 'next' }) });
 });
 
 test('actions read by day or by project, with To sort still on top', () => {
   const groups = [{ list: 'new', lines: [line('a', 'Unplaced')] }, { list: 'next', lines: [line('b', 'Later one', { plannedOn: '2026-12-30' }), line('c', 'Today one', { plannedOn: '2026-12-07' }), line('d', 'Loose')] }, { list: 'waiting', lines: [line('e', 'Late', { plannedOn: '2026-12-01' })] }];
-  const named = item => ({ b: 'CPO', c: 'BMS 5.0', e: 'BMS 5.0' }[item.id]);
+  const named = item => ({ b: { _id: 'cpo', name: 'CPO' }, c: { _id: 'bms', name: 'BMS 5.0' }, e: { _id: 'bms', name: 'BMS 5.0' } }[item.id]);
   expect(sortedBy(groups, 'day', '2026-12-07', named).map(group => [group.label, group.lines.map(item => item.id).join('')])).toEqual([['To sort', 'a'], ['Earlier', 'e'], ['Today', 'c'], ['Later', 'b'], ['No day', 'd']]);
   expect(sortedBy(groups, 'project', '2026-12-07', named).map(group => [group.label, group.lines.map(item => item.id).join('')])).toEqual([['To sort', 'a'], ['BMS 5.0', 'ce'], ['CPO', 'b'], ['No project', 'd']]);
+});
+
+test('an action ticked here stays, crossed out, until you leave; unticking it puts it back', () => {
+  const { rerender } = render(<WorkPanes {...props} />);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Send the timeline to Ruth' }));
+  expect(props.onAction).toHaveBeenCalledWith('t2', { type: 'complete' });
+  const after = { ...needs, next: needs.next.filter(item => item.id !== 't2') };
+  rerender(<WorkPanes {...props} needs={after} />);
+  const box = screen.getByRole('checkbox', { name: 'Send the timeline to Ruth' });
+  expect(box).toBeChecked();
+  expect(screen.getAllByRole('checkbox').map(input => input.getAttribute('aria-label'))).toEqual(['Decide who owns the thermal doc', 'Send the timeline to Ruth', 'Pricing for the pilot']);
+  fireEvent.click(box);
+  expect(props.onAction).toHaveBeenLastCalledWith('t2', { type: 'reopen' });
+  rerender(<WorkPanes {...props} needs={after} />);
+  expect(screen.queryByRole('checkbox', { name: 'Send the timeline to Ruth' })).toBeNull();
 });
