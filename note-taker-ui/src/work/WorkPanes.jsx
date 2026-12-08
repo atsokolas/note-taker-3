@@ -7,6 +7,7 @@ import { displayDay, shiftDay, writtenDay } from './workPlannerModel';
 import { projectOfLine } from './workProjects';
 import { noteTitle } from './workSession';
 import WorkWall from './WorkWall';
+import WorkDayPicker from './WorkDayPicker';
 import './work-panes.css';
 
 // Work read the way you think about it: a project, then its notes, then what they asked of you.
@@ -104,8 +105,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
   const file = (item, id) => cards?.patch(item.clientId, { project: id || null });
   const dayWord = day => day === today ? 'Today' : day === shiftDay(today, 1) ? 'Tomorrow' : displayDay(day);
   const facts = item => <>
-    <label className={`work-panes-fact${item.plannedOn ? '' : ' is-empty'}`}><span>{item.plannedOn ? dayWord(item.plannedOn) : 'No date'}</span>
-      <input type="date" aria-label={`Day for ${item.title}`} onClick={event => event.currentTarget.showPicker?.()} value={item.plannedOn || ''} onChange={event => plan(item, event.target.value || null)} /></label>
+    <span className={`work-panes-fact${item.plannedOn ? '' : ' is-empty'}`}><WorkDayPicker value={item.plannedOn} today={today} label={`Day for ${item.title}`} onPick={day => plan(item, day)}>{item.plannedOn ? dayWord(item.plannedOn) : 'No date'}</WorkDayPicker></span>
     <label className={`work-panes-fact${homeOf(item) ? '' : ' is-empty'}`}><span>{homeOf(item)?.name || 'No project'}</span>
       <select aria-label={`Project for ${item.title}`} value={homeOf(item)?._id || ''} onChange={event => file(item, event.target.value)}>
         <option value="">No project</option>{projects.map(record => <option key={record._id} value={record._id}>{record.name}</option>)}

@@ -51,7 +51,7 @@ export default function WorkMenu({ label, icon, children, className = '', action
       else { menu.current.open = true; position(); }
     } : undefined}>{icon ? <WorkIcon name={icon} /> : label}{icon ? null : <WorkIcon name="down" />}</summary>
     <div ref={body} className="work-menu-body" onClickCapture={actions ? event => {
-      if (event.target.closest('button:not(:disabled)')) { close(); menu.current.querySelector('summary').focus(); }
+      if (event.target.closest('button:not(:disabled)') && !event.target.closest('.work-day-grid header, .work-day-picker')) { close(); menu.current.querySelector('summary').focus(); }
     } : undefined}>{children}</div>
   </details>;
 }

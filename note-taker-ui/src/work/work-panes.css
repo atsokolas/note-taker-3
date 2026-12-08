@@ -75,6 +75,6 @@
 .work-panes-group .work-planner-task .work-panes-fact { position: relative; display: inline-flex; flex: none; gap: 0; padding: 0; white-space: nowrap; color: var(--noeis-ink); cursor: pointer; }
 .work-panes-group .work-planner-task .work-panes-fact.is-empty { color: var(--noeis-ink-subtle); }
 .work-panes-fact:hover > span { text-decoration: underline; text-underline-offset: 3px; }
-.work-notes .work-panes-fact > :is(input, select) { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.work-notes .work-panes-fact > select { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .work-panes-group.is-over { box-shadow: inset 2px 0 var(--noeis-action); background: color-mix(in srgb, var(--noeis-paper) 92%, var(--noeis-ink)); }
 .work-panes-fact:focus-within > span { outline: 2px solid var(--noeis-focus, var(--noeis-action)); outline-offset: 2px; }

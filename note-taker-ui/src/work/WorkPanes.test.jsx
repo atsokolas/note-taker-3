@@ -113,7 +113,13 @@ test('every action row names its day and project, and changes either in place', 
   expect(row).toHaveTextContent('Tomorrow');
   expect(row).toHaveTextContent('BMS 5.0');
   expect(screen.getByRole('checkbox', { name: 'Pricing for the pilot' }).closest('.work-task-place')).toHaveTextContent('No dateNo project');
-  fireEvent.change(screen.getByLabelText('Day for Pricing for the pilot'), { target: { value: '2026-12-09' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Day for Pricing for the pilot' }));
+  const month = within(document.querySelector('.work-day-picker-panel'));
+  expect(month.getByRole('button', { name: 'Monday 7 December' })).toHaveClass('is-today');
+  fireEvent.click(month.getByRole('button', { name: 'Next month' }));
+  expect(month.getByText('January 2027')).toBeInTheDocument();
+  fireEvent.click(month.getByRole('button', { name: 'Previous month' }));
+  fireEvent.click(month.getByRole('button', { name: 'Wednesday 9 December' }));
   expect(props.onAction).toHaveBeenLastCalledWith('t3', { type: 'plan', plannedOn: '2026-12-09' });
   fireEvent.change(screen.getByLabelText('Project for Pricing for the pilot'), { target: { value: 'bms' } });
   expect(patch).toHaveBeenCalledWith('t3', { project: 'bms' });

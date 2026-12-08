@@ -5,7 +5,8 @@ import WorkItemSource from './WorkItemSource';
 import WorkIcon from './WorkIcon';
 import { taskDragProps, WorkTaskGrip } from './workTaskDrag';
 import HandOff from '../components/handoff/HandOff';
-import { displayDay, shiftDay, validDay } from './workPlannerModel';
+import { displayDay, validDay } from './workPlannerModel';
+import WorkDayPicker, { WorkDayGrid, quickDays } from './WorkDayPicker';
 import { WORK_LISTS, daysBetween, dueIn, listOf, sortTo, sortedSince, stepsOf, withSteps } from './workOutstanding';
 
 // The week owns linking; every canonical task row offers the same keyboard alternative to dragging.
@@ -79,13 +80,11 @@ export function WorkTaskRow({ item, today, folders = [], notes = [], onOpen, onA
 }
 
 // The row's menu answers the questions you ask of a to-do in passing: when, under which project, in which list.
-const nextMonday = today => shiftDay(today, ((8 - new Date(`${today}T12:00:00Z`).getUTCDay()) % 7) || 7);
 function WorkTaskWhen({ item, today, plan }) {
-  const days = [['Today', today], ['Tomorrow', shiftDay(today, 1)], ['Next week', nextMonday(today)]];
   return <>
     <p className="work-menu-group">When</p>
-    <div className="work-menu-choices">{days.map(([label, day]) => <button key={label} aria-pressed={item.plannedOn === day} onClick={() => plan(day)}>{label}</button>)}</div>
-    <label className="work-menu-day"><span>On</span><input type="date" aria-label={`Plan ${item.title} on`} value={item.plannedOn || ''} onChange={event => plan(event.target.value || null)} /></label>
+    <div className="work-menu-choices">{quickDays(today).map(([label, day]) => <button key={label} aria-pressed={item.plannedOn === day} onClick={() => plan(day)}>{label}</button>)}</div>
+    <WorkDayGrid value={item.plannedOn} today={today} onPick={plan} label={`Plan ${item.title} on`} />
   </>;
 }
 // Waiting on needs a name, which the open to-do asks for.
@@ -99,7 +98,7 @@ function WorkTaskPlace({ item, today, notes }) {
   const list = listOf(item, notes, today), project = item.project?._id || item.project || '';
   const choice = (key, label, chosen, onPick) => <button key={key} role="menuitemradio" aria-checked={chosen} onClick={onPick}><span>{label}</span>{chosen ? <WorkIcon name="check" /> : null}</button>;
   return <>
-    <label className="work-menu-day"><span>Due</span><input type="date" aria-label={`Deadline for ${item.title}`} value={item.dueOn || ''} onChange={event => patch(item.clientId, { workItem: { dueOn: event.target.value || null } })} /></label>
+    <p className="work-menu-day"><span>Due</span><WorkDayPicker value={item.dueOn} today={today} label={`Deadline for ${item.title}`} onPick={dueOn => patch(item.clientId, { workItem: { dueOn } })}>{item.dueOn ? displayDay(item.dueOn) : 'No deadline'}</WorkDayPicker></p>
     {projects.length ? <><p className="work-menu-group">Project</p>
       {projects.filter(record => !record.archivedAt || record._id === project).map(record => choice(record._id, record.name, record._id === project, () => patch(item.clientId, { project: record._id })))}
       {choice('none', 'No project', !project, () => patch(item.clientId, { project: null }))}</> : null}
