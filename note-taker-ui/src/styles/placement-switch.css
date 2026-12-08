@@ -71,16 +71,16 @@
   color: var(--text-primary, var(--vellum-ink, #1c1a17));
 }
 
-/* Seed for Later, sap for Set aside — the two parked inks, flat, no gradient,
-   no shadow, no glow. */
+/* Seed for Later, sap for Set aside: an ink rule under the word, so the word
+   stays full ink on its own paper in every theme. */
 .placement-switch__position:nth-child(2).is-active {
   color: var(--noeis-ink);
-  background: color-mix(in srgb, var(--noeis-living) 22%, var(--noeis-paper));
+  box-shadow: inset 0 -2px 0 var(--noeis-living-seed);
 }
 
 .placement-switch__position:nth-child(3).is-active {
   color: var(--noeis-ink);
-  background: color-mix(in srgb, var(--noeis-living) 40%, var(--noeis-paper));
+  box-shadow: inset 0 -3px 0 var(--noeis-living-sap);
 }
 
 /* Home carries no fill, only full ink, so a piece at rest looks at rest. */
