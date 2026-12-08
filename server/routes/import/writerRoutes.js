@@ -68,7 +68,7 @@ module.exports = (router, { Article, ArticleReadingState, Writer, authenticateTo
     } catch (error) { failed(res, 'opening the piece')(error); }
   });
 
-  // Read by your say-so, or not read after all.
+  // Read, by your say-so.
   router.put('/api/writers/:id/pieces/:index/read', authenticateToken, async (req, res) => {
     try {
       const found = await one(req);
@@ -76,8 +76,7 @@ module.exports = (router, { Article, ArticleReadingState, Writer, authenticateTo
       const { writer } = found;
       const index = Number(req.params.index);
       if (!writer.pieces[index]) return res.status(404).json({ error: 'That piece is not in this writer’s archive.' });
-      if (req.body?.read === false) writer.pieces[index].readAt = null;
-      else finish(writer, index);
+      finish(writer, index);
       await writer.save();
       const [view] = await read(req, writer._id);
       res.json({ writer: writerView(view, { pieces: true }) });

@@ -226,8 +226,12 @@ const bindIn = (writer, found) => {
     ...[...held.values()].filter(piece => piece.articleId || piece.readAt)
   ];
   // Your piece gone from the site and never opened: the first unread one instead.
+  // A finished volume that gained pieces moves on to the first new one.
   const kept = writer.pieces.findIndex(piece => piece.url === current);
-  writer.ribbon = kept >= 0 ? kept : Math.max(0, readingOrder(writer).find(index => !writer.pieces[index].readAt) ?? 0);
+  writer.ribbon = kept >= 0 ? kept : 0;
+  if (kept < 0 || writer.pieces[kept].readAt) {
+    writer.ribbon = (kept >= 0 ? afterRibbon(writer) : readingOrder(writer).find(index => !writer.pieces[index].readAt)) ?? writer.ribbon;
+  }
   return writer;
 };
 

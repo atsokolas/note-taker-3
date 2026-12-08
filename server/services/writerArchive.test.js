@@ -95,6 +95,12 @@ test('binding a site again keeps what you read and your place, and adds what is 
   writer.ribbon = 3;
   bindIn(writer, { ...found, pieces: found.pieces.slice(0, 3) });
   assert.equal(writer.ribbon, 1);
+
+  // Every piece read, then the site publishes another: the ribbon goes to it.
+  writer.pieces.forEach(piece => { piece.readAt = new Date(); });
+  writer.ribbon = 2;
+  bindIn(writer, { ...found, pieces: [...found.pieces.slice(0, 3), { url: 'u4', title: 'newer' }] });
+  assert.equal(writer.pieces[writer.ribbon].url, 'u4');
 });
 
 test('the Morning Paper carries the next piece from each writer, and how far in you stopped', () => {
