@@ -196,6 +196,19 @@ describe('retrievePassages', () => {
     expect(source.fullText).toBe('You hold: I decide well at midnight.\n\nThe page body.');
   });
 
+  it('reads a long notebook page once from its blocks, not overlapping search passages or stale content', async () => {
+    const one = row => ({ findOne: () => ({ select: () => ({ lean: async () => row }) }) });
+    const id = 'c'.repeat(24);
+    const paragraphs = Array.from({ length: 4 }, (_, i) => `Paragraph ${i}: ${'A sentence with a distinctive thought. '.repeat(30)}`.trim());
+    const source = await readSource({
+      userId: 'u1', id,
+      models: { Article: one(null), NotebookEntry: one({ _id: id, content: paragraphs.join(' '), blocks: paragraphs.map(text => ({ text })) }) }
+    });
+    expect(source.fullText).toBe(paragraphs.join('\n\n'));
+    const legacy = await readSource({ userId: 'u1', id, models: { Article: one(null), NotebookEntry: one({ _id: id, content: 'Legacy text.', blocks: [] }) } });
+    expect(legacy.fullText).toBe('Legacy text.');
+  });
+
   it('keeps a note of several paragraphs apart from the next highlight', async () => {
     const { quotedIn } = require('../agentGrounding');
     const one = row => ({ findOne: () => ({ select: () => ({ lean: async () => row }) }) });
