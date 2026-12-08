@@ -5,7 +5,7 @@ import WorkItemSource from './WorkItemSource';
 import WorkIcon from './WorkIcon';
 import { taskDragProps, WorkTaskGrip } from './workTaskDrag';
 import HandOff from '../components/handoff/HandOff';
-import { displayDay } from './workPlannerModel';
+import { displayDay, shiftDay, validDay } from './workPlannerModel';
 import { WORK_LISTS, daysBetween, dueIn, listOf, sortTo, sortedSince, stepsOf, withSteps } from './workOutstanding';
 
 // The week owns linking; every canonical task row offers the same keyboard alternative to dragging.
@@ -68,13 +68,39 @@ export function WorkTaskRow({ item, today, folders = [], notes = [], onOpen, onA
       {item.list === 'waiting' && !item.completed ? <small>Waiting on{item.waitingOn ? ` ${item.waitingOn}` : ' a reply'}{waitingDays > 0 ? ` · ${waitingDays} ${waitingDays === 1 ? 'day' : 'days'}` : ''}</small> : null}
       {due ? <small className={due.near ? 'work-due is-near' : 'work-due'}>{due.text}</small> : null}{item.pending ? <small>Pending sync</small> : null}{aside}
     </div>
-    <WorkMenu actions label={`Actions for ${item.title}`} icon="more" className="work-task-menu">
+    <WorkMenu actions width={260} label={`Actions for ${item.title}`} icon="more" className="work-task-menu">
       {item.conflicted && onEdit ? <button onClick={() => onEdit(item)}>Review both versions</button> : null}
-      {canPlan && !item.completed && item.plannedOn !== today ? <button onClick={() => onAction(item.clientId, { type: 'plan', plannedOn: today })}>Move to today</button> : null}
+      {canPlan && !item.completed && validDay(today) ? <WorkTaskWhen item={item} today={today} plan={plannedOn => onAction(item.clientId, { type: 'plan', plannedOn })} /> : null}
+      {cards ? <WorkTaskPlace item={item} today={today} notes={notes} /> : null}
       {assignment ? <label className="work-weekly-assignment">Priority<select aria-label={`Priority for ${item.title}`} value={priority?.id || ''} disabled={assignment.disabled || !item._id} onChange={event => assignment.link(item._id, event.target.value)}><option value="">{item._id ? 'No priority' : 'Save task to link it'}</option>{assignment.priorities.map(priority => <option key={priority.id} value={priority.id}>{priority.title}</option>)}</select></label> : null}
       {actions}
     </WorkMenu>
   </div>{opened ? <WorkTaskCard item={item} today={today} inRow /> : null}</div>;
+}
+
+// The row's menu answers the questions you ask of a to-do in passing: when, under which project, in which list.
+const nextMonday = today => shiftDay(today, ((8 - new Date(`${today}T12:00:00Z`).getUTCDay()) % 7) || 7);
+function WorkTaskWhen({ item, today, plan }) {
+  const days = [['Today', today], ['Tomorrow', shiftDay(today, 1)], ['Next week', nextMonday(today)]];
+  return <>
+    <p className="work-menu-group">When</p>
+    <div className="work-menu-choices">{days.map(([label, day]) => <button key={label} aria-pressed={item.plannedOn === day} onClick={() => plan(day)}>{label}</button>)}</div>
+    <label className="work-menu-day"><span>On</span><input type="date" aria-label={`Plan ${item.title} on`} value={item.plannedOn || ''} onChange={event => plan(event.target.value || null)} /></label>
+  </>;
+}
+function WorkTaskPlace({ item, today, notes }) {
+  const { patch, projects } = useContext(WorkTaskCards);
+  const list = listOf(item, notes, today), project = item.project?._id || item.project || '';
+  const choice = (key, label, chosen, onPick) => <button key={key} role="menuitemradio" aria-checked={chosen} onClick={onPick}><span>{label}</span>{chosen ? <WorkIcon name="check" /> : null}</button>;
+  return <>
+    <label className="work-menu-day"><span>Due</span><input type="date" aria-label={`Deadline for ${item.title}`} value={item.dueOn || ''} onChange={event => patch(item.clientId, { workItem: { dueOn: event.target.value || null } })} /></label>
+    {projects.length ? <><p className="work-menu-group">Project</p>
+      {projects.filter(record => !record.archivedAt || record._id === project).map(record => choice(record._id, record.name, record._id === project, () => patch(item.clientId, { project: record._id })))}
+      {choice('none', 'No project', !project, () => patch(item.clientId, { project: null }))}</> : null}
+    {list === 'new' ? null : <><p className="work-menu-group">List</p>
+      {Object.entries(WORK_LISTS).filter(([key]) => key !== 'new').map(([key, label]) => choice(key, label, key === list, () => patch(item.clientId, { workItem: sortTo(today, key, item.waitingOn || '') })))}</>}
+    <hr />
+  </>;
 }
 
 // Words, steps, days and place, each saved as it changes. Nothing to press Save on.

@@ -57,6 +57,15 @@ const COMMAND_MAP = {
     isActive: (editor) => editor.isActive('italic'),
     apply: (chain) => chain.toggleItalic()
   },
+  highlight: {
+    id: 'highlight',
+    label: 'Highlight',
+    description: 'Mark the words that matter.',
+    keywords: ['highlighter', 'mark', 'yellow'],
+    mark: 'highlight',
+    isActive: (editor) => editor.isActive('highlight'),
+    apply: (chain) => chain.toggleHighlight()
+  },
   bulletList: {
     id: 'bulletList',
     label: 'Bulleted list',
@@ -92,14 +101,15 @@ const COMMAND_MAP = {
 };
 
 const VARIANT_MAP = {
-  full: ['paragraph', 'title', 'heading', 'subhead', 'bold', 'italic', 'bulletList', 'orderedList', 'quote', 'readAloud'],
-  slim: ['bold', 'italic', 'heading', 'bulletList', 'orderedList', 'quote', 'readAloud'],
-  selection: ['bold', 'italic', 'quote']
+  full: ['paragraph', 'title', 'heading', 'subhead', 'bold', 'italic', 'highlight', 'bulletList', 'orderedList', 'quote', 'readAloud'],
+  slim: ['bold', 'italic', 'highlight', 'heading', 'bulletList', 'orderedList', 'quote', 'readAloud'],
+  selection: ['bold', 'italic', 'highlight', 'bulletList', 'quote']
 };
 
-export const getSlashCommandItems = (variant = 'full', extraItems = []) => {
+// A command that needs a mark only shows in an editor that has it.
+export const getSlashCommandItems = (variant = 'full', extraItems = [], editor = null) => {
   const ids = VARIANT_MAP[variant] || VARIANT_MAP.full;
-  return [...ids.map((id) => COMMAND_MAP[id]).filter(command => command.available?.() ?? true), ...extraItems];
+  return [...ids.map((id) => COMMAND_MAP[id]).filter(command => (command.available?.() ?? true) && (!command.mark || editor?.schema?.marks?.[command.mark])), ...extraItems];
 };
 
 export const getSlashCommandMatch = (textBeforeCursor = '') => {

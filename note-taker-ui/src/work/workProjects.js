@@ -143,26 +143,6 @@ export function putOnBoard(text, column, line) {
   rows.splice(next ? next.at : rows.length, 0, line);
   return rows.join('\n');
 }
-// On the wall a line can run on: rows indented under it are the rest of that note. The board page still
-// reads each row as a line of its own.
-const CONTINUES = /^\s+\S/;
-export function notesOf(text = '') {
-  return rowsOf(text).reduce((notes, row, at) => {
-    const heading = row.match(HEADING), last = notes.at(-1);
-    if (heading) notes.push({ text: heading[1].trim(), heading: true, at, span: 1 });
-    else if (CONTINUES.test(row) && last && !last.heading && last.at + last.span === at) { last.text += `\n${row.trim()}`; last.span += 1; }
-    else if (row.trim()) notes.push({ text: row.trim(), at, span: 1 });
-    return notes;
-  }, []);
-}
-// What you typed becomes rows: its first line a board line, the rest indented under it. Empty writing takes the note away.
-const rowsOfNote = writing => writing.split('\n').map(line => line.trim()).filter(Boolean).map((line, index) => index ? `  ${line}` : line);
-export const writeNote = (text, note, writing) => {
-  const rows = rowsOf(text);
-  rows.splice(note.at, note.span, ...rowsOfNote(writing));
-  return rows.join('\n');
-};
-export const putNoteOnBoard = (text, writing) => rowsOfNote(writing).length ? putOnBoard(text, 0, rowsOfNote(writing).join('\n')) : text;
 export const takeFromBoard = (text, at) => rowsOf(text).filter((_, index) => index !== at).join('\n');
 export const moveOnBoard = (text, at, column) => putOnBoard(takeFromBoard(text, at), column, rowsOf(text)[at]);
 export const addColumn = (text, name) => [...rowsOf(text), `## ${name}`].join('\n');

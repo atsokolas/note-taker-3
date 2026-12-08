@@ -12,7 +12,7 @@ const needs = {
   next: [line('t2', 'Send the timeline to Ruth', { noteId: 'N1' }), line('t3', 'Pricing for the pilot', { noteId: 'N2' })],
   waiting: [], someday: []
 };
-const props = { paper: <article>The page</article>, open: '', onClose: jest.fn(), onWrite: jest.fn(), onSaveProject: jest.fn(), account: 'a', records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
+const props = { paper: <article>The page</article>, open: '', onClose: jest.fn(), onWrite: jest.fn(), account: 'a', records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
 const SHAPE = { order: ['projects', 'notes', 'actions'], sizes: {}, folded: {} };
 
 beforeEach(() => localStorage.clear());
@@ -33,7 +33,7 @@ test('lines nobody has placed come first, and only those of the chosen project o
 test('a note opens in the Notes pane as a page, Projects folds to a spine that names it, and the shape is remembered', () => {
   const { rerender, unmount } = render(<WorkPanes {...props} />);
   fireEvent.click(screen.getByRole('button', { name: /BMS 5.0/ }));
-  expect(screen.getByRole('region', { name: 'BMS 5.0 board' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'BMS 5.0 board page' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
   fireEvent.click(within(screen.getByRole('region', { name: 'Notes' })).getByRole('button', { name: /Firmware sync/ }));
   expect(props.onOpen).toHaveBeenCalledWith('n1');
@@ -78,18 +78,28 @@ test('a phone stacks the panes, and a note keeps its own lines without a compose
   expect(screen.queryByRole('button', { name: 'Add action' })).toBeNull();
 });
 
-test('with no project chosen the Notes pane is your own open board, kept on this computer; Notes lists every note', () => {
-  const { unmount } = render(<WorkPanes {...props} />);
-  fireEvent.click(document.querySelector('.work-wall-surface'), { clientX: 100, clientY: 100 });
-  const input = screen.getByRole('textbox', { name: 'Write on the board' });
-  fireEvent.change(input, { target: { value: 'tomorrow: start with the harness\nthen Ruth' } });
-  fireEvent.blur(input);
-  expect(props.onSaveProject).not.toHaveBeenCalled();
-  unmount();
+test('with no project chosen the Notes pane is your own open board; Notes lists every note', async () => {
   render(<WorkPanes {...props} />);
-  expect(screen.getByRole('region', { name: 'Your board' })).toHaveTextContent('tomorrow: start with the harness then Ruth');
+  expect(await screen.findByRole('textbox', { name: 'Your board' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /BMS 5.0/ })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
   const list = within(screen.getByRole('region', { name: 'Notes' }));
   expect(list.getAllByRole('button', { name: /Firmware sync|Hallway with Dana/ })).toHaveLength(2);
+});
+
+test("a to-do's menu plans it, files it under a project and moves it between lists", () => {
+  const { WorkTaskRow, WorkTaskCards } = require('./WorkPlanItem');
+  const patch = jest.fn(), onAction = jest.fn();
+  const item = line('t9', 'Send the timeline', { list: 'next', project: 'bms' });
+  render(<WorkTaskCards.Provider value={{ patch, projects: [{ _id: 'bms', name: 'BMS 5.0' }, { _id: 'cpo', name: 'CPO' }], toggle: jest.fn() }}>
+    <WorkTaskRow item={item} today="2026-12-07" onAction={onAction} />
+  </WorkTaskCards.Provider>);
+  const menu = within(screen.getByLabelText('Actions for Send the timeline').closest('details'));
+  fireEvent.click(menu.getByRole('button', { name: 'Next week' }));
+  expect(onAction).toHaveBeenCalledWith('t9', { type: 'plan', plannedOn: '2026-12-14' });
+  expect(menu.getByRole('menuitemradio', { name: 'BMS 5.0' })).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(menu.getByRole('menuitemradio', { name: 'CPO' }));
+  expect(patch).toHaveBeenCalledWith('t9', { project: 'cpo' });
+  fireEvent.click(menu.getByRole('menuitemradio', { name: 'Someday' }));
+  expect(patch).toHaveBeenLastCalledWith('t9', { workItem: expect.objectContaining({ list: 'someday' }) });
 });

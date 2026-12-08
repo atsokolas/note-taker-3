@@ -14,3 +14,16 @@
 
 .work-project-title { min-width: 0; }
 .work-project-title .work-inline-rename { font: 32px/1.25 var(--font-serif); width: min(32rem, 100%); }
+
+/* A to-do's menu: small capitals name each question, the answers sit under them like a list of choices. */
+.work-notes .work-task-menu .work-menu-body .work-menu-group { margin: 10px 10px 2px; }
+.work-notes .work-task-menu .work-menu-body .work-menu-group:first-child { margin-top: 4px; }
+.work-notes .work-task-menu .work-menu-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 4px; }
+.work-notes .work-task-menu .work-menu-choices > button { min-height: 34px; margin: 0; padding: 6px 4px; border-radius: 5px; color: var(--noeis-ink); font: 13px/1.3 var(--font-sans); }
+.work-notes .work-task-menu .work-menu-choices > button:hover { background: var(--noeis-paper-sunken); }
+.work-notes .work-task-menu .work-menu-choices > button[aria-pressed="true"] { background: var(--noeis-paper-sunken); box-shadow: inset 0 -1.5px var(--noeis-action); }
+.work-notes .work-task-menu .work-menu-day { display: flex; align-items: center; gap: 12px; margin: 0 10px; color: var(--noeis-ink-subtle); font: 13px/1.4 var(--font-sans); }
+.work-notes .work-task-menu .work-menu-day > span { flex: 0 0 28px; }
+.work-notes .work-task-menu .work-menu-day > input { flex: 1; min-height: 36px; font: 13px var(--font-sans); color: var(--noeis-ink); }
+.work-notes .work-task-menu .work-menu-body > button[role="menuitemradio"] { justify-content: space-between; min-height: 34px; padding: 6px 10px; }
+.work-notes .work-task-menu .work-menu-body > button[role="menuitemradio"] .work-icon { width: 14px; height: 14px; color: var(--noeis-action); }

@@ -36,7 +36,7 @@ const useSlashCommands = ({
   const [menu, setMenu] = useState(CLOSED_MENU);
   const queryItemsRef = useRef(queryItems);
   queryItemsRef.current = queryItems;
-  const items = useMemo(() => getSlashCommandItems(variant, extraItems), [extraItems, variant]);
+  const items = useMemo(() => getSlashCommandItems(variant, extraItems, editor), [editor, extraItems, variant]);
 
   const closeMenu = useCallback(() => {
     setMenu((current) => (current.open ? CLOSED_MENU : current));
