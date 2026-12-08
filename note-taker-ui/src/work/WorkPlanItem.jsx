@@ -6,7 +6,7 @@ import WorkIcon from './WorkIcon';
 import { taskDragProps, WorkTaskGrip } from './workTaskDrag';
 import HandOff from '../components/handoff/HandOff';
 import { displayDay, validDay } from './workPlannerModel';
-import WorkDayPicker, { WorkDayGrid, quickDays } from './WorkDayPicker';
+import WorkDayPicker, { quickDays } from './WorkDayPicker';
 import { WORK_LISTS, daysBetween, dueIn, listOf, sortTo, sortedSince, stepsOf, withSteps } from './workOutstanding';
 
 // The week owns linking; every canonical task row offers the same keyboard alternative to dragging.
@@ -81,10 +81,11 @@ export function WorkTaskRow({ item, today, folders = [], notes = [], onOpen, onA
 
 // The row's menu answers the questions you ask of a to-do in passing: when, under which project, in which list.
 function WorkTaskWhen({ item, today, plan }) {
+  const quick = quickDays(today), other = item.plannedOn && !quick.some(([, day]) => day === item.plannedOn);
   return <>
     <p className="work-menu-group">When</p>
-    <div className="work-menu-choices">{quickDays(today).map(([label, day]) => <button key={label} aria-pressed={item.plannedOn === day} onClick={() => plan(day)}>{label}</button>)}</div>
-    <WorkDayGrid value={item.plannedOn} today={today} onPick={plan} label={`Plan ${item.title} on`} />
+    <div className="work-menu-choices">{quick.map(([label, day]) => <button key={label} aria-pressed={item.plannedOn === day} onClick={() => plan(day)}>{label}</button>)}</div>
+    <p className="work-menu-day"><span>On</span><WorkDayPicker value={item.plannedOn} today={today} label={`Plan ${item.title} on`} onPick={plan}>{other ? displayDay(item.plannedOn) : 'Another day'}</WorkDayPicker></p>
   </>;
 }
 // Waiting on needs a name, which the open to-do asks for.
@@ -104,7 +105,6 @@ function WorkTaskPlace({ item, today, notes }) {
       {choice('none', 'No project', !project, () => patch(item.clientId, { project: null }))}</> : null}
     {list === 'new' ? null : <><p className="work-menu-group">List</p>
       {Object.entries(WORK_LISTS).filter(([key]) => key !== 'new').map(([key, label]) => choice(key, label, key === list, () => sort(key)))}</>}
-    <hr />
   </>;
 }
 

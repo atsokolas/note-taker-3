@@ -5,10 +5,10 @@ import { displayDay, shiftDay } from './workPlannerModel';
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const monthOf = (month, step) => { const [year, number] = month.split('-').map(Number); return new Date(Date.UTC(year, number - 1 + step, 1)).toISOString().slice(0, 7); };
 const daysIn = month => { const first = `${month}-01`, lead = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7, count = new Date(Date.UTC(...month.split('-').map(Number), 0)).getUTCDate(); return [...Array(lead).fill(null), ...Array.from({ length: count }, (_, at) => shiftDay(first, at))]; };
-export const nextMonday = today => shiftDay(today, ((8 - new Date(`${today}T12:00:00Z`).getUTCDay()) % 7) || 7);
+const nextMonday = today => shiftDay(today, ((8 - new Date(`${today}T12:00:00Z`).getUTCDay()) % 7) || 7);
 export const quickDays = today => [['Today', today], ['Tomorrow', shiftDay(today, 1)], ['Next week', nextMonday(today)]];
 
-export function WorkDayGrid({ value, today, onPick, label }) {
+function WorkDayGrid({ value, today, onPick, label }) {
   const [month, setMonth] = useState((value || today).slice(0, 7));
   return <div className="work-day-grid" role="group" aria-label={label}>
     <header>
