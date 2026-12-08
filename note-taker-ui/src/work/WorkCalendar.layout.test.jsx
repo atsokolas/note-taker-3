@@ -12,7 +12,7 @@ test('Today leads with a dated editorial heading, appointments and priorities; d
   expect(screen.getByRole('complementary', { name: 'Notes' })).toBeInTheDocument();
   fireEvent.click(summary); expect(summary.closest('details').open).toBe(true);
   fireEvent.click(screen.getByLabelText('Actions for Earlier promise'));
-  fireEvent.click(screen.getByRole('button', { name: 'Move to today' }));
+  fireEvent.click(within(screen.getByLabelText('Actions for Earlier promise').closest('details')).getByRole('button', { name: 'Today' }));
   expect(props.onAction).toHaveBeenCalledWith('old', { type: 'plan', plannedOn: '2026-11-04' });
 });
 

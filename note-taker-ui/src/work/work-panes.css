@@ -1,0 +1,88 @@
+/* Three panes on one sheet. Room moves to the pane you are in; a pane two behind folds to a spine. */
+.work-page > .work-panes { --pane-ease: 320ms cubic-bezier(0.2, 0.8, 0.2, 1); display: flex; flex-direction: column; height: calc(100svh - var(--noeis-topbar-height, 64px) - 140px); min-height: 520px; max-width: none; }
+.work-panes-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding-bottom: 10px; border-bottom: 1px solid var(--noeis-rule); font: 12px/1.4 var(--font-mono); color: var(--noeis-ink-muted); }
+.work-notes .work-panes-head button { min-height: 44px; padding: 0 6px; font: inherit; color: var(--noeis-ink-muted); }
+.work-notes .work-panes-head button:hover, .work-notes .work-panes-head button[aria-pressed="true"] { color: var(--noeis-ink); }
+.work-panes-head button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
+
+.work-panes-row { flex: 1; display: flex; min-height: 0; }
+.work-panes.is-stacked .work-panes-row { flex-direction: column; }
+.work-pane { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; transition: flex var(--pane-ease); }
+.work-pane.is-focus { flex-grow: 1.7; }
+.work-pane.is-folded { flex: 0 0 56px; }
+.work-panes.is-across .work-pane + .work-pane, .work-panes.is-across .work-pane-edge + .work-pane { border-left: 1px solid var(--noeis-rule); }
+.work-panes.is-stacked .work-pane + .work-pane, .work-panes.is-stacked .work-pane-edge + .work-pane { border-top: 1px solid var(--noeis-rule); }
+
+.work-pane-head { display: flex; align-items: center; gap: 2px; padding: 10px 8px 4px 20px; }
+.work-pane-head h2 { flex: 1; margin: 0; font: 400 22px/1.2 var(--font-serif); letter-spacing: -.02em; color: var(--noeis-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.work-notes .work-pane-head button { min-width: 44px; min-height: 44px; padding: 0 6px; font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
+.work-notes .work-pane-head button:hover:not(:disabled) { color: var(--noeis-ink); }
+.work-pane-head button:disabled { visibility: hidden; }
+/* A pane's tools wait until you are in it. */
+@media (hover: hover) and (pointer: fine) {
+  .work-notes .work-pane:not(:hover, :focus-within) .work-pane-head button { opacity: 0; }
+  .work-notes .work-pane-head button { min-width: 32px; transition: opacity 160ms ease; }
+}
+.work-pane-body { flex: 1; overflow: auto; padding: 0 20px 24px; container: work-page / inline-size; }
+/* An open note is the pane's page: the same paper as anywhere in Work, its dates hanging in the pane's own margin. */
+.work-pane-body > .work-note-paper { display: flex; flex-direction: column; max-width: var(--work-reading-width); }
+@container work-page (min-width: 760px) { .work-pane-body > .work-note-paper:has(h2.work-entry-date) { max-width: calc(var(--work-reading-width) + var(--work-hang)); padding-left: var(--work-hang); } }
+.work-notes .work-panes-write, .work-notes .work-panes-back { min-height: 44px; padding: 0; margin: 4px 0 8px; background: none; font: italic 17px/1.4 var(--font-serif); color: var(--noeis-ink-muted); text-decoration: underline; text-decoration-color: var(--noeis-rule); text-underline-offset: 4px; }
+.work-notes .work-panes-write:hover, .work-notes .work-panes-back:hover { color: var(--noeis-ink); text-decoration-color: currentColor; }
+
+/* A folded pane is its spine: what you chose there, set like a book's title. Stacked, it is one ruled line. */
+.work-notes .work-pane-spine { flex: 1; display: flex; align-items: center; gap: 12px; padding: 18px 0; font: inherit; color: var(--noeis-ink); }
+.work-panes.is-across .work-pane-spine { flex-direction: column; }
+.work-panes.is-across .work-pane-spine > * { writing-mode: vertical-rl; }
+.work-panes.is-stacked .work-pane-spine { padding: 0 20px; }
+.work-pane-spine small { font: 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--noeis-ink-muted); }
+.work-pane-spine span { font: 400 19px/1.2 var(--font-serif); max-height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.work-notes .work-pane-edge { flex: 0 0 9px; min-width: 0; min-height: 0; margin: 0 -5px 0 -4px; z-index: 1; padding: 0; background: none; border: 0; cursor: col-resize; touch-action: none; }
+.work-notes .is-stacked .work-pane-edge { margin: -5px 0 -4px; cursor: row-resize; }
+.work-notes .work-pane-edge:hover, .work-notes .work-pane-edge:focus-visible { background: linear-gradient(var(--noeis-action), var(--noeis-action)) center / 1px 100% no-repeat; }
+.work-notes .is-stacked .work-pane-edge:hover, .work-notes .is-stacked .work-pane-edge:focus-visible { background-size: 100% 1px; }
+
+.work-panes-list { margin: 0; padding: 0; list-style: none; }
+.work-panes-list li { display: flex; align-items: baseline; border-bottom: 1px solid var(--noeis-rule); }
+.work-notes .work-panes-list li > button:first-child { flex: 1; display: flex; align-items: baseline; gap: 12px; min-height: 44px; padding: 10px 0; font: 18px/1.35 var(--font-serif); color: var(--noeis-ink-muted); text-align: left; }
+.work-notes .work-panes-list li > button[aria-current] { color: var(--noeis-ink); box-shadow: inset 0 -1px var(--noeis-action); }
+.work-panes-list span { flex: 1; min-width: 0; }
+.work-panes-list small { font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
+.work-panes-list .is-loose span { font-style: italic; }
+.work-panes-empty { margin: 32px 0; font: italic 17px/1.5 var(--font-serif); color: var(--noeis-ink-muted); }
+
+/* What nobody has placed yet rises to the top, in pencil, until you place it. */
+.work-panes-group h3 { margin: 22px 0 2px; font: 11px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--noeis-ink-muted); }
+.work-panes-group.is-new h3 { color: var(--noeis-thread); }
+.work-panes-group.is-new .work-task-title { font-style: italic; }
+.work-panes-group.is-new > * { animation: work-pane-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes work-pane-rise { from { transform: translateY(14px); opacity: .2; } }
+
+@media (prefers-reduced-motion: reduce) { .work-pane, .work-panes-group.is-new > * { transition: none; animation: none; } }
+
+/* The Notes pane's head: the board or the list, and a fresh page. */
+.work-panes-notes-head { display: flex; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; }
+.work-notes .work-panes-notes-head button[aria-pressed] { min-height: 44px; padding: 0; background: none; font: 12px var(--font-mono); color: var(--noeis-ink-muted); }
+.work-notes .work-panes-notes-head button[aria-pressed="true"] { color: var(--noeis-ink); text-decoration: underline; text-underline-offset: 4px; }
+.work-panes-notes-head .work-panes-write { margin-left: auto; }
+
+/* The board: one page in the reading face, left up for the morning. */
+.work-wall { display: flex; flex-direction: column; min-height: calc(100% - 52px); }
+.work-wall-head { margin: 4px 0 0; font: italic 15px/1.4 var(--font-serif); color: var(--noeis-ink-muted); }
+.work-wall-page .think-editor-slash-hint { display: none; }
+.work-wall-page { flex: 1; min-height: 420px; padding-top: 4px; cursor: text; }
+.work-wall-page .think-notebook-editor-body { min-height: 400px; outline: none; }
+
+.work-panes-group .work-rail-source .work-panes-fact { order: -1; }
+.work-panes-group .work-rail-source { column-gap: 12px; }
+.work-notes .work-panes-group .work-rail-source > button { color: var(--noeis-ink-subtle); text-decoration: none; }
+.work-notes .work-panes-group .work-rail-source > button:hover { color: var(--noeis-ink); text-decoration: underline; }
+
+/* A row's day and project read as words; each hides its own picker, so a click changes it in place. */
+.work-panes-group .work-planner-task .work-panes-fact { position: relative; display: inline-flex; flex: none; gap: 0; padding: 0; white-space: nowrap; color: var(--noeis-ink); cursor: pointer; }
+.work-panes-group .work-planner-task .work-panes-fact.is-empty { color: var(--noeis-ink-subtle); }
+.work-panes-fact:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.work-notes .work-panes-fact > select { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.work-panes-group.is-over { box-shadow: inset 2px 0 var(--noeis-action); background: color-mix(in srgb, var(--noeis-paper) 92%, var(--noeis-ink)); }
+.work-panes-fact:focus-within > span { outline: 2px solid var(--noeis-focus, var(--noeis-action)); outline-offset: 2px; }

@@ -3,7 +3,7 @@ import WorkIcon from './WorkIcon';
 import './work-actions.css';
 
 // Disclosures keep forms in their normal tab order; action lists add arrow-key navigation.
-export default function WorkMenu({ label, icon, children, className = '', actions = false }) {
+export default function WorkMenu({ label, icon, children, className = '', actions = false, width = 220 }) {
   const menu = useRef(null);
   const body = useRef(null);
   const close = () => {
@@ -17,9 +17,9 @@ export default function WorkMenu({ label, icon, children, className = '', action
     const anchor = menu.current.querySelector('summary').getBoundingClientRect();
     const panel = body.current;
     const gap = 8;
-    const width = Math.min(220, window.innerWidth - gap * 2);
-    panel.style.width = `${width}px`;
-    panel.style.left = `${Math.max(gap, Math.min(anchor.right - width, window.innerWidth - width - gap))}px`;
+    const fits = Math.min(width, window.innerWidth - gap * 2);
+    panel.style.width = `${fits}px`;
+    panel.style.left = `${Math.max(gap, Math.min(anchor.right - fits, window.innerWidth - fits - gap))}px`;
     panel.style.top = `${Math.max(gap, Math.min(anchor.bottom + gap, window.innerHeight - panel.offsetHeight - gap))}px`;
   };
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function WorkMenu({ label, icon, children, className = '', action
       else { menu.current.open = true; position(); }
     } : undefined}>{icon ? <WorkIcon name={icon} /> : label}{icon ? null : <WorkIcon name="down" />}</summary>
     <div ref={body} className="work-menu-body" onClickCapture={actions ? event => {
-      if (event.target.closest('button:not(:disabled)')) { close(); menu.current.querySelector('summary').focus(); }
+      if (event.target.closest('button:not(:disabled)') && !event.target.closest('.work-day-grid header, .work-day-picker')) { close(); menu.current.querySelector('summary').focus(); }
     } : undefined}>{children}</div>
   </details>;
 }

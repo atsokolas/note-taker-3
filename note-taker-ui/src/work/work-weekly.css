@@ -158,7 +158,7 @@
 .work-notes .work-rail-source > .work-task-priority:hover { text-decoration: underline; }
 .work-notes .work-rail-source > .work-task-priority::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-inline-end: 6px; border-radius: 50%; background: var(--noeis-action); vertical-align: middle; }
 @media (hover: hover) and (pointer: fine) {
-  :is(.work-day-page, .work-action-lists) .work-rail-task:not(:hover, :focus-within) > .work-task-grip { opacity: 0; }
+  :is(.work-day-page, .work-action-lists, .work-panes-group) .work-rail-task:not(:hover, :focus-within) > .work-task-grip { opacity: 0; }
 }
 @media (pointer: coarse) {
   .work-notes .work-rail-source > :is(button, a) { min-height: 44px; display: inline-flex; align-items: center; }

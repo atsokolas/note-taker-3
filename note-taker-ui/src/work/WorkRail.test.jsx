@@ -32,7 +32,7 @@ test('a row opens by its title, and its menu keeps replanning and keyboard assig
   fireEvent.click(rail.getByRole('button', { name: 'Earlier task' }));
   expect(onEdit).toHaveBeenCalledWith(items[1]);
   fireEvent.click(rail.getByLabelText('Actions for Earlier task'));
-  fireEvent.click(menu.getByRole('button', { name: 'Move to today' }));
+  fireEvent.click(menu.getByRole('button', { name: 'Today' }));
   expect(onAction).toHaveBeenCalledWith('Earlier task', { type: 'plan', plannedOn: today });
   fireEvent.click(rail.getByLabelText('Actions for Earlier task'));
   fireEvent.change(rail.getByLabelText('Priority for Earlier task'), { target: { value: 'p' } });

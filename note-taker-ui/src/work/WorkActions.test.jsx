@@ -238,7 +238,7 @@ test('a Next row offers one way to plan it for today', async () => {
   records.push({ _id: 'next-once', revision: 0, title: 'Plan me once', takenOn: today, workItem: { kind: 'task', list: 'next', sortedOn: today, history: [] } });
   work('actions');
   const menu = (await screen.findByLabelText('Actions for Plan me once')).closest('details');
-  expect(within(menu).getAllByRole('button').map(button => button.textContent).filter(label => /today/i.test(label))).toEqual(['Move to today', 'Make today’s focus']);
+  expect(within(menu).getAllByRole('button').map(button => button.textContent).filter(label => /today/i.test(label))).toEqual(['Today', 'Make today’s focus']);
 });
 
 test('a Friday waiting follow-up opens on Monday with its source, due date and priority', async () => {

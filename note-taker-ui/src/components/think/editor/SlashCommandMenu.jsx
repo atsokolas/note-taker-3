@@ -8,7 +8,6 @@ const SlashCommandMenu = ({
   query = '',
   onSelect = () => {}
 }) => {
-  const itemsRef = useRef(null);
   const activeItemRef = useRef(null);
 
   useEffect(() => {
@@ -35,44 +34,30 @@ const SlashCommandMenu = ({
           <span className="think-slash-menu__empty-copy">Try a different keyword for "/{query}".</span>
         </div>
       ) : (
-        <>
-          <div className="think-slash-menu__items" ref={itemsRef} role="presentation">
-            {items.map((item, index) => {
-              const isActive = index === activeIndex;
-              return (
+        <div className="think-slash-menu__items" role="presentation">
+          {items.map((item, index) => {
+            const isActive = index === activeIndex;
+            return (
+              <React.Fragment key={item.id}>
+                {item.group && item.group !== items[index - 1]?.group ? <span className="think-slash-menu__group" aria-hidden="true">{item.group}</span> : null}
                 <button
-                  key={item.id}
                   ref={isActive ? activeItemRef : undefined}
                   type="button"
                   role="menuitem"
+                  title={item.passage ? undefined : item.description}
                   aria-current={isActive ? 'true' : undefined}
                   className={`think-slash-menu__item${isActive ? ' is-active' : ''}${item.passage ? ' is-passage' : ''}`}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => onSelect(item)}
                 >
-                  <span className="think-slash-menu__item-row">
-                    <span className="think-slash-menu__item-label">{item.label}</span>
-                    {isActive && (
-                      <span className="think-slash-menu__item-enter" aria-hidden="true">↵</span>
-                    )}
-                  </span>
-                  <span className="think-slash-menu__item-description">{item.description}</span>
+                  <span className="think-slash-menu__item-label">{item.label}</span>
+                  {item.passage ? <span className="think-slash-menu__item-description">{item.description}</span>
+                    : item.hint ? <kbd className="think-slash-menu__item-hint">{item.hint}</kbd> : null}
                 </button>
-              );
-            })}
-          </div>
-          <div className="think-slash-menu__footer" aria-hidden="true">
-            <span className="think-slash-menu__hint">
-              <kbd>↑</kbd><kbd>↓</kbd> navigate
-            </span>
-            <span className="think-slash-menu__hint">
-              <kbd>↵</kbd> select
-            </span>
-            <span className="think-slash-menu__hint">
-              <kbd>esc</kbd> close
-            </span>
-          </div>
-        </>
+              </React.Fragment>
+            );
+          })}
+        </div>
       )}
     </div>
   );

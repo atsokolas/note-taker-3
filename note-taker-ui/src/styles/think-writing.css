@@ -564,3 +564,6 @@ body.noeis-editorial .think-selection-toolbar .think-rich-text-toolbar .ui-quiet
 .think-argument__line { font: 1.23rem/1.4 var(--font-serif); }
 .think-argument__return button { padding: .4rem 0; min-height: 44px; border: 0; background: transparent; color: inherit; text-decoration: underline; text-underline-offset: .22em; cursor: pointer; }
 .think-argument__source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .8rem; padding-block: .4rem; }
+
+/* A highlighter pass, not a box: the words keep their ink. */
+.ProseMirror mark { background: color-mix(in srgb, var(--noeis-warning) 32%, transparent); color: inherit; padding: 0 .08em; }
