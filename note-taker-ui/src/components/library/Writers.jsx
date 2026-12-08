@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { addWriter, listWriters, markPieceRead, openPiece, readWriter, removeWriter, turnWriter } from '../../api/writers';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import '../../styles/writers.css';
 
-/* A writer read through: a whole site's pieces bound as one volume on the
-   Books shelf, a ribbon at your place, and the next piece waiting on Home.
+/* A writer read through: a whole site's pieces bound as one volume in the
+   Library, a ribbon at your place, and the next piece waiting on Home.
    The ribbon moves when you finish a piece or choose another, never by the
    clock, so a week away leaves you exactly where you were. */
 
@@ -55,7 +56,7 @@ export const WritersToday = () => {
         {writers.map(({ _id, name, count, current }) => (
           <li key={_id}>
             <span className="home__writers-from">{name} · No. {current.number} of {count}{current.minutes ? ` · ${current.minutes} min` : ''}</span>
-            <Link to={`/books/writers/${_id}?open=next`}>{current.title}</Link>
+            <Link to={`/library/writers/${_id}?open=next`}>{current.title}</Link>
             {current.stopped ? <span className="home__writers-far">You’re {current.stopped}.</span> : null}
           </li>
         ))}
@@ -64,8 +65,8 @@ export const WritersToday = () => {
   );
 };
 
-/* On the Books shelf: the writers you are reading through, and a field to
-   paste another's site. */
+/* At the top of the Library: the writers you are reading through, and a
+   field to paste another's site, folded away until you have one. */
 export const WriterShelf = () => {
   const navigate = useNavigate();
   const [writers, setWriters] = useState(null);
@@ -83,20 +84,21 @@ export const WriterShelf = () => {
     setError('');
     try {
       const writer = await addWriter(site.trim());
-      navigate(`/books/writers/${writer._id}`);
+      navigate(`/library/writers/${writer._id}`);
     } catch (failure) {
       setFinding(false);
       setError(failure.response?.data?.error || 'That site could not be read just now.');
     }
   };
+  if (!writers) return null;
   return (
-    <section className="writers" aria-labelledby="writers-title">
-      <h2 id="writers-title">Writers <span>read through, one piece at a time</span></h2>
-      {writers?.length ? (
+    <section className="writers" aria-labelledby={writers.length ? 'writers-title' : undefined}>
+      {writers.length ? <>
+        <h2 id="writers-title">Writers <span>read through, one piece at a time</span></h2>
         <ol className="writers__list">
           {writers.map(writer => (
             <li key={writer._id}>
-              <Link to={`/books/writers/${writer._id}`}>
+              <Link to={`/library/writers/${writer._id}`}>
                 <span className="writers__name">{writer.name}</span>
                 <span className="writers__where">
                   {writer.done ? `All ${pieceCount(writer.count)} read` : `No. ${writer.current.number} of ${writer.count}: ${writer.current.title}`}
@@ -105,20 +107,23 @@ export const WriterShelf = () => {
             </li>
           ))}
         </ol>
-      ) : null}
-      <form className="books__start writers__add" onSubmit={find}>
-        <input
-          aria-label="A writer’s site"
-          value={site}
-          placeholder="Paste a writer’s site, like paulgraham.com"
-          inputMode="url"
-          autoCapitalize="none"
-          spellCheck={false}
-          onChange={event => setSite(event.target.value)}
-        />
-        <button type="submit" disabled={finding || !site.trim()}>{finding ? 'Reading their site…' : 'Find their pieces'}</button>
-      </form>
-      {error ? <p className="books__quiet" role="alert">{error}</p> : null}
+      </> : null}
+      <details className="writers__more" open={Boolean(error) || undefined}>
+        <summary>{writers.length ? 'Read another writer through' : 'Read a writer’s whole site through, one piece a day'}</summary>
+        <form className="writers__add" onSubmit={find}>
+          <input
+            aria-label="A writer’s site"
+            value={site}
+            placeholder="Paste a writer’s site, like paulgraham.com"
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={event => setSite(event.target.value)}
+          />
+          <button type="submit" disabled={finding || !site.trim()}>{finding ? 'Reading their site…' : 'Find their pieces'}</button>
+        </form>
+        {error ? <p className="writer__quiet" role="alert">{error}</p> : null}
+      </details>
     </section>
   );
 };
@@ -141,7 +146,7 @@ export const Writer = ({ id }) => {
   const [leaving, setLeaving] = useState(false);
   const { open, opening, failed } = useOpenPiece(id);
   const arrivingToOpen = searchParams.get('open') === 'next';
-  useDocumentTitle(writer?.name || 'A writer', 'Books');
+  useDocumentTitle(writer?.name || 'A writer', 'Library');
 
   useEffect(() => {
     let live = true;
@@ -161,25 +166,25 @@ export const Writer = ({ id }) => {
   const takeOff = async () => {
     try {
       await removeWriter(id);
-      navigate('/books');
+      navigate('/library');
     } catch (_) {
-      setError('This writer could not be taken off the shelf just now.');
+      setError('This writer could not be put down just now.');
     }
   };
 
   if (!writer) {
-    return <main className="books writer" aria-busy={!error}><p className="books__quiet" role={error ? 'alert' : 'status'}>{error || 'Opening…'}</p></main>;
+    return <main className="writer" aria-busy={!error}><p className="writer__quiet" role={error ? 'alert' : 'status'}>{error || 'Opening…'}</p></main>;
   }
   const { current } = writer;
   const pieces = writer.newestFirst ? [...writer.pieces].reverse() : writer.pieces;
   const unread = writer.count - writer.read;
   const dated = pieces.some(piece => piece.publishedAt);
   return (
-    <main className="books writer" aria-labelledby="writer-name">
-      <nav className="books__tools" aria-label="Writer"><Link to="/books">← Books</Link></nav>
+    <main className="writer" aria-labelledby="writer-name">
+      <nav className="writer__tools" aria-label="Writer"><Link to="/library">← Library</Link></nav>
       <header className="writer__head">
         <h1 id="writer-name">{writer.name}</h1>
-        <p className="books__quiet">
+        <p className="writer__quiet">
           {writer.site} · {pieceCount(writer.count)}, bound {FOUND_IN[writer.foundIn]} on {new Date(writer.foundAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}
         </p>
         <p className="writer__pace">
@@ -187,13 +192,13 @@ export const Writer = ({ id }) => {
         </p>
       </header>
 
-      {error ? <p className="books__quiet" role="alert">{error}</p> : null}
+      {error ? <p className="writer__quiet" role="alert">{error}</p> : null}
 
       {current && !writer.done ? (
         <section className="writer__tonight" aria-labelledby="writer-tonight">
           <p className="writer__label">Next, No. {current.number}</p>
           <h2 id="writer-tonight">{current.title}</h2>
-          <p className="books__quiet">{[monthYear(current.publishedAt), current.minutes && `${current.minutes} minutes`].filter(Boolean).join(' · ')}</p>
+          <p className="writer__quiet">{[monthYear(current.publishedAt), current.minutes && `${current.minutes} minutes`].filter(Boolean).join(' · ')}</p>
           <p className="writer__far">
             {current.stopped
               ? `You’re ${current.stopped}. It opens at the paragraph you last touched.`
@@ -203,9 +208,9 @@ export const Writer = ({ id }) => {
             <button type="button" className="writer__open" disabled={opening !== null} onClick={() => open(current.index)}>
               {opening === current.index ? 'Opening…' : current.stopped ? 'Open at the ribbon →' : 'Start reading →'}
             </button>
-            <button type="button" className="books__quiet-button" onClick={() => change(markPieceRead(id, current.index))}>I’ve read it</button>
+            <button type="button" className="writer__quiet-button" onClick={() => change(markPieceRead(id, current.index))}>I’ve read it</button>
           </div>
-          {failed ? <p className="books__quiet" role="alert">{failed}</p> : null}
+          {failed ? <p className="writer__quiet" role="alert">{failed}</p> : null}
         </section>
       ) : null}
 
@@ -234,11 +239,16 @@ export const Writer = ({ id }) => {
 
       <div className="writer__leave">
         {leaving ? <>
-          <span className="books__quiet">Take {writer.name} off the shelf? What you read stays in your Library.</span>
-          <button type="button" className="books__quiet-button" onClick={takeOff}>Take it off</button>
-          <button type="button" className="books__quiet-button" onClick={() => setLeaving(false)}>Keep it</button>
-        </> : <button type="button" className="books__quiet-button" onClick={() => setLeaving(true)}>Take off the shelf</button>}
+          <span className="writer__quiet">Stop reading {writer.name} through? What you read stays in your Library.</span>
+          <button type="button" className="writer__quiet-button" onClick={takeOff}>Stop</button>
+          <button type="button" className="writer__quiet-button" onClick={() => setLeaving(false)}>Keep reading</button>
+        </> : <button type="button" className="writer__quiet-button" onClick={() => setLeaving(true)}>Stop reading through</button>}
       </div>
     </main>
   );
 };
+
+export default function WriterPage() {
+  const { writerId } = useParams();
+  return <Writer key={writerId} id={writerId} />;
+}

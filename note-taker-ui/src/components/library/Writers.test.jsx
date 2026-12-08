@@ -64,7 +64,7 @@ test('Home shows one line per writer still being read, and nothing when there ar
   listWriters.mockResolvedValue([volume, { ...volume, _id: 'w2', name: 'Done', done: true }]);
   at(<WritersToday />);
   const link = await screen.findByRole('link', { name: 'Essay 1' });
-  expect(link).toHaveAttribute('href', '/books/writers/w1?open=next');
+  expect(link).toHaveAttribute('href', '/library/writers/w1?open=next');
   expect(screen.getByText('Paul Graham · No. 2 of 3 · 19 min')).toBeInTheDocument();
   expect(screen.queryByText(/Done/)).not.toBeInTheDocument();
 

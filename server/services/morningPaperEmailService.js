@@ -184,7 +184,7 @@ const renderNightstandLine = ({ nightstand = null, appBaseUrl }) => {
 const renderWriterLines = ({ writers = [], appBaseUrl }) => {
   const rule = 'margin-top:28px;padding-top:22px;border-top:1px solid #cdc6b8;font-size:17px;line-height:1.5';
   const lines = writers.slice(0, 3).map(({ _id, name, count, current }) => {
-    const href = absoluteHref(`/books/writers/${encodeURIComponent(_id)}?open=next`, appBaseUrl);
+    const href = absoluteHref(`/library/writers/${encodeURIComponent(_id)}?open=next`, appBaseUrl);
     const lead = `Next in ${name}, No. ${current.number} of ${count}`;
     const far = current.stopped ? ` You’re ${current.stopped}.` : '';
     return {

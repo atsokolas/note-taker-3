@@ -23,7 +23,6 @@ import { clothOf } from '../utils/cloth';
 import { usePrefersReducedMotion } from '../hooks/useMotionPreferences';
 import AddToProject from '../work/AddToProject';
 import HangInMuseum from '../components/museum/HangInMuseum';
-import { Writer, WriterShelf } from '../components/books/Writers';
 import '../styles/books.css';
 import { ForNow, Kept, roomOf, useHome } from '../components/home/Depths';
 import { readBookComingBack } from '../api/home';
@@ -278,7 +277,6 @@ const Shelf = () => {
       </header>
 
       {error ? <p className="books__quiet" role="alert">{error}</p> : null}
-      <WriterShelf />
       {books && !books.length ? (
         <p className="books__quiet">Name a book above and it gets a page here. Books from your Kindle or Readwise arrive here too.</p>
       ) : null}
@@ -879,7 +877,6 @@ const Book = ({ id }) => {
 };
 
 export default function Books() {
-  const { id, writerId } = useParams();
-  if (writerId) return <Writer key={writerId} id={writerId} />;
+  const { id } = useParams();
   return id ? <Book key={id} id={id} /> : <Shelf />;
 }

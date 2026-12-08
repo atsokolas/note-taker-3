@@ -4,7 +4,7 @@ import { answerThread } from '../api/home';
 import { getReadingContinuation } from '../api/readingRoom';
 import ThreadPassages from '../components/home/ThreadPassages';
 import { ThreadAnswers } from './Thread';
-import { WritersToday } from '../components/books/Writers';
+import { WritersToday } from '../components/library/Writers';
 import { CameBack, ForNow, Kept, Underneath, useHome } from '../components/home/Depths';
 import { formedAcross, pathOf } from '../components/home/homeModel';
 import { buildCanonicalArticlePath } from '../utils/sourceRoutes';

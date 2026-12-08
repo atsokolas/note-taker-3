@@ -111,6 +111,6 @@ test('the Morning Paper carries the next piece from each writer, and how far in 
   });
   assert.match(html, /Next in Paul Graham, No\. 31 of 229/);
   assert.match(html, /Hackers &amp; Painters/);
-  assert.match(html, /\/books\/writers\/w1\?open=next/);
+  assert.match(html, /\/library\/writers\/w1\?open=next/);
   assert.match(text, /You’re two-thirds of the way in\./);
 });
