@@ -9,6 +9,12 @@ body.noeis-editorial .settings-redesign {
   padding: 0 1.25rem;
 }
 
+/* The forest green is a light-paper ink; on the dark paper links take the
+   house action. */
+html[data-ui-scheme='dark'] body.noeis-editorial .settings-redesign {
+  --settings-green: var(--noeis-action);
+}
+
 /* A named palette paints the page in its paper, so the chosen control lifts
    off it, and links take the palette's own accent. */
 html[data-ui-family='palette'] body.noeis-editorial .settings-redesign {

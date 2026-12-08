@@ -36,7 +36,7 @@
 .editions__specimen figcaption,
 .editions__specimen-issue {
   margin: 0 0 6px;
-  color: color-mix(in srgb, var(--text-muted) 86%, transparent);
+  color: var(--text-muted);
   font-family: var(--font-sans);
   font-size: 0.66rem;
   letter-spacing: 0.13em;

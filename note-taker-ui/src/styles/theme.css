@@ -7012,7 +7012,7 @@ body.noeis-editorial .reference-pull-in__constellation-types span {
   padding: 2px 7px;
   border: 1px solid color-mix(in srgb, var(--vellum-line) 80%, transparent);
   border-radius: 999px;
-  color: color-mix(in srgb, var(--vellum-ink) 72%, transparent);
+  color: var(--noeis-ink-muted);
   font-family: var(--font-sans);
   font-size: 0.64rem;
   font-weight: 650;

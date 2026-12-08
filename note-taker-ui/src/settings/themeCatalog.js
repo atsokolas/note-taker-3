@@ -32,8 +32,8 @@ export const THEME_CATALOG = Object.freeze([
   theme('rose-pine', 'Rosé Pine', 'dark', 'palette', 'community', ['#191724', '#ebbcba', '#e0def4', '#eb6f92', '#403d52']),
   theme('everforest', 'Everforest', 'dark', 'palette', 'community', ['#2d353b', '#a7c080', '#d3c6aa', '#e67e80', '#475258']),
   theme('monokai', 'Monokai', 'dark', 'palette', 'community', ['#272822', '#66d9ef', '#f8f8f2', '#f92672', '#49483e']),
-  theme('solarized-dark', 'Solarized Dark', 'dark', 'palette', 'community', ['#002b36', '#268bd2', '#839496', '#dc322f', '#586e75']),
-  theme('solarized-light', 'Solarized Light', 'light', 'palette', 'community', ['#fdf6e3', '#268bd2', '#586e75', '#dc322f', '#93a1a1']),
+  theme('solarized-dark', 'Solarized Dark', 'dark', 'palette', 'community', ['#002b36', '#4097d2', '#93a1a1', '#dc322f', '#586e75']),
+  theme('solarized-light', 'Solarized Light', 'light', 'palette', 'community', ['#fdf6e3', '#1e75ad', '#30525c', '#dc322f', '#93a1a1']),
   /* The desktop's own colours, so its swatch reads them too. */
   theme('omarchy', 'Omarchy', 'dark', 'palette', 'omarchy', [
     'var(--omarchy-background)', 'var(--omarchy-accent)', 'var(--omarchy-foreground)', 'var(--omarchy-color1)',

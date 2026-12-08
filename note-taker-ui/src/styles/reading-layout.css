@@ -465,7 +465,7 @@ body.noeis-editorial .library-context-related__title {
   font-size: 0.64rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--vellum-ink) 72%, transparent);
+  color: var(--noeis-ink-muted);
 }
 
 body.noeis-editorial .library-context-feed-panel {
