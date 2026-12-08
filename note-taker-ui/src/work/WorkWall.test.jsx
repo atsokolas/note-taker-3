@@ -12,7 +12,7 @@ test("a project's page starts from its board: headings stay headings, lines beco
 test('the board is one page written with the notes editor, and it stays up on this computer', async () => {
   const { unmount } = render(<WorkWall account="a" place="yours" name="Your" onMakeOpen={jest.fn()} />);
   const page = await screen.findByRole('textbox', { name: 'Your board' });
-  expect(screen.getByText('Write anything. Leave it up for the morning.')).toBeInTheDocument();
+  expect(screen.queryByText(/^Left for you/)).toBeNull();
   localStorage.setItem('noeis:work-board:a:yours', JSON.stringify({ page: '<ul><li><p><strong>call Sam</strong> <mark>first</mark></p></li></ul>', left: '2026-12-01T23:00:00Z' }));
   unmount();
   render(<WorkWall account="a" place="yours" name="Your" onMakeOpen={jest.fn()} />);

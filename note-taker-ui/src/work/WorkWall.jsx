@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useEditor } from '@tiptap/react';
+import Placeholder from '@tiptap/extension-placeholder';
 import EditorDraftShell from '../components/think/editor/EditorDraftShell';
 import { notebookWritingExtensions } from '../components/think/editor/notebookWriting';
 import { handleEditorStructureShortcut } from '../components/think/editor/editorShortcuts';
@@ -25,7 +26,7 @@ export default function WorkWall({ account, place, name, lines = '', onMakeOpen 
   const [left] = useState(() => remembered(key).left || '');
   const surface = useRef(null), slashKey = useRef(null);
   const editor = useEditor({
-    extensions: notebookWritingExtensions(),
+    extensions: [...notebookWritingExtensions().filter(extension => extension.name !== 'placeholder'), Placeholder.configure({ placeholder: 'Write anything. Leave it up for the morning.' })],
     content: remembered(key).page || pageOf(lines),
     editorProps: {
       attributes: { class: 'think-notebook-editor-body', role: 'textbox', 'aria-multiline': 'true', 'aria-label': `${name} board` },
@@ -44,10 +45,9 @@ export default function WorkWall({ account, place, name, lines = '', onMakeOpen 
   const since = left.slice(0, 10) < today && left;
 
   return <section className="work-wall" aria-label={`${name} board page`}>
-    <p className="work-wall-head">{since ? `Left for you ${displayDay(since.slice(0, 10), { weekday: 'long' })} at ${new Date(since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Write anything. Leave it up for the morning.'}</p>
+    {since ? <p className="work-wall-head">Left for you {displayDay(since.slice(0, 10), { weekday: 'long' })} at {new Date(since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p> : null}
     <div className="work-wall-page" ref={surface} onMouseDown={event => { if (event.target === event.currentTarget) { event.preventDefault(); editor?.commands.focus('end'); } }}>
-      <EditorDraftShell editor={editor} surfaceRef={surface} contextualToolbar slashCommands={slash} magnetCaretToolbar={false} hideBlockControls
-        onMakeOpen={makeOpen} helperCopy="Type / for headings and lists. Select words to format them." />
+      <EditorDraftShell editor={editor} surfaceRef={surface} contextualToolbar slashCommands={slash} magnetCaretToolbar={false} hideBlockControls onMakeOpen={makeOpen} />
     </div>
   </section>;
 }

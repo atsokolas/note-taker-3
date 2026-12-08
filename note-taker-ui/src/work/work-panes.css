@@ -65,6 +65,9 @@
 /* The whiteboard: lines where you put them, in the reading face, fading with the days nobody touches them. */
 
 .work-wall { display: flex; flex-direction: column; min-height: calc(100% - 52px); }
-.work-wall-head { margin: 6px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--noeis-rule); font: 12px/1.4 var(--font-mono); color: var(--noeis-ink-muted); }
-.work-wall-page { flex: 1; min-height: 420px; padding-top: 12px; cursor: text; }
-.work-wall-page .think-notebook-editor-body { min-height: 400px; outline: none; }
+.work-wall-head { margin: 4px 0 0; font: italic 15px/1.4 var(--font-serif); color: var(--noeis-ink-muted); }
+.work-wall-page .think-editor-slash-hint { display: none; }
+.work-wall-page { flex: 1; min-height: 420px; padding-top: 4px; cursor: text; }
+.work-wall-page .think-notebook-editor-body { min-height: 400px; outline: none; }.work-panes-group .work-rail-source :is(.work-panes-when, .work-panes-where) { order: -1; }
+.work-panes-group .work-rail-source { column-gap: 12px; }
+.work-panes-group .work-rail-source .work-panes-when { color: var(--noeis-ink); }

@@ -103,3 +103,13 @@ test("a to-do's menu plans it, files it under a project and moves it between lis
   fireEvent.click(menu.getByRole('menuitemradio', { name: 'Someday' }));
   expect(patch).toHaveBeenLastCalledWith('t9', { workItem: expect.objectContaining({ list: 'someday' }) });
 });
+
+test('an action row says when it is planned and, outside a project, which project it belongs to', () => {
+  const planned = { ...needs, next: [line('t2', 'Send the timeline to Ruth', { noteId: 'N1', plannedOn: '2026-12-08' })] };
+  render(<WorkPanes {...props} needs={planned} />);
+  const row = screen.getByRole('checkbox', { name: 'Send the timeline to Ruth' }).closest('.work-task-place');
+  expect(row).toHaveTextContent('Tomorrow');
+  expect(row).toHaveTextContent('BMS 5.0');
+  fireEvent.click(screen.getByRole('button', { name: /BMS 5.0/ }));
+  expect(screen.getByRole('checkbox', { name: 'Send the timeline to Ruth' }).closest('.work-task-place')).not.toHaveTextContent('BMS 5.0');
+});

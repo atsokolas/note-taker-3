@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { WorkTaskRow } from './WorkPlanItem';
 import { WorkLineComposer } from './WorkDayTasks';
 import { WORK_LISTS, sortTo } from './workOutstanding';
-import { displayDay, writtenDay } from './workPlannerModel';
+import { displayDay, shiftDay, writtenDay } from './workPlannerModel';
 import { projectOfLine } from './workProjects';
 import { noteTitle } from './workSession';
 import WorkWall from './WorkWall';
@@ -63,6 +63,12 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
   const home = writing && (idOf(writing.project) || NO_PROJECT);
   useEffect(() => { if (home) setShape(current => ({ ...current, project: home })); }, [home]);
 
+  // Each row says when it is planned and, outside a project, whose it is: words on the line it already has.
+  const whereAndWhen = item => {
+    const day = item.plannedOn === today ? 'Today' : item.plannedOn === shiftDay(today, 1) ? 'Tomorrow' : item.plannedOn && displayDay(item.plannedOn);
+    const home = !project && projects.find(record => record._id === projectOfLine(item, notes))?.name;
+    return <>{day ? <small className="work-panes-when">{day}</small> : null}{home ? <small className="work-panes-where">{home}</small> : null}</>;
+  };
   const choose = project => { if (open) onClose(); reshape({ project }); };
   const move = (kind, step) => reshape(({ order }) => {
     const next = [...order], at = next.indexOf(kind), to = at + step;
@@ -101,7 +107,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
       {shape.project && shape.project !== NO_PROJECT && !open ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
       {groups.map(({ list, lines }) => <section key={list} className={`work-panes-group is-${list}`} aria-label={WORK_LISTS[list]}>
         <h3>{WORK_LISTS[list]}</h3>
-        {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={list === 'next'} onOpen={onOpen} onAction={onAction} onEdit={onEdit}
+        {lines.map(item => <WorkTaskRow key={item.id} item={item} today={today} notes={notes} folders={folders} canPlan={list === 'next'} aside={whereAndWhen(item)} onOpen={onOpen} onAction={onAction} onEdit={onEdit}
           actions={list === 'new' ? <><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Next</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Someday</button></> : null} />)}
       </section>)}
       {groups.length ? null : <p className="work-panes-empty">Nothing open here.</p>}
