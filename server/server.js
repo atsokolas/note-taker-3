@@ -96,6 +96,7 @@ const {
   Folder,
   Article,
   ArticleReadingState,
+  Writer,
   Thread,
   Note,
   NotebookEntry,
@@ -1816,7 +1817,9 @@ const importRouter = buildImportRouter({
   enqueueArticleEmbedding,
   enqueueHighlightEmbedding,
   enqueueNotebookEmbedding,
-  User
+  User,
+  Writer,
+  ArticleReadingState
 });
 app.use(importRouter);
 

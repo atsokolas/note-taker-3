@@ -171,6 +171,29 @@ articleSchema.index(
 
 const Article = mongoose.model('Article', articleSchema);
 
+/* A writer read through: every piece on their site, found once and kept in
+   the order they wrote it, with a ribbon at your place. The ribbon moves only
+   when you finish the piece under it or choose another, never by the clock. */
+const writerPieceSchema = new mongoose.Schema({
+  url: { type: String, required: true },
+  title: { type: String, default: '', trim: true },
+  publishedAt: { type: Date, default: null },
+  articleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Article', default: null },
+  readAt: { type: Date, default: null }
+}, { _id: false });
+const writerSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  site: { type: String, required: true },
+  name: { type: String, default: '', trim: true },
+  foundIn: { type: String, enum: ['substack', 'index', 'sitemap', 'feed'], required: true },
+  newestFirst: { type: Boolean, default: false },
+  // Oldest first, whichever way you read them.
+  pieces: [writerPieceSchema],
+  ribbon: { type: Number, default: 0, min: 0 }
+}, { timestamps: true });
+writerSchema.index({ userId: 1, site: 1 }, { unique: true });
+const Writer = mongoose.model('Writer', writerSchema);
+
 // Reading is private continuity, not an edit to the source or its saved date.
 const articleReadingStateSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, required: true },
@@ -353,6 +376,7 @@ module.exports = {
   Thread,
   Article,
   ArticleReadingState,
+  Writer,
   ReturnQueueEntry,
   Connection,
   ConnectionJudgment,

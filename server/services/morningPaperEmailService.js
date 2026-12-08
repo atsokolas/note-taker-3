@@ -8,6 +8,7 @@ const { waitingTonight } = require('./nightstand');
 const { closedBookToday } = require('./closedBooks');
 const { booksThisMorning } = require('./bookShelf');
 const { lately } = require('./whatItAdded');
+const { readWriters, writerView } = require('./writerArchive');
 
 const answerTo = (...args) => require('../ai/semanticSearch').answerTo(...args);
 
@@ -178,6 +179,22 @@ const renderNightstandLine = ({ nightstand = null, appBaseUrl }) => {
   };
 };
 
+/* The next piece from each writer you are reading through, and how far into
+   it you stopped. It waits: skip a morning and the same piece is here tomorrow. */
+const renderWriterLines = ({ writers = [], appBaseUrl }) => {
+  const rule = 'margin-top:28px;padding-top:22px;border-top:1px solid #cdc6b8;font-size:17px;line-height:1.5';
+  const lines = writers.slice(0, 3).map(({ _id, name, count, current }) => {
+    const href = absoluteHref(`/books/writers/${encodeURIComponent(_id)}?open=next`, appBaseUrl);
+    const lead = `Next in ${name}, No. ${current.number} of ${count}`;
+    const far = current.stopped ? ` You’re ${current.stopped}.` : '';
+    return {
+      html: `<p style="${rule}"><span style="font:13px/1.4 system-ui,sans-serif;color:#5f5a50">${escapeHtml(lead)}</span><br><a href="${escapeHtml(href)}" style="color:#171714;font-size:20px">${escapeHtml(current.title)}</a>.${escapeHtml(far)}</p>`,
+      text: `${lead}: ${current.title}.${far} — ${href}`
+    };
+  });
+  return { html: lines.map(line => line.html).join(''), text: lines.map(line => line.text).join('\n') };
+};
+
 /* A book you closed a year ago today, handed back with the sentence you
    closed it with. */
 const renderClosedBookLine = ({ closedBook = null, appBaseUrl }) => {
@@ -242,7 +259,7 @@ const renderArrivals = ({ arrived = [], appBaseUrl }) => {
   return { html: lines.map(line => line.html).join(''), text: lines.map(line => line.text).join('\n\n') };
 };
 
-const renderMorningPaperEmail = ({ briefing = {}, movements = [], worthSaying = [], nightstand = null, closedBook = null, books = null, arrived = [], unsubscribeUrl, appBaseUrl = 'https://www.noeis.io' } = {}) => {
+const renderMorningPaperEmail = ({ briefing = {}, movements = [], worthSaying = [], nightstand = null, closedBook = null, books = null, arrived = [], writers = [], unsubscribeUrl, appBaseUrl = 'https://www.noeis.io' } = {}) => {
   const lead = Array.isArray(briefing.watcherLeads) ? briefing.watcherLeads[0] : null;
   const checkIn = briefing.claimCheckIn || null;
   const askedBack = renderAskedBackSection({ askedBack: briefing.askedBack, appBaseUrl });
@@ -251,6 +268,7 @@ const renderMorningPaperEmail = ({ briefing = {}, movements = [], worthSaying = 
   const tonight = renderNightstandLine({ nightstand, appBaseUrl });
   const finished = renderClosedBookLine({ closedBook, appBaseUrl });
   const reading = renderBookLines({ books, appBaseUrl });
+  const through = renderWriterLines({ writers, appBaseUrl });
   const connected = renderArrivals({ arrived, appBaseUrl });
   const returnPath = briefing.nextAction || null;
   const headline = lead?.title || 'Your Morning Paper';
@@ -269,7 +287,7 @@ const renderMorningPaperEmail = ({ briefing = {}, movements = [], worthSaying = 
     const href = absoluteHref(movement.nextAction?.href || movement.subject?.href || '/wiki', appBaseUrl);
     return `${movementLabel(movement.kind).toUpperCase()}: ${movement.title} — ${href}`;
   });
-  const html = `<!doctype html><html><body style="margin:0;background:#f5f1e8;color:#171714;font-family:Georgia,serif"><div style="max-width:640px;margin:0 auto;padding:36px 24px"><div style="font:12px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:#6d685e">Noeis · Morning Paper</div><h1 style="font-size:34px;line-height:1.08;margin:18px 0 12px">${escapeHtml(headline)}</h1><p style="font-size:18px;line-height:1.55;margin:0 0 24px">${escapeHtml(leadCopy)}</p><a href="${escapeHtml(leadHref)}" style="display:inline-block;background:#171714;color:#fff;padding:12px 18px;text-decoration:none;border-radius:999px">Read what changed</a>${movementsHtml}${returnPath ? `<div style="margin-top:28px;padding-top:22px;border-top:1px solid #cdc6b8"><div style="font:11px ui-monospace,monospace;letter-spacing:.12em;color:#6d685e">PICK UP WHERE YOU LEFT OFF</div><p style="margin:8px 0 12px">${escapeHtml(returnPath.label || 'Continue in Noeis')}</p><a href="${escapeHtml(returnHref)}" style="color:#171714">Continue →</a></div>` : ''}${checkIn ? `<div style="margin-top:28px;padding:20px;border:1px solid #cdc6b8;border-radius:14px"><div style="font:11px ui-monospace,monospace;letter-spacing:.12em;color:#6d685e">DO YOU STILL THINK THIS?</div><p style="font-size:18px;line-height:1.45;margin:10px 0 6px">${escapeHtml(checkIn.text)}</p><p style="font:12px ui-monospace,monospace;color:#6d685e">${escapeHtml(checkIn.pageTitle)}</p><a href="${escapeHtml(checkInHref)}" style="color:#171714">Still do · Changed my mind →</a></div>` : ''}${askedBack.html}${anniversary.html}${finished.html}${reading.html}${connected.html}${saying.html}${tonight.html}<p style="margin-top:36px;font:11px/1.5 ui-monospace,monospace;color:#777168">No-news days send nothing. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#777168">Unsubscribe</a>.</p></div></body></html>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f1e8;color:#171714;font-family:Georgia,serif"><div style="max-width:640px;margin:0 auto;padding:36px 24px"><div style="font:12px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:#6d685e">Noeis · Morning Paper</div><h1 style="font-size:34px;line-height:1.08;margin:18px 0 12px">${escapeHtml(headline)}</h1><p style="font-size:18px;line-height:1.55;margin:0 0 24px">${escapeHtml(leadCopy)}</p><a href="${escapeHtml(leadHref)}" style="display:inline-block;background:#171714;color:#fff;padding:12px 18px;text-decoration:none;border-radius:999px">Read what changed</a>${movementsHtml}${returnPath ? `<div style="margin-top:28px;padding-top:22px;border-top:1px solid #cdc6b8"><div style="font:11px ui-monospace,monospace;letter-spacing:.12em;color:#6d685e">PICK UP WHERE YOU LEFT OFF</div><p style="margin:8px 0 12px">${escapeHtml(returnPath.label || 'Continue in Noeis')}</p><a href="${escapeHtml(returnHref)}" style="color:#171714">Continue →</a></div>` : ''}${checkIn ? `<div style="margin-top:28px;padding:20px;border:1px solid #cdc6b8;border-radius:14px"><div style="font:11px ui-monospace,monospace;letter-spacing:.12em;color:#6d685e">DO YOU STILL THINK THIS?</div><p style="font-size:18px;line-height:1.45;margin:10px 0 6px">${escapeHtml(checkIn.text)}</p><p style="font:12px ui-monospace,monospace;color:#6d685e">${escapeHtml(checkIn.pageTitle)}</p><a href="${escapeHtml(checkInHref)}" style="color:#171714">Still do · Changed my mind →</a></div>` : ''}${askedBack.html}${through.html}${anniversary.html}${finished.html}${reading.html}${connected.html}${saying.html}${tonight.html}<p style="margin-top:36px;font:11px/1.5 ui-monospace,monospace;color:#777168">No-news days send nothing. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#777168">Unsubscribe</a>.</p></div></body></html>`;
   const text = [
     'NOEIS · MORNING PAPER',
     headline,
@@ -279,6 +297,7 @@ const renderMorningPaperEmail = ({ briefing = {}, movements = [], worthSaying = 
     returnPath ? `PICK UP WHERE YOU LEFT OFF: ${returnPath.label || 'Continue'} — ${returnHref}` : '',
     checkIn ? `DO YOU STILL THINK THIS? ${checkIn.text} (${checkIn.pageTitle}) — ${checkInHref}` : '',
     askedBack.text,
+    through.text,
     anniversary.text,
     finished.text,
     reading.text,
@@ -418,7 +437,11 @@ const sendMorningPaperForUser = async ({ user, models, env = process.env, fetchI
   const arrived = models.ConnectionJudgment
     ? await lately({ userId: user._id, since: new Date(now.getTime() - 24 * 60 * 60 * 1000), models }).catch(() => [])
     : [];
-  if (briefingIsEmpty(briefing) && movements.length === 0 && !closedBook && !books?.answered && !books?.stopped && !arrived.length) return skip('quiet day');
+  const writers = models.Writer && models.ArticleReadingState
+    ? await readWriters({ Writer: models.Writer, Article: models.Article, ArticleReadingState: models.ArticleReadingState, userId: user._id })
+      .then(found => found.map(writer => writerView(writer)).filter(writer => writer.current && !writer.done), () => [])
+    : [];
+  if (briefingIsEmpty(briefing) && movements.length === 0 && !closedBook && !books?.answered && !books?.stopped && !arrived.length && !writers.length) return skip('quiet day');
   const token = signUnsubscribeToken({ userId: user._id, version: settings.unsubscribeTokenVersion || 1, secret: config.unsubscribeSecret });
   const unsubscribeUrl = `${config.apiBaseUrl}/api/morning-paper/unsubscribe?token=${encodeURIComponent(token)}`;
   const offset = offsetMinutesFor(now, settings.timezone || 'UTC');
@@ -430,7 +453,7 @@ const sendMorningPaperForUser = async ({ user, models, env = process.env, fetchI
   const pick = await waitingTonight({ Article: models.Article, userId: user._id }).catch(() => null);
   const askedFor = (briefing.askedBack || []).map(row => row?.title);
   const nightstand = pick && !askedFor.includes(pick.title) ? pick : null;
-  const rendered = renderMorningPaperEmail({ briefing, movements, worthSaying, nightstand, closedBook, books, arrived, unsubscribeUrl, appBaseUrl: config.appBaseUrl });
+  const rendered = renderMorningPaperEmail({ briefing, movements, worthSaying, nightstand, closedBook, books, arrived, writers, unsubscribeUrl, appBaseUrl: config.appBaseUrl });
   try {
     const response = await sendWithResend({
       apiKey: config.apiKey,

@@ -851,6 +851,7 @@ function App() {
             <Route path="/library/books/:id" element={<LegacyBookRedirect />} />
             <Route path="/books" element={<Books />} />
             <Route path="/books/:id" element={<Books />} />
+            <Route path="/books/writers/:writerId" element={<Books />} />
             <Route path="/museum" element={<MuseumEditor />} />
             {/* Papers an agent maintains. Not a fifth room in the nav — the
                 four rooms are what you did, and an edition is something that
