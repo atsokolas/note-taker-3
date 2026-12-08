@@ -431,7 +431,11 @@ const readSource = async ({ userId, id, models: { Article, NotebookEntry, WikiPa
       type: 'notebook',
       id: String(note._id),
       title: note.title || 'Note',
-      fullText: noteUnits(note).map(unit => unit.text).join('\n\n'),
+      // Blocks are the editor's current text; content is a legacy fallback.
+      // Search passages overlap and must never be reassembled as a full read.
+      fullText: Array.isArray(note.blocks) && note.blocks.length
+        ? note.blocks.map(block => block?.text || '').join('\n\n')
+        : clip(note.content, Infinity),
       pencil: penOf(note),
       updatedAt: note.updatedAt
     };
