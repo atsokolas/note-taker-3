@@ -4,6 +4,7 @@ import { answerThread } from '../api/home';
 import { getReadingContinuation } from '../api/readingRoom';
 import ThreadPassages from '../components/home/ThreadPassages';
 import { ThreadAnswers } from './Thread';
+import { WritersToday } from '../components/library/Writers';
 import { CameBack, ForNow, Kept, Underneath, useHome } from '../components/home/Depths';
 import { formedAcross, pathOf } from '../components/home/homeModel';
 import { buildCanonicalArticlePath } from '../utils/sourceRoutes';
@@ -41,6 +42,7 @@ export default function Home() {
       <header className="home__masthead">
         <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
       </header>
+      <WritersToday />
 
       <div className="home__depths on-wall" data-forming={Boolean(home.forming) || undefined}>
         <section className="home__reading" aria-label="Continue reading">

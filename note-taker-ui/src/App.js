@@ -72,6 +72,7 @@ import './styles/semantic-theme.css';
 
 const Library = lazy(() => import('./pages/Library'));
 const LibraryTrail = lazy(() => import('./pages/LibraryTrail'));
+const WriterPage = lazy(() => import('./components/library/Writers'));
 const SaveLink = lazy(() => import('./pages/SaveLink'));
 const Editions = lazy(() => import('./pages/Editions'));
 const EditionRead = lazy(() => import('./pages/EditionRead'));
@@ -844,6 +845,7 @@ function App() {
             <Route path="/threads/:id" element={<Thread />} />
             <Route path="/library" element={<Library />} />
             <Route path="/library/trail" element={<LibraryTrail />} />
+            <Route path="/library/writers/:writerId" element={<WriterPage />} />
             <Route path="/library/save" element={<SaveLink />} />
             <Route path="/library/map" element={<ReadingMap />} />
             <Route path="/library/book" element={<CommonplaceBook />} />

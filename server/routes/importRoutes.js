@@ -90,6 +90,8 @@ const buildImportRouter = ({
   enqueueHighlightEmbedding,
   enqueueNotebookEmbedding,
   User = null,
+  Writer = null,
+  ArticleReadingState = null,
   env = process.env,
   fetchImpl = global.fetch,
   /* Reads a bare link's body; the public-URL-guarded reader when absent. */
@@ -422,6 +424,16 @@ const buildImportRouter = ({
     heardBefore,
     readPage,
     toTrimmedString
+  });
+
+  require('./import/writerRoutes')(router, {
+    Article,
+    ArticleReadingState,
+    Writer,
+    authenticateToken,
+    saveLink,
+    toTrimmedString,
+    fetchImpl
   });
 
   require('./import/emailRoutes')(router, {

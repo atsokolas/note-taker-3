@@ -465,3 +465,10 @@ html[data-ui-wall] .home__depths > section { padding-block: 0; border-bottom: 0;
 @media (prefers-reduced-motion: reduce) {
   .home__sinking { animation: none; opacity: 0.6; }
 }
+
+/* Today's reading: the next piece from each writer you are reading through. */
+.home__writers h2 { margin: 0 0 var(--space-2); font: 500 .875rem/1.4 var(--font-sans); }
+.home__writers ol { margin: 0; padding: 0; list-style: none; }
+.home__writers li { display: grid; gap: 2px; padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle-2); }
+.home__writers-from, .home__writers-far { color: var(--muted); font: .875rem/1.4 var(--font-sans); }
+.home__writers a { font: 400 clamp(1.4rem, 2.6vw, 1.9rem)/1.15 var(--font-serif); }

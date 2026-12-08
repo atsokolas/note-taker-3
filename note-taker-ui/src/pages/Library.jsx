@@ -41,6 +41,7 @@ import { useAgentRail, useNoeisAgentSurface } from '../agent/AgentRailContext';
 import { takeFirstPaint } from '../motion/columnMotion';
 import LibraryCollection from '../components/library/LibraryCollection';
 import LibraryReadingRoom from '../components/library/LibraryReadingRoom';
+import { WriterShelf } from '../components/library/Writers';
 import LibraryPasteLink from '../components/library/LibraryPasteLink';
 import { buildArticlePassageHref, libraryReturnLink } from '../utils/sourceRoutes';
 import LibraryShelfNav from '../components/library/LibraryShelfNav';
@@ -1140,6 +1141,7 @@ const Library = () => {
           {collectionView ? <LibraryCollection
             shelves={catalogue ? shelf : null}
             readingRoom={catalogue && scope === 'all' && !articleQuery ? <LibraryReadingRoom onOpen={handleSelectArticle} /> : null}
+            writers={catalogue && scope === 'all' && !articleQuery ? <WriterShelf /> : null}
             capture={catalogue && ['all', 'later', 'folder'].includes(scope) ? (
               <LibraryPasteLink
                 key={folderId || scope} folders={folders} folderId={scope === 'folder' ? folderId : ''}

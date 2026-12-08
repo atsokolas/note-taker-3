@@ -1,0 +1,60 @@
+/* Writers read through: a row each at the top of the Library, and a volume
+   page per writer with the piece under the ribbon above every piece in order. */
+.writers { margin: 0 0 var(--space-5); }
+.writers h2 { margin: 0 0 var(--space-2); font: 400 1.5rem/1.2 var(--font-serif); }
+.writers h2 span { margin-inline-start: var(--space-2); }
+.writers h2 span, .writers__where { color: var(--muted); font: .875rem/1.5 var(--font-sans); }
+.writers__list { margin: 0; padding: 0; list-style: none; }
+.writers__list a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-height: 44px; padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle-2); color: var(--text); text-decoration: none; }
+.writers__list a:hover .writers__name { text-decoration: underline; text-underline-offset: 4px; }
+.writers__name { font: 400 1.2rem/1.3 var(--font-serif); }
+.writers__more summary { width: fit-content; min-height: 44px; padding-block: 10px; color: var(--muted); font: .875rem var(--font-sans); cursor: pointer; }
+.writers__more summary:hover, .writers__more[open] summary { color: var(--text); }
+
+/* Pasting a site is writing it on a rule. */
+.writers__add { display: flex; align-items: baseline; gap: var(--space-3); max-width: 560px; border-bottom: 1px solid var(--border-subtle-2); }
+.writers__add:focus-within { border-bottom-color: var(--muted); }
+.writers .writers__add input, .writers .writers__add button { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; }
+.writers .writers__add input { flex: 1; min-width: 0; min-height: 44px; padding: 0; color: var(--text) !important; font: 1.1rem var(--font-serif); }
+.writers__add input:focus-visible { outline: none; }
+.writers .writers__add button { min-height: 44px; padding: 0; color: var(--text); font: .85rem var(--font-sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.writers .writers__add button:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+
+.writer { width: min(100% - 32px, 760px); margin: 0 auto; padding: 28px 0 120px; color: var(--text); }
+.writer__tools a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font: 13px/1.6 var(--font-sans); text-decoration: none; }
+.writer__tools a:hover, .writer__tools a:focus-visible { color: var(--text); }
+.writer__quiet { margin: var(--space-5) 0 0; color: var(--muted); font: .9rem/1.6 var(--font-sans); }
+.writer .writer__quiet-button, .writers .writer__quiet-button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: .85rem var(--font-sans); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; cursor: pointer; }
+.writer .writer__quiet-button:hover, .writer .writer__quiet-button:focus-visible { color: var(--text); text-decoration-color: currentColor; }
+.writer__head h1 { margin: var(--space-3) 0 0; font: 400 clamp(2.4rem, 6vw, 3.4rem)/1.02 var(--font-serif); letter-spacing: -.03em; }
+.writer__head .writer__quiet { margin-top: var(--space-2); }
+.writer__pace { margin: var(--space-3) 0 0; font: 1.15rem/1.5 var(--font-serif); }
+.writer__tonight { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--text); }
+.writer__label { margin: 0; color: var(--noeis-thread-strong); font: .875rem/1.4 var(--font-sans); }
+.writer__tonight h2 { margin: var(--space-1) 0 0; font: 400 clamp(1.8rem, 4vw, 2.3rem)/1.1 var(--font-serif); }
+.writer__tonight .writer__quiet { margin-top: var(--space-1); }
+.writer__far { margin: var(--space-3) 0 0; font: 1.1rem/1.55 var(--font-serif); }
+.writer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin-top: var(--space-3); }
+.writer .writer__open { min-height: 44px; padding: 0 18px; border: 0; background: var(--noeis-action); color: var(--noeis-paper); font: 600 .95rem var(--font-sans); cursor: pointer; }
+.writer .writer__open:disabled { opacity: .6; cursor: default; }
+.writer__order { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); margin-top: var(--space-6); border-bottom: 1px solid var(--border-subtle-2); }
+.writer .writer__order button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: .875rem var(--font-sans); cursor: pointer; }
+.writer .writer__order button[aria-pressed=true] { color: var(--text); box-shadow: inset 0 -1px var(--text); }
+.writer__contents { margin: 0; padding: 0; list-style: none; }
+.writer__contents li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-3); border-top: 1px solid var(--border-subtle-2); }
+.writer__contents[data-dated] li { grid-template-columns: 3.5rem minmax(0, 1fr) auto; }
+.writer__year, .writer__state { color: var(--muted); font: .8rem/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
+.writer .writer__contents button { min-height: 44px; padding: var(--space-2) 0; border: 0; background: none; color: var(--text); font: 1.1rem/1.35 var(--font-serif); text-align: start; cursor: pointer; }
+.writer .writer__contents button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.writer__contents li[data-read] button { color: var(--muted); }
+.writer__contents li[data-ribbon] { background: linear-gradient(90deg, color-mix(in srgb, var(--noeis-thread) 12%, transparent), transparent 70%); }
+/* The ribbon: a silk tail hanging from the row you are on. */
+.writer__contents li[data-ribbon]::before { content: ''; position: absolute; inset-block-start: -1px; inset-inline-start: -14px; width: 6px; height: calc(100% + 18px); background: var(--noeis-thread); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); pointer-events: none; }
+.writer__contents[data-dated] li[data-ribbon]::before { inset-inline-start: 2.6rem; }
+.writer__ribbon-note { color: var(--noeis-thread-strong); font: .85rem var(--font-sans); }
+.writer__leave { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); margin-top: var(--space-6); }
+.writer__leave .writer__quiet { margin: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .writer__tools a, .writers__add, .writer .writer__quiet-button { transition: color var(--noeis-motion-base) var(--noeis-ease-standard), border-color var(--noeis-motion-base) var(--noeis-ease-standard), text-decoration-color var(--noeis-motion-base) var(--noeis-ease-standard); }
+}
