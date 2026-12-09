@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createConnectionHandoff, projectAgentGrant } from './connectionsModel';
 import { Button } from '../ui';
+import { formatCalendarDate, formatSurfaceDate } from '../../utils/dateDisplay';
 
 // Every runtime `noeis connect` knows, in the order people tend to have them.
 const RUNTIMES = [
@@ -25,10 +26,11 @@ const TASKS = [
   'Prepare an Edition'
 ];
 
-const runtimeLabel = (runtime = '') => (
-  RUNTIMES.find(([value]) => value === runtime)?.[1]
-  || String(runtime || 'Agent')
-);
+// What it says it is and what it may do; an unnamed runtime says nothing.
+const describe = ({ runtime, scopeLabel }) => [
+  RUNTIMES.find(([value]) => value === runtime)?.[1] || runtime,
+  scopeLabel
+].filter(Boolean).join(' · ');
 
 const downloadText = (filename, text, type) => {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -87,7 +89,7 @@ export default function ConnectionsAgents({ tokenModel }) {
           className="connections-back"
           onClick={() => setShowHandoff(false)}
         >
-          ← Agents
+          Back to agents
         </button>
         <div className="connections-detail-grid">
           <div>
@@ -223,7 +225,7 @@ export default function ConnectionsAgents({ tokenModel }) {
               <li><p>It sends you here with a code. You check the code and approve.</p></li>
               <li><p>It reads one thing to prove it works, then stops.</p></li>
             </ol>
-            <a href="/skill.md">What the agent reads →</a>
+            <a href="/skill.md">What the agent reads</a>
           </aside>
         </div>
       </section>
@@ -277,10 +279,9 @@ export default function ConnectionsAgents({ tokenModel }) {
             <article key={view.id} className={`connections-row connections-row--${view.tone}`}>
               <div className="connections-row-title">
                 <h3>{view.label}</h3>
-                <p>{runtimeLabel(view.runtime)} · {view.scopeLabel}</p>
+                <p>{describe(view)}</p>
               </div>
               <div className="connections-row-state">
-                <span className="connections-state-dot" aria-hidden="true" />
                 <strong>{view.stateLabel}</strong>
                 <small>{view.detail}</small>
               </div>
@@ -288,16 +289,17 @@ export default function ConnectionsAgents({ tokenModel }) {
                 type="button"
                 className="connections-text-button connections-row-action"
                 aria-expanded={isManaged}
+                aria-label={`Manage ${view.label}`}
                 onClick={() => setManagedGrantId(current => current === view.id ? '' : view.id)}
               >
-                Manage {view.label}
+                Manage
               </button>
               {isManaged ? (
                 <div className="connections-row-detail">
                   <dl>
-                                        <div><dt>Permission</dt><dd>{view.scopeLabel}</dd></div>
+                    <div><dt>Permission</dt><dd>{view.scopeLabel}</dd></div>
                     <div><dt>Working</dt><dd>{view.ready ? 'Yes, it has reached Noeis' : 'Not yet, it has not reached Noeis'}</dd></div>
-                    <div><dt>Expires</dt><dd>{view.expiresAt ? new Date(view.expiresAt).toLocaleString() : 'Never'}</dd></div>
+                    <div><dt>Expires</dt><dd>{view.expiresAt ? formatCalendarDate(view.expiresAt) : 'Never'}</dd></div>
                   </dl>
                   <div className="connections-actions">
                     <button
@@ -323,7 +325,7 @@ export default function ConnectionsAgents({ tokenModel }) {
                       {activity.actions.slice(0, 8).map(action => (
                         <li key={action.id || `${action.action}-${action.createdAt}`}>
                           <strong>{String(action.action || 'request').replace(/_/g, ' ')}</strong>
-                          <span>{action.status || 'unknown'} · {action.createdAt ? new Date(action.createdAt).toLocaleString() : 'time unavailable'}</span>
+                          <span>{[action.status, formatSurfaceDate(action.createdAt)].filter(Boolean).join(', ')}</span>
                         </li>
                       ))}
                     </ul>

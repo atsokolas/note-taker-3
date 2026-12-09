@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { approveAgentConnectSession, getAgentConnectApprovalSession } from '../api/agent';
 import { Button, Page, PageHeader } from '../components/ui';
+import { timeOf } from '../components/handoff/HandOff';
 import ConnectionRecovery, { AGENT_CONNECTIONS, connectionExpired, connectionLoadProblem } from '../components/connections/ConnectionRecovery';
 
 const SCOPE_LABELS = {
@@ -90,19 +91,19 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
 
   const expiresAt = session?.expiresAt ? new Date(session.expiresAt) : null;
   const expiryLabel = expiresAt && !Number.isNaN(expiresAt.getTime())
-    ? expiresAt.toLocaleString()
-    : 'Not provided';
+    ? `At ${timeOf(expiresAt)}`
+    : 'Not said';
 
   return (
     <Page className="settings-page agent-connect-authorize-page connections-approval-page">
       <PageHeader
-        title={recovery ? 'Connect an agent to your NOEIS' : 'Is this the request you started?'}
+        title={recovery ? 'Connect an agent' : 'Is this the request you started?'}
         lede={recovery ? undefined : 'Approve only if you just asked an agent to connect. Type the code it shows you.'}
       />
 
       <section className="agent-connect-authorize-card connections-approval-card">
         {loading ? (
-          <p className="muted" role="status">Loading connection request…</p>
+          <p className="muted" role="status">Opening the request…</p>
         ) : recovery ? (
           <ConnectionRecovery problem={recovery} from="agent" onRetry={() => setReload(value => value + 1)} />
         ) : session ? (

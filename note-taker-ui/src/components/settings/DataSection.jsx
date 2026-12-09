@@ -1,137 +1,78 @@
 import React, { useState } from 'react';
 import api from '../../api';
 import { Button } from '../ui';
+import { SettingsBlock, SettingsSection } from './SettingsShell';
 
-const buildManifestFromPayload = (payload) => {
-  const articles = Array.isArray(payload?.articles) ? payload.articles : [];
-  const highlights = Array.isArray(payload?.highlights) ? payload.highlights : [];
-  const notebookEntries = Array.isArray(payload?.notebookEntries) ? payload.notebookEntries : [];
-  return {
-    exportedAt: payload?.exportedAt || new Date().toISOString(),
-    articles: articles.length,
-    highlights: highlights.length,
-    notebookEntries: notebookEntries.length,
-    collections: Array.isArray(payload?.collections) ? payload.collections.length : 0,
-    omissions: ['Credentials', 'Agent tokens', 'Wiki instructions', 'Delivery address', 'Sessions']
-  };
+// What the file held, said as one sentence after it downloads.
+const countsOf = (payload = {}) => {
+  const n = key => (Array.isArray(payload[key]) ? payload[key].length : 0);
+  const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+  return `${plural(n('articles'), 'article', 'articles')}, ${plural(n('highlights'), 'highlight', 'highlights')}, `
+    + `${plural(n('notebookEntries'), 'note', 'notes')} and ${plural(n('collections'), 'collection', 'collections')}.`;
 };
 
+const save = (blob, filename) => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+
+/* Two ways to take your library with you, each one click. */
 const DataSection = () => {
-  const [manifest, setManifest] = useState(null);
-  const [manifestError, setManifestError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
-  const loadManifest = async () => {
-    setLoading(true);
-    setManifestError('');
-    try {
-      const token = localStorage.getItem('token');
-      const res = await api.get('/api/export/json', { headers: { Authorization: `Bearer ${token}` } });
-      setManifest(buildManifestFromPayload(res.data));
-    } catch (err) {
-      setManifestError(err.response?.data?.error || 'Could not inspect export contents.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const downloadJson = async () => {
-    setLoading(true);
+  const run = (which, work, failed) => async () => {
+    setBusy(which);
     setStatus('');
     setError('');
     try {
-      const token = localStorage.getItem('token');
-      const res = await api.get('/api/export/json', { headers: { Authorization: `Bearer ${token}` } });
-      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `noeis-export-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setStatus('Downloading. It’ll be in your Downloads folder.');
-      setManifest(buildManifestFromPayload(res.data));
+      setStatus(await work());
     } catch (err) {
-      setError(err.response?.data?.error || 'Export failed.');
+      setError(err.response?.data?.error || failed);
     } finally {
-      setLoading(false);
+      setBusy('');
     }
   };
 
-  const downloadPdfZip = async () => {
-    setLoading(true);
-    setStatus('');
-    setError('');
-    try {
-      const token = localStorage.getItem('token');
-      const res = await api.get('/api/export/pdf-zip', {
-        headers: { Authorization: `Bearer ${token}` },
-        responseType: 'blob'
-      });
-      const blob = new Blob([res.data], { type: 'application/zip' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'noeis-export-pdfs.zip';
-      a.click();
-      URL.revokeObjectURL(url);
-      setStatus('PDF bundle download requested.');
-    } catch (err) {
-      setError(err.response?.data?.error || 'PDF export failed.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const downloadJson = run('json', async () => {
+    const res = await api.get('/api/export/json', auth());
+    save(new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' }), `noeis-export-${new Date().toISOString().slice(0, 10)}.json`);
+    return `Downloaded ${countsOf(res.data)}`;
+  }, 'That export did not download. Try again.');
+
+  const downloadPdfZip = run('pdf', async () => {
+    const res = await api.get('/api/export/pdf-zip', { ...auth(), responseType: 'blob' });
+    save(new Blob([res.data], { type: 'application/zip' }), 'noeis-export-pdfs.zip');
+    return 'Downloaded your reading copy.';
+  }, 'The reading copy did not download. Try again.');
 
   return (
-    <section>
-      <div className="settings-redesign__pagehead">
-        <div>
-          <h2>Your data</h2>
-          <p className="settings-redesign__help" style={{ marginTop: '0.45rem' }}>Know what leaves with you.</p>
-        </div>
-      </div>
+    <SettingsSection title="Your data" lede="Take your library with you, whenever you like.">
+      <SettingsBlock
+        id="export-json"
+        title="Your library, as one file"
+        help="Articles, highlights, notes, collections, tags and saved views, as JSON. Wiki pages are not in it yet; passwords and agent tokens never are."
+      >
+        <Button onClick={downloadJson} disabled={Boolean(busy)}>{busy === 'json' ? 'Gathering it…' : 'Download the file'}</Button>
+      </SettingsBlock>
 
-      <div className="settings-redesign__data-row" id="export-json">
-        <div>
-          <h3 style={{ margin: '0 0 0.35rem' }}>Everything, as JSON</h3>
-          <p className="settings-redesign__help">Articles, highlights, notebook entries, collections, tags, and saved views. Not a restorable backup by itself.</p>
-        </div>
-        <button type="button" className="settings-redesign__link" onClick={loadManifest} disabled={loading}>
-          Review contents →
-        </button>
-      </div>
+      <SettingsBlock
+        title="A reading copy"
+        help="Articles, highlights and notes as PDFs in one zip, to read anywhere. It cannot be brought back into Noeis."
+      >
+        <Button onClick={downloadPdfZip} disabled={Boolean(busy)}>{busy === 'pdf' ? 'Gathering it…' : 'Download the reading copy'}</Button>
+      </SettingsBlock>
 
-      <div className="settings-redesign__data-row">
-        <div>
-          <h3 style={{ margin: '0 0 0.35rem' }}>Reading copy</h3>
-          <p className="settings-redesign__help">A readable bundle for keeping outside Noeis. A reading copy is not the same as a restorable workspace.</p>
-        </div>
-        <button type="button" className="settings-redesign__link" onClick={downloadPdfZip} disabled={loading}>Download →</button>
-      </div>
-
-      {manifest ? (
-        <div className="settings-redesign__quiet" style={{ marginTop: '1rem' }}>
-          <span className="settings-redesign__eyebrow">Export manifest</span>
-          <ul style={{ listStyle: 'none', padding: 0, margin: '0.75rem 0 0', fontSize: '0.75rem' }}>
-            <li className="settings-redesign__fact"><span>Articles</span><span>{manifest.articles}</span></li>
-            <li className="settings-redesign__fact"><span>Highlights</span><span>{manifest.highlights}</span></li>
-            <li className="settings-redesign__fact"><span>Notebook entries</span><span>{manifest.notebookEntries}</span></li>
-            <li className="settings-redesign__fact"><span>Collections</span><span>{manifest.collections}</span></li>
-            <li className="settings-redesign__fact"><span>Not included</span><span>{manifest.omissions.join(', ')}</span></li>
-          </ul>
-          <Button variant="primary" style={{ marginTop: '1rem' }} onClick={downloadJson} disabled={loading}>
-            Download
-          </Button>
-        </div>
-      ) : null}
-      {manifestError ? <p className="settings-redesign__help" role="alert">{manifestError}</p> : null}
-      {status ? <div className="settings-redesign__receipt" role="status">{status}</div> : null}
-      {error ? <div className="settings-redesign__receipt is-error" role="alert">{error}</div> : null}
-
-    </section>
+      {status ? <p className="settings-redesign__receipt" role="status">{status}</p> : null}
+      {error ? <p className="settings-redesign__receipt is-error" role="alert">{error}</p> : null}
+    </SettingsSection>
   );
 };
 

@@ -72,37 +72,37 @@
   },
   "support": {
     "title": "Noeis Support",
-    "updated": "Last updated October 11, 2026.",
+    "updated": "Last updated December 9, 2026.",
     "sections": [
       {
-        "heading": "Contact Athan",
+        "heading": "Write to Athan",
         "paragraphs": [
-          "Noeis is developed independently by Athan Tsokolas. Email [atsokolas@gmail.com](mailto:atsokolas@gmail.com) for help with your account, imports, saved content or the ChatGPT connection.",
-          "Include your Noeis username, what you tried, the approximate time and the exact error or receipt status. For a content issue, include the Noeis page or item identifier when possible. Use fictional or redacted examples. Do not send passwords, API keys, sign-in tokens, payment details or sensitive personal material."
+          "Noeis is made by one person, Athan Tsokolas. Email [atsokolas@gmail.com](mailto:atsokolas@gmail.com) about your account, an import, something you saved, or an agent you connected, such as ChatGPT or Claude.",
+          "Say your username, what you did, roughly when, and what the page said. Leave out passwords, agent tokens and anything you would not put in an ordinary email."
         ]
       },
       {
-        "heading": "Connect ChatGPT",
+        "heading": "Connecting ChatGPT or another agent",
         "paragraphs": [
-          "Sign in to your existing Noeis account through the plugin's OAuth flow. Review the requested read and agent-write permissions before authorizing access.",
-          "The connection can read supported content, append a private thought when you ask, file Edition research and prepare Wiki work. Wiki acceptance remains in Noeis. The connection cannot delete, share or publish your content.",
-          "Edition filing can replace headlines or answered follow-ups and update masthead attribution. Read the current issue and confirm an intended replacement first. Replaced metadata has no history or undo through this connection."
+          "You approve every agent yourself, on a Noeis page that says what it asks to do: read, or read and write. Start with reading only unless it needs more.",
+          "What an agent writes stays in pencil, with its name, until you ink it: a note on a passage, research filed to an Edition, a wiki page for you to accept. It cannot delete, share or publish anything.",
+          "One thing it can change outright: filing to an Edition can replace a headline or an answered follow-up, and there is no undo for that. Ask it to read the issue first.",
+          "You can revoke any agent at any time in Connections, under Agents. What it already saved stays."
         ]
       },
       {
-        "heading": "Check the result before retrying",
+        "heading": "When something looks wrong",
         "paragraphs": [
-          "A queued, held or failed status does not establish a completed result. Check the receipt and the saved item in Noeis before retrying.",
-          "For a thought-save retry, keep the same operation identifier and original snapshot. Refresh a stale snapshot instead of using it to overwrite newer writing. For Edition filing, an already-held item is a no-op rather than a newly added source.",
-          "A storage warning can pause automatic Wiki work. It does not prove that a manual save succeeded or that all AI processing is paused. Keep a copy of unsaved text and contact support with the visible status."
+          "If a save says it is waiting or failed, look for the thing itself in Noeis before you try again, so it is not saved twice. An agent retrying a save should send the same request again, never an older copy of the text, so it cannot write over something newer.",
+          "If Noeis warns that storage is full, wiki pages may stop updating on their own. Copy any unsaved writing somewhere safe and email Athan with what the warning said."
         ]
       },
       {
-        "heading": "Exports and deletion requests",
+        "heading": "Your data, and closing your account",
         "paragraphs": [
-          "Use the supported export and content-deletion controls. For an account-level request, email [atsokolas@gmail.com](mailto:atsokolas@gmail.com) with your username and what you want exported or removed. Never include account secrets.",
-          "Athan will verify account control without requesting account secrets, inventory the affected records, and explain the scope, any retention exceptions and an estimated completion time. He will coordinate safe account-scoped maintenance and cleanup, then report the verified result and remaining limits.",
-          "There is no self-service whole-account erasure feature, and the technical end-to-end procedure is still being validated. If part of a request cannot yet be completed safely, Athan will explain the limitation and next steps. The [Privacy Policy](/privacy) describes the current controls and retention limits. See the [Terms of Use](/terms) for service conditions."
+          "Download your library whenever you like from Settings, under Your data: one file with what you saved, or a reading copy as PDFs.",
+          "To close your account, go to Settings, under Account. Access ends at once on every device; what you saved is then erased by hand, and nobody can open it in the meantime.",
+          "To have something particular removed or sent to you, email [atsokolas@gmail.com](mailto:atsokolas@gmail.com) with your username. Athan will check the account is yours without asking for your password, say what will be removed and when, and write again once it is done. The [Privacy Policy](/privacy) says what is kept and for how long, and the [Terms of Use](/terms) say the rest."
         ]
       }
     ]

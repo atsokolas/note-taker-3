@@ -65,13 +65,13 @@ describe('Account', () => {
   it('keeps operator tools from readers and shows them to the admin list', async () => {
     const { unmount } = render(<MemoryRouter><AdvancedSection /></MemoryRouter>);
     await waitFor(() => expect(getAccount).toHaveBeenCalled());
-    expect(screen.queryByText('Marketing analytics ↗')).not.toBeInTheDocument();
+    expect(screen.queryByText('Marketing analytics')).not.toBeInTheDocument();
     expect(screen.queryByText('System registry')).not.toBeInTheDocument();
     unmount();
 
     getAccount.mockResolvedValue({ username: 'owner', admin: true });
     render(<MemoryRouter><AdvancedSection /></MemoryRouter>);
-    expect(await screen.findByText('Marketing analytics ↗')).toBeInTheDocument();
+    expect(await screen.findByText('Marketing analytics')).toBeInTheDocument();
     expect(screen.getByText('System registry')).toBeInTheDocument();
   });
 });

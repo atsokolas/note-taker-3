@@ -4,6 +4,7 @@ import { cancelHandoff, getHandoff, listHandoffs } from '../api/handoffs';
 import { getTaste, inkPencil, listPencil, strikePencil } from '../api/pencil';
 import { listDisagreements, settleDisagreement } from '../api/disagreements';
 import { WHO, timeOf } from '../components/handoff/HandOff';
+import useDocumentTitle from '../hooks/useDocumentTitle';
 
 const hrefOf = item => ({
   note: `/think?tab=notebook&entryId=${item.id}`,
@@ -36,6 +37,7 @@ const SETTLED = { inked: 'Inked.', removed: 'Struck.', restored: 'Struck; your v
    was written, i inks it, x strikes it (with a why, if they like), Return
    opens it. */
 const WhileAway = ({ only }) => {
+  useDocumentTitle('Handed off');
   const [handoffs, setHandoffs] = useState(null);
   const [loose, setLoose] = useState([]);
   const [settled, setSettled] = useState({});
@@ -136,8 +138,8 @@ const WhileAway = ({ only }) => {
               </form>
             ) : (
               <>
-                <button type="button" onClick={() => ink({ ...item, key })}>Keep change</button>
-                <button type="button" onClick={() => beginStrike(key)}>Strike…</button>
+                <button type="button" onClick={() => ink({ ...item, key })}>Ink it</button>
+                <button type="button" onClick={() => beginStrike(key)}>Strike it</button>
               </>
             )}
           </li>
@@ -148,7 +150,8 @@ const WhileAway = ({ only }) => {
 
   return (
     <main className="while-away">
-      <h1>While you were away</h1>
+      <h1>Handed off</h1>
+      <p className="while-away__lede">What you gave agents, what they did while you were away, and what they left in pencil.</p>
       {loading && !handoffs ? <p role="status">Gathering what you handed off…</p> : null}
       {unavailable ? <p className="while-away__quiet" role="status">
         Some handoff details could not load. <button type="button" onClick={load} disabled={loading}>Retry handoffs</button>
@@ -211,7 +214,10 @@ const WhileAway = ({ only }) => {
         </section>
       ) : null}
       {written.length ? <p className="while-away__keys">j and k move, i inks, x strikes, Return opens.</p> : null}
-      <p className="while-away__keys"><Link to="/editions?paper=agents_reading">What your agents read, by the week</Link> · <Link to="/knows">Does Noeis know you?</Link></p>
+      <nav className="while-away__elsewhere" aria-label="More about your agents">
+        <Link to="/editions?paper=agents_reading">What your agents read, by the week</Link>
+        <Link to="/knows">Does Noeis know you?</Link>
+      </nav>
     </main>
   );
 };

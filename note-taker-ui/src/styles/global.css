@@ -1,5 +1,12 @@
 html {
   font-size: 16px;
+  /* The frame every page outside the rooms shares: Settings and Connections
+     at the wide measure, a page of reading (Help, Handed off) at the narrow
+     one, and the same distance from the bar. The wall leaves the wide
+     measure clear. */
+  --sub-page-wide: 54rem;
+  --sub-page-measure: 42rem;
+  --sub-page-top: 3rem;
 }
 
 body {
@@ -99,16 +106,21 @@ a:hover {
 .handoff-preview { flex: 0 1 100%; min-width: 0; padding-block: 8px; overflow-wrap: anywhere; }
 .handoff-preview blockquote { margin: .4rem 0; padding-inline-start: .8rem; border-inline-start: 1px solid var(--noeis-rule); }
 .handoff-preview p { margin: .4rem 0 0; color: var(--text-secondary); font-size: .85rem; }
-.while-away { max-width: 42rem; margin: 0 auto; padding: 48px 24px 96px; font-family: var(--font-serif); }
-.while-away h1 { margin: 0 0 32px; font: 400 1.9rem/1.2 var(--font-serif); }
+.while-away { max-width: calc(var(--sub-page-measure) + 48px); margin: 0 auto; padding: var(--sub-page-top) 24px 96px; font-family: var(--font-serif); }
+.while-away h1 { margin: 0 0 10px; font: 400 var(--noeis-type-display)/1.08 var(--font-serif); letter-spacing: -0.015em; }
+.while-away__lede { margin: 0 0 28px; color: var(--noeis-ink-muted); font: 1.05rem/1.5 var(--font-serif); }
 .while-away__handoff { padding: 20px 0; border-top: 1px solid var(--border-subtle); }
 .while-away__handoff h2 { margin: 0 0 6px; font: 400 1.15rem/1.4 var(--font-serif); }
 .while-away__standing, .while-away__quiet, .while-away__keys { margin: 0 0 12px; color: var(--text-secondary); font: italic 0.88rem/1.4 var(--font-serif); }
-.while-away__standing button, .while-away__wrote button { margin-left: 8px; padding: 0; border: 0; border-bottom: 1px solid currentColor; background: transparent; color: var(--text-primary); font: normal 0.78rem var(--font-sans); cursor: pointer; }
-.while-away__said { margin: 0 0 8px; line-height: 1.6; }
-.while-away__said b { display: inline-block; width: 3.5rem; color: var(--text-secondary); font: 500 0.72rem var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; }
+.while-away__standing button, .while-away__wrote button { margin-left: 10px; padding: 0 0 1px; border: 0; border-bottom: 1px solid var(--noeis-rule); background: transparent; color: var(--text-primary); font: normal 0.82rem var(--font-sans); cursor: pointer; }
+.while-away__standing button:hover, .while-away__wrote button:hover { border-bottom-color: currentColor; }
+.while-away__said { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); margin: 0 0 8px; line-height: 1.6; }
+.while-away__said b { color: var(--text-secondary); font-style: italic; font-weight: 400; }
 .while-away__wrote { margin: 12px 0 0; padding: 0; list-style: none; }
 .while-away__wrote li { padding: 6px 0 6px 12px; border-left: 2px solid transparent; }
+.while-away__keys a { color: inherit; text-decoration-color: var(--noeis-rule); text-underline-offset: 0.2em; }
+.while-away__elsewhere { display: grid; gap: 6px; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+.while-away__elsewhere a { color: var(--text-secondary); font: italic 0.92rem/1.4 var(--font-serif); text-decoration-color: var(--noeis-rule); text-underline-offset: 0.2em; }
 .while-away__wrote li.is-current { border-left-color: var(--text-secondary); }
 
 /* Lamplight: from midnight to five the page warms and its edges fall into
@@ -141,7 +153,7 @@ html[data-ui-wall][data-light='night'] { --noeis-wall: var(--wall-night); }
 /* While stepping back (styles/wall-walk.css) the miniature page wears it too. */
 html[data-ui-wall]::before,
 html[data-walking][data-ui-wall] #root::before {
-  --wall-reach: max(0px, calc((100vw - 54rem) / 2));
+  --wall-reach: max(0px, calc((100vw - var(--sub-page-wide)) / 2));
   --wall-ground: color-mix(in srgb, var(--noeis-canvas) 72%, transparent);
   content: '';
   position: fixed;

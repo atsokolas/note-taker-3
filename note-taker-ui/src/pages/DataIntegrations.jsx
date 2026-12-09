@@ -2594,6 +2594,8 @@ const DataIntegrations = () => {
 
   const sourceContent = (
     <>
+      {/* Nothing connected says nothing: the page opens on what can come in. */}
+      {connectedSourceRows.length || sourceConnectionsLoading ? (
       <section className="connections-source-group" aria-label="Your sources">
         <div className="connections-section-heading">
           <div>
@@ -2625,7 +2627,6 @@ const DataIntegrations = () => {
                     </small>
                   </span>
                   <span className="connections-row-state">
-                    <span className="connections-state-dot" aria-hidden="true" />
                     <strong>{source.stateLabel}</strong>
                     <small>{source.detail}</small>
                     {source.completedSync ? (
@@ -2635,7 +2636,7 @@ const DataIntegrations = () => {
                       </small>
                     ) : null}
                   </span>
-                  <span className="connections-text-button connections-row-action">{source.nextAction} →</span>
+                  <span className="connections-text-button connections-row-action">{source.nextAction}</span>
                 </button>
               );
             })}
@@ -2644,12 +2645,9 @@ const DataIntegrations = () => {
           <div className="connections-empty">
             <p>Checking source accounts…</p>
           </div>
-        ) : (
-          <div className="connections-empty">
-            <p>Nothing is connected yet. Readwise and Notion stay connected once you add them; files come in once.</p>
-          </div>
-        )}
+        ) : null}
       </section>
+      ) : null}
 
       <section className="connections-source-group connections-add-source" aria-label="Add a source">
         <div className="connections-section-heading">
@@ -2677,7 +2675,7 @@ const DataIntegrations = () => {
                 <span className="connections-row-state">
                   <small>{option.helper}</small>
                 </span>
-                <span className="connections-text-button connections-row-action">{isOneTime ? 'Import' : 'Connect'} →</span>
+                <span className="connections-text-button connections-row-action">{isOneTime ? 'Import' : 'Connect'}</span>
               </button>
             );
           })}

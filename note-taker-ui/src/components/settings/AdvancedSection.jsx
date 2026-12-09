@@ -4,6 +4,7 @@ import { resetTourState } from '../../api/tourApi';
 import { TOUR_CACHE_KEY } from '../../tour/tourConfig';
 import SystemInventoryCard from './SystemInventoryCard';
 import { Button, Card } from '../ui';
+import { SettingsBlock, SettingsSection } from './SettingsShell';
 import { buildSettingsDiagnosticReport } from '../../settings/settingsDiagnostics';
 import { getAccount } from '../../api/account';
 
@@ -30,30 +31,19 @@ const AdvancedSection = ({ uiSettings = {}, section = 'advanced' }) => {
     const text = JSON.stringify(diagnosticReport, null, 2);
     try {
       await navigator.clipboard.writeText(text);
-      setCopyStatus('Diagnostic copied.');
+      setCopyStatus('Copied. Paste it into your email to support.');
     } catch (_error) {
       setCopyStatus('Clipboard unavailable. Select the report below.');
     }
   };
 
   return (
-    <section>
-      <div className="settings-redesign__pagehead">
-        <div>
-          <h2>Advanced</h2>
-          <p className="settings-redesign__help" style={{ marginTop: '0.45rem' }}>Rarely needed.</p>
-        </div>
-      </div>
+    <SettingsSection title="Advanced" lede="Rarely needed.">
+      <SettingsBlock id="settings-diagnostics" title="Diagnostics" help="A small report for support, with no reading text and no passwords in it.">
+        <Button onClick={() => setDiagnosticOpen(true)}>Review the report</Button>
+      </SettingsBlock>
 
-      <div id="settings-diagnostics" style={{ marginTop: '1.5rem' }}>
-        <h3>Diagnostics</h3>
-        <p className="settings-redesign__help">A small redacted report for support. No reading text or credentials.</p>
-        <Button onClick={() => setDiagnosticOpen(true)}>Review diagnostic report</Button>
-      </div>
-
-      <div style={{ marginTop: '1.5rem', borderTop: '1px solid var(--settings-rule)', paddingTop: '1.5rem' }}>
-        <h3>The guide</h3>
-        <p className="settings-redesign__help">Walk through Noeis again. Nothing you have written or brought in changes.</p>
+      <SettingsBlock title="The guide" help="Walk through Noeis again. Nothing you have written or brought in changes.">
         <Button
           onClick={async () => {
             try {
@@ -62,39 +52,36 @@ const AdvancedSection = ({ uiSettings = {}, section = 'advanced' }) => {
               console.error('Failed to reset tour state:', error);
             }
             localStorage.removeItem(TOUR_CACHE_KEY);
-            setStatus('Onboarding guide reset for this account.');
+            setStatus('The guide starts again next time you open a room.');
           }}
         >
           Show the guide again
         </Button>
-      </div>
+        {status ? <p className="settings-redesign__receipt" role="status">{status}</p> : null}
+      </SettingsBlock>
 
-      {admin ? <div style={{ marginTop: '1.5rem' }}>
-        <h3>Product administration</h3>
-        <p className="settings-redesign__help">Operator analytics and growth tools stay on their own routes.</p>
-        <Link to="/marketing-analytics" className="settings-redesign__link">Marketing analytics ↗</Link>
-        {' · '}
-        <Link to="/search-console-opportunities" className="settings-redesign__link">Search Console importer ↗</Link>
-      </div> : null}
-
-      {admin ? <div style={{ marginTop: '1.5rem' }}>
-        <SystemInventoryCard Card={Card} theme={uiSettings.theme} />
-      </div> : null}
-
-      {status ? <div className="settings-redesign__receipt" role="status">{status}</div> : null}
+      {admin ? (
+        <SettingsBlock title="Running Noeis" help="For the people who run it. Readers never see this.">
+          <div className="settings-block__actions">
+            <Link to="/marketing-analytics" className="settings-redesign__link">Marketing analytics</Link>
+            <Link to="/search-console-opportunities" className="settings-redesign__link">Search Console</Link>
+          </div>
+          <SystemInventoryCard Card={Card} theme={uiSettings.theme} />
+        </SettingsBlock>
+      ) : null}
 
       {diagnosticOpen ? (
-        <dialog className="settings-redesign__dialog" open>
-          <h2>Diagnostic report</h2>
-          <pre style={{ whiteSpace: 'pre-wrap', fontSize: '0.6875rem' }}>{JSON.stringify(diagnosticReport, null, 2)}</pre>
-          <div style={{ marginTop: '1rem', display: 'flex', gap: '0.75rem' }}>
-            <Button variant="primary" onClick={copyDiagnostic}>Copy report</Button>
-            <button type="button" className="settings-redesign__link" onClick={() => setDiagnosticOpen(false)}>Close</button>
+        <dialog className="settings-redesign__dialog" open aria-labelledby="diagnostic-title">
+          <h2 id="diagnostic-title">Diagnostic report</h2>
+          <pre>{JSON.stringify(diagnosticReport, null, 2)}</pre>
+          <div className="settings-block__actions">
+            <Button onClick={copyDiagnostic}>Copy the report</Button>
+            <Button variant="quiet" onClick={() => setDiagnosticOpen(false)}>Close</Button>
           </div>
           {copyStatus ? <p className="settings-redesign__help" role="status">{copyStatus}</p> : null}
         </dialog>
       ) : null}
-    </section>
+    </SettingsSection>
   );
 };
 

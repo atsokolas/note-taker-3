@@ -1,3 +1,4 @@
+import { formatSurfaceDate } from '../../utils/dateDisplay';
 import { completedSourceSync } from './connectionReceiptModel';
 
 const SUPPORTED_HANDOFF_SCOPES = new Set(['read', 'agent-write']);
@@ -208,20 +209,14 @@ export const projectAgentGrant = (token = {}, now = new Date()) => {
     scopes,
     scopeLabel,
     status: revoked ? 'revoked' : expired ? 'expired' : 'active',
-    stateLabel: revoked
-      ? 'Access revoked'
-      : expired
-        ? 'Access expired'
-        : observed
-          ? 'A request was received'
-          : 'Approved · waiting for first request',
+    stateLabel: revoked ? 'Revoked' : expired ? 'Expired' : observed ? 'Working' : 'Approved',
     detail: revoked
-      ? 'Future requests are blocked. Completed work remains.'
+      ? 'It can no longer reach Noeis. What it saved stays.'
       : expired
         ? 'Approve it again to keep it working.'
         : observed
-          ? `Last request ${new Date(token.lastUsedAt).toLocaleString()}`
-          : 'It hasn’t used Noeis yet.',
+          ? `Last used ${formatSurfaceDate(token.lastUsedAt, { now })}.`
+          : 'Not used yet.',
     ready: !revoked && !expired && observed,
     tone: revoked || expired ? 'off' : observed ? 'connected' : 'waiting',
     lastUsedAt: token.lastUsedAt || null,

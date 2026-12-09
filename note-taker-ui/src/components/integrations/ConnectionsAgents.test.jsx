@@ -58,7 +58,7 @@ describe('Connections agents', () => {
     expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
     expect(screen.getByText('Research companion')).toBeInTheDocument();
     expect(screen.getByText('Codex · Read only')).toBeInTheDocument();
-    expect(screen.getByText('Approved · waiting for first request')).toBeInTheDocument();
+    expect(screen.getByText('Approved')).toBeInTheDocument();
   });
 
   it('copies a read-only handoff without issuing a credential or starting a task', async () => {

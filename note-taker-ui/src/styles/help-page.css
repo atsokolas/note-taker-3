@@ -1,15 +1,16 @@
 /* A ruled page in the reading language, like Support and the 404. */
 .help-page {
-  width: min(100%, 720px);
+  width: min(100%, calc(var(--sub-page-measure) + 48px));
   margin: 0 auto;
-  padding: clamp(40px, 7vw, 88px) 24px 96px;
+  padding: var(--sub-page-top) 24px 96px;
   color: var(--text-primary, var(--vellum-ink));
   font-family: var(--font-sans);
 }
 
 .help-page h1 {
   margin: 0 0 10px;
-  font: 400 clamp(2rem, 4vw, 2.7rem)/1.1 var(--font-serif);
+  font: 400 var(--noeis-type-display)/1.08 var(--font-serif);
+  letter-spacing: -0.015em;
 }
 
 .help-page h2 {
@@ -17,7 +18,6 @@
   font: 400 1.3rem/1.2 var(--font-serif);
 }
 
-.help-page__lede,
 .help-page p {
   margin: 0;
   color: var(--text-muted, var(--vellum-subtle));
@@ -27,6 +27,7 @@
 
 .help-page .help-page__lede {
   margin-bottom: 28px;
+  font: 1.05rem/1.5 var(--font-serif);
 }
 
 .help-page__rows {
