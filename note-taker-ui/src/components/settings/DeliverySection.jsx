@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { getMorningPaperSettings, updateMorningPaperSettings } from '../../api/dailyLoop';
 import { formatDeliveryHour, nextEligibleDeliveryMoments } from '../../settings/morningPaperSchedule';
 import { Button } from '../ui';
+import { SettingsBlock, SettingsSection } from './SettingsShell';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -56,35 +57,35 @@ const DeliverySection = () => {
   const [next] = saved ? nextEligibleDeliveryMoments(saved.sendHourLocal, saved.timezone, new Date(), 1).moments : [];
 
   return (
-    <section>
-      <div className="settings-redesign__pagehead">
-        <h2>Delivery</h2>
-      </div>
-      <p className="settings-redesign__help">The morning paper by email, at an hour you choose. Quiet days send nothing.</p>
-      {settings?.configuration && !settings.configuration.ready ? (
-        <p className="settings-redesign__help">Noeis cannot send email yet, so nothing goes out for now. What you choose here is kept for when it can.</p>
-      ) : null}
-
+    <SettingsSection title="Delivery" lede="The morning paper by email, at an hour you choose. Quiet days send nothing.">
       {draft ? (
-        <form className="settings-account__block" onSubmit={send} noValidate>
-          <label className="settings-account__field">
+        <SettingsBlock
+          as="form"
+          title="Morning paper"
+          help={settings.configuration && !settings.configuration.ready
+            ? 'Noeis cannot send email yet, so nothing goes out for now. What you choose here is kept for when it can.'
+            : null}
+          onSubmit={send}
+          noValidate
+        >
+          <label className="settings-field">
             <span>Address</span>
             <input id="delivery-email" type="email" autoComplete="email" placeholder="you@example.com" value={draft.email} onChange={edit('email')} />
           </label>
-          <label className="settings-account__field">
+          <label className="settings-field">
             <span>Hour</span>
             <select value={draft.sendHourLocal} onChange={edit('sendHourLocal')}>
               {HOURS.map(hour => <option key={hour} value={hour}>{formatDeliveryHour(hour)}</option>)}
             </select>
           </label>
-          <label className="settings-account__field">
+          <label className="settings-field">
             <span>Time zone</span>
             <input value={draft.timezone} onChange={edit('timezone')} />
           </label>
           <p className="settings-redesign__help" role="status">
-            {settings.enabled ? `On. The next one comes ${next || 'at the hour you chose'}.` : 'Off.'}
+            {settings.enabled ? `On. The next one comes ${next || 'at the hour you chose'}.` : 'Off. Nothing is sent until you choose an address and start it.'}
           </p>
-          <div className="settings-account__actions">
+          <div className="settings-block__actions">
             {!settings.enabled || changed ? (
               <Button type="submit" disabled={saving || !draft.email.trim()}>
                 {settings.enabled ? 'Save the change' : 'Send it each morning'}
@@ -94,10 +95,10 @@ const DeliverySection = () => {
               <Button variant="quiet" disabled={saving} onClick={() => save({ enabled: false })}>Stop sending</Button>
             ) : null}
           </div>
-        </form>
+        </SettingsBlock>
       ) : null}
       {problem ? <p className="settings-redesign__receipt is-error" role="alert">{problem}</p> : null}
-    </section>
+    </SettingsSection>
   );
 };
 

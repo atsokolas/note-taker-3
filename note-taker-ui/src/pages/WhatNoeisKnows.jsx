@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { addKnows, dropKnows, listKnows, recallFor } from '../api/knows';
+import useDocumentTitle from '../hooks/useDocumentTitle';
 
 const ORDINALS = ['first', 'second', 'third'];
 const placed = rank => (rank <= ORDINALS.length ? `Found ${ORDINALS[rank - 1]}` : `Found, ${rank}th`);
@@ -8,6 +9,7 @@ const placed = rank => (rank <= ORDINALS.length ? `Found ${ORDINALS[rank - 1]}` 
    asked of it now, and whether what you said answers each still comes back
    near the top. Recall is the whole product, so its quality is yours to see. */
 const WhatNoeisKnows = () => {
+  useDocumentTitle('Does Noeis know you?');
   const [standing, setStanding] = useState(null);
   const [question, setQuestion] = useState('');
   const [answers, setAnswers] = useState(null);
@@ -40,7 +42,7 @@ const WhatNoeisKnows = () => {
   return (
     <main className="while-away">
       <h1>Does Noeis know you?</h1>
-      <p className="while-away__standing">
+      <p className="while-away__lede">
         {standing.of
           ? `Noeis finds what answers ${standing.found} of your ${standing.of} question${standing.of === 1 ? '' : 's'}, among the first eight it brings back.`
           : 'Ask the questions you expect your library to answer, and say what answers each. Noeis asks them again every time you come here.'}

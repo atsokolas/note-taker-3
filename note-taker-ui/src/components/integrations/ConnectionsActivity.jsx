@@ -1,48 +1,35 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { listImportSessions } from '../../api/imports';
 import { projectConnectionActivity } from './connectionsModel';
+import { formatSurfaceDate } from '../../utils/dateDisplay';
 
-const formatDate = (value) => {
-  if (!value) return 'Time unavailable';
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? 'Time unavailable' : parsed.toLocaleString();
-};
-
+// One line for each thing an agent did: approved, last used, revoked.
 const projectAgentActivity = (tokens = []) => (
   (Array.isArray(tokens) ? tokens : []).flatMap((token) => {
     const id = String(token.id || token._id || token.label || 'agent');
-    const rows = [];
-    if (token.createdAt) {
-      rows.push({
+    const name = token.label || 'An agent';
+    return [
+      token.createdAt && {
         id: `${id}-approved`,
-        title: `${token.label || 'Agent'} approved`,
-        outcome: (token.scopes || []).includes('agent-write') ? 'Read and write' : 'Read only',
-        detail: 'You approved it. It shows as working once it reaches Noeis.',
+        title: `You approved ${name}`,
+        detail: (token.scopes || []).includes('agent-write') ? 'To read and write.' : 'To read only.',
         tone: 'quiet',
         at: token.createdAt
-      });
-    }
-    if (token.lastUsedAt) {
-      rows.push({
+      },
+      token.lastUsedAt && {
         id: `${id}-used`,
-        title: `${token.label || 'Agent'} used Noeis`,
-        outcome: 'Last request',
-        detail: 'The most recent time it read or saved something.',
+        title: `${name} last used Noeis`,
         tone: 'connected',
         at: token.lastUsedAt
-      });
-    }
-    if (token.revokedAt || token.status === 'revoked') {
-      rows.push({
+      },
+      (token.revokedAt || token.status === 'revoked') && {
         id: `${id}-revoked`,
-        title: `${token.label || 'Agent'} revoked`,
-        outcome: 'Stopped',
+        title: `You revoked ${name}`,
         detail: 'What it saved stays. To use it again, connect it again.',
         tone: 'warning',
         at: token.revokedAt || token.updatedAt
-      });
-    }
-    return rows;
+      }
+    ].filter(Boolean);
   })
 );
 
@@ -102,11 +89,11 @@ export default function ConnectionsActivity({ tokens = [] }) {
       <div className="connections-activity-list">
         {activity.map(item => (
           <article key={item.id} className={`connections-activity-row connections-activity-row--${item.tone}`}>
-            <time dateTime={item.at || undefined}>{formatDate(item.at)}</time>
+            <time dateTime={item.at || undefined}>{formatSurfaceDate(item.at, { fallback: 'Some time ago' })}</time>
             <div>
               <h3>{item.title}</h3>
-              <strong>{item.outcome}</strong>
-              <p>{item.detail}</p>
+              {item.outcome ? <strong>{item.outcome}</strong> : null}
+              {item.detail ? <p>{item.detail}</p> : null}
               {item.receipt ? (
                 <details className="connections-fold">
                   <summary>Details</summary>

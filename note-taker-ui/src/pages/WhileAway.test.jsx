@@ -32,7 +32,7 @@ it('keeps pencil changes visible during failed handoffs and lets the reader retr
   expect(await screen.findByRole('heading', { name: 'Read around the question' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry handoffs' })).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Strike…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Strike it' }));
   const reason = screen.getByRole('textbox', { name: 'Why strike it' });
   fireEvent.change(reason, { target: { value: 'It needs a quoted source' } });
   fireEvent.click(screen.getByRole('button', { name: 'Strike', exact: true }));

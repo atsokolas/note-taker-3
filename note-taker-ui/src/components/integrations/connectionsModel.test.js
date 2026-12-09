@@ -96,7 +96,7 @@ describe('Connections production model', () => {
       lastUsedAt: null
     })).toEqual(expect.objectContaining({
       scopeLabel: 'Read only',
-      stateLabel: 'Approved · waiting for first request',
+      stateLabel: 'Approved',
       ready: false
     }));
 
@@ -108,7 +108,7 @@ describe('Connections production model', () => {
       lastUsedAt: '2026-09-17T10:04:00.000Z'
     })).toEqual(expect.objectContaining({
       scopeLabel: 'Read and write',
-      stateLabel: 'A request was received',
+      stateLabel: 'Working',
       ready: true
     }));
 
@@ -122,7 +122,7 @@ describe('Connections production model', () => {
       status: 'active',
       expiresAt: '2026-09-01T00:00:00.000Z'
     }, new Date('2026-09-17T00:00:00.000Z'))).toEqual(expect.objectContaining({
-      stateLabel: 'Access expired',
+      stateLabel: 'Expired',
       ready: false
     }));
   });

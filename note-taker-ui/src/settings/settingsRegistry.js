@@ -42,9 +42,9 @@ export const SETTINGS_REGISTRY = Object.freeze([
   {
     id: 'theme',
     section: 'appearance',
-    title: 'Page appearance',
-    description: 'Follow your device, or choose Light, Dark, or Tokyo Midnight.',
-    keywords: 'theme light dark night bright auto system tokyo midnight',
+    title: 'Theme and wall',
+    description: 'Follow your device, or choose a theme and a painting for the wall.',
+    keywords: 'theme light dark night bright auto system tokyo midnight omarchy wall painting',
     focusId: 'theme'
   },
   {
@@ -67,7 +67,7 @@ export const SETTINGS_REGISTRY = Object.freeze([
     id: 'export',
     section: 'data',
     title: 'Export your data',
-    description: 'Inspect what is included before downloading.',
+    description: 'Everything as one file, or a copy to read anywhere.',
     keywords: 'export backup download json pdf data copy archive',
     focusId: 'export-json'
   },

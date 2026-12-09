@@ -487,6 +487,7 @@ const AuthenticatedAppRuntime = ({ renderLayout, openPalette, setShortcutOverlay
 
 const AppRouterContent = ({
   isAuthenticated,
+  wallLabel,
   publicRouteProps,
   renderLayout,
   openPalette,
@@ -501,12 +502,17 @@ const AppRouterContent = ({
     const params = new URLSearchParams(location.search); params.delete('context');
     return <Navigate to={`/work?${params}`} replace />;
   }
+  /* The label names what hangs on the wall, so it shows only where the wall
+     does: a public page (Support, the changelog) has none. */
   return (
-    <AuthenticatedAppRuntime
-      renderLayout={renderLayout}
-      openPalette={openPalette}
-      setShortcutOverlayOpen={setShortcutOverlayOpen}
-    />
+    <>
+      {wallLabel}
+      <AuthenticatedAppRuntime
+        renderLayout={renderLayout}
+        openPalette={openPalette}
+        setShortcutOverlayOpen={setShortcutOverlayOpen}
+      />
+    </>
   );
 };
 
@@ -1002,11 +1008,11 @@ function App() {
           onCancel={() => setWalking(false)}
         />
       ) : null}
-      {isAuthenticated && !walking ? <WallLabel backdrop={wearing.backdrop} onOpen={openWall} /> : null}
       <Router>
         <Analytics />
         <AppRouterContent
           isAuthenticated={isAuthenticated}
+          wallLabel={walking ? null : <WallLabel backdrop={wearing.backdrop} onOpen={openWall} />}
           publicRouteProps={{ handleLoginSuccess }}
           renderLayout={renderAppLayout}
           openPalette={openPalette}

@@ -137,7 +137,7 @@ const Integrations = () => {
                   <strong>Browser saver</strong>
                   <small>A page or passage, while you read.</small>
                 </span>
-                <em>Check setup →</em>
+                <em>Check setup</em>
               </summary>
               <ExtensionCaptureCard heading="Browser saver" />
             </details>
@@ -184,7 +184,7 @@ const Integrations = () => {
                     policyModel={policyModel}
                     sortedAgents={personalAgentsModel.sortedAgents}
                   />
-                  <a className="connections-contract-link" href="/.well-known/noeis-agent.json">The connection file agents read (JSON) →</a>
+                  <a className="connections-contract-link" href="/.well-known/noeis-agent.json">The connection file agents read (JSON)</a>
                 </>
               ) : null}
             </details>

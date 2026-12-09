@@ -8,8 +8,8 @@ const READ = { title: 'Read your sources', detail: 'Search and read your Library
 // ChatGPT's reviewed app keeps a short list; any other app works like an agent you connected yourself.
 const KINDS = {
   reviewed: {
-    scopes: { read: READ, 'agent-write': { title: 'Write to your workspace', detail: 'Save private thoughts on source passages, add research with its sources to Editions, and prepare Wiki sources and candidates for your review. Wiki publication, sharing, deletion, and changes to accepted pages remain in NOEIS.' } },
-    note: 'Wiki candidates require your review and acceptance in NOEIS.'
+    scopes: { read: READ, 'agent-write': { title: 'Write to your workspace', detail: 'Save private thoughts on source passages, add research with its sources to Editions, and prepare Wiki sources and candidates for your review. Wiki publication, sharing, deletion, and changes to accepted pages stay in Noeis, with you.' } },
+    note: 'Wiki candidates require your review and acceptance in Noeis.'
   },
   agent: {
     scopes: { read: READ, 'agent-write': { title: 'Work in your workspace', detail: 'Save what it reads, write notes, draft and edit Wiki pages, file to Editions, and take work you hand it. Notes and reading it saves stay in pencil, with its name, until you ink them.' } },
@@ -90,17 +90,16 @@ export default function ConnectAppAuthorize({ navigateToClient = redirect }) {
   return (
     <Page className="settings-page agent-connect-authorize-page connections-approval-page">
       <PageHeader
-        eyebrow="Account connection"
-        title="Connect an app to your NOEIS"
+        title="Connect an app to Noeis"
         lede={recovery ? undefined : 'Your reading stays tied to its source. Your own thoughts remain yours.'}
       />
       <Card className="settings-card agent-connect-authorize-card connections-approval-card">
-        {loading ? <p role="status">Loading connection request…</p> : completed ? <p role="status">Returning to {app}…</p> : recovery ? (
+        {loading ? <p role="status">Opening the request…</p> : completed ? <p role="status">Returning to {app}…</p> : recovery ? (
           <ConnectionRecovery problem={recovery} from="app" onRetry={() => setReload(value => value + 1)} />
         ) : request ? (
           <>
             <h2>{app} wants to connect</h2>
-            {request.returnTo ? <p>{returnLine(request.returnTo)}{request.clientVerified === false ? ` The name “${app}” comes from the app itself; NOEIS has not checked it.` : null}</p> : null}
+            {request.returnTo ? <p>{returnLine(request.returnTo)}{request.clientVerified === false ? ` The name “${app}” comes from the app itself; Noeis has not checked it.` : null}</p> : null}
             <div className="agent-connect-authorize-card__scope-list">
               {scopes.map((scope) => <div key={scope} className="agent-connect-authorize-card__scope"><strong>{kind.scopes[scope]?.title || scope}</strong><p>{kind.scopes[scope]?.detail || 'This permission is not supported by this screen.'}</p></div>)}
             </div>

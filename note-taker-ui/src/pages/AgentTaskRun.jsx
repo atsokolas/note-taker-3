@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { dispatchAgentTaskLink, getAgentTaskLink } from '../api/agent';
-import { Button, Card, Page, buttonClass } from '../components/ui';
+import { Button, Card, Page, PageHeader, buttonClass } from '../components/ui';
+import { AGENT_CONNECTIONS } from '../components/connections/ConnectionRecovery';
 
 const AgentTaskRun = ({ taskIdOverride = '' }) => {
   const { taskId = '' } = useParams();
@@ -64,20 +65,19 @@ const AgentTaskRun = ({ taskIdOverride = '' }) => {
 
   return (
     <Page className="settings-page agent-task-run-page">
-      <div className="page-header">
-        <p className="muted-label">Agent task link</p>
-        <h1>Run with {task?.runtimeLabel || 'Noeis'}</h1>
-        <p className="muted">Review the requested work, then dispatch it into the Noeis handoff queue.</p>
-      </div>
+      <PageHeader
+        title={`Run with ${task?.runtimeLabel || 'Noeis'}`}
+        lede="Check what it will do, then hand it over. Nothing starts until you do."
+      />
 
       <Card className="settings-card agent-task-run-card">
         {loading ? (
-          <p className="muted">Loading task...</p>
+          <p className="muted" role="status">Opening the task…</p>
         ) : error && !task ? (
           <>
-            <h2>Task unavailable</h2>
-            <p className="muted">{error}</p>
-            <Link to="/integrations" className={buttonClass()}>Open integrations</Link>
+            <h2>This task link does not open.</h2>
+            <p className="muted">It may have been used already, or copied only in part. Ask the agent for a new link.</p>
+            <Link to={AGENT_CONNECTIONS} className={buttonClass()}>Open Connections</Link>
           </>
         ) : (
           <>
@@ -91,11 +91,11 @@ const AgentTaskRun = ({ taskIdOverride = '' }) => {
 
             <div className="agent-task-run-card__meta">
               <div>
-                <span>Runtime</span>
+                <span>Runs in</span>
                 <strong>{task?.runtimeLabel || 'Noeis agent'}</strong>
               </div>
               <div>
-                <span>Task type</span>
+                <span>Kind</span>
                 <strong>{task?.taskType || 'custom'}</strong>
               </div>
               <div>
@@ -117,14 +117,14 @@ const AgentTaskRun = ({ taskIdOverride = '' }) => {
                 <strong>Connect {connectionRequired.runtimeLabel} first.</strong>
                 <p className="muted small">Run this in your terminal, approve in Noeis, then return to this link.</p>
                 <pre className="external-bridge-pre">{connectionRequired.connectCommand}</pre>
-                <Link to={connectionRequired.connectPath || '/integrations'} className={buttonClass()}>
-                  Open integrations
+                <Link to={connectionRequired.connectPath || AGENT_CONNECTIONS} className={buttonClass()}>
+                  Open Connections
                 </Link>
               </div>
             ) : dispatched ? (
               <div className="agent-task-run-card__success" role="status">
-                <strong>Task dispatched.</strong>
-                <p className="muted small">The handoff is now in the Noeis queue.</p>
+                <strong>Handed over.</strong>
+                <p className="muted small">It waits in the queue until the agent takes it.</p>
                 <Link to={`/connections${handoff?.handoffId ? `?handoffId=${encodeURIComponent(handoff.handoffId)}` : ''}#queue`} className={buttonClass('primary')}>
                   Open it in the queue
                 </Link>
@@ -138,9 +138,9 @@ const AgentTaskRun = ({ taskIdOverride = '' }) => {
                     onClick={handleDispatch}
                     disabled={dispatching || task?.status !== 'pending'}
                   >
-                    {dispatching ? 'Dispatching...' : `Run with ${task?.runtimeLabel || 'agent'}`}
+                    {dispatching ? 'Handing it over…' : `Run with ${task?.runtimeLabel || 'agent'}`}
                   </Button>
-                  <Link to="/integrations" className={buttonClass()}>Cancel</Link>
+                  <Link to={AGENT_CONNECTIONS} className={buttonClass()}>Not now</Link>
                 </div>
               </>
             )}

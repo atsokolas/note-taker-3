@@ -868,10 +868,10 @@ body.noeis-editorial .palette-list {
    The hub is a ledger, not a settings dashboard. Provider marks and rules carry
    the composition; elevated glass stays reserved for the global shell. */
 
-.connections-hub {
-  width: min(100%, 1032px);
-  min-height: calc(100vh - 110px);
-  padding: clamp(30px, 4vw, 44px) 0 max(90px, env(safe-area-inset-bottom));
+.ui-page.connections-hub {
+  width: min(100%, var(--sub-page-wide));
+  margin-inline: auto;
+  padding: var(--sub-page-top) 0 max(90px, env(safe-area-inset-bottom));
 }
 
 .connections-tabs {
@@ -1029,45 +1029,23 @@ button.connections-row {
   overflow-wrap: anywhere;
 }
 
-.connections-row-state {
-  position: relative;
-  padding-left: 14px;
-}
-
 .connections-row-state > strong {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.82rem;
+  font-weight: 500;
 }
 
-.connections-state-dot {
-  position: absolute;
-  top: 0.43rem;
-  left: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-muted);
-}
-
-.connections-row--connected .connections-state-dot {
-  background: var(--noeis-success);
-}
-
-.connections-row--warning .connections-state-dot,
-.connections-row--waiting .connections-state-dot,
-.connections-row--working .connections-state-dot {
-  background: var(--noeis-warning);
-}
-
+/* An action is a word on a rule, as in Settings. */
 .connections-text-button,
 .connections-back {
   width: fit-content;
-  padding: 6px 0;
+  white-space: nowrap;
+  padding: 0 0 1px;
   border: 0;
+  border-bottom: 1px solid var(--noeis-rule, var(--border-subtle));
   background: transparent;
-  color: var(--accent);
+  color: var(--noeis-ink, var(--text-primary));
   cursor: pointer;
-  font: 600 0.78rem/1.35 var(--font-sans);
+  font: 400 0.88rem/1.4 var(--font-sans);
   text-decoration: none;
 }
 
@@ -1133,9 +1111,19 @@ button.connections-row {
   gap: 3px;
 }
 
-.connections-fold > summary strong {
+.connections-fold > summary strong,
+.integrations-advanced-details > summary strong {
   color: var(--text-primary);
-  font-weight: 600;
+  font: 400 1.2rem/1.25 var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+/* A fold that follows a ruled list shares its rule instead of drawing a second. */
+.connections-manual-setup,
+.connections-capture,
+.connections-agents + .connections-advanced {
+  margin-top: 0;
+  border-top: 0;
 }
 
 .connections-fold > summary small,
@@ -1503,10 +1491,6 @@ button.connections-row {
   color: var(--text-muted);
 }
 
-.connections-manual-setup {
-  margin-top: 28px;
-}
-
 .connections-permission-inline label {
   display: flex;
   align-items: center;
@@ -1527,7 +1511,6 @@ button.connections-row {
 }
 
 .connections-advanced {
-  margin-top: 28px;
   padding: 0;
   border-width: 1px 0;
   border-radius: 0;
@@ -1570,12 +1553,19 @@ button.connections-row {
   font-size: 0.75rem;
 }
 
-.connections-approval-page {
-  width: min(100%, 760px);
-  padding-top: clamp(30px, 5vw, 52px);
+/* A lone link under a message sits where you read to, not centred. */
+.ui-card:is(.agent-task-run-card, .connections-approval-card) > a.ui-button { justify-self: start; }
+
+/* Approving an agent or an app, and running a task link: one narrow column,
+   read top to bottom, the decision at the foot. */
+.ui-page:is(.connections-approval-page, .agent-task-run-page) {
+  width: min(100%, var(--sub-page-measure));
+  margin-inline: auto;
+  padding-top: var(--sub-page-top);
 }
 
-.connections-approval-card {
+.connections-approval-card,
+.ui-card.agent-task-run-card {
   grid-template-columns: minmax(0, 1fr);
   margin-top: 26px;
   padding: 0;
@@ -1607,9 +1597,9 @@ button.connections-row {
 }
 
 .connections-approval-card .agent-connect-authorize-card__code {
-  display: flex;
-  align-items: center;
-  gap: 20px;
+  display: grid;
+  justify-content: start;
+  gap: 6px;
   margin: 0;
   padding: 0 0 20px;
   border-width: 0 0 1px;
@@ -1638,40 +1628,24 @@ button.connections-row {
 }
 
 .connections-approval-facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
   margin: 0;
   padding: 0;
 }
 
 .connections-approval-facts div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 9rem minmax(0, 1fr);
   gap: 12px;
   padding: 11px 0;
   border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.86rem;
 }
 
-.connections-approval-facts div:nth-child(odd) {
-  padding-right: 18px;
-}
-
-.connections-approval-facts div:nth-child(even) {
-  padding-left: 18px;
-  border-left: 1px solid var(--border-subtle);
-}
-
-.connections-approval-facts dt {
-  color: var(--text-muted);
-  font-size: 0.67rem;
-}
+.connections-approval-facts dt { color: var(--text-muted); }
 
 .connections-approval-facts dd {
   margin: 0;
   color: var(--text-primary);
-  font-size: 0.72rem;
-  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -1741,7 +1715,10 @@ body.noeis-editorial .connections-approval-card > .settings-actions > .ui-button
   }
 
   .connections-text-button:hover,
-  .connections-back:hover,
+  .connections-back:hover {
+    border-bottom-color: currentColor;
+  }
+
   .connections-side-note a:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
@@ -1878,12 +1855,6 @@ body.noeis-editorial .connections-approval-card > .settings-actions > .ui-button
 
   .connections-approval-facts {
     grid-template-columns: 1fr;
-  }
-
-  .connections-approval-card > .settings-actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
   }
 
   .connections-approval-facts div:nth-child(odd),
@@ -4610,12 +4581,6 @@ html[data-ui-scheme='dark'] .external-bridge-pre {
   border-color: color-mix(in srgb, var(--border-subtle) 100%, var(--mix-lift) 4%);
 }
 
-.integrations-page {
-  width: min(100%, 1500px);
-  min-height: auto;
-  padding-bottom: max(96px, env(safe-area-inset-bottom));
-}
-
 .integrations-advanced-details {
   margin-top: 14px;
 }
@@ -4656,10 +4621,6 @@ html[data-ui-scheme='dark'] .external-bridge-pre {
   display: grid;
   min-width: 0;
   gap: 4px;
-}
-
-.integrations-advanced-details > summary strong {
-  font-size: 1rem;
 }
 
 .integrations-advanced-details > summary em {
@@ -4726,10 +4687,6 @@ html[data-ui-scheme='dark'] .external-bridge-pre {
   margin: 10px 0 0;
 }
 
-.agent-connect-authorize-page {
-  width: min(100%, 980px);
-}
-
 .agent-connect-authorize-card {
   display: grid;
   gap: 18px;
@@ -4746,13 +4703,9 @@ html[data-ui-scheme='dark'] .external-bridge-pre {
   background: var(--surface-elevated);
 }
 
-.agent-connect-authorize-card__code span,
-.agent-connect-authorize-card__scope strong {
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
+.agent-connect-authorize-card__code span { color: var(--text-muted); font-size: 0.8rem; }
+
+.agent-connect-authorize-card__scope strong { font: 400 1.05rem/1.3 var(--font-serif); }
 
 .agent-connect-authorize-card__code strong {
   color: var(--text-primary);
@@ -4768,9 +4721,8 @@ html[data-ui-scheme='dark'] .external-bridge-pre {
 
 .agent-connect-authorize-card__scope {
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .agent-connect-authorize-card__scope p {
@@ -4778,10 +4730,8 @@ html[data-ui-scheme='dark'] .external-bridge-pre {
 }
 
 .agent-connect-authorize-card__success {
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--noeis-success) 45%, var(--border-subtle));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--noeis-success) 10%, var(--surface-elevated));
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .agent-connect-authorize-card__success p {
@@ -4830,10 +4780,8 @@ html[data-ui-scheme='dark'] .external-bridge-pre {
 .agent-task-run-card__target,
 .agent-task-run-card__meta > div {
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  background: var(--surface-elevated);
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .agent-launch-link-card__result {
@@ -4841,17 +4789,11 @@ html[data-ui-scheme='dark'] .external-bridge-pre {
   gap: 10px;
 }
 
-.agent-task-run-page {
-  width: min(100%, 980px);
-}
-
 .agent-task-run-card__meta span,
 .agent-task-run-card__target span {
   display: block;
   color: var(--text-muted);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
 }
 
 .agent-task-run-card__meta strong,
@@ -6633,10 +6575,13 @@ body.noeis-editorial .ui-segmented-nav__item.is-active {
 }
 
 /* Inside first run, Settings and Connections an action is a word on a rule,
-   said in sentence case, not a tracked capital on a panel. */
-body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .connections-approval-page) :is(.ui-button, .ui-quiet-button) {
+   said in sentence case, not a tracked capital on a panel; a primary action
+   too, whatever the theme (:root outranks a palette's outlined primary). */
+:root body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .connections-approval-page, .agent-task-run-page) :is(.ui-button, .ui-quiet-button) {
   min-height: 0;
   padding: 0 0 1px;
+  border: 0 !important;
+  border-radius: 0 !important;
   border-bottom: 1px solid var(--noeis-rule, var(--vellum-line)) !important;
   background: transparent !important;
   color: var(--noeis-ink, var(--text-primary)) !important;
@@ -6648,18 +6593,18 @@ body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .
   cursor: pointer;
 }
 
-body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .connections-approval-page) .ui-quiet-button {
+:root body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .connections-approval-page, .agent-task-run-page) .ui-quiet-button {
   border-bottom-color: transparent !important;
   color: var(--noeis-ink-muted, var(--text-secondary)) !important;
 }
 
-body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .connections-approval-page) :is(.ui-button, .ui-quiet-button):is(:hover, :focus-visible, :focus-within) {
+:root body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .connections-approval-page, .agent-task-run-page) :is(.ui-button, .ui-quiet-button):is(:hover, :focus-visible, :focus-within) {
   border-bottom-color: currentColor !important;
   background: transparent !important;
   color: var(--noeis-ink, var(--text-primary)) !important;
 }
 
-body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .connections-approval-page) :is(.ui-button, .ui-quiet-button):disabled {
+:root body.noeis-editorial :is(.welcome, .settings-redesign__main, .connections-hub, .connections-approval-page, .agent-task-run-page) :is(.ui-button, .ui-quiet-button):disabled {
   opacity: 0.4;
   cursor: default;
 }

@@ -69,7 +69,7 @@ describe('Settings redesign', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Large' }));
     expect(screen.getByRole('radio', { name: 'Large' })).toBeChecked();
     expect(onAppearanceCommit).toHaveBeenCalledWith({ typographyScale: 'large' }, expect.objectContaining({ typographyScale: 'large' }));
-    expect(await screen.findByText('Reading size: Large')).toBeInTheDocument();
+    expect(await screen.findByText('Reading size: Large.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(onAppearanceUndo).toHaveBeenCalledWith(expect.objectContaining({ keys: ['typographyScale'] })));

@@ -13,7 +13,7 @@ describe('KeyboardShortcutOverlay', () => {
     render(<KeyboardShortcutOverlay open onClose={() => {}} />);
     expect(screen.getByRole('dialog', { name: /Keyboard shortcuts/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: 'Anywhere' })).toBeInTheDocument();
-    expect(screen.getByText('Open command palette')).toBeInTheDocument();
+    expect(screen.getByText('Search and jump anywhere')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: /Go to/i })).toBeInTheDocument();
     ['Library', 'Think', 'Wiki', 'Judgment', 'Connections', 'Settings'].forEach((room) => {
       expect(screen.getByText(room)).toBeInTheDocument();

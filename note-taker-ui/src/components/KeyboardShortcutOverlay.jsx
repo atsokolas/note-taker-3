@@ -29,10 +29,10 @@ export const SHORTCUT_SECTIONS = [
   {
     title: 'Anywhere',
     items: [
-      { keys: ['⌘', 'K'], label: 'Open command palette' },
+      { keys: ['⌘', 'K'], label: 'Search and jump anywhere' },
       { keys: ['⌘', 'J'], label: 'Ask the Partner' },
       { keys: ['?'], label: 'Open this help' },
-      { keys: ['Esc'], label: 'Close any modal / overlay' }
+      { keys: ['Esc'], label: 'Close what is open' }
     ]
   },
   {
