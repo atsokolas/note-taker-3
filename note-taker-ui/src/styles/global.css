@@ -112,9 +112,10 @@ a:hover {
 .while-away__handoff { padding: 20px 0; border-top: 1px solid var(--border-subtle); }
 .while-away__handoff h2 { margin: 0 0 6px; font: 400 1.15rem/1.4 var(--font-serif); }
 .while-away__standing, .while-away__quiet, .while-away__keys { margin: 0 0 12px; color: var(--text-secondary); font: italic 0.88rem/1.4 var(--font-serif); }
-.while-away__standing button, .while-away__wrote button { margin-left: 10px; padding: 0 0 1px; border: 0; border-bottom: 1px solid var(--noeis-rule); background: transparent; color: var(--text-primary); font: normal 0.82rem var(--font-sans); cursor: pointer; }
-.while-away__standing button:hover, .while-away__wrote button:hover { border-bottom-color: currentColor; }
-.while-away__said { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); margin: 0 0 8px; line-height: 1.6; }
+.while-away__standing button, .while-away__wrote button, .while-away__said button { margin-left: 10px; padding: 0 0 1px; border: 0; border-bottom: 1px solid var(--noeis-rule); background: transparent; color: var(--text-primary); font: normal 0.82rem var(--font-sans); cursor: pointer; }
+.while-away__standing button:hover, .while-away__wrote button:hover, .while-away__said button:hover { border-bottom-color: currentColor; }
+.while-away__said { margin: 0 0 8px; line-height: 1.6; }
+.while-away__said:has(> b) { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); }
 .while-away__said b { color: var(--text-secondary); font-style: italic; font-weight: 400; }
 .while-away__wrote { margin: 12px 0 0; padding: 0; list-style: none; }
 .while-away__wrote li { padding: 6px 0 6px 12px; border-left: 2px solid transparent; }
