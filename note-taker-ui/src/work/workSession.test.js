@@ -53,6 +53,15 @@ test('storage failure never claims device durability and keeps exact text in mem
   expect(session.status(id)).toMatch(/Not saved/); expect(session.canLeave()).toBe(false);
   expect(session.entry(id).content).toBe('uncropped'); set.mockRestore();
 });
+test('a refresh quietly picks up writing from another device and never replaces unsaved writing here', async () => {
+  await session.load(); const seen = []; session.subscribe(() => seen.push(session.loading()));
+  api.get.mockResolvedValueOnce({ data: { entries: [note({ content: '<p>From the iPad</p>', revision: 3 })], items: [], folders: [] } });
+  await session.load(); expect(session.entry('a').content).toBe('<p>From the iPad</p>'); expect(seen).not.toContain(true);
+  session.edit('a', { content: '<p>Typed here</p>' });
+  api.get.mockResolvedValueOnce({ data: { entries: [note({ content: '<p>Later on the iPad</p>', revision: 4 })], items: [], folders: [] } });
+  await session.load(); expect(session.entry('a').content).toBe('<p>Typed here</p>');
+  api.get.mockRejectedValueOnce(new Error('offline')); await session.load(); expect(session.error()).toBeFalsy();
+});
 test('conflict retains both versions and never overwrites automatically', async () => {
   await session.load(); session.edit('a', { title: 'Local version' });
   api.put.mockRejectedValue({ response: { status: 409, data: { current: note({ title: 'Server version', revision: 3 }) } } });

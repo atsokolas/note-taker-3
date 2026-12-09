@@ -165,7 +165,7 @@ export default function WorkNotes() {
   };
   const open = (id, entryDay) => {
     if (!session.canLeave()) { departure.current = () => open(id, entryDay); setSheet('recovery'); return; }
-    session.flush(selected); setSelected(id); setMobileShelf(false); setFresh(''); setNotice('');
+    session.flush(selected); session.load(); setSelected(id); setMobileShelf(false); setFresh(''); setNotice('');
     const entry = session.entry(id); url({ note: entry?._id || '', entry: validDay(entryDay) ? entryDay : '' }, false);
   };
   const captureIn = place => {
@@ -185,9 +185,11 @@ export default function WorkNotes() {
       const returned = resumeWorkSession(session, localStorage.getItem('token') || '');
       setLocked(!returned); if (returned && !session.authNeeded()) setReauthenticate(false);
     };
+    // Coming back to the tab picks up what you wrote on another device; unsaved writing here always wins.
+    const back = () => { account(); if (document.visibilityState !== 'hidden' && session.isCurrent()) session.load(); };
     const unload = event => { if (!session.canLeave()) { event.preventDefault(); event.returnValue = ''; } };
-    window.addEventListener('online', online); window.addEventListener('storage', account); window.addEventListener('focus', account); window.addEventListener('beforeunload', unload);
-    return () => { window.clearTimeout(timer.current); timers.forEach(value => window.clearTimeout(value)); releaseWorkSession(session); window.removeEventListener('online', online); window.removeEventListener('storage', account); window.removeEventListener('focus', account); window.removeEventListener('beforeunload', unload); };
+    window.addEventListener('online', online); window.addEventListener('storage', account); window.addEventListener('focus', back); document.addEventListener('visibilitychange', back); window.addEventListener('beforeunload', unload);
+    return () => { window.clearTimeout(timer.current); timers.forEach(value => window.clearTimeout(value)); releaseWorkSession(session); window.removeEventListener('online', online); window.removeEventListener('storage', account); window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); window.removeEventListener('beforeunload', unload); };
   }, [session]);
   useEffect(() => {
     if (initialized.current || session.loading()) return;
