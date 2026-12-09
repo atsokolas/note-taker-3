@@ -112,16 +112,17 @@ export function createWorkSession({ token, api = apiClient, storage = localStora
     drafts[id] = { note: saved[id], operationId: identity.intent || operationId(), version: 0, dirty: false, durable: false };
     emit(); return id;
   };
+  // The first load shows itself; once Work has loaded, a refresh from another device's edits is quiet.
   const load = async () => {
-    const request = { ...options };
-    loading = true; loadError = ''; emit();
+    const request = { ...options }, quiet = compatible === true;
+    if (!quiet) { loading = true; loadError = ''; emit(); }
     try {
       const { data } = await api.get('/api/work-notes', request); if (!isCurrent() || request.signal.aborted) return;
       compatible = Array.isArray(data.items);
       if (!compatible) { loadError = MATCHING_SERVER; return; }
       [...data.entries, ...data.items, ...(data.erasedEntries || [])].forEach(note => keepSaved(note));
       mergeFolders([...data.folders, ...(data.erasedProjects || []).map(project => ({ _id: project._id, revision: project.revision, deleted: { erasedAt: project.erasedAt } }))]);
-    } catch (error) { if (isCurrent() && !request.signal.aborted) loadError = requestError(error); }
+    } catch (error) { if (isCurrent() && !request.signal.aborted) { const failure = requestError(error); if (!quiet) loadError = failure; } }
     finally { if (isCurrent() && !request.signal.aborted) { open.restoreParents(); loading = false; emit(); } }
   };
   const requireServer = async () => { if (compatible !== true) await load(); if (compatible !== true) throw Object.assign(new Error(loadError || MATCHING_SERVER), { code: 'work_server_updating' }); };
