@@ -2,14 +2,14 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as Router from 'react-router-dom';
 import Books from './Books';
-import { askBook, beforeBook, bookEcho, closeBook, lendBook, listBookQuestions, listBooks, readAgain, renameBook, reopenBook, startBook, takeBookBack } from '../api/imports';
+import { askBook, beforeBook, bookEcho, closeBook, giveInterview, lendBook, listBookQuestions, listBooks, readAgain, renameBook, reopenBook, startBook, takeBookBack } from '../api/imports';
 import { updateHighlight } from '../api/highlights';
 import useArticleDetail from '../hooks/useArticleDetail';
 import { listWikiPages, settleIntoWiki } from '../api/wiki';
 import { fetchAdded, fetchMarginNotes } from '../api/retrieval';
 import { readBookComingBack, readHome } from '../api/home';
 
-jest.mock('../api/imports', () => ({ askBook: jest.fn(), beforeBook: jest.fn(), bookEcho: jest.fn(), lendBook: jest.fn(), takeBookBack: jest.fn(), closeBook: jest.fn(), listBookQuestions: jest.fn(), listBooks: jest.fn(), readAgain: jest.fn(), renameBook: jest.fn(), reopenBook: jest.fn(), startBook: jest.fn() }));
+jest.mock('../api/imports', () => ({ askBook: jest.fn(), beforeBook: jest.fn(), bookEcho: jest.fn(), giveInterview: jest.fn(), lendBook: jest.fn(), takeBookBack: jest.fn(), closeBook: jest.fn(), listBookQuestions: jest.fn(), listBooks: jest.fn(), readAgain: jest.fn(), renameBook: jest.fn(), reopenBook: jest.fn(), startBook: jest.fn() }));
 jest.mock('../api/highlights', () => ({ createHighlight: jest.fn(), deleteHighlight: jest.fn(), updateHighlight: jest.fn() }));
 jest.mock('../hooks/useArticleDetail', () => jest.fn());
 jest.mock('../api/home', () => ({ readHome: jest.fn(), keepPassage: jest.fn(), readBookComingBack: jest.fn() }));
@@ -262,6 +262,39 @@ test('a book closed without a sentence keeps asking for one', async () => {
   fireEvent.change(screen.getByLabelText('In one sentence, what will you remember?'), { target: { value: 'Late, but true.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
   expect(await screen.findByText('Late, but true.', { selector: 'blockquote' })).toBeInTheDocument();
+});
+
+test('a finished book gives an interview, printed under the colophon, and can give it again', async () => {
+  useArticleDetail.mockReturnValue({ article: { _id: 'b2', title: 'Middlemarch', finishedOn: '2026-10-19', closingLine: 'Late, but true.' }, highlights: [], error: '' });
+  giveInterview.mockImplementation((id, interview) => Promise.resolve(interview));
+  at('b2');
+  fireEvent.click(screen.getByRole('button', { name: 'Give the interview' }));
+  fireEvent.change(screen.getByLabelText('What will you keep from it?'), { target: { value: '  Dorothea’s patience.  ' } });
+  fireEvent.change(screen.getByLabelText('Who should read it, and who shouldn’t?'), { target: { value: 'Anyone in a hurry.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Print it' }));
+  expect(await screen.findByText('Dorothea’s patience.')).toBeInTheDocument();
+  expect(giveInterview).toHaveBeenCalledWith('b2', [
+    { asked: 'What will you keep from it?', said: 'Dorothea’s patience.' },
+    { asked: 'Who should read it, and who shouldn’t?', said: 'Anyone in a hurry.' }
+  ]);
+  const interview = screen.getByLabelText('The interview');
+  expect(interview).toHaveTextContent('What will you keep from it?Dorothea’s patience.Who should read it, and who shouldn’t?Anyone in a hurry.');
+  expect(interview).not.toHaveTextContent('Where did you argue with it?');
+  fireEvent.click(screen.getByRole('button', { name: 'Give the interview again' }));
+  expect(screen.getByLabelText('What will you keep from it?')).toHaveValue('Dorothea’s patience.');
+});
+
+test('an interview given on an earlier reading stays printed under it', () => {
+  useArticleDetail.mockReturnValue({
+    article: {
+      _id: 'b2', title: 'Middlemarch', finishedOn: '2026-10-19', closingLine: 'Late, but true.',
+      readBefore: [{ finishedOn: '2025-10-19', until: '2026-01-01', interview: [{ asked: 'What will you keep from it?', said: 'Dorothea’s patience.' }] }]
+    },
+    highlights: [],
+    error: ''
+  });
+  at('b2');
+  expect(screen.getByLabelText('The interview')).toHaveTextContent('What will you keep from it?Dorothea’s patience.');
 });
 
 test('the spine sits under the book’s name and a tick opens its mark', () => {

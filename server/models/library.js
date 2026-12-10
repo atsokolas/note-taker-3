@@ -103,13 +103,17 @@ const articleSchema = new mongoose.Schema({
      sentence comes back to you on that day a year later. */
   finishedOn: { type: String, default: '' },
   closingLine: { type: String, default: '', trim: true },
-  /* Each earlier reading of a book read again: its day, its sentence, and
-     the moment you started over. Marks made before that moment belong to
-     it and stay, in fainter ink. */
+  /* The interview you gave the day you finished it: each question as it was
+     put to you and what you said, printed under the colophon. */
+  interview: [{ _id: false, asked: String, said: String }],
+  /* Each earlier reading of a book read again: its day, its sentence, its
+     interview, and the moment you started over. Marks made before that
+     moment belong to it and stay, in fainter ink. */
   readBefore: [{
     _id: false,
     finishedOn: String,
     closingLine: String,
+    interview: [{ _id: false, asked: String, said: String }],
     until: Date
   }],
   /* Lending a book: the address a friend reads your copy at, your marks and

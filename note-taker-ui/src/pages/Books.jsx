@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { updateHighlight } from '../api/highlights';
 import {
-  askBook, beforeBook, bookEcho, closeBook, lendBook, listBookQuestions, listBooks, readAgain, renameBook, reopenBook, startBook, takeBookBack
+  askBook, beforeBook, bookEcho, closeBook, giveInterview, lendBook, listBookQuestions, listBooks, readAgain, renameBook, reopenBook, startBook, takeBookBack
 } from '../api/imports';
 import { ArticleMargins } from '../components/margins/LibraryMargins';
 import WhatItAdded from '../components/added/WhatItAdded';
@@ -408,13 +408,74 @@ export const Colophon = ({ book, marks, line, whose = 'your', children }) => {
       {imprint ? <p className="books__tally books__imprint">{imprint}</p> : null}
       {facts ? <p className="books__tally">{facts}</p> : null}
       {first ? <p className="books__tally books__bookends">It began with <q>{first}</q> and ended with <q>{last}</q></p> : null}
+      <Interviewed interview={book.interview} />
       {before.map(reading => (
-        <p key={reading.until} className="books__tally books__before">
-          Also finished {longDate(dayOf(reading.finishedOn))}{reading.closingLine ? <>, and said: <q>{reading.closingLine}</q></> : null}
-        </p>
+        <React.Fragment key={reading.until}>
+          <p className="books__tally books__before">
+            Also finished {longDate(dayOf(reading.finishedOn))}{reading.closingLine ? <>, and said: <q>{reading.closingLine}</q></> : null}
+          </p>
+          <Interviewed interview={reading.interview} />
+        </React.Fragment>
       ))}
       {children}
     </section>
+  );
+};
+
+// One reading's interview as printed: each question as it was put, then the answer.
+const Interviewed = ({ interview }) => interview?.length ? (
+  <dl className="books__interview" aria-label="The interview">
+    {interview.map(({ asked, said }) => (
+      <React.Fragment key={asked}><dt>{asked}</dt><dd>{said}</dd></React.Fragment>
+    ))}
+  </dl>
+) : null;
+
+/* The interview, the way a literary quarterly puts it to a writer, put to you
+   the day you finish: three questions, answered in your own words, printed
+   under the colophon. Any can be left blank, and it can be given again. */
+export const INTERVIEW = [
+  'What will you keep from it?',
+  'Where did you argue with it?',
+  'Who should read it, and who shouldn’t?'
+];
+
+const Interview = ({ book, onChange }) => {
+  const [giving, setGiving] = useState(false);
+  const [said, setSaid] = useState('');
+  const given = book.interview || [];
+  const give = async (event) => {
+    event.preventDefault();
+    const answers = INTERVIEW.map((asked, at) => ({ asked, said: event.currentTarget.elements[`interview-${at}`].value.trim() }));
+    try {
+      onChange({ interview: await giveInterview(book._id, answers.filter(answer => answer.said)) });
+      setGiving(false);
+      setSaid('');
+    } catch (_) {
+      setSaid('The interview was not kept. Your answers are still here.');
+    }
+  };
+  if (!giving) {
+    return (
+      <button type="button" className="books__quiet-button" onClick={() => setGiving(true)}>
+        {given.length ? 'Give the interview again' : 'Give the interview'}
+      </button>
+    );
+  }
+  return (
+    <form className="books__interview-form" onSubmit={give}>
+      {INTERVIEW.map((asked, at) => (
+        <label key={asked}>
+          <span>{asked}</span>
+          <textarea name={`interview-${at}`} rows={3} maxLength={2000} defaultValue={given.find(answer => answer.asked === asked)?.said || ''} />
+        </label>
+      ))}
+      <p className="books__again">
+        <button type="submit" className="books__quiet-button">Print it</button>
+        <button type="button" className="books__quiet-button" onClick={() => setGiving(false)}>Not now</button>
+      </p>
+      {said ? <p className="books__quiet" role="alert">{said}</p> : null}
+    </form>
   );
 };
 
@@ -469,6 +530,7 @@ const Closing = ({ book, marks, saved, writeUp, onChange, children }) => {
   return (
     <Colophon book={book} marks={marks} line={book.closingLine ? <blockquote>{book.closingLine}</blockquote> : <Remember label="Keep" onKeep={keep} />}>
       {said ? <p className="books__quiet" role="status">{said}</p> : null}
+      <Interview book={book} onChange={onChange} />
       {children}
       {writing.lines}
       <p className="books__again">

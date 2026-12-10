@@ -472,3 +472,38 @@ html[data-ui-wall] .home__depths > section { padding-block: 0; border-bottom: 0;
 .home__writers li { display: grid; gap: 2px; padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle-2); }
 .home__writers-from, .home__writers-far { color: var(--muted); font: .875rem/1.4 var(--font-sans); }
 .home__writers a { font: 400 clamp(1.4rem, 2.6vw, 1.9rem)/1.15 var(--font-serif); }
+
+/* Escher's staircase: below Underneath, a flight that closes on itself.
+   Taking it brings you out at the top, where the masthead says so. */
+.home .home__stair {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: var(--space-8) auto var(--space-5);
+  padding: var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: italic 0.95rem/1.4 var(--font-serif);
+  cursor: pointer;
+}
+
+.home .home__stair svg {
+  width: 150px;
+  height: 110px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.home .home__stair:is(:hover, :focus-visible) {
+  color: var(--text-primary);
+}
+
+.home__round {
+  min-height: 1.4em;
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font: italic 1rem/1.4 var(--font-serif);
+}

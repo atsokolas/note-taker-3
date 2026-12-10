@@ -654,6 +654,7 @@ const buildLegacyContentRouter = ({
           'evergreenAt',
           'finishedOn',
           'closingLine',
+          'interview',
           'readBefore',
           'lentAs',
           'mergedInto',

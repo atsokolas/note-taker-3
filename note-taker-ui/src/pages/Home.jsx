@@ -6,6 +6,7 @@ import ThreadPassages from '../components/home/ThreadPassages';
 import { ThreadAnswers } from './Thread';
 import { WritersToday } from '../components/library/Writers';
 import { CameBack, ForNow, Kept, Underneath, useHome } from '../components/home/Depths';
+import EscherStair from '../components/home/EscherStair';
 import { formedAcross, pathOf } from '../components/home/homeModel';
 import { buildCanonicalArticlePath } from '../utils/sourceRoutes';
 import { currentAccountId } from '../utils/browserScope';
@@ -21,6 +22,7 @@ export default function Home() {
 
   const account = currentAccountId();
   const [resume, setResume] = useState(null);
+  const [cameRound, setCameRound] = useState(false);
   useEffect(() => {
     if (!account) return undefined;
     let live = true;
@@ -41,6 +43,7 @@ export default function Home() {
     <main className="home on-wall">
       <header className="home__masthead">
         <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+        <p className="home__round" role="status">{cameRound ? 'You’ve come back to where you started.' : ''}</p>
       </header>
       <WritersToday />
 
@@ -90,6 +93,7 @@ export default function Home() {
           {home.cameBack && <CameBack pair={home.cameBack} onKeep={keep} />}
         </section>
       </div>
+      <EscherStair onClimb={() => setCameRound(true)} />
     </main>
   );
 }
