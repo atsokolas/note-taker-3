@@ -670,6 +670,40 @@
   font-style: italic;
 }
 
+/* The interview, set as a literary quarterly sets one: the question in
+   italic, the answer in roman under it, a rule above the whole. */
+.books__colophon .books__interview {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  font-family: var(--font-serif);
+}
+
+.books__colophon .books__interview dt {
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.books__colophon .books__interview dd {
+  margin: var(--space-1) 0 var(--space-4);
+  line-height: 1.6;
+}
+
+.books__colophon .books__interview-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.books__colophon .books__interview-form label {
+  display: grid;
+  gap: var(--space-1);
+  font: italic 1rem/1.5 var(--font-serif);
+}
+
+.books__colophon .books__interview-form textarea {
+  font: normal 1rem/1.6 var(--font-serif);
+}
+
 .books__colophon .books__again {
   display: flex;
   flex-wrap: wrap;

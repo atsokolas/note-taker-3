@@ -15,6 +15,8 @@ const { BOOK_URL } = require('../../services/import/exportFiles');
 const { isUnfinished, passageIn } = require('../../utils/passages');
 
 const ECHOES_KEPT = 500;
+// An interview is three questions; more than that is not kept.
+const INTERVIEW_QUESTIONS = 3;
 const echoes = new Map();
 
 module.exports = (router, {
@@ -125,6 +127,26 @@ module.exports = (router, {
     }
   });
 
+  /* The interview, given once the book is finished: each question as it was
+     put and what you said to it. A question left blank is left out of print. */
+  router.put('/api/books/:id/interview', authenticateToken, async (req, res) => {
+    try {
+      const interview = (Array.isArray(req.body?.interview) ? req.body.interview : [])
+        .slice(0, INTERVIEW_QUESTIONS)
+        .map(({ asked, said } = {}) => ({ asked: toTrimmedString(asked).slice(0, 200), said: toTrimmedString(said).slice(0, 2000) }))
+        .filter(({ asked, said }) => asked && said);
+      const book = await Article.findOneAndUpdate(
+        { _id: req.params.id, userId: req.user.id, url: BOOK_URL, finishedOn: { $gt: '' } },
+        { $set: { interview } }
+      );
+      if (!book) return res.status(404).json({ error: 'That book is not finished on your shelf.' });
+      return res.json({ interview });
+    } catch (error) {
+      console.error('Error keeping an interview:', error);
+      res.status(500).json({ error: 'The interview could not be kept.' });
+    }
+  });
+
   /* Renaming a book. Its address stays, so its Kindle and Readwise marks still land in it. */
   router.put('/api/books/:id/title', authenticateToken, async (req, res) => {
     try {
@@ -146,11 +168,12 @@ module.exports = (router, {
       const book = await Article.findOne({ _id: req.params.id, userId: req.user.id, url: BOOK_URL });
       if (!book) return res.status(404).json({ error: 'That book is not on your shelf.' });
       if (!book.finishedOn) return res.status(409).json({ error: 'That book is still being read.' });
-      book.readBefore.push({ finishedOn: book.finishedOn, closingLine: book.closingLine, until: new Date() });
+      book.readBefore.push({ finishedOn: book.finishedOn, closingLine: book.closingLine, interview: book.interview, until: new Date() });
       book.finishedOn = '';
       book.closingLine = '';
+      book.interview = [];
       await book.save();
-      return res.json({ finishedOn: '', closingLine: '', readBefore: book.readBefore });
+      return res.json({ finishedOn: '', closingLine: '', interview: [], readBefore: book.readBefore });
     } catch (error) {
       console.error('Error starting a book again:', error);
       res.status(500).json({ error: 'The book could not be started again.' });
@@ -292,10 +315,10 @@ module.exports = (router, {
     try {
       const book = await Article.findOneAndUpdate(
         { _id: req.params.id, userId: req.user.id, url: BOOK_URL },
-        { $set: { finishedOn: '', closingLine: '' } }
+        { $set: { finishedOn: '', closingLine: '', interview: [] } }
       );
       if (!book) return res.status(404).json({ error: 'That book is not on your shelf.' });
-      return res.json({ finishedOn: '', closingLine: '' });
+      return res.json({ finishedOn: '', closingLine: '', interview: [] });
     } catch (error) {
       console.error('Error reopening a book:', error);
       res.status(500).json({ error: 'The book could not be reopened.' });

@@ -13,12 +13,13 @@ const open = () => {
   return render(<LentBook />);
 };
 
-test('a lent book reads as its reader left it: their marks under their pages, and the sentence they kept', async () => {
+test('a lent book reads as its reader left it: their marks under their pages, the sentence they kept and their interview', async () => {
   getLentBook.mockResolvedValue({
     title: 'Middlemarch',
     author: 'George Eliot',
     finishedOn: '2026-10-19',
     closingLine: 'Nobody is as finished as they think they are.',
+    interview: [{ asked: 'Who should read it, and who shouldn’t?', said: 'Anyone about to marry.' }],
     readBefore: [],
     marks: [
       { _id: 'm1', text: 'A finely touched spirit.', note: 'yes, exactly this', page: 3, createdAt: '2026-10-01T20:00:00Z' },
@@ -33,6 +34,7 @@ test('a lent book reads as its reader left it: their marks under their pages, an
   expect(screen.getByText('Why does she marry him?', { selector: '.book-desk__own' })).toBeInTheDocument();
   expect(screen.getByText('Nobody is as finished as they think they are.')).toBeInTheDocument();
   expect(screen.getByText(/8 words of their own/)).toBeInTheDocument();
+  expect(screen.getByLabelText('The interview')).toHaveTextContent('Who should read it, and who shouldn’t?Anyone about to marry.');
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 

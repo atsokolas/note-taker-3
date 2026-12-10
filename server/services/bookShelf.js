@@ -12,7 +12,7 @@ const OPEN_QUESTIONS = 20;
 const STOPPED_DAYS = 7;
 const BOOK_MARKS = 'title finishedOn highlights._id highlights.text highlights.note highlights.page highlights.createdAt';
 // A book as its page shows it: its marks placed by page, or by the location an import gave.
-const SHELF_BOOK = `${BOOK_MARKS} highlights.importMeta.sourcePath author createdAt updatedAt closingLine readBefore`;
+const SHELF_BOOK = `${BOOK_MARKS} highlights.importMeta.sourcePath author createdAt updatedAt closingLine interview readBefore`;
 const shelfMark = ({ importMeta, ...mark }) => ({ ...mark, location: importMeta?.sourcePath || '' });
 
 // Whoever brought a book, Kindle, Readwise or the desk, addresses it by the same title and author.
@@ -155,6 +155,7 @@ const lentCopy = book => ({
   author: book.author || '',
   finishedOn: book.finishedOn || '',
   closingLine: book.closingLine || '',
+  interview: book.interview || [],
   readBefore: book.readBefore || [],
   marks: (book.highlights || []).map(shelfMark)
 });

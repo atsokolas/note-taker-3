@@ -172,12 +172,18 @@ test('real Mongo: a book started at the desk is the one its Kindle and EPUB land
     // Reading it again: the first reading is kept, sentence and all, and a
     // passage marked again is a new mark beside the old one.
     await close('Selection keeps what variation offers.', '2025-10-18');
+    // The interview, given once it is finished: a question left blank is left out of print.
+    const interview = [{ asked: 'What will you keep?', said: '  That nature edits.  ' }, { asked: 'Who should read it?', said: ' ' }];
+    const given = await fetch(`${url}/api/books/${bookId}/interview`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ interview }) }).then(res => res.json());
+    assert.deepEqual(given.interview, [{ asked: 'What will you keep?', said: 'That nature edits.' }]);
     const marked = (await Article.findById(bookId).lean()).highlights.length;
     const reread = await post(`/api/books/${bookId}/again`, {});
     assert.deepEqual(
-      reread.body.readBefore.map(({ finishedOn, closingLine }) => ({ finishedOn, closingLine })),
-      [{ finishedOn: '2025-10-18', closingLine: 'Selection keeps what variation offers.' }]
+      reread.body.readBefore.map(({ finishedOn, closingLine, interview: said }) => ({ finishedOn, closingLine, said })),
+      [{ finishedOn: '2025-10-18', closingLine: 'Selection keeps what variation offers.', said: given.interview }]
     );
+    assert.deepEqual(reread.body.interview, [], 'the next reading starts without one');
+    assert.equal((await fetch(`${url}/api/books/${bookId}/interview`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ interview }) })).status, 404, 'a book being read gives no interview');
     assert.equal((await post(`/api/books/${bookId}/again`, {})).status, 409, 'a book being read is not started again');
     const twice = await post(`/articles/${bookId}/highlights`, { text: 'Natural selection acts only by the preservation and accumulation of small inherited modifications', page: 40 });
     assert.notEqual(twice.body.highlight._id, String(fromKindle._id));

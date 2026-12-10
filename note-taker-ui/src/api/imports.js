@@ -67,6 +67,10 @@ export const closeBook = async (id, line = '') => (
 export const reopenBook = async (id) => (
   (await api.delete(`/api/books/${encodeURIComponent(id)}/closed`, getAuthHeaders())).data
 );
+/* The interview you give a finished book: each question as it was put, and what you said. */
+export const giveInterview = async (id, interview) => (
+  (await api.put(`/api/books/${encodeURIComponent(id)}/interview`, { interview }, getAuthHeaders())).data?.interview || []
+);
 /* Renaming a book; the marks its imports bring still find it. */
 export const renameBook = async (id, title) => (
   (await api.put(`/api/books/${encodeURIComponent(id)}/title`, { title }, getAuthHeaders())).data
