@@ -166,6 +166,17 @@ html[data-walking][data-ui-wall] #root::before {
   mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
 }
 
+/* A plain wall in the Noeis app for Omarchy is the desktop's background,
+   which the window paints behind the page: the html ground goes clear, the
+   veil alone stays in the margins over it, and the column keeps the theme's
+   ground. */
+html[data-ui-wall='desktop'] { background: transparent; }
+html[data-ui-wall='desktop']::before {
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: linear-gradient(90deg, var(--wall-ground) var(--wall-reach), var(--noeis-canvas) 0 calc(100% - var(--wall-reach)), var(--wall-ground) 0);
+}
+
 /* The ground moves from the page's wrappers to <html>, under the wall. */
 html[data-ui-wall] :is(body, #root, .app-shell-new, .app-shell-new__main, .app-shell-new__body, .ui-page, .page-area) {
   background: transparent !important;
@@ -178,6 +189,7 @@ html[data-ui-wall] :is(body, #root, .app-shell-new, .app-shell-new__main, .app-s
    Other pages, and a room hidden while you read, keep the wall to their
    margins, so phones show it only in a room. */
 html[data-ui-wall]:has(.on-wall:not([hidden], [hidden] *))::before { -webkit-mask-image: none; mask-image: none; }
+html[data-ui-wall='desktop']:has(.on-wall:not([hidden], [hidden] *))::before { background: var(--wall-ground); }
 html[data-ui-wall] .on-wall:not([hidden]) { --wall-sheet: 24px; display: grid; align-content: start; align-items: start; gap: calc(var(--wall-sheet) * 3); background: transparent; }
 html[data-ui-wall] .on-wall:not(.on-wall .on-wall) { padding-top: calc(var(--wall-sheet) * 2); }
 html[data-ui-wall] .on-wall > :not(.on-wall, .stands-on-wall) { background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
@@ -190,6 +202,8 @@ html[data-ui-wall] .on-wall > :not(.on-wall, .stands-on-wall) { background: var(
 
 @media (max-width: 900px) {
   html[data-ui-wall]:not(:has(.on-wall:not([hidden], [hidden] *)))::before { display: none; }
+  /* Without the wall layer the desktop's background has no ground over it: the page's comes back. */
+  html[data-ui-wall='desktop']:not(:has(.on-wall:not([hidden], [hidden] *))) { background: var(--noeis-canvas); }
   html[data-ui-wall] .on-wall:not([hidden]) { --wall-sheet: 12px; }
 }
 

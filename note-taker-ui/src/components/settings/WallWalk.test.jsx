@@ -48,6 +48,18 @@ describe('WallWalk', () => {
   });
 });
 
+describe('WallWalk in the Noeis app for Omarchy', () => {
+  beforeEach(() => { window.scrollTo = jest.fn(); });
+  afterEach(() => localStorage.clear());
+
+  it('names the plain wall as the desktop background the window paints behind it', () => {
+    localStorage.setItem('omarchy-colors.v1', JSON.stringify({ background: '#1a1b26', clear: true }));
+    walk('');
+    expect(plaque()).toBe('Your Omarchy backgroundThe desktop’s own, behind the page');
+    expect(root.getAttribute('data-ui-wall')).toBe('desktop');
+  });
+});
+
 describe('WallLabel', () => {
   it('names what hangs in the margin and says nothing on a plain wall', () => {
     const onOpen = jest.fn();

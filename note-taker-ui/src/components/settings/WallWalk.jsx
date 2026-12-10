@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LANDSCAPES, PAINTINGS, SKY_STYLES, backdropById, skyId } from '../../settings/backdrops';
+import { loadOmarchyColors } from '../../settings/omarchyColors';
 import { applyUiSettingsToRoot } from '../../settings/uiPreferences';
 import '../../styles/wall-walk.css';
 
@@ -27,6 +28,7 @@ const roomOf = (stop) => (stop.landscape ? 'Skies' : stop.id ? 'Paintings' : 'Pl
 /* The museum label for what hangs. */
 export const labelOf = (id) => {
   const hung = backdropById(id);
+  if (!hung && loadOmarchyColors().clear) return { title: 'Your Omarchy background', by: 'The desktop’s own, behind the page' };
   if (!hung) return { title: 'Plain wall', by: 'Your theme’s own ground' };
   if (hung.landscape) return { title: hung.label, by: 'A painted sky. It follows your hour.' };
   return { title: hung.label, by: hung.credit };

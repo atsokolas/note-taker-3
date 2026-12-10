@@ -118,7 +118,22 @@ describe('uiPreferences', () => {
     expect(root.style.getPropertyValue('--omarchy-color1')).toBe('');
     expect(root.style.getPropertyValue('--omarchy-script')).toBe('');
     expect(colorsFromHash('#sources')).toBeNull();
-    expect(colorsFromHash('#omarchy-colors&background=1a1b26')).toEqual({ background: '#1a1b26', scheme: 'dark' });
+    expect(colorsFromHash('#omarchy-colors&background=1a1b26')).toEqual({ background: '#1a1b26', scheme: 'dark', clear: false });
+  });
+
+  it('leaves a plain wall clear where the window paints the desktop, and plain anywhere else', () => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: false });
+    const root = document.documentElement;
+    applyUiSettingsToRoot(root, { ...DEFAULT_UI_SETTINGS, backdrop: '' });
+    expect(root.hasAttribute('data-ui-wall')).toBe(false);
+
+    window.history.replaceState({}, '', '/library#omarchy-colors&background=1a1b26&window=clear');
+    takeOmarchyColors();
+    applyUiSettingsToRoot(root, { ...DEFAULT_UI_SETTINGS, backdrop: '' });
+    expect(root.getAttribute('data-ui-wall')).toBe('desktop');
+    expect(root.style.getPropertyValue('--wall-day')).toBe('');
+    applyUiSettingsToRoot(root, { ...DEFAULT_UI_SETTINGS, backdrop: 'great-wave' });
+    expect(root.getAttribute('data-ui-wall')).toBe('');
   });
 
   it('persists Tokyo Midnight and keeps stored light and dark preferences', () => {

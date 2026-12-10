@@ -108,9 +108,13 @@ export const applyUiSettingsToRoot = (root, settings) => {
   applyOmarchyColors(root, omarchy);
   if (activeTheme === 'omarchy') root.setAttribute('data-ui-scheme', omarchy.scheme);
 
-  // The wall around the page: one picture for each light of the day.
+  // The wall around the page: one picture for each light of the day. Where the
+  // window paints the desktop's background (the Noeis app for Omarchy), a
+  // plain wall is left clear for it.
   const backdrop = backdropById(normalized.backdrop);
-  root.toggleAttribute('data-ui-wall', Boolean(backdrop));
+  if (backdrop) root.setAttribute('data-ui-wall', '');
+  else if (omarchy.clear) root.setAttribute('data-ui-wall', 'desktop');
+  else root.removeAttribute('data-ui-wall');
   Object.entries(backdrop?.light || { day: null, golden: null, night: null }).forEach(([light, src]) => {
     if (src) root.style.setProperty(`--wall-${light}`, `url("${src}")`);
     else root.style.removeProperty(`--wall-${light}`);
