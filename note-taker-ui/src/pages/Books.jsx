@@ -408,22 +408,28 @@ export const Colophon = ({ book, marks, line, whose = 'your', children }) => {
       {imprint ? <p className="books__tally books__imprint">{imprint}</p> : null}
       {facts ? <p className="books__tally">{facts}</p> : null}
       {first ? <p className="books__tally books__bookends">It began with <q>{first}</q> and ended with <q>{last}</q></p> : null}
-      {book.interview?.length ? (
-        <dl className="books__interview" aria-label="The interview">
-          {book.interview.map(({ asked, said }) => (
-            <React.Fragment key={asked}><dt>{asked}</dt><dd>{said}</dd></React.Fragment>
-          ))}
-        </dl>
-      ) : null}
+      <Interviewed interview={book.interview} />
       {before.map(reading => (
-        <p key={reading.until} className="books__tally books__before">
-          Also finished {longDate(dayOf(reading.finishedOn))}{reading.closingLine ? <>, and said: <q>{reading.closingLine}</q></> : null}
-        </p>
+        <React.Fragment key={reading.until}>
+          <p className="books__tally books__before">
+            Also finished {longDate(dayOf(reading.finishedOn))}{reading.closingLine ? <>, and said: <q>{reading.closingLine}</q></> : null}
+          </p>
+          <Interviewed interview={reading.interview} />
+        </React.Fragment>
       ))}
       {children}
     </section>
   );
 };
+
+// One reading's interview as printed: each question as it was put, then the answer.
+const Interviewed = ({ interview }) => interview?.length ? (
+  <dl className="books__interview" aria-label="The interview">
+    {interview.map(({ asked, said }) => (
+      <React.Fragment key={asked}><dt>{asked}</dt><dd>{said}</dd></React.Fragment>
+    ))}
+  </dl>
+) : null;
 
 /* The interview, the way a literary quarterly puts it to a writer, put to you
    the day you finish: three questions, answered in your own words, printed

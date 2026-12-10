@@ -284,6 +284,19 @@ test('a finished book gives an interview, printed under the colophon, and can gi
   expect(screen.getByLabelText('What will you keep from it?')).toHaveValue('Dorothea’s patience.');
 });
 
+test('an interview given on an earlier reading stays printed under it', () => {
+  useArticleDetail.mockReturnValue({
+    article: {
+      _id: 'b2', title: 'Middlemarch', finishedOn: '2026-10-19', closingLine: 'Late, but true.',
+      readBefore: [{ finishedOn: '2025-10-19', until: '2026-01-01', interview: [{ asked: 'What will you keep from it?', said: 'Dorothea’s patience.' }] }]
+    },
+    highlights: [],
+    error: ''
+  });
+  at('b2');
+  expect(screen.getByLabelText('The interview')).toHaveTextContent('What will you keep from it?Dorothea’s patience.');
+});
+
 test('the spine sits under the book’s name and a tick opens its mark', () => {
   const marks = [12, 180, 190, 400].map(page => ({ _id: `m${page}`, text: `On p. ${page}`, page, createdAt: '2026-10-19T20:00:00Z' }));
   useArticleDetail.mockReturnValue({ article: { _id: 'b2', title: 'Middlemarch' }, highlights: marks, error: '' });

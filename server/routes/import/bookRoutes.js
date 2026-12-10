@@ -133,7 +133,7 @@ module.exports = (router, {
     try {
       const interview = (Array.isArray(req.body?.interview) ? req.body.interview : [])
         .slice(0, INTERVIEW_QUESTIONS)
-        .map(({ asked, said } = {}) => ({ asked: toTrimmedString(asked).slice(0, 200), said: toTrimmedString(said).slice(0, 2000) }))
+        .map(answer => ({ asked: toTrimmedString(answer?.asked).slice(0, 200), said: toTrimmedString(answer?.said).slice(0, 2000) }))
         .filter(({ asked, said }) => asked && said);
       const book = await Article.findOneAndUpdate(
         { _id: req.params.id, userId: req.user.id, url: BOOK_URL, finishedOn: { $gt: '' } },
