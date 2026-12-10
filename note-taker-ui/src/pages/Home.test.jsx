@@ -87,4 +87,24 @@ describe('Home', () => {
     expect(screen.getByText(/Nothing lately/)).toBeInTheDocument();
     expect(screen.getByText(/Nothing underneath yet/)).toBeInTheDocument();
   });
+
+  it('ends on Escher’s staircase: going on down brings you out at the top again', async () => {
+    window.scrollTo = jest.fn();
+    renderHome();
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep going down' }));
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    expect(screen.getByText('You’ve come back to where you started.')).toBeInTheDocument();
+  });
+
+  it('turns the stair when the wheel keeps pushing past the bottom of the page', async () => {
+    window.scrollTo = jest.fn();
+    renderHome();
+    await screen.findByRole('button', { name: 'Keep going down' });
+    fireEvent.wheel(window, { deltaY: 200 });
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    fireEvent.wheel(window, { deltaY: 200 });
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('You’ve come back to where you started.')).toBeInTheDocument();
+  });
 });
+
