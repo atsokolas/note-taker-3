@@ -6,7 +6,7 @@ import authoredExplorations from '../api/authoredExplorations';
 import api from '../api';
 
 jest.mock('../api/authoredExplorations', () => ({ __esModule: true, default: { list: jest.fn(), search: jest.fn() } }));
-import { getNotebookCuttings, getNotebookShelf } from '../api/notebook';
+import { getNotebookCuttings, getNotebookShelf, peekNotebookShelf } from '../api/notebook';
 import { getConcepts, updateConcept } from '../api/concepts';
 import { createQuestion, getQuestions } from '../api/questions';
 import { getAgentThread } from '../api/agent';
@@ -16,6 +16,7 @@ jest.mock('../api/notebook', () => ({
   clearNotebookCache: jest.fn(),
   getNotebookCuttings: jest.fn(),
   getNotebookShelf: jest.fn(),
+  peekNotebookShelf: jest.fn(),
   quoteIntoNote: (...args) => jest.requireActual('../api/notebook').quoteIntoNote(...args)
 }));
 
@@ -107,6 +108,16 @@ describe('ThinkNotes first paint', () => {
     } finally {
       bounds.mockRestore();
     }
+  });
+
+  it('shows the last shelf while checking for changes', async () => {
+    peekNotebookShelf.mockReturnValueOnce([{ _id: 'note-1', title: 'From the shelf' }]);
+    let refresh;
+    getNotebookShelf.mockReturnValueOnce(new Promise(resolve => { refresh = resolve; }));
+    render(<MemoryRouter><ThinkNotes /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: /From the shelf/ })).toBeInTheDocument();
+    await act(async () => refresh([{ _id: 'note-1', title: 'Updated elsewhere' }]));
+    expect(screen.getByRole('button', { name: /Updated elsewhere/ })).toBeInTheDocument();
   });
 
   it('does not call the list empty before it has loaded', async () => {
