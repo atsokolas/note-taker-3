@@ -58,23 +58,26 @@ const newsLine = (papers) => {
 
 // A closed cover needs no story text. Fetch only the magazine the reader picked.
 const useNewest = (papers, magazine) => {
-  const [fetched, setFetched] = useState({});
+  const [fetched, setFetched] = useState(null);
   useEffect(() => {
     const closed = papers.map(latestOf).filter(issue =>
       !issue.items && (!issue.cover || issue.profile === magazine)
     );
-    if (!closed.length) return undefined;
+    if (!closed.length) {
+      setFetched(null);
+      return undefined;
+    }
     let active = true;
-    Promise.all(closed.map(issue => getEdition(issue._id).catch(() => null)))
+    Promise.all(closed.map(async ({ _id }) => [_id, await getEdition(_id).catch(() => null)]))
       .then(rows => {
-        if (active) setFetched(held => ({ ...held, ...Object.fromEntries(rows.filter(Boolean).map(row => [row._id, row])) }));
+        if (active) setFetched({ papers, magazine, issues: Object.fromEntries(rows) });
       });
     return () => { active = false; };
   }, [papers, magazine]);
   return useMemo(() => ({
-    ...fetched,
+    ...(fetched?.papers === papers && fetched.magazine === magazine && fetched.issues),
     ...Object.fromEntries(papers.map(latestOf).filter(issue => issue.items).map(issue => [issue._id, issue]))
-  }), [papers, fetched]);
+  }), [papers, fetched, magazine]);
 };
 
 /**

@@ -87,6 +87,8 @@ function Spread({ papers, paper, opened }) {
                 </article>
               ) : null}
             </>
+          ) : issue === null ? (
+            <p role="alert">The magazine didn’t open. <Link to={'/editions/' + encodeURIComponent(latestOf(paper)._id)}>Try the whole issue</Link></p>
           ) : (
             <p className="front__empty">{issue ? 'There are no findings in this issue.' : 'Opening this issue…'}</p>
           )}

@@ -1046,6 +1046,16 @@ it('hangs covers with the latest figures without opening issues or publishers', 
   expect(screen.getAllByText(/It tests the view you hold/)[0]).toBeVisible();
 });
 
+it('offers the direct issue when opening a magazine from a cover fails', async () => {
+  const ai = twoPapers();
+  mockSearch = 'open=ai';
+  api.listEditions.mockResolvedValue([edition, ai].map(issue => ({ ...issue, items: undefined, cover: [] })));
+  api.getEdition.mockRejectedValueOnce(new Error('offline'));
+  render(<Editions />);
+  expect(await screen.findByRole('link', { name: 'Try the whole issue' })).toHaveAttribute('href', '/editions/ai');
+  expect(api.getEdition).toHaveBeenCalledTimes(1);
+});
+
 it('preserves a draft brief while switching from the rack to a slow front page', async () => {
   const ai = twoPapers();
   const original = jest.requireActual('../components/editions/editionReadingState');
