@@ -343,8 +343,20 @@ const buildEditionRouter = ({
     return first?.windowStart || null;
   };
 
-  // A paper's first receipt can predate the stand's limit or search results.
-  const standReceipts = async (userId, editions) => {
+  // A complete history already includes each paper's first check. Use the
+  // unfiltered rows, since the earliest check need not match a search.
+  const firstChecks = history => {
+    const starts = new Map();
+    for (const { profile, checks, windowStart } of history) {
+      if (!checks?.length) continue;
+      const first = starts.get(profile);
+      if (!first || windowStart < first) starts.set(profile, windowStart);
+    }
+    return starts;
+  };
+
+  // A limited history can miss earlier checks. Look up just the papers shown.
+  const earlierChecks = async (userId, editions) => {
     const keys = [...new Set(editions.map(edition => edition.profile))];
     if (!keys.length) return new Map();
     const starts = await Edition.aggregate([
@@ -901,11 +913,12 @@ const buildEditionRouter = ({
       const limit = Math.min(Number(req.query?.limit) || 40, 500);
       const terms = searchTermsOf(req.query?.q);
       /* A search reads the same 500 the stand can show, then keeps the hits. */
+      const fetchLimit = terms.length ? 500 : limit;
       const [profiles, found] = await Promise.all([
         topics,
-        Edition.find(query)
+        Edition.find(query, null, { batchSize: Math.abs(fetchLimit) })
           .sort({ windowEnd: -1, createdAt: -1 })
-          .limit(terms.length ? 500 : limit)
+          .limit(fetchLimit)
           .lean()
       ]);
       const matched = terms.length
@@ -925,7 +938,7 @@ const buildEditionRouter = ({
       }
       const opened = new Set(newest.values());
       const [receipts, savedLinks] = await Promise.all([
-        standReceipts(req.user.id, editions),
+        found.length < fetchLimit ? firstChecks(found) : earlierChecks(req.user.id, editions),
         savedLinksFor(req, [...opened])
       ]);
       return res.status(200).json({
