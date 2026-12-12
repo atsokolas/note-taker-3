@@ -32,7 +32,7 @@ const at = (path, params = {}) => {
  * ?by= narrows an issue to one agent's hand; ?power=1 reads what is new, one
  * finding at a time. With one paper, the stand is that paper's run.
  */
-export default function EditionsView({ id, editions, error }) {
+export default function EditionsView({ id, editions, error, view, setView }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [last] = useEdition('last', 'place');
@@ -118,7 +118,7 @@ export default function EditionsView({ id, editions, error }) {
       <div className="edition-reading__page">
         {!id && error ? <p role="alert">{error}</p> : null}
         {!id && !editions && !error ? <p role="status">Opening your papers…</p> : null}
-        {level === 4 && papers.length ? <EditionStand papers={papers} resume={resume} /> : null}
+        {level === 4 && papers.length ? <EditionStand papers={papers} resume={resume} view={view} setView={setView} /> : null}
         {level === 3 ? <EditionRun paper={paper} resume={resume} /> : null}
         {level >= 3 && editions ? <UnderneathIssues /> : null}
         {issue ? (

@@ -4,7 +4,6 @@ import { getEdition } from '../../api/editions';
 import { hasNew, issueLine, latestOf, WATCH_STATUS, watchThreads, windowLine } from '../../pages/editionModel';
 import EditionFrontPage from './EditionFrontPage';
 import EditionNewsstand from './EditionNewsstand';
-import { useEdition } from './editionReadingState';
 
 const VIEWS = { front: 'Front page', stand: 'Newsstand', follow: 'Follow-ups' };
 
@@ -57,15 +56,13 @@ const newsLine = (papers) => {
   return fresh.length ? `Something new in ${new Intl.ListFormat('en').format(fresh)}` : 'Every paper read';
 };
 
-/* Each paper's newest issue, opened, since both views print what is inside.
-   The stand asks for them opened (see useStand), so an issue is fetched on
-   its own only when it came without its findings. Every refresh of the stand
-   brings them again, so a finding filed while you read appears; an issue that
-   failed to open is tried again, and the last good copy stays up meanwhile. */
-const useNewest = (papers) => {
+// A closed cover needs no story text. Fetch only the magazine the reader picked.
+const useNewest = (papers, magazine) => {
   const [fetched, setFetched] = useState({});
   useEffect(() => {
-    const closed = papers.map(latestOf).filter(issue => !issue.items);
+    const closed = papers.map(latestOf).filter(issue =>
+      !issue.items && (!issue.cover || issue.profile === magazine)
+    );
     if (!closed.length) return undefined;
     let active = true;
     Promise.all(closed.map(issue => getEdition(issue._id).catch(() => null)))
@@ -73,7 +70,7 @@ const useNewest = (papers) => {
         if (active) setFetched(held => ({ ...held, ...Object.fromEntries(rows.filter(Boolean).map(row => [row._id, row])) }));
       });
     return () => { active = false; };
-  }, [papers]);
+  }, [papers, magazine]);
   return useMemo(() => ({
     ...fetched,
     ...Object.fromEntries(papers.map(latestOf).filter(issue => issue.items).map(issue => [issue._id, issue]))
@@ -85,14 +82,12 @@ const useNewest = (papers) => {
  * of them, or a newsstand with each paper as a cover. The choice is yours and
  * is remembered on this device.
  */
-export default function EditionStand({ papers, resume = null }) {
-  const [kept, setView] = useEdition('stand', 'view');
-  const chosen = kept || 'front';
+export default function EditionStand({ papers, resume = null, view: chosen, setView }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   /* A magazine opened by link opens on the newsstand, whichever view is set. */
-  const view = params.get('open') ? 'stand' : chosen;
-  const opened = useNewest(papers);
+  const view = params.get('open') ? 'stand' : chosen || 'front';
+  const opened = useNewest(papers, params.get('open'));
   const choose = (next) => {
     setView(next);
     if (params.get('open')) navigate('/editions');

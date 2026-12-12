@@ -238,7 +238,7 @@ it('prints the front page from the stand alone when each newest issue comes open
   api.listEditions.mockResolvedValue([{ ...edition, newCount: 2 }, { ...ai, newCount: 0 }]);
   render(<Editions />);
   expect(await screen.findByRole('link', { name: 'Few recover when a step fails.' })).toHaveAttribute('href', '/editions/ai?item=x&source=1');
-  expect(api.listEditions).toHaveBeenCalledWith({ limit: 500, open: 'newest' });
+  expect(api.listEditions).toHaveBeenCalledWith({ limit: 500, open: 'front' });
   expect(api.getEdition).not.toHaveBeenCalled();
 });
 it('turns the stand into a newsstand of covers, and back', async () => {
@@ -751,6 +751,7 @@ it('starts a direct read alongside its issue, reuses it, and opens without waiti
   api.readEditionItem.mockReturnValue(new Promise(resolve => { finishRead = resolve; }));
   render(<Editions />);
   expect(api.listEditions).toHaveBeenCalledTimes(1);
+  expect(api.listEditions).toHaveBeenCalledWith({ limit: 500, open: 'directory' });
   expect(api.getEdition).toHaveBeenCalledWith('e1');
   expect(api.readEditionItem).toHaveBeenCalledWith('e1', 'one', expect.anything());
   await act(async () => openIssue(edition));
@@ -1023,4 +1024,47 @@ it('rechecks the stand immediately when leaving Power through after marking an i
   view.rerender(<Editions />);
   expect(await screen.findByRole('heading', { name: 'Current paper' })).toBeVisible();
   expect(api.listEditions).toHaveBeenCalledTimes(2);
+});
+
+it('hangs covers with the latest figures without opening issues or publishers', async () => {
+  const ai = twoPapers();
+  const original = jest.requireActual('../components/editions/editionReadingState');
+  readingState.useEdition.mockImplementation((id, kind) => id === 'stand' ? ['stand', jest.fn()] : original.useEdition(id, kind));
+  const cover = ai.items.map(({ figures, filedAt }) => ({ figures, filedAt }));
+  api.listEditions.mockResolvedValue([{ ...edition, items: undefined, cover: [] }, { ...ai, items: undefined, cover }]);
+  const view = render(<Editions />);
+  expect(await screen.findByRole('link', { name: /This Week in AI.*46.7%/ })).toHaveAttribute('href', '/editions?open=ai');
+  expect(api.listEditions).toHaveBeenCalledWith({ limit: 500, open: 'covers', backIssues: 30 });
+  expect(api.getEdition).not.toHaveBeenCalled();
+  expect(api.readEditionItem).not.toHaveBeenCalled();
+  mockSearch = 'open=ai';
+  view.rerender(<Editions />);
+  expect(await screen.findByRole('heading', { name: /In this issue/ })).toBeVisible();
+  expect(api.getEdition).toHaveBeenCalledTimes(1);
+  expect(api.getEdition).toHaveBeenCalledWith('ai');
+  expect(api.listEditions).toHaveBeenCalledTimes(1);
+  expect(screen.getAllByText(/It tests the view you hold/)[0]).toBeVisible();
+});
+
+it('preserves a draft brief while switching from the rack to a slow front page', async () => {
+  const ai = twoPapers();
+  const original = jest.requireActual('../components/editions/editionReadingState');
+  readingState.useEdition.mockImplementation(function useReadingState(id, kind) {
+    const stand = React.useState('stand');
+    const saved = original.useEdition(id, kind);
+    return id === 'stand' ? stand : saved;
+  });
+  api.listEditionProfiles.mockResolvedValue([{ key: 'ai', title: 'This Week in AI' }]);
+  api.listEditions.mockResolvedValueOnce([edition, ai].map(issue => ({ ...issue, items: undefined, cover: [] })));
+  let finish;
+  api.listEditions.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  render(<Editions />);
+  fireEvent.click(await screen.findByRole('button', { name: /New paper/ }));
+  const topic = 'What do you want to follow?';
+  fireEvent.change(screen.getByLabelText(topic), { target: { value: 'Transit' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Front page' }));
+  expect(screen.getByLabelText(topic)).toHaveValue('Transit');
+  await act(async () => { finish([edition, ai]); });
+  expect(await screen.findByRole('heading', { name: 'The Noeis Edition' })).toBeVisible();
+  expect(screen.getByLabelText(topic)).toHaveValue('Transit');
 });

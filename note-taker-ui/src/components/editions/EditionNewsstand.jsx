@@ -1,4 +1,5 @@
 import EditionPrint from './EditionPrint';
+import { BACK_ISSUES } from './editionPages';
 import React, { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { costLine, coverFigure, frontPage, headlineOf, hasNew, issueLine, latestOf, sourcePath, updatedLine, windowLine } from '../../pages/editionModel';
@@ -6,9 +7,6 @@ import { LeadReading, SourceLink, Why } from './EditionLayer';
 
 /* Each paper wears its own cover, in the house's own inks. */
 const COVERS = ['ink', 'thread', 'living', 'slate', 'danger'];
-
-/* How many back issues the lower shelf holds before it is a library, not a stand. */
-const SHELF = 30;
 
 const issueName = (paper, issue) => issueLine({ ...issue, issueLabel: paper.issueLabel }) || windowLine(issue);
 const inkOf = (papers, paper) => COVERS[papers.indexOf(paper) % COVERS.length];
@@ -18,7 +16,7 @@ const findingPath = (issue, item) => sourcePath(issue._id, item.itemId);
    and "New" ahead of its date when you have not read it. */
 function Cover({ papers, paper, opened, open = false }) {
   const latest = latestOf(paper);
-  const figure = coverFigure(opened[latest._id]);
+  const figure = coverFigure(opened[latest._id] || latest);
   const face = (
     <>
       <span className="stand__issue">
@@ -111,7 +109,7 @@ export default function EditionNewsstand({ papers, opened }) {
   const backIssues = papers
     .flatMap(paper => paper.issues.slice(0, -1).map(issue => ({ paper, issue })))
     .sort((left, right) => Date.parse(right.issue.windowStart) - Date.parse(left.issue.windowStart))
-    .slice(0, SHELF);
+    .slice(0, BACK_ISSUES);
   return (
     <section className="stand" aria-label="Newsstand">
       <h1 className="stand__mast">Newsstand</h1>

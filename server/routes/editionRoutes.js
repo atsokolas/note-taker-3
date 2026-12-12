@@ -167,6 +167,25 @@ const serializeItem = (item) => {
   };
 };
 
+// Back issues need dates and unread state. Only an opened issue needs
+// the reader layer, section reports and agent commentary.
+const directoryFields = 'profile title number windowStart windowEnd createdAt updatedAt items.readerState.status items.title items.finding items.boundary items.url';
+const coverFields = directoryFields + ' headline standfirst items.figures items.passageCheck items.confidence items.plain items.filedAt items.readings.filedAt';
+
+const issueIndex = (edition, profile) => ({
+  _id: String(edition._id),
+  profile: edition.profile,
+  profileLabel: profile?.titleLabel || edition.profile,
+  issueLabel: profile?.issueLabel || 'Edition',
+  title: edition.title,
+  number: edition.number ?? null,
+  windowStart: edition.windowStart,
+  windowEnd: edition.windowEnd,
+  newCount: (edition.items || []).filter(isArrival).length,
+  createdAt: edition.createdAt,
+  updatedAt: edition.updatedAt
+});
+
 const serializeEdition = (edition = {}, {
   withItems = true, withFilings = !withItems, savedLinks = null, profiles = null, receiptsSince = null, now = new Date()
 } = {}) => {
@@ -186,15 +205,8 @@ const serializeEdition = (edition = {}, {
     profiles
   });
   return {
-    _id: String(edition._id),
-    profile: edition.profile,
-    profileLabel: profile?.titleLabel || edition.profile,
-    issueLabel: profile?.issueLabel || 'Edition',
+    ...issueIndex(edition, profile),
     sections: profile?.sections || [],
-    title: edition.title,
-    number: edition.number ?? null,
-    windowStart: edition.windowStart,
-    windowEnd: edition.windowEnd,
     headline: edition.headline || '',
     standfirst: edition.standfirst || '',
     throughLine: edition.throughLine || '',
@@ -209,10 +221,7 @@ const serializeEdition = (edition = {}, {
        reported, or an issue from before anyone was asked. */
     silences,
     itemCount: items.length,
-    newCount: (edition.items || []).filter(isArrival).length,
     savedCount: items.filter(item => item.savedArticleId).length,
-    createdAt: edition.createdAt,
-    updatedAt: edition.updatedAt,
     /* A list row carries who filed into which column, and who read the same
        source after them, and nothing of what any of them said. */
     ...(withItems ? { items } : {}),
@@ -916,9 +925,11 @@ const buildEditionRouter = ({
       const terms = searchTermsOf(req.query?.q);
       /* A search reads the same 500 the stand can show, then keeps the hits. */
       const fetchLimit = terms.length ? 500 : limit;
+      const open = terms.length && req.query?.open !== 'newest' ? '' : req.query?.open;
+      const fields = open === 'covers' ? coverFields : open === 'directory' ? directoryFields : null;
       const [profiles, found] = await Promise.all([
         topics,
-        Edition.find(query, null, { batchSize: Math.abs(fetchLimit) })
+        Edition.find(query, fields, { batchSize: Math.abs(fetchLimit) })
           .sort({ windowEnd: -1, createdAt: -1 })
           .limit(fetchLimit)
           .lean()
@@ -928,32 +939,67 @@ const buildEditionRouter = ({
           .filter(entry => entry.matches).slice(0, limit)
         : found.map(edition => ({ edition }));
       const editions = matched.map(entry => entry.edition);
-      /* Asked with ?open=newest (the stand), each paper's newest issue comes
-         opened, so the front page needs no second round of requests. Newest
-         is the issue whose window starts last, as the stand reckons it. */
+      const indexOfIssue = row => issueIndex(row, resolveEditionProfile(row.profile, { profiles }));
+      if (open === 'directory') {
+        return res.json({ editions: editions.map(indexOfIssue) });
+      }
+
+      // Newest follows the run's window start, even when windows overlap.
       const newest = new Map();
-      if (req.query?.open === 'newest') {
+      if (['newest', 'covers', 'front'].includes(open)) {
         for (const edition of editions) {
           const held = newest.get(edition.profile);
           if (!held || new Date(edition.windowStart) >= new Date(held.windowStart)) newest.set(edition.profile, edition);
         }
       }
       const opened = new Set(newest.values());
+      if (open === 'covers') {
+        // Only the visible shelf needs headlines. Keep ties at its boundary
+        // so the stand can break them in paper order. Older dates still
+        // support navigation, unread indicators and resuming a saved place.
+        const depth = Number(req.query.backIssues);
+        const cutoff = depth > 0 && depth < editions.length
+          ? editions.filter(row => !opened.has(row)).map(row => +new Date(row.windowStart))
+            .sort((a, b) => b - a)[depth - 1] : null;
+        return res.json({ editions: editions.map(row => ({
+          ...indexOfIssue(row),
+          ...((opened.has(row) || cutoff == null || +new Date(row.windowStart) >= cutoff)
+            && { headline: row.headline || row.standfirst }),
+          // Retain only what ranks a cover figure and dates the latest filing.
+          ...(opened.has(row) && { cover: (row.items || []).map(item => ({
+            figures: item.figures?.slice(0, 1),
+            plain: Boolean(item.plain),
+            confidence: item.confidence,
+            passageCheck: item.passageCheck,
+            filedAt: item.filedAt,
+            readings: item.readings?.map(({ filedAt }) => ({ filedAt }))
+          })) })
+        })) });
+      }
       const [receipts, savedLinks] = await Promise.all([
         found.length < fetchLimit ? firstChecks(found) : earlierChecks(req.user.id, editions),
         savedLinksFor(req, [...opened])
       ]);
       return res.status(200).json({
-        editions: matched.map(({ edition, matches }) => ({
-          ...serializeEdition(edition, {
+        editions: matched.map(({ edition, matches }) => {
+          if (open === 'front' && newest.size > 1 && !opened.has(edition)) {
+            return {
+              ...indexOfIssue(edition),
+              headline: edition.headline,
+              standfirst: edition.standfirst,
+              watchNext: edition.watchNext,
+              followUps: edition.followUps
+            };
+          }
+          const row = serializeEdition(edition, {
             withItems: opened.has(edition),
-            withFilings: true,
+            withFilings: open !== 'front' || !opened.has(edition),
             savedLinks,
             profiles,
             receiptsSince: receipts.get(edition.profile)
-          }),
-          ...(matches ? { matches } : {})
-        }))
+          });
+          return matches ? { ...row, matches } : row;
+        })
       });
     } catch (error) {
       return refuse(res, error, 'Failed to open the newsstand.');
