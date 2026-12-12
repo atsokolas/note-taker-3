@@ -37,6 +37,19 @@ test('what a browser kept for itself goes up once, then leaves that browser; wor
   expect(readKept('wiki.private.p')).toBe('from the iPad / from the laptop');
 });
 
+test('a change the server never took is not replaced by its older copy, and goes again', async () => {
+  serverHas({ 'wiki.private.w': 'old reason' });
+  const { result } = renderHook(() => useReaderState('wiki.private.w', ''));
+  await waitFor(() => expect(result.current[0]).toBe('old reason'));
+  api.put.mockRejectedValueOnce(new Error('offline'));
+  act(() => result.current[1]('new reason, written offline'));
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+  await act(async () => { serverHas({ 'wiki.private.w': 'old reason' }); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+  expect(api.put).toHaveBeenLastCalledWith('/api/reader-state/wiki.private.w', { value: 'new reason, written offline' });
+  expect(result.current[0]).toBe('new reason, written offline');
+});
+
 test('a change still waiting to be sent is dropped if another account signs in first', async () => {
   serverHas({});
   const { result } = renderHook(() => useReaderState('edition.e.draft:i', null));

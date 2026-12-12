@@ -25,7 +25,15 @@ const read = () => {
 // What this tab last heard from the server, kept in step with what it has since sent.
 const known = (key, value) => { if (server) server = server.then(saved => saved && { ...saved, [key]: value }); };
 const announce = (key, value) => (listeners.get(key) || new Set()).forEach(listener => listener(value));
-const send = (key, value) => Promise.resolve().then(() => saveReaderState(key, value)).catch(() => { /* Kept here; the next change sends it again. */ });
+// A change stays marked unsent, on this browser, until the server takes it; until then it outranks the server's copy.
+const unsentKey = () => `noeis:kept-unsent:${currentAccountId()}`;
+const unsent = () => new Set(local(unsentKey()) || []);
+const mark = (key, waiting) => {
+  const keys = unsent(); if (waiting) keys.add(key); else keys.delete(key);
+  try { localStorage.setItem(unsentKey(), JSON.stringify([...keys])); } catch (_) { /* The copy is still here. */ }
+};
+const send = (key, value) => Promise.resolve().then(() => saveReaderState(key, value))
+  .then(() => { if (JSON.stringify(local(copyKey(key))) === JSON.stringify(value)) mark(key, false); }, () => { /* Still marked: sent again on the next look. */ });
 
 export function readKept(key, fallback, legacy) {
   const value = local(copyKey(key)) ?? (legacy ? local(legacy) : undefined);
@@ -37,7 +45,7 @@ export function keep(key, value) {
   remember(key, value); announce(key, value);
   const owner = currentAccountId();
   if (!owner) return;
-  known(key, value);
+  known(key, value); mark(key, true);
   window.clearTimeout(timers.get(key));
   // Sent for the account that made the change, never for whoever signed in meanwhile.
   timers.set(key, window.setTimeout(() => { timers.delete(key); if (currentAccountId() === owner) send(key, value); }, 500));
@@ -49,6 +57,7 @@ export async function settle(key, legacy, join) {
   const saved = await read();
   // A change of yours still on its way outranks what the server said before it.
   if (!saved || timers.has(key)) return;
+  if (unsent().has(key)) { const mine = local(copyKey(key)); if (mine !== undefined) { known(key, mine); await send(key, mine); } return; }
   const older = legacy ? local(legacy) : undefined;
   const mine = local(copyKey(key)) ?? older;
   const value = !(key in saved) ? mine : older !== undefined && join ? join(saved[key], older) : saved[key];
