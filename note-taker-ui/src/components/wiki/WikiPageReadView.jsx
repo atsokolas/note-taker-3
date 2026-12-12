@@ -51,6 +51,7 @@ import {
   extractClaimTexts,
   getLastVisitState,
   getPrivateWikiNotes,
+  settlePrivateWikiNotes,
   recordVisit,
   savePrivateWikiNotes
 } from './wikiVisitTracker';
@@ -2148,8 +2149,10 @@ const WikiPageReadView = ({
 
   useEffect(() => {
     if (!pageId) return undefined;
+    let current = true;
     setPrivateReason(getPrivateWikiNotes(pageId).reason);
-    return undefined;
+    settlePrivateWikiNotes(pageId).then(notes => { if (current) setPrivateReason(notes.reason); });
+    return () => { current = false; };
   }, [pageId]);
 
   useEffect(() => {

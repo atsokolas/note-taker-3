@@ -1,19 +1,13 @@
-import React, { Profiler, useEffect, useMemo, useState } from 'react';
+import React, { Profiler, useMemo, useState } from 'react';
 import { Button } from '../ui';
 import PassageDoor from '../reader/PassageDoorView';
 import ReferencePullIn from '../references/ReferencePullIn';
 import { createProfilerLogger } from '../../utils/perf';
 import { normalizeSpaces } from '../../utils/editorialText';
+import { useReaderState } from '../../utils/readerState';
 
 const FEED_EXPANDED_KEY = 'library.context.highlightsFeed.expanded';
 const RELATED_EXPANDED_KEY = 'library.context.moreContext.expanded';
-
-const readStoredExpanded = (key, fallback) => {
-  if (typeof window === 'undefined') return fallback;
-  const stored = window.localStorage.getItem(key);
-  if (stored === null) return fallback;
-  return stored === 'true';
-};
 
 const LibraryContext = ({
   selectedArticleId,
@@ -29,8 +23,9 @@ const LibraryContext = ({
   onAddQuestion,
   onDeleteHighlight
 }) => {
-  const [feedExpanded, setFeedExpanded] = useState(() => readStoredExpanded(FEED_EXPANDED_KEY, true));
-  const [relatedExpanded, setRelatedExpanded] = useState(() => readStoredExpanded(RELATED_EXPANDED_KEY, false));
+  // Open or shut, the same on every device.
+  const [feedExpanded, setFeedExpanded] = useReaderState('library.highlights-open', true, FEED_EXPANDED_KEY);
+  const [relatedExpanded, setRelatedExpanded] = useReaderState('library.more-open', false, RELATED_EXPANDED_KEY);
   const [feedFilter, setFeedFilter] = useState('recent');
   const [feedQuery, setFeedQuery] = useState('');
 
@@ -74,16 +69,6 @@ const LibraryContext = ({
     params.set('tab', 'notebook');
     window.location.href = `/think?${params.toString()}`;
   };
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    window.localStorage.setItem(FEED_EXPANDED_KEY, String(feedExpanded));
-  }, [feedExpanded]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    window.localStorage.setItem(RELATED_EXPANDED_KEY, String(relatedExpanded));
-  }, [relatedExpanded]);
 
   const toggleFeedExpanded = () => {
     setFeedExpanded(prev => !prev);

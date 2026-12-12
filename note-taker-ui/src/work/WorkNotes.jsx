@@ -28,6 +28,7 @@ import { useMediaQuery } from '../hooks/useMotionPreferences';
 import SaveMark from '../components/SaveMark';
 import { workSessionFor, resumeWorkSession, releaseWorkSession } from './workSessions';
 import { noteTitle, noteDate, noteWords, operationId, workAccount } from './workSession';
+import { useReaderState } from '../utils/readerState';
 import './work-notes.css';
 
 export function WorkDialog({ title, children, onClose, onCommit, inspector = false }) {
@@ -61,7 +62,7 @@ const actionLinks = { needs: 'new', outstanding: 'next', waiting: 'waiting', som
 // Work opens on Actions; a link that names a day opens that day.
 const viewOf = (value, date) => Object.hasOwn(actionLinks, value) ? 'actions' : value || (validDay(date) ? 'today' : 'actions');
 const actionList = (value, view) => Object.hasOwn(ACTION_LISTS, value) ? value : actionLinks[view] || 'all';
-const rememberedView = account => { try { const value = JSON.parse(localStorage.getItem(viewKey(account)) || '{}'); if (!value || typeof value !== 'object' || Array.isArray(value)) return {}; if (value.timeZone) new Intl.DateTimeFormat('en', { timeZone: value.timeZone }).format(); return value; } catch (_) { return {}; } };
+const viewOfKept = value => { try { if (!value || typeof value !== 'object' || Array.isArray(value)) return {}; if (value.timeZone) new Intl.DateTimeFormat('en', { timeZone: value.timeZone }).format(); return value; } catch (_) { return {}; } };
 
 export default function WorkNotes() {
   const [params, setParams] = useSearchParams();
@@ -70,7 +71,10 @@ export default function WorkNotes() {
   const [selected, setSelected] = useState(params.get('note') || '');
   const [fresh, setFresh] = useState('');
   const [query, setQuery] = useState('');
-  const [preferences, setPreferences] = useState(() => rememberedView(workAccount(localStorage.getItem('token') || '')));
+  // How Work is set (its time zone, the week open or shut) is the same on every device.
+  const [kept, keepPreferences] = useReaderState('work.view', {}, viewKey(workAccount(localStorage.getItem('token') || '')));
+  const preferences = viewOfKept(kept);
+  const setPreferences = change => keepPreferences(current => change(viewOfKept(current)));
   const timeZone = preferences.timeZone || deviceTimeZone();
   const [today, setToday] = useState(() => dayInZone(new Date(), timeZone));
   const openedDay = useRef(today);
@@ -80,7 +84,8 @@ export default function WorkNotes() {
   // The list is state beside the view, so moving to a list renders it in one pass, never the previous list first.
   const [filter, setFilter] = useState(actionList(params.get('list'), params.get('view')));
   const [folder, setFolder] = useState(params.get('folder') || 'all');
-  const [calendarMode, setCalendarMode] = useState(() => preferences.calendarMode === 'week' ? 'week' : 'compact');
+  const calendarMode = preferences.calendarMode === 'week' ? 'week' : 'compact';
+  const setCalendarMode = mode => setPreferences(current => ({ ...current, calendarMode: mode }));
   const [folderEditing, setFolderEditing] = useState(null);
   const [noteEditing, setNoteEditing] = useState('');
   const [projectBrief, setProjectBrief] = useState('');
@@ -148,7 +153,6 @@ export default function WorkNotes() {
   }, [day, view, folder, filter, note?._id, setParams]);
   const restoreURL = useRef(url); restoreURL.current = url;
   const quickNote = React.useCallback(() => { const id = session.capture({ folder: null, timeZone }); setSelected(id); setFresh(id); setQuick(true); restoreURL.current({ note: '' }); }, [session, timeZone]);
-  useEffect(() => { try { if (session.isCurrent()) localStorage.setItem(viewKey(session.account), JSON.stringify({ ...preferences, calendarMode })); } catch (_) { /* Display preferences are optional; writing durability is reported separately. */ } }, [preferences, calendarMode, session]);
   useEffect(() => {
     if (params.toString() === ownURL.current) return; ownURL.current = params.toString();
     if (!session.canLeave()) { restoreURL.current(); setSheet('recovery'); return; }
@@ -575,7 +579,7 @@ export default function WorkNotes() {
                 </> : null}
             </section>}
           </WorkWeekly> : writing && calendarMode === 'week' ? planner : null}
-          {(!writing && view === 'trash') || note?.trashedAt ? <WorkTrash notes={trash} projects={deletedProjects} session={session} onRestore={restoreNote} onRestoreProject={restoreProject} busy={busy} /> : writing && view !== 'panes' ? paper : plannerView ? null : view === 'panes' ? <WorkPanes paper={paper} open={notes.find(isWriting)?.clientId || ''} onClose={() => leave(() => { setSelected(''); setFresh(''); url({ note: '' }); })} onWrite={captureIn} account={session.account} loading={session.loading()} narrow={narrow} records={projectRecords} notes={notes} needs={needs} today={today} folders={folders} onOpen={open} onAction={action} onEdit={editItem} onSort={sortLine} onCapture={(line, id) => setOpenTask(captureOutstanding(line, null, id))} onNew={newItem} /> : view === 'projects' || (view === 'project' && !currentProject) ? <WorkProjects records={projectRecords} notes={notes} items={items} today={today} onDay={selectDay} onOpen={id => scope('project', id)} onAction={action} onNew={() => newFolderDialog(false, 'project')} /> : currentProject ? <WorkProject key={currentProject._id} record={currentProject} notes={notes} items={items} today={today} onAction={action} onCapture={(line, id) => captureOutstanding(line, null, id)} onOpenNote={open} onNewNote={capture} onSave={saveProject} onEdit={editProject} onEditItem={editItem} renaming={projectRenaming === currentProject._id} renameBusy={busy} onRenameCancel={() => setProjectRenaming('')} onRenameSave={async name => { if (busyRef.current) return; busyRef.current = true; setBusy(true); try { if (name === currentProject.name || await saveProject(currentProject, { name }, true)) setProjectRenaming(''); } finally { busyRef.current = false; setBusy(false); } }} onRenameNote={renameNote} onTrashNote={trashNote} /> : <WorkIndex drag={drag} view={view} folder={currentFolder} folders={folders} projects={projectRecords} notes={notes} items={session.items()} query={query} onOpen={open} onItem={item => editItem(item)} onNew={newItem} onFolderMenu={openFolder} />}
+          {(!writing && view === 'trash') || note?.trashedAt ? <WorkTrash notes={trash} projects={deletedProjects} session={session} onRestore={restoreNote} onRestoreProject={restoreProject} busy={busy} /> : writing && view !== 'panes' ? paper : plannerView ? null : view === 'panes' ? <WorkPanes paper={paper} open={notes.find(isWriting)?.clientId || ''} onClose={() => leave(() => { setSelected(''); setFresh(''); url({ note: '' }); })} onWrite={captureIn} session={session} loading={session.loading()} narrow={narrow} records={projectRecords} notes={notes} needs={needs} today={today} folders={folders} onOpen={open} onAction={action} onEdit={editItem} onSort={sortLine} onCapture={(line, id) => setOpenTask(captureOutstanding(line, null, id))} onNew={newItem} /> : view === 'projects' || (view === 'project' && !currentProject) ? <WorkProjects records={projectRecords} notes={notes} items={items} today={today} onDay={selectDay} onOpen={id => scope('project', id)} onAction={action} onNew={() => newFolderDialog(false, 'project')} /> : currentProject ? <WorkProject key={currentProject._id} record={currentProject} notes={notes} items={items} today={today} onAction={action} onCapture={(line, id) => captureOutstanding(line, null, id)} onOpenNote={open} onNewNote={capture} onSave={saveProject} onEdit={editProject} onEditItem={editItem} renaming={projectRenaming === currentProject._id} renameBusy={busy} onRenameCancel={() => setProjectRenaming('')} onRenameSave={async name => { if (busyRef.current) return; busyRef.current = true; setBusy(true); try { if (name === currentProject.name || await saveProject(currentProject, { name }, true)) setProjectRenaming(''); } finally { busyRef.current = false; setBusy(false); } }} onRenameNote={renameNote} onTrashNote={trashNote} /> : <WorkIndex drag={drag} view={view} folder={currentFolder} folders={folders} projects={projectRecords} notes={notes} items={session.items()} query={query} onOpen={open} onItem={item => editItem(item)} onNew={newItem} onFolderMenu={openFolder} />}
           {notice && !sheet ? <p role="alert">{notice}</p> : null}
         </main>
       </div>

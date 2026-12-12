@@ -26,14 +26,14 @@ const { keepFrom, readUnderneathMonths } = require('../api/home');
 jest.mock('../api', () => ({ get: jest.fn().mockResolvedValue({ data: { content: '<p>Saved source.</p>' } }) }));
 jest.mock('../components/editions/editionReadingState', () => ({
   ...jest.requireActual('../components/editions/editionReadingState'),
-  readEditionLocal: jest.fn()
+  useEdition: jest.fn()
 }));
 const readingState = require('../components/editions/editionReadingState');
 const item = { itemId: 'one', title: 'A useful distinction', finding: 'Being informed is different from being able to use information.', boundary: 'One study cannot establish a universal rule.', sourceLabel: 'Research', url: 'https://example.com/source', section: 'ideas', filedBy: 'Jarvis' };
 const edition = { _id: 'e1', profile: 'weekend', profileLabel: 'Weekend Readings', title: 'Weekend Readings', number: 2, windowStart: '2026-09-01', windowEnd: '2099-09-07', sections: [{ key: 'ideas', label: 'Ideas' }, { key: 'limits', label: 'Counterevidence' }], items: [item] };
 beforeEach(() => {
   jest.clearAllMocks(); mockId = 'e1'; mockSearch = ''; mockHash = '';
-  readingState.readEditionLocal.mockReturnValue(null);
+  readingState.useEdition.mockImplementation((issueId, kind) => (issueId === 'last' ? [null, jest.fn()] : jest.requireActual('../components/editions/editionReadingState').useEdition(issueId, kind)));
   backendApi.get.mockResolvedValue({ data: { content: '<p>Saved source.</p>' } });
   api.listEditions.mockResolvedValue([edition]); api.getEdition.mockResolvedValue(edition);
   api.getEditionThoughts.mockResolvedValue([]); api.getEditionShare.mockResolvedValue({ shared: false });
@@ -206,7 +206,7 @@ const twoPapers = () => {
     { ...ai, items: undefined, newCount: 0, filings: [{ section: 'ideas', filedBy: 'Codex job', filedByRuntime: 'codex', filedAt: '2026-10-06T09:00:00Z' }] }
   ]);
   api.getEdition.mockImplementation(async id => (id === 'ai' ? ai : edition));
-  readingState.readEditionLocal.mockImplementation((issueId) => (issueId === 'last' ? { issueId: 'e1', itemId: 'one', title: 'A useful distinction' } : null));
+  readingState.useEdition.mockImplementation((issueId, kind) => (issueId === 'last' ? [{ issueId: 'e1', itemId: 'one', title: 'A useful distinction' }, jest.fn()] : jest.requireActual('../components/editions/editionReadingState').useEdition(issueId, kind)));
   return ai;
 };
 it('sets every paper as one front page, led by the finding with the most you can check', async () => {

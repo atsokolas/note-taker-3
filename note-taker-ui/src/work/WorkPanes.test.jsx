@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import WorkPanes, { isFolded, linesIn, sortedBy } from './WorkPanes';
+import { createWorkSession } from './workSession';
 
 const notes = [
   { clientId: 'n1', _id: 'N1', title: 'Firmware sync', project: 'bms', occurredOn: '2026-12-03' },
@@ -12,7 +13,7 @@ const needs = {
   next: [line('t2', 'Send the timeline to Ruth', { noteId: 'N1' }), line('t3', 'Pricing for the pilot', { noteId: 'N2' })],
   waiting: [], someday: []
 };
-const props = { paper: <article>The page</article>, open: '', onClose: jest.fn(), onWrite: jest.fn(), account: 'a', records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
+const props = { paper: <article>The page</article>, open: '', onClose: jest.fn(), onWrite: jest.fn(), session: createWorkSession({ token: `x.${btoa(JSON.stringify({ id: 'a' }))}.x`, api: {} }), records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
 const SHAPE = { order: ['projects', 'notes', 'actions'], sizes: {}, folded: {} };
 
 beforeEach(() => localStorage.clear());

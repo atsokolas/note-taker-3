@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPassage, readHome, readKept, readWorld } from '../../api/home';
 import { apart, dayOf, depthOf, depthSince, hostOf, keptBeside, monthOf, pathOf, yearsHeld } from './homeModel';
+import { useReaderState } from '../../utils/readerState';
 import '../../styles/home.css';
 
 /* The three depths of one reading, read once and shown wherever a room
@@ -12,7 +13,6 @@ import '../../styles/home.css';
 const LET_GO = 'noeis.home.notNow';
 // For now shows the newest few of what a room touched in the fortnight.
 const FOR_NOW_SHOWN = 8;
-const letGo = () => { try { return new Set(JSON.parse(localStorage.getItem(LET_GO) || '[]')); } catch { return new Set(); } };
 
 // What each kept thing is, under it.
 const keptAs = held => ({
@@ -25,15 +25,13 @@ const keptAs = held => ({
 export const useHome = () => {
   const [home, setHome] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [notNow, setNotNow] = useState(letGo);
+  // What you put aside stays aside on every device.
+  const [aside, setAside] = useReaderState('home.not-now', [], LET_GO);
+  const notNow = new Set(aside);
   const read = useCallback(() => readHome().then(setHome).catch(() => setFailed(true)), []);
   useEffect(() => { read(); }, [read]);
   const keep = passage => keepPassage(passage).then(read);
-  const putAside = ({ highlightId }) => {
-    const next = new Set([...notNow, highlightId]);
-    setNotNow(next);
-    try { localStorage.setItem(LET_GO, JSON.stringify([...next])); } catch { /* a private window keeps it for the visit */ }
-  };
+  const putAside = ({ highlightId }) => setAside(current => [...new Set([...current, highlightId])]);
   const asks = (home?.asks || []).filter(ask => !notNow.has(ask.highlightId));
   return { home: home && { ...home, asks }, failed, read, keep, putAside };
 };

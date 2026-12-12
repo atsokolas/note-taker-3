@@ -139,6 +139,17 @@ uiSettingsSchema.index({ userId: 1, workspaceType: 1, workspaceId: 1 }, { unique
 
 const UiSettings = mongoose.model('UiSettings', uiSettingsSchema);
 
+/* What the reader leaves set in a room, kept on the server so every device opens
+   the same way: a layout, a reading place, a private line on a wiki page. One row
+   per name; the browser keeps only a copy to paint before the server answers. */
+const readerStateSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  key: { type: String, required: true, maxlength: 120 },
+  value: { type: mongoose.Schema.Types.Mixed, default: null }
+}, { timestamps: true, minimize: false });
+readerStateSchema.index({ userId: 1, key: 1 }, { unique: true });
+const ReaderState = mongoose.model('ReaderState', readerStateSchema);
+
 const tourSignalsSchema = new mongoose.Schema({
   extensionConnected: { type: Boolean, default: false },
   firstHighlightCaptured: { type: Boolean, default: false },
@@ -196,5 +207,6 @@ module.exports = {
   Feedback,
   Recommendation,
   UiSettings,
+  ReaderState,
   TourState
 };

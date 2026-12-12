@@ -28,7 +28,7 @@ import SectionSilence from './SectionSilence';
 import SourcePeek from './SourcePeek';
 import ThoughtComposer, { useEditionThoughts, useLetter } from './ThoughtComposer';
 import useEditionIssue from './useEditionIssue';
-import { editionClip, editionFindingPath, editionIssuePath, findingAnchor, findingHash, findingSourceAnchor, readingPosition, writeEditionLocal } from './editionReadingState';
+import { editionClip, editionFindingPath, editionIssuePath, findingAnchor, findingHash, findingSourceAnchor, readingPosition, keepEdition } from './editionReadingState';
 
 const READ_AFTER_MS = 4000;
 
@@ -156,7 +156,7 @@ export default function EditionReading({
         if (peek) return;
         const el = readingPosition(root.current);
         if (el) {
-          writeEditionLocal('last', 'place', {
+          keepEdition('last', 'place', {
             profile: edition.profile,
             issueId: issue._id,
             itemId: el.dataset.readingItem,

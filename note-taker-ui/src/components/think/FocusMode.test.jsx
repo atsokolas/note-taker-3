@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import FocusMode, { FOCUS_MODE_KEY, THINK_FOCUS_CLASS } from './FocusMode';
+import { readKept } from '../../utils/readerState';
 
 describe('holding the rails away', () => {
   beforeEach(() => {
@@ -50,7 +51,7 @@ describe('holding the rails away', () => {
 
     unmount();
     expect(document.body.classList.contains(THINK_FOCUS_CLASS)).toBe(false);
-    expect(window.localStorage.getItem(FOCUS_MODE_KEY)).toBe('1');
+    expect(readKept('think.focus', false)).toBe(true);
   });
 
   it('survives a browser that refuses to remember anything', () => {

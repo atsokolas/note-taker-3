@@ -4,6 +4,7 @@ import { createHighlight, deleteHighlight, updateHighlight } from '../../api/hig
 import { argueLine, heardBefore, readBookPage } from '../../api/imports';
 import { useFinePointer } from '../../hooks/useMotionPreferences';
 import { scopedKey } from '../../utils/browserScope';
+import { useReaderState } from '../../utils/readerState';
 import { buildConceptPath } from '../../utils/sourceRoutes';
 import { pagePhoto } from '../../utils/pagePhoto';
 import {
@@ -122,10 +123,9 @@ export default function BookDesk({ article, marks = [], arriving = true, onAdd, 
   const [line, setLine] = useState('');
   const [kind, setKind] = useState('scribble');
   const kindGroup = useId();
-  const placeKey = scopedKey(`noeis.book-place.${articleId}.${since}`);
-  const [keptPage, setKeptPage] = useState(() => {
-    try { return Number(window.localStorage.getItem(placeKey)) || null; } catch (_) { return null; }
-  });
+  // Your place in this reading, on every device.
+  const [kept, setKeptPage] = useReaderState(`books.place.${articleId}.${since}`, null, scopedKey(`noeis.book-place.${articleId}.${since}`));
+  const keptPage = Number(kept) || null;
   const [turnedPage, setPage] = useState();
   const page = turnedPage === undefined ? keptPage || pageNow(now) : turnedPage;
   const [receipt, setReceipt] = useState('');
@@ -214,13 +214,8 @@ export default function BookDesk({ article, marks = [], arriving = true, onAdd, 
   };
 
   const keepPlace = () => {
-    try {
-      window.localStorage.setItem(placeKey, String(page));
-      setKeptPage(page);
-      setReceipt(`Reading place kept at p. ${page}.`);
-    } catch (_) {
-      setReceipt('This browser couldn’t keep your place.');
-    }
+    setKeptPage(page);
+    setReceipt(`Reading place kept at p. ${page}.`);
   };
 
   const command = async (word, about) => {

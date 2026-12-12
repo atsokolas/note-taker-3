@@ -35,6 +35,8 @@ function workProjectDeletion({ NotebookEntry, NotebookFolder }) {
       if (!project) throw fail(409, 'This project is deleted. Restore it before changing its writing.');
     }
   };
+  // A project's board is a page of it, so it counts and goes with its notes.
+  const page = entry => !entry.workItem || entry.workItem.kind === 'board';
   const preview = async (userId, project, session) => {
     const id = String(project._id);
     const notes = await inWork(NotebookEntry.find({ userId, project: project._id, workItem: { $exists: false } })).session(session || null).lean();
@@ -44,7 +46,7 @@ function workProjectDeletion({ NotebookEntry, NotebookFolder }) {
     const members = [...notes, ...candidates.filter(item => !item.project || String(item.project) === id)];
     const eligible = members.filter(entry => !entry.trashedAt);
     const fingerprint = [...members, ...excluded].map(entry => [String(entry._id), entry.revision, entry.trashedAt || null, entry.project || null, entry.workItem?.noteId || null]).sort((a, b) => a[0].localeCompare(b[0]));
-    return { projectId: id, revision: project.revision || 0, reviewToken: createHash('sha256').update(JSON.stringify([id, project.revision || 0, fingerprint])).digest('hex'), entryIds: eligible.map(entry => String(entry._id)).sort(), counts: { notes: eligible.filter(entry => !entry.workItem).length, tasks: eligible.filter(entry => entry.workItem).length, alreadyDeleted: members.length - eligible.length, excludedTasks: excluded.length }, retentionDays: RETENTION_DAYS, consentVersion: CONSENT_VERSION };
+    return { projectId: id, revision: project.revision || 0, reviewToken: createHash('sha256').update(JSON.stringify([id, project.revision || 0, fingerprint])).digest('hex'), entryIds: eligible.map(entry => String(entry._id)).sort(), counts: { notes: eligible.filter(page).length, tasks: eligible.filter(entry => !page(entry)).length, alreadyDeleted: members.length - eligible.length, excludedTasks: excluded.length }, retentionDays: RETENTION_DAYS, consentVersion: CONSENT_VERSION };
   };
   const receipt = project => ({ ...project.deleted.toObject?.() || project.deleted, retentionDays: RETENTION_DAYS });
   const response = async (userId, project, session) => ({ project, entries: await inWork(NotebookEntry.find({ userId, _id: { $in: project.deleted.entryIds } })).session(session || null), receipt: receipt(project) });

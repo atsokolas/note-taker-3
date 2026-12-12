@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { WorkTaskCards, WorkTaskRow, moveToList } from './WorkPlanItem';
 import { TASK_DRAG, acceptsTask } from './workTaskDrag';
 import { WorkLineComposer } from './WorkDayTasks';
@@ -8,12 +8,13 @@ import { projectOfLine } from './workProjects';
 import { noteTitle } from './workSession';
 import WorkWall from './WorkWall';
 import WorkDayPicker from './WorkDayPicker';
+import { useReaderState } from '../utils/readerState';
 import './work-panes.css';
 
 // Work read the way you think about it: a project, then its notes, then what they asked of you.
 // A project's board hangs in the Notes pane as a whiteboard; a note opens there as a page to write on. The pane you are in takes the room; one you have
 // gone two past folds to a spine with your choice on it.
-// The shape is yours: sideways or stacked, any order, any pane sized by its edge or folded away.
+// The shape is yours, on every device: sideways or stacked, any order, any pane sized by its edge or folded away.
 export const PANES = ['projects', 'notes', 'actions'];
 const TITLE = { projects: 'Projects', notes: 'Notes', actions: 'Actions' };
 const depth = kind => PANES.indexOf(kind);
@@ -23,7 +24,6 @@ const STEP = 24, SMALLEST = 280;
 
 const idOf = value => value?._id || value || '';
 const shapeKey = account => `noeis:work-panes:${account}`;
-const remembered = account => { try { return { ...SHAPE, ...JSON.parse(localStorage.getItem(shapeKey(account)) || '{}') }; } catch (_) { return SHAPE; } };
 
 const reach = ({ project, note }) => note ? 2 : project ? 1 : 0;
 // You write in Notes, so an open note keeps the room there.
@@ -65,9 +65,11 @@ export function withClosed(groups, closed) {
   }).filter(group => group.lines.length);
 }
 
-export default function WorkPanes({ paper, open, onClose, onWrite, account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
-  const [shape, setShape] = useState(() => remembered(account));
-  useEffect(() => { try { localStorage.setItem(shapeKey(account), JSON.stringify(shape)); } catch (_) { /* The shape is a preference; losing it costs nothing. */ } }, [account, shape]);
+export default function WorkPanes({ paper, open, onClose, onWrite, session, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
+  const account = session.account;
+  const [kept, keepShape] = useReaderState('work.panes', SHAPE, shapeKey(account));
+  const shape = { ...SHAPE, ...kept };
+  const setShape = useCallback(change => keepShape(current => change({ ...SHAPE, ...current })), [keepShape]);
   const reshape = patch => setShape(current => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }));
   // A phone has no room for panes side by side, so it stacks them whatever the shape says.
   const across = shape.direction === 'across' && !narrow;
@@ -93,10 +95,10 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
   };
   // A project deleted elsewhere lets go of the choice instead of opening an empty pane.
   const lost = !loading && shape.project && !projectName;
-  useEffect(() => { if (lost) setShape(current => ({ ...current, project: '' })); }, [lost]);
+  useEffect(() => { if (lost) setShape(current => ({ ...current, project: '' })); }, [lost, setShape]);
   // A note opened from anywhere brings its project with it.
   const home = writing && (idOf(writing.project) || NO_PROJECT);
-  useEffect(() => { if (home) setShape(current => ({ ...current, project: home })); }, [home]);
+  useEffect(() => { if (home) setShape(current => ({ ...current, project: home })); }, [home, setShape]);
 
   // Every row carries its day and its project, each one a click from changing.
   const homeOf = item => projects.find(record => record._id === projectOfLine(item, notes));
@@ -150,7 +152,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
         <button aria-pressed={!shape.list} onClick={() => reshape({ list: false })}>Board</button><button aria-pressed={shape.list} onClick={() => reshape({ list: true })}>Notes</button>
         <button className="work-panes-write" onClick={() => onWrite(shape.project === NO_PROJECT ? '' : shape.project)}>Write{projectName ? ` in ${projectName}` : ''}</button>
       </div>
-      {onWall ? <WorkWall key={project?._id || 'yours'} account={account} place={project?._id || 'yours'} name={project?.name || 'Your'} lines={project?.board}
+      {onWall ? <WorkWall key={project?._id || 'yours'} session={session} place={project?._id || 'yours'} project={project?._id || null} name={project?.name || 'Your'} lines={project?.board}
         onMakeOpen={line => onCapture(line, project?._id || null)} />
       : <ul className="work-panes-list">
         {notesIn(shape.project, notes).map(note => <li key={note.clientId}><button onClick={() => onOpen(note.clientId)}>

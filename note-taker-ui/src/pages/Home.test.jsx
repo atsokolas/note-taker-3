@@ -6,6 +6,7 @@ import { getReadingContinuation } from '../api/readingRoom';
 
 jest.mock('../api/readingRoom', () => ({ getReadingContinuation: jest.fn() }));
 import { answerThread, keepPassage, readHome } from '../api/home';
+import { readKept } from '../utils/readerState';
 
 jest.mock('../api/home', () => ({ readHome: jest.fn(), keepPassage: jest.fn(), answerThread: jest.fn() }));
 
@@ -72,7 +73,7 @@ describe('Home', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.queryByText('Invert, always invert.')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('noeis.home.notNow'))).toEqual(['h12']);
+    expect(readKept('home.not-now')).toEqual(['h12']);
   });
 
   it('keeps the old mark that came back', async () => {

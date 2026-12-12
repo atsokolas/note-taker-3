@@ -1,25 +1,10 @@
-// Small, account-scoped device state. Server sync can replace this boundary.
+// Where you are in an Edition and what you were writing beside it, the same on every device.
 import { currentAccountId, scopedKey } from '../../utils/browserScope';
-const key = (issueId, kind) =>
-  currentAccountId() ? scopedKey(`noeis:edition:${issueId}:${kind}`) : null;
-export const readEditionLocal = (issueId, kind) => {
-  try {
-    const name = key(issueId, kind);
-    return name ? JSON.parse(localStorage.getItem(name)) : null;
-  } catch (_) {
-    return null;
-  }
-};
-export const writeEditionLocal = (issueId, kind, value) => {
-  try {
-    const name = key(issueId, kind);
-    if (!name) return false;
-    localStorage.setItem(name, JSON.stringify(value));
-    return true;
-  } catch (_) {
-    return false;
-  }
-};
+import { keep, readKept, useReaderState } from '../../utils/readerState';
+const kept = (issueId, kind) => [`edition.${issueId}.${kind}`, null, scopedKey(`noeis:edition:${issueId}:${kind}`)];
+export const readEdition = (issueId, kind) => currentAccountId() ? readKept(...kept(issueId, kind)) : null;
+export const keepEdition = (issueId, kind, value) => { if (currentAccountId()) keep(kept(issueId, kind)[0], value); };
+export const useEdition = (issueId, kind) => useReaderState(...kept(issueId, kind));
 export const findingAnchor = (id) => `edition-item-${id}`;
 export const findingSourceAnchor = (id) => `${findingAnchor(id)}-source`;
 export const findingHash = (id) => `#${encodeURIComponent(findingAnchor(id))}`;

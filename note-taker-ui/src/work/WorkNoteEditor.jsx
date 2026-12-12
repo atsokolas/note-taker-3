@@ -15,6 +15,7 @@ import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import '../styles/think-writing.css';
 import WorkMenu from './WorkMenu';
+import { keep, readKept, settle } from '../utils/readerState';
 
 const scrollToWriting = (editor, position, block = 'start') => window.requestAnimationFrame(() => {
   if (!editor.isDestroyed) editor.view.nodeDOM(position)?.scrollIntoView?.({ block });
@@ -88,7 +89,7 @@ export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = fal
     onTransaction: ({ transaction, editor: current }) => {
       if (returnPoint.current) returnPoint.current.bookmark = returnPoint.current.bookmark.map(transaction.mapping);
       if (note._id && transaction.getMeta(outlineKey)?.type !== 'restore' && (transaction.docChanged || transaction.getMeta(outlineKey))) {
-        try { localStorage.setItem(`noeis:work:folds:${note._id}`, JSON.stringify(noteOutline(transaction.doc).filter(heading => foldedHeadings(current).has(heading.position)).map(heading => heading.id).filter(Boolean))); } catch (_) { /* Folding is optional display state; writing still saves normally. */ }
+        keep(`work.folds.${note._id}`, noteOutline(transaction.doc).filter(heading => foldedHeadings(current).has(heading.position)).map(heading => heading.id).filter(Boolean));
       }
     },
     onUpdate: ({ editor: current }) => {
@@ -140,7 +141,10 @@ export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = fal
   };
   useLayoutEffect(() => {
     if (!editor || !note._id) return;
-    try { const ids = JSON.parse(localStorage.getItem(`noeis:work:folds:${note._id}`) || '[]'); if (Array.isArray(ids)) editor.view.dispatch(editor.state.tr.setMeta(outlineKey, { type: 'restore', ids })); } catch (_) { /* Optional display preference. */ }
+    // Folded headings stay folded on every device.
+    const key = `work.folds.${note._id}`, legacy = `noeis:work:folds:${note._id}`;
+    const restore = () => { const ids = readKept(key, [], legacy); if (Array.isArray(ids) && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(outlineKey, { type: 'restore', ids })); };
+    restore(); settle(key, legacy).then(restore);
   }, [editor, note._id]);
   useLayoutEffect(() => {
     if (!editor || !sourceBlock) { setSourceMissing(false); return; }

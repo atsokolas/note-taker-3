@@ -4,7 +4,7 @@ import { getEdition } from '../../api/editions';
 import { hasNew, issueLine, latestOf, WATCH_STATUS, watchThreads, windowLine } from '../../pages/editionModel';
 import EditionFrontPage from './EditionFrontPage';
 import EditionNewsstand from './EditionNewsstand';
-import { readEditionLocal, writeEditionLocal } from './editionReadingState';
+import { useEdition } from './editionReadingState';
 
 const VIEWS = { front: 'Front page', stand: 'Newsstand', follow: 'Follow-ups' };
 
@@ -86,7 +86,8 @@ const useNewest = (papers) => {
  * is remembered on this device.
  */
 export default function EditionStand({ papers, resume = null }) {
-  const [chosen, setView] = useState(() => readEditionLocal('stand', 'view') || 'front');
+  const [kept, setView] = useEdition('stand', 'view');
+  const chosen = kept || 'front';
   const [params] = useSearchParams();
   const navigate = useNavigate();
   /* A magazine opened by link opens on the newsstand, whichever view is set. */
@@ -94,7 +95,6 @@ export default function EditionStand({ papers, resume = null }) {
   const opened = useNewest(papers);
   const choose = (next) => {
     setView(next);
-    writeEditionLocal('stand', 'view', next);
     if (params.get('open')) navigate('/editions');
   };
   const place = resume?.issueId && papers.some(paper => paper.issues.some(issue => issue._id === resume.issueId))

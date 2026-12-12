@@ -1,3 +1,4 @@
+import { keep, readKept, settle } from '../../utils/readerState';
 /**
  * wikiVisitTracker — localStorage helpers for "what changed since last
  * visit." Stores a compact snapshot of the claim texts on the page at
@@ -204,54 +205,36 @@ export const diffClaimLedgerSnapshots = (snapshot = [], current = []) => {
   return changed.slice(0, SNAPSHOT_CAP);
 };
 
-const PRIVATE_KEY_PREFIX = 'noeis.wiki.private.';
-
-const privateKey = (pageId) => `${PRIVATE_KEY_PREFIX}${safePageId(pageId)}`;
-
-const emptyPrivateNotes = () => ({ thought: '', reason: '' });
-
-/**
- * Private thought / acceptance reason. Device-local only. Never part of
- * the Wiki page, search haystack, or public serializer.
- */
-export const getPrivateWikiNotes = (pageId) => {
-  if (!safePageId(pageId)) return emptyPrivateNotes();
-  const storage = safeStorage();
-  if (!storage) return emptyPrivateNotes();
-  try {
-    const raw = storage.getItem(privateKey(pageId));
-    if (!raw) return emptyPrivateNotes();
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return emptyPrivateNotes();
-    return {
-      thought: String(parsed.thought || ''),
-      reason: String(parsed.reason || '')
-    };
-  } catch (_err) {
-    return emptyPrivateNotes();
-  }
+const privateKey = (pageId) => `noeis.wiki.private.${safePageId(pageId)}`;
+const privateName = (pageId) => `wiki.private.${safePageId(pageId)}`;
+const privateNotes = (value) => ({ thought: String(value?.thought || ''), reason: String(value?.reason || '') });
+// Words this browser kept before are added to the saved ones, never dropped.
+const joinNotes = (saved, older) => {
+  const a = privateNotes(saved), b = privateNotes(older);
+  const both = (x, y) => (!y || x.includes(y) ? x : !x ? y : `${x}\n\n${y}`);
+  return { thought: both(a.thought, b.thought), reason: both(a.reason, b.reason) };
 };
 
+/**
+ * Private thought / acceptance reason. Kept with your other private settings on
+ * the server, so every device has them, and never part of the Wiki page, search
+ * haystack, or public serializer.
+ */
+export const getPrivateWikiNotes = (pageId) =>
+  safePageId(pageId) ? privateNotes(readKept(privateName(pageId), null, privateKey(pageId))) : privateNotes();
+
+export const settlePrivateWikiNotes = (pageId) =>
+  safePageId(pageId) ? settle(privateName(pageId), privateKey(pageId), joinNotes).then(() => getPrivateWikiNotes(pageId)) : Promise.resolve(privateNotes());
+
 export const savePrivateWikiNotes = (pageId, patch = {}) => {
-  if (!safePageId(pageId)) return emptyPrivateNotes();
-  const storage = safeStorage();
-  if (!storage) return emptyPrivateNotes();
-  const current = getPrivateWikiNotes(pageId);
-  const next = {
-    thought: patch.thought !== undefined ? String(patch.thought) : current.thought,
-    reason: patch.reason !== undefined ? String(patch.reason) : current.reason
-  };
-  try {
-    storage.setItem(privateKey(pageId), JSON.stringify(next));
-  } catch (_err) {
-    // Quota exceeded or similar — best-effort only.
-  }
+  if (!safePageId(pageId)) return privateNotes();
+  const next = privateNotes({ ...getPrivateWikiNotes(pageId), ...patch });
+  keep(privateName(pageId), next);
   return next;
 };
 
 export const __testables = {
   STORAGE_KEY_PREFIX,
-  PRIVATE_KEY_PREFIX,
   SNAPSHOT_CAP,
   normalizeClaimText,
   normalizeSupport
