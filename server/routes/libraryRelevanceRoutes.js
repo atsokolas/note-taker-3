@@ -43,6 +43,7 @@ const buildLibraryRelevanceRouter = ({
         userId: req.user.id,
         models,
         getFoldersWithCounts,
+        navigationOnly: req.query.projection === 'navigation',
         includeSuppressed: showSuppressed === '1'
       });
       return res.status(200).json({

@@ -13,6 +13,8 @@ const guideSchema = guide => [
     headline: guide.heroTitle,
     description: guide.heroDescription,
     path: `/${guide.slug}`,
+    datePublished: site.firstPublished,
+    dateModified: site.lastUpdated,
     authorName: site.authorName
   }),
   buildSoftwareApplicationSchema(),

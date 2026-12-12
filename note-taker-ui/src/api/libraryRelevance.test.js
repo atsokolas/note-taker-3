@@ -87,16 +87,7 @@ describe('Library relevance API', () => {
       room: 'library',
       shelves: {
         folders: [],
-        counts: {
-          articles: 1,
-          rawArticles: 1,
-          unfiledArticles: 1,
-          keptArticles: 0,
-          laterArticles: 0,
-          setAsideArticles: 0,
-          suppressedArticles: 0
-        },
-        piles: { later: [], setAside: [] },
+        counts: { unfiledArticles: 1 },
         feedTopics: []
       },
       generatedAt: '2026-09-17T12:00:00.000Z'
@@ -105,9 +96,18 @@ describe('Library relevance API', () => {
 
     await expect(getLibraryShelves()).resolves.toBe(payload);
     expect(api.get).toHaveBeenCalledWith(
-      '/api/library/shelves',
+      '/api/library/shelves?projection=navigation',
       { headers: { Authorization: 'Bearer test-only' } }
     );
+  });
+
+  it('rejects navigation without an Unfiled count even when suppression is off', async () => {
+    api.get.mockResolvedValue({ data: {
+      room: 'library', generatedAt: '2026-09-17T12:00:00.000Z',
+      shelves: { folders: [], counts: {}, feedTopics: [] }
+    } });
+    await expect(getLibraryShelves({ showSuppressed: true })).rejects.toThrow(/shelves response is malformed/i);
+    expect(api.get).toHaveBeenCalledWith('/api/library/shelves?projection=navigation&showSuppressed=1', expect.anything());
   });
 
   it.each([

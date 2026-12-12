@@ -34,7 +34,8 @@ describe('useLibraryRoom', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getLibraryRoom.mockResolvedValue(roomPayload);
-    getLibraryShelves.mockResolvedValue({ shelves: roomPayload.shelves });
+    const { folders, feedTopics, counts } = roomPayload.shelves;
+    getLibraryShelves.mockResolvedValue({ shelves: { folders, feedTopics, counts: { unfiledArticles: counts.unfiledArticles } } });
   });
 
   it('hydrates the landing room from one projection request', async () => {
@@ -63,6 +64,9 @@ describe('useLibraryRoom', () => {
     });
     expect(getLibraryRoom).not.toHaveBeenCalled();
     expect(result.current.sources).toEqual([]);
+    expect(result.current.shelfCounts).toEqual({ unfiledArticles: 1 });
+    expect(result.current.feedTopics).toEqual(roomPayload.shelves.feedTopics);
+    expect(result.current.piles).toEqual({ later: [], setAside: [] });
     expect(result.current.folders[0].name).toBe('AI');
   });
 

@@ -1,110 +1,101 @@
-const assert = require('assert');
-const { buildLibraryRoomProjection } = require('./libraryRoomProjectionService');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const express = require('express');
+const mongoose = require('mongoose');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+const { buildLibraryRelevanceRouter } = require('../routes/libraryRelevanceRoutes');
+const { buildFolderService } = require('./folderService');
 
-class Query {
-  constructor(rows) { this.rows = rows; }
-  select() { return this; }
-  sort() { return this; }
-  lean() { return this; }
-  then(resolve, reject) { return Promise.resolve(this.rows).then(resolve, reject); }
-}
+test('Library navigation keeps the room’s folders, unfiled count and ranked feeds without loading piles', async () => {
+  const memory = await MongoMemoryServer.create();
+  let server;
+  try {
+    await mongoose.connect(memory.getUri(), { monitorCommands: true });
+    const { Article, Folder, NotebookEntry } = require('../models');
+    const userId = new mongoose.Types.ObjectId();
+    const other = new mongoose.Types.ObjectId();
+    const [news, work] = await Folder.create([
+      { userId, name: 'Newsletters', asFeed: true },
+      { userId, name: 'Costco' },
+      { userId: other, name: 'Foreign', asFeed: true }
+    ]);
+    const day = n => new Date(Date.UTC(2026, 7, n));
+    const insert = rows => Article.collection.insertMany(rows.map(row => ({
+      userId, url: `https://example.org/${row.title}`, createdAt: day(1), placement: 'stream', ...row
+    })));
+    await insert([
+      { title: 'Costco 10-K', folder: work._id },
+      { title: 'Weekly letter', folder: news._id, updatedAt: day(20) },
+      { title: 'A paused article', placement: 'setAside' },
+      { title: 'Parked letter', folder: news._id, placement: 'later', updatedAt: day(31) }
+    ]);
 
-const matches = (row, query = {}) => Object.entries(query).every(([key, value]) => {
-  if (key === '$or') return (value || []).some((clause) => matches(row, clause));
-  if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
-    if ('$nin' in value) return !value.$nin.map(String).includes(String(row[key] ?? ''));
-    if ('$ne' in value) return String(row[key] ?? '') !== String(value.$ne ?? '');
-    if ('$exists' in value) return Boolean(row[key]) === Boolean(value.$exists);
-    if ('$in' in value) return value.$in.map(String).includes(String(row[key]));
+    const app = express();
+    app.use(buildLibraryRelevanceRouter({
+      authenticateToken: (req, _res, next) => { req.user = { id: String(userId) }; next(); },
+      ...buildFolderService({ Article, Folder, mongoose }),
+      Article, Folder, NotebookEntry
+    }));
+    server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+    const get = async path => {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/api/library/${path}`);
+      assert.equal(response.status, 200);
+      const body = await response.json();
+      assert.equal(body.room, 'library');
+      assert.ok(body.generatedAt);
+      return body.shelves;
+    };
+    const room = await get('room');
+    assert.equal(room.counts.articles, 1, 'Imbox count excludes feed-home');
+    assert.equal(room.counts.laterArticles, 1);
+    assert.equal(room.counts.setAsideArticles, 1);
+    assert.equal(room.counts.laterArticles, room.piles.later.length);
+    assert.equal(room.counts.setAsideArticles, room.piles.setAside.length);
+    assert.deepEqual(room.feedTopics, [{ id: String(news._id), name: 'Newsletters', arrivedAt: day(20).toISOString() }]);
+    assert.deepEqual(await get('shelves'), room);
+
+    const second = await Folder.create({ userId, name: 'Letters', asFeed: true, parentFolderId: work._id });
+    await insert([
+      { title: 'Newer', folder: second._id, createdAt: day(25) },
+      { title: 'Hidden', folder: news._id, hiddenFromHome: true, updatedAt: day(29) },
+      { title: 'Foreign letter', userId: other, folder: news._id, updatedAt: day(30) },
+      { title: 'Unfiled', folder: null },
+      { title: 'Missing folder' },
+      { title: 'Waiting', placement: 'later' },
+      { title: 'Archived', archived: true },
+      { title: 'Debug', debugOnly: true },
+      { title: 'Foreign unfiled', userId: other }
+    ]);
+    const readNavigation = async expectedReads => {
+      let reads = 0;
+      const record = ({ commandName }) => {
+        if (['find', 'count', 'aggregate', 'getMore'].includes(commandName)) reads += 1;
+      };
+      const client = mongoose.connection.getClient();
+      client.on('commandStarted', record);
+      const navigation = await get('shelves?projection=navigation');
+      client.off('commandStarted', record);
+      assert.equal(reads, expectedReads, 'folders, folder totals, unfiled count and optional feed arrivals');
+      return navigation;
+    };
+    const nav = await readNavigation(4);
+    const full = await get('shelves');
+    assert.deepEqual(nav, { folders: full.folders, counts: { unfiledArticles: 2 }, feedTopics: full.feedTopics });
+    assert.deepEqual(nav.folders.map(f => [f.name, f.articleCount]), [['Costco', 1], ['Letters', 1], ['Newsletters', 3]]);
+    assert.equal(nav.folders[1].parentFolderId, String(work._id));
+    assert.deepEqual(nav.feedTopics.map(topic => topic.name), ['Letters', 'Newsletters']);
+    const expanded = await get('shelves?projection=navigation&showSuppressed=1');
+    assert.deepEqual(expanded.counts, { unfiledArticles: 4 });
+    assert.deepEqual(expanded.feedTopics.map(topic => topic.name), ['Newsletters', 'Letters']);
+    assert.equal(expanded.feedTopics[0].arrivedAt, day(29).toISOString());
+
+    await Folder.updateMany({ userId }, { $set: { asFeed: false } });
+    const withoutFeeds = await readNavigation(3);
+    assert.deepEqual(withoutFeeds.feedTopics, []);
+    assert.deepEqual(withoutFeeds.counts, nav.counts);
+  } finally {
+    server?.close();
+    await mongoose.disconnect();
+    await memory.stop();
   }
-  return String(row[key] ?? '') === String(value ?? '');
 });
-
-const NEWS = '64f100000000000000000041';
-const WORK = '64f100000000000000000042';
-const USER = '64f100000000000000000001';
-
-const articles = [
-  {
-    _id: 'imbox',
-    userId: USER,
-    title: 'Costco 10-K',
-    folder: WORK,
-    placement: 'stream',
-    updatedAt: '2026-08-10T00:00:00.000Z'
-  },
-  {
-    _id: 'feed',
-    userId: USER,
-    title: 'Weekly letter',
-    folder: NEWS,
-    placement: 'stream',
-    updatedAt: '2026-08-20T00:00:00.000Z'
-  },
-  {
-    _id: 'set-aside',
-    userId: USER,
-    title: 'A paused article',
-    placement: 'setAside'
-  },
-  {
-    _id: 'parked-feed',
-    userId: USER,
-    title: 'Parked letter',
-    folder: NEWS,
-    placement: 'later',
-    placementAt: '2026-08-18T00:00:00.000Z',
-    updatedAt: '2026-08-31T00:00:00.000Z'
-  }
-];
-
-const Article = {
-  countDocuments: async (query = {}) => articles.filter((row) => matches(row, query)).length,
-  find: (query = {}) => new Query(articles.filter((row) => matches(row, query))),
-  aggregate: async (pipeline = []) => {
-    const match = pipeline.find((stage) => stage.$match)?.$match || {};
-    const group = pipeline.find((stage) => stage.$group)?.$group;
-    const matched = articles.filter((row) => matches(row, match));
-    if (!group) return matched;
-    const buckets = new Map();
-    matched.forEach((row) => {
-      const key = String(row[String(group._id).replace('$', '')] || row.folder);
-      const current = buckets.get(key) || { _id: row.folder, count: 0, arrivedAt: row.updatedAt };
-      current.count += 1;
-      if (new Date(row.updatedAt) > new Date(current.arrivedAt || 0)) current.arrivedAt = row.updatedAt;
-      buckets.set(key, current);
-    });
-    return [...buckets.values()];
-  }
-};
-
-const run = async () => {
-  const room = await buildLibraryRoomProjection({
-    userId: USER,
-    models: {
-      Article,
-      NotebookEntry: { find: () => new Query([]), countDocuments: async () => 0 }
-    },
-    getFoldersWithCounts: async () => [
-      { _id: NEWS, name: 'Newsletters', asFeed: true, articleCount: 2 },
-      { _id: WORK, name: 'Costco', asFeed: false, articleCount: 1 }
-    ]
-  });
-
-  assert.strictEqual(room.shelves.counts.articles, 1, 'Imbox count excludes feed-home');
-  assert.strictEqual(room.shelves.counts.laterArticles, 1);
-  assert.strictEqual(room.shelves.counts.setAsideArticles, 1);
-  assert.strictEqual(room.shelves.counts.laterArticles, room.shelves.piles.later.length);
-  assert.strictEqual(room.shelves.counts.setAsideArticles, room.shelves.piles.setAside.length);
-  assert.ok(Array.isArray(room.shelves.feedTopics));
-  assert.deepStrictEqual(room.shelves.feedTopics.map((topic) => topic.id), [NEWS]);
-  assert.strictEqual(room.shelves.feedTopics[0].name, 'Newsletters');
-  assert.ok(!room.shelves.feedTopics.some((topic) => /feed/i.test(topic.name)));
-};
-
-run()
-  .then(() => console.log('libraryRoomProjection feed tests passed'))
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });

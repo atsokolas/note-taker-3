@@ -1,6 +1,7 @@
 import api from '../api';
 import { getAuthHeaders } from '../hooks/useAuthHeaders';
-import { clearCachedPrefix, fetchWithCache } from '../utils/cache';
+import { clearLibraryLists } from './folders';
+import { fetchWithCache } from '../utils/cache';
 
 /**
  * @typedef {Object} Article
@@ -59,7 +60,7 @@ export const moveArticleToFolder = async (articleId, folderId) => {
     { folderId: folderId || 'uncategorized' },
     getAuthHeaders()
   );
-  clearCachedPrefix('articles:');
+  clearLibraryLists();
   return res.data;
 };
 
@@ -81,11 +82,7 @@ export const setArticleEvergreen = async (articleId, evergreen) => {
     { evergreen: Boolean(evergreen) },
     getAuthHeaders()
   );
-  clearCachedPrefix('articles:');
-  /* The Kept shelf count lives on the room projection, not the article list.
-     Leaving that cache warm is how Keep for good still read as Kept 0. */
-  clearCachedPrefix('library-room:');
-  clearCachedPrefix('library-relevance:');
+  clearLibraryLists();
   return res.data;
 };
 
@@ -95,8 +92,6 @@ export const setArticlePlacement = async (articleId, placement, reason = '') => 
     { placement, ...(reason ? { reason } : {}) },
     getAuthHeaders()
   );
-  clearCachedPrefix('articles:');
-  clearCachedPrefix('library-room:');
-  clearCachedPrefix('library-relevance:');
+  clearLibraryLists();
   return res.data;
 };

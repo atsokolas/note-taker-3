@@ -39,3 +39,12 @@ The controlled comparison uses 40 fictional rows, a valid shelf response and 300
 - Expect one collection request for the current scope, order, visibility and restored page size. No full-article reads or return queue on the default catalogue. Check 70 saved rows, changing accounts, a write while loading, failed preparation and the next ordinary refresh.
 - Browse pages request one extra row to decide whether to offer more. Keep exact totals on searches and the existing Nightstand URL for offline readers. Verify timestamp ties, full final pages, foreign folders and places, suppression and no visit updates with `nightstand.mongo.test`.
 - Run the focused client suites for LibraryCollection, Library.agent, App, libraryRelevance, useLibraryRoom and authScopedSnapshotCache. Check the mixed view still shows its piles. Test a direct article link without loading a default collection and a return to the same position.
+
+## Library startup and shelf navigation
+
+Compare against `633198fb`. Alternate the two optimized builds in fresh contexts for five trials each at 100 and 300 ms of API delay. A fast response makes time spent waiting for the browser to display a ready page visible. Keep the first 40 titles, viewport, network and CPU settings identical. Record the first collection request, response end and first frame with a usable title separately.
+
+- Check both a direct signed-in visit and a protected link through sign-in. Do not prepare the default list for a reader link, a mixed view or a search. Check the user and the exact filters on the first request after an account change.
+- In `libraryRoomProjectionService.test.js`, use real MongoDB with a string account ID. Navigation reads the folder tree, folder totals and the Unfiled count in parallel. A screened folder adds one arrival query. Authentication is counted separately. Verify ownership, suppression, parked sources, missing folder values, ordering and the complete room and shelves responses for existing clients.
+- Open Peek, send a source to Nightstand, undo and reload. File an unfiled source into a screened folder, then unfile it. Check the count and the shortcut after each successful change. A failed move keeps the old data. Check the picker and drag gesture.
+- Inspect the optimized entry script for guide copy. Open a guide through the app and check author, first publication and modification dates against the publishing registry. Check the static guide separately.

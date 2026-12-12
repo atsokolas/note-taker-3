@@ -22,14 +22,7 @@ import './surface/surface-frame.css';
 import './styles/semantic-theme.css';
 
 const loadApp = () => import('./App');
-// A direct Library visit has one loading boundary. Let the shell and the
-// catalogue arrive together so React can reveal the first page in one paint.
-const App = lazy(async () => {
-  if (window.location.pathname !== '/library' || !hasUsableStoredToken()) return loadApp();
-  prepareCollection(new URLSearchParams(window.location.search));
-  const [{ default: Shell }, { default: Library }] = await Promise.all([loadApp(), roomModules['/library']()]);
-  return { default: props => <Shell {...props} Library={Library} /> };
-});
+const LazyApp = lazy(loadApp);
 
 const bootstrapDevTokenFromLocation = () => {
   if (process.env.NODE_ENV !== 'development') return false;
@@ -49,6 +42,9 @@ const bootstrapDevTokenFromLocation = () => {
 
 export default function Entry() {
   const [signedIn, setSignedIn] = useState(() => bootstrapDevTokenFromLocation() || hasUsableStoredToken());
+  const [startup, setStartup] = useState(() =>
+    signedIn && window.location.pathname === '/library' ? null : { App: LazyApp }
+  );
   const signIn = () => setSignedIn(true);
   const signOut = () => {
     clearStoredTokens();
@@ -61,14 +57,22 @@ export default function Entry() {
   }, []);
 
   useEffect(() => {
-    if (signedIn) {
+    if (!startup) {
+      // Mount the catalogue as soon as its code arrives. A Suspense reveal
+      // can leave a ready page waiting behind the loading message.
+      prepareCollection(new URLSearchParams(window.location.search));
+      Promise.all([loadApp(), roomModules['/library']()]).then(
+        ([shell, library]) => setStartup({ App: shell.default, Library: library.default }),
+        () => setStartup({ App: LazyApp })
+      );
+    } else if (signedIn) {
       // Start a deep link alongside the shell, before its router mounts.
       const path = window.location.pathname;
       if (path !== '/library') prepareRoom(path.startsWith('/editions/') ? '/editions' : path);
     } else {
       clearStoredTokens();
     }
-  }, [signedIn]);
+  }, [signedIn, startup]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development') return;
@@ -86,7 +90,10 @@ export default function Entry() {
     }
   }, []);
 
-  const app = <App isAuthenticated={signedIn} onLogout={signOut} />;
+  const { App, Library } = startup || {};
+  const app = App
+    ? <App isAuthenticated={signedIn} onLogout={signOut} Library={Library} />
+    : <RouteLoadingFallback />;
   const prepare = () => {
     if (!navigator.connection?.saveData) loadApp().catch(() => {});
   };

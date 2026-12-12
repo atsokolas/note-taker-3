@@ -1,5 +1,5 @@
 import { getCached, setCached } from '../utils/cache';
-import { setArticlePlacement } from './articles';
+import { moveArticleToFolder, setArticlePlacement } from './articles';
 import api from '../api';
 
 jest.mock('../api', () => ({
@@ -11,9 +11,21 @@ jest.mock('../hooks/useAuthHeaders', () => ({
   getAuthHeaders: () => ({ headers: { Authorization: 'Bearer qa' } })
 }));
 
-describe('setArticlePlacement', () => {
+describe('moving articles', () => {
   beforeEach(() => {
     api.patch.mockReset();
+  });
+
+  it('updates Unfiled and feed navigation only after filing succeeds', async () => {
+    const key = 'library-room:auth:/api/library/shelves?projection=navigation';
+    setCached(key, { counts: { unfiledArticles: 1 } });
+    setCached('folders.withCounts', []);
+    api.patch.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: { _id: 'a1' } });
+    await expect(moveArticleToFolder('a1', 'news')).rejects.toThrow('offline');
+    expect(getCached(key).counts.unfiledArticles).toBe(1);
+    await moveArticleToFolder('a1', 'news');
+    expect(getCached(key)).toBeUndefined();
+    expect(getCached('folders.withCounts')).toBeUndefined();
   });
 
   it('clears article and library room caches so Later still reads after reload', async () => {
