@@ -424,80 +424,60 @@ const Library = () => {
     setMoving(false);
   }, []);
 
+  const refreshCollection = useCallback(() => {
+    setCollectionRevision(revision => revision + 1);
+    libraryRoom.refresh?.();
+  }, [libraryRoom]);
+
+  const showLanding = (id) => {
+    if (!id) return;
+    setLandedFolderId(id);
+    window.setTimeout(() => setLandedFolderId(''), 250);
+  };
+
+  // The picker and a drop on a shelf make the same move. Only their
+  // failure messages and the picker closing differ.
+  const fileArticle = useCallback(async (id, target) => {
+    const previous = allArticles.find(item => String(item._id) === id);
+    const replace = item => setAllArticles(rows => rows.map(row => String(row._id) === id ? item : row));
+    if (previous) {
+      const folder = target ? folders.find(item => String(item._id) === target) : null;
+      replace({ ...previous, folder });
+    }
+    try {
+      const saved = await moveArticleToFolder(id, target);
+      if (previous && saved) replace(saved);
+      refreshCollection();
+      showLanding(target);
+    } catch (error) {
+      if (previous) replace(previous);
+      throw error;
+    }
+  }, [allArticles, folders, refreshCollection, setAllArticles]);
+
   const handleMoveArticle = useCallback(async (nextFolderId) => {
     if (!articleToMove) return;
     setMoving(true);
     setMoveError('');
-    const previous = allArticles;
-    const nextFolder = nextFolderId
-      ? folders.find(folder => folder._id === nextFolderId) || { _id: nextFolderId, name: 'Folder' }
-      : null;
-    setAllArticles(prevArticles =>
-      prevArticles.map(article =>
-        article._id === articleToMove._id ? { ...article, folder: nextFolder } : article
-      )
-    );
     try {
-      const updated = await moveArticleToFolder(articleToMove._id, nextFolderId);
-      setCollectionRevision(revision => revision + 1);
-      if (updated) {
-        setAllArticles(prevArticles =>
-          prevArticles.map(article =>
-            article._id === articleToMove._id ? updated : article
-          )
-        );
-      }
+      await fileArticle(articleToMove._id, nextFolderId);
       closeMoveModal();
-      // Only a landing that actually happened flashes.
-      if (nextFolderId) {
-        setLandedFolderId(nextFolderId);
-        window.setTimeout(() => setLandedFolderId(''), 250);
-      }
-      if (scope === 'folder' && nextFolderId !== folderId && selectedArticleId === articleToMove._id) {
-        handleSelectArticle('');
-      }
-      if (scope === 'unfiled' && nextFolderId && selectedArticleId === articleToMove._id) {
-        handleSelectArticle('');
-      }
+      const leftShelf = (scope === 'folder' && nextFolderId !== folderId) || (scope === 'unfiled' && nextFolderId);
+      if (leftShelf && selectedArticleId === articleToMove._id) handleSelectArticle('');
     } catch (err) {
       setMoveError(err.response?.data?.error || 'Failed to move article.');
-      setAllArticles(previous);
       setMoving(false);
     }
-  }, [allArticles, articleToMove, closeMoveModal, folderId, folders, handleSelectArticle, scope, selectedArticleId, setAllArticles]);
+  }, [articleToMove, closeMoveModal, fileArticle, folderId, handleSelectArticle, scope, selectedArticleId]);
 
-  /* A piece let go over a drawer: file it there. The modal's twin without
-     the modal — same optimistic folder, same landing flash, same revert —
-     except failure goes to the shared status contract rather than a form
-     that was never opened. */
   const handleFileArticle = useCallback(async (articleId, folderId) => {
     const id = String(articleId || '').trim();
     const target = String(folderId || '').trim();
     if (!id || !target) return;
     systemStatus.clearRecoverableFailure();
-    const previous = allArticles;
-    const nextFolder = folders.find(folder => String(folder._id) === target)
-      || { _id: target, name: 'Folder' };
-    setAllArticles(prevArticles =>
-      prevArticles.map(article =>
-        String(article._id) === id ? { ...article, folder: nextFolder } : article
-      )
-    );
     try {
-      const updated = await moveArticleToFolder(id, target);
-      setCollectionRevision(revision => revision + 1);
-      if (updated) {
-        setAllArticles(prevArticles =>
-          prevArticles.map(article =>
-            String(article._id) === id ? updated : article
-          )
-        );
-      }
-      // Only a landing that actually happened flashes.
-      setLandedFolderId(target);
-      window.setTimeout(() => setLandedFolderId(''), 250);
+      await fileArticle(id, target);
     } catch (err) {
-      setAllArticles(previous);
       systemStatus.setRecoverableFailure({
         stage: 'Library',
         message: err.response?.data?.error || err?.message || 'That did not save.',
@@ -505,7 +485,7 @@ const Library = () => {
         retry: () => { handleFileArticle(id, target); }
       });
     }
-  }, [allArticles, folders, setAllArticles, systemStatus]);
+  }, [fileArticle, systemStatus]);
 
   const handleHighlightClick = useCallback((highlight) => {
     setActiveHighlightId(highlight._id);
@@ -763,13 +743,12 @@ const Library = () => {
   const handleToggleEvergreen = useCallback(async (articleId, evergreen) => {
     const before = allArticles.find(item => String(item._id) === String(articleId));
     const saved = await setArticleEvergreen(articleId, evergreen);
-      setCollectionRevision(revision => revision + 1);
     const next = Boolean(saved?.evergreen ?? evergreen);
     setAllArticles(current => current.map(item => (
       String(item._id) === String(articleId) ? { ...item, evergreen: next, evergreenAt: saved?.evergreenAt ?? item.evergreenAt } : item
     )));
     libraryRoom.adjustShelfCount?.('keptArticles', next ? 1 : -1);
-    libraryRoom.refresh?.();
+    refreshCollection();
     /* Letting go of a vow leaves a receipt rather than a dialog. Keeping
        something again clears it — the shelf should not narrate a decision the
        reader has already taken back. */
@@ -782,7 +761,7 @@ const Library = () => {
       setLetGo(null);
     }
     return saved;
-  }, [allArticles, libraryRoom, setAllArticles]);
+  }, [allArticles, libraryRoom, refreshCollection, setAllArticles]);
 
   const handleUndoLetGo = useCallback(async (receipt) => {
     if (!receipt?.id) return;
@@ -790,6 +769,9 @@ const Library = () => {
   }, [handleToggleEvergreen]);
 
   const handleTogglePlacement = useCallback(async (articleId, placement) => {
+    const saved = await setArticlePlacement(articleId, placement);
+    refreshCollection();
+    if (collectionView && !selectedArticle) return saved;
     const known = mergeArticles(
       allArticles,
       libraryRoom.piles?.later,
@@ -798,8 +780,6 @@ const Library = () => {
     );
     const previousArticle = known.find((item) => String(item._id || item.id) === String(articleId)) || {};
     const previous = placementOf(previousArticle);
-    const saved = await setArticlePlacement(articleId, placement);
-    setCollectionRevision(revision => revision + 1);
     const next = saved?.placement || placement;
     const stamp = Object.prototype.hasOwnProperty.call(saved || {}, 'placementAt')
       ? saved.placementAt
@@ -825,9 +805,8 @@ const Library = () => {
     if (next === 'later') libraryRoom.adjustShelfCount?.('laterArticles', 1);
     if (previous === 'setAside') libraryRoom.adjustShelfCount?.('setAsideArticles', -1);
     if (next === 'setAside') libraryRoom.adjustShelfCount?.('setAsideArticles', 1);
-    libraryRoom.refresh?.();
     return saved;
-  }, [allArticles, libraryRoom, selectedArticle, setAllArticles]);
+  }, [allArticles, collectionView, libraryRoom, refreshCollection, selectedArticle, setAllArticles]);
 
   const handleMoveFolder = useCallback(async (folderId, parentFolderId) => {
     const id = String(folderId || '').trim();
@@ -836,19 +815,11 @@ const Library = () => {
     try {
       const saved = await moveFolder(id, parentFolderId || null);
       await Promise.all([libraryRoom.refresh?.(), legacyFolders.refresh?.(), refreshArticles?.({ force: true })]);
-      // Only a landing that actually happened flashes — the drawer it landed in.
-      const landed = saved?.parentFolderId ? String(saved.parentFolderId) : id;
-      setLandedFolderId(landed);
-      window.setTimeout(() => setLandedFolderId(''), 250);
+      showLanding(saved?.parentFolderId ? String(saved.parentFolderId) : id);
     } catch (err) {
       setMoveFolderError(err.response?.data?.error || err?.message || 'That did not save.');
     }
   }, [legacyFolders, libraryRoom, refreshArticles]);
-
-  const handleLinkSaved = useCallback(() => {
-    setCollectionRevision(revision => revision + 1);
-    libraryRoom.refresh?.();
-  }, [libraryRoom]);
 
   const handleScreenFolder = useCallback(async (asFeed) => {
     const id = String(shelfFolderId || '').trim();
@@ -1135,7 +1106,7 @@ const Library = () => {
             capture={['all', 'later', 'folder'].includes(scope) ? (
               <LibraryPasteLink
                 key={folderId || scope} folders={folders} folderId={scope === 'folder' ? folderId : ''}
-                onOpen={handleSelectArticle} onSaved={handleLinkSaved}
+                onOpen={handleSelectArticle} onSaved={refreshCollection}
                 onShowNightstand={scope === 'later' ? null : () => handleSelectScope('later')}
               >{scope === 'later' ? <Link className="library-paste-link__more" to="/library/save">Save from your phone too</Link> : null}</LibraryPasteLink>
             ) : null}

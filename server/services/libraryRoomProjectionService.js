@@ -1,3 +1,4 @@
+const { Types } = require('mongoose');
 const { buildMixedLibraryRelevancePage } = require('./libraryMixedSourceService');
 const { feedFolderIdsFrom, rankFeedTopics } = require('../lib/feedHome');
 
@@ -38,8 +39,9 @@ const feedArrivals = async (Article, query, feedFolderIds) => {
     {
       $match: {
         ...query,
-        folder: { $in: feedFolderIds },
-        placement: { $nin: ['later', 'setAside'] }
+        // Mongoose casts find/count filters but leaves aggregation stages unchanged.
+        userId: new Types.ObjectId(query.userId),
+        folder: { $in: feedFolderIds }
       }
     },
     {
@@ -56,39 +58,36 @@ const buildLibraryShelvesProjection = async ({
   userId,
   models = {},
   getFoldersWithCounts,
-  includeSuppressed = false
+  includeSuppressed = false,
+  navigationOnly = false
 } = {}) => {
   const { Article } = models;
   const visibleQuery = visibleArticleQuery(userId, includeSuppressed);
-  const ordinaryVisibleQuery = visibleArticleQuery(userId, false);
-
-  const folders = typeof getFoldersWithCounts === 'function' ? await getFoldersWithCounts(userId) : [];
+  const unparked = { ...visibleQuery, placement: { $nin: ['later', 'setAside'] } };
+  // A source without a folder cannot belong to a feed. Count it alongside the tree.
+  const [rows, unfiledArticles] = await Promise.all([
+    typeof getFoldersWithCounts === 'function' ? getFoldersWithCounts(userId) : [],
+    count(Article, { ...unparked, folder: null })
+  ]);
+  const folders = Array.isArray(rows) ? rows : [];
   const feedFolderIds = feedFolderIdsFrom(folders);
-  const imboxQuery = {
-    ...visibleQuery,
-    placement: { $nin: ['later', 'setAside'] },
-    ...(feedFolderIds.length ? { folder: { $nin: feedFolderIds } } : {})
-  };
+  const topics = feedArrivals(Article, unparked, feedFolderIds)
+    .then(arrivals => rankFeedTopics(folders, arrivals));
+  if (navigationOnly) return { folders, counts: { unfiledArticles }, feedTopics: await topics };
 
-  const laterQuery = { ...visibleQuery, placement: 'later' };
-  const setAsideQuery = { ...visibleQuery, placement: 'setAside' };
-
-  const [rawArticles, visibleArticles, unfiledArticles, keptArticles, laterPile, setAsidePile, arrivals, ordinaryVisibleArticles] = await Promise.all([
+  const imboxQuery = feedFolderIds.length ? { ...unparked, folder: { $nin: feedFolderIds } } : unparked;
+  const [feedTopics, rawArticles, visibleArticles, keptArticles, laterPile, setAsidePile, ordinaryVisibleArticles] = await Promise.all([
+    topics,
     count(Article, { userId }),
     count(Article, imboxQuery),
-    count(Article, {
-      ...imboxQuery,
-      $or: [{ folder: null }, { folder: { $exists: false } }]
-    }),
     count(Article, { ...visibleQuery, evergreen: true }),
-    findPile(Article, laterQuery, 1),
-    findPile(Article, setAsideQuery, -1),
-    feedArrivals(Article, visibleQuery, feedFolderIds),
-    count(Article, ordinaryVisibleQuery)
+    findPile(Article, { ...visibleQuery, placement: 'later' }, 1),
+    findPile(Article, { ...visibleQuery, placement: 'setAside' }, -1),
+    count(Article, visibleArticleQuery(userId, false))
   ]);
 
   return {
-    folders: Array.isArray(folders) ? folders : [],
+    folders,
     counts: {
       articles: visibleArticles,
       rawArticles,
@@ -98,11 +97,8 @@ const buildLibraryShelvesProjection = async ({
       setAsideArticles: setAsidePile.length,
       suppressedArticles: Math.max(0, rawArticles - ordinaryVisibleArticles)
     },
-    piles: {
-      later: laterPile,
-      setAside: setAsidePile
-    },
-    feedTopics: rankFeedTopics(folders, arrivals)
+    piles: { later: laterPile, setAside: setAsidePile },
+    feedTopics
   };
 };
 

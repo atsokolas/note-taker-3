@@ -63,57 +63,46 @@ const requireLibraryPage = (data, { view, sourceScope }) => {
   return data;
 };
 
+const hasNavigation = data => {
+  const shelves = data?.shelves;
+  return data?.room === 'library'
+    && isPlainObject(shelves)
+    && Array.isArray(shelves.folders)
+    && Array.isArray(shelves.feedTopics)
+    && isPlainObject(shelves.counts)
+    && Number.isFinite(shelves.counts.unfiledArticles)
+    && shelves.counts.unfiledArticles >= 0;
+};
+
 const requireLibraryRoom = (data, { view }) => {
   requireLibraryPage(data, { view, sourceScope: 'mixed' });
   if (
-    data?.room !== 'library'
-    || !isPlainObject(data?.shelves)
-    || !Array.isArray(data.shelves.folders)
-    || !isPlainObject(data.shelves.counts)
-    || ['articles', 'rawArticles', 'unfiledArticles', 'keptArticles', 'laterArticles', 'setAsideArticles', 'suppressedArticles']
+    !hasNavigation(data)
+    || ['articles', 'rawArticles', 'keptArticles', 'laterArticles', 'setAsideArticles', 'suppressedArticles']
       .some(key => !Number.isFinite(data.shelves.counts[key]) || data.shelves.counts[key] < 0)
     || !isPlainObject(data.shelves.piles)
     || !Array.isArray(data.shelves.piles.later)
     || !Array.isArray(data.shelves.piles.setAside)
-    || !Array.isArray(data.shelves.feedTopics)
   ) {
     throw new Error('Library room response is malformed.');
   }
   return data;
 };
 
-const requireLibraryShelves = data => {
-  if (
-    data?.room !== 'library'
-    || !isPlainObject(data?.shelves)
-    || !Array.isArray(data.shelves.folders)
-    || !isPlainObject(data.shelves.counts)
-    || ['articles', 'rawArticles', 'unfiledArticles', 'keptArticles', 'laterArticles', 'setAsideArticles', 'suppressedArticles']
-      .some(key => !Number.isFinite(data.shelves.counts[key]) || data.shelves.counts[key] < 0)
-    || !isPlainObject(data.shelves.piles)
-    || !Array.isArray(data.shelves.piles.later)
-    || !Array.isArray(data.shelves.piles.setAside)
-    || !Array.isArray(data.shelves.feedTopics)
-    || typeof data.generatedAt !== 'string'
-    || !data.generatedAt.trim()
-  ) {
-    throw new Error('Library shelves response is malformed.');
-  }
-  return data;
-};
-
 export const getLibraryShelves = async ({ showSuppressed = false, force = false } = {}) => {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ projection: 'navigation' });
   if (showSuppressed) params.set('showSuppressed', '1');
-  const query = params.toString();
-  const path = `/api/library/shelves${query ? `?${query}` : ''}`;
+  const path = `/api/library/shelves?${params}`;
   const authHeaders = getAuthHeaders();
   const authScope = cacheScopeFor(authHeaders);
   return fetchWithCache(
     `library-room:${authScope}:${path}`,
     async () => {
-      const response = await api.get(path, authHeaders);
-      return requireLibraryShelves(response.data);
+      const { data } = await api.get(path, authHeaders);
+      if (!hasNavigation(data) || typeof data.generatedAt !== 'string' || !data.generatedAt.trim()) {
+        throw new Error('Library shelves response is malformed.');
+      }
+      return data;
     },
     { ttlMs: 30_000, force: Boolean(force) }
   );

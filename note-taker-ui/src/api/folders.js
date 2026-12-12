@@ -17,7 +17,12 @@ import { clearCached, clearCachedPrefix, fetchWithCache } from '../utils/cache';
 const FOLDERS_CACHE_KEY = 'folders.withCounts';
 const FOLDERS_CACHE_TTL_MS = 30_000;
 
-export const clearFoldersCache = () => clearCached(FOLDERS_CACHE_KEY);
+export const clearLibraryLists = () => {
+  clearCached(FOLDERS_CACHE_KEY);
+  clearCachedPrefix('articles:');
+  clearCachedPrefix('library-room:');
+  clearCachedPrefix('library-relevance:');
+};
 
 export const getFolders = async ({ force = false } = {}) => fetchWithCache(
   FOLDERS_CACHE_KEY,
@@ -34,10 +39,7 @@ export const setFolderAsFeed = async (folderId, asFeed) => {
     { asFeed: Boolean(asFeed) },
     getAuthHeaders()
   );
-  clearFoldersCache();
-  clearCachedPrefix('articles:');
-  clearCachedPrefix('library-room:');
-  clearCachedPrefix('library-relevance:');
+  clearLibraryLists();
   return res.data;
 };
 
@@ -50,10 +52,7 @@ export const moveFolder = async (folderId, parentFolderId) => {
     { parentFolderId: parentFolderId || null },
     getAuthHeaders()
   );
-  clearFoldersCache();
-  clearCachedPrefix('articles:');
-  clearCachedPrefix('library-room:');
-  clearCachedPrefix('library-relevance:');
+  clearLibraryLists();
   return res.data;
 };
 
