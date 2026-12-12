@@ -1,15 +1,18 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import * as router from 'react-router-dom';
 import Integrations from './Integrations';
 import { getMorningPaperSettings } from '../api/dailyLoop';
+import {
+  claimAgentHandoff,
+  getAgentEntitlements,
+  getAgentProtocolPolicy,
+  listAgentHandoffs,
+  listAgentProtocolApprovals,
+  listAgentTokens,
+  listPersonalAgents
+} from '../api/agent';
 
-// The Advanced cards have their own tests; here they only need to be there.
-jest.mock('../components/integrations/ExternalBridgeCard', () => function MockExternalBridgeCard() { return <div data-testid="ExternalBridgeCard" />; });
-jest.mock('../components/integrations/HandoffQueueCard', () => function MockHandoffQueueCard() { return <div data-testid="HandoffQueueCard" />; });
-jest.mock('../components/integrations/OrchestrationPolicyCard', () => function MockOrchestrationPolicyCard() { return <div data-testid="OrchestrationPolicyCard" />; });
-jest.mock('../components/integrations/PersonalAgentsCard', () => function MockPersonalAgentsCard() { return <div data-testid="PersonalAgentsCard" />; });
-jest.mock('../components/integrations/WikiMcpConnectCard', () => function MockWikiMcpConnectCard() { return <div data-testid="WikiMcpConnectCard" />; });
 jest.mock('./DataIntegrations', () => function MockDataIntegrations() {
   return <div data-testid="connections-sources">Sources panel</div>;
 });
@@ -23,148 +26,119 @@ jest.mock('../api/dailyLoop', () => ({
 }));
 
 jest.mock('../api/agent', () => ({
-  createAgentTaskLink: jest.fn()
+  claimAgentHandoff: jest.fn(),
+  getAgentEntitlements: jest.fn(),
+  getAgentProtocolPolicy: jest.fn(),
+  listAgentHandoffs: jest.fn(),
+  listAgentProtocolApprovals: jest.fn(),
+  listAgentTokens: jest.fn(),
+  listPersonalAgents: jest.fn()
 }));
 
-jest.mock('../hooks/integrations/usePersonalAgents', () => () => ({
-  sortedAgents: [],
-  agentsLoading: false,
-  agentsError: '',
-  newAgentKey: ''
-}));
+const expectDeveloperReads = count => {
+  const reads = [listPersonalAgents, getAgentEntitlements, getAgentProtocolPolicy, listAgentProtocolApprovals, listAgentHandoffs];
+  for (const request of reads) expect(request).toHaveBeenCalledTimes(count);
+};
 
-jest.mock('../hooks/integrations/useAgentEntitlements', () => () => ({
-  entitlements: {},
-  entitlementsLoading: false
-}));
-
-jest.mock('../hooks/integrations/useAgentProtocolPolicy', () => () => ({
-  policy: {},
-  loading: false
-}));
-
-const mockLoadProtocolApprovals = jest.fn();
-const mockUseHandoffs = jest.fn();
-
-jest.mock('../hooks/integrations/useAgentBridge', () => () => ({
-  loadProtocolApprovals: mockLoadProtocolApprovals,
-  bridgeActorType: 'byo_agent',
-  setBridgeActorType: jest.fn(),
-  bridgeActorId: '',
-  setBridgeActorId: jest.fn(),
-  bridgeScope: 'agent_ops',
-  setBridgeScope: jest.fn(),
-  bridgeTtl: 1800,
-  setBridgeTtl: jest.fn(),
-  bridgeBusy: false,
-  bridgeError: '',
-  bridgeToken: '',
-  bridgeManifestLoading: false,
-  bridgeManifestError: '',
-  bridgeManifest: null,
-  bridgeHealth: null,
-  bridgeAccessCheckLoading: false,
-  bridgeAccessCheckError: '',
-  bridgeCopyStatus: '',
-  bridgeMeta: { scope: 'agent_ops', expiresInSec: 1800 },
-  protocolApprovals: [],
-  protocolApprovalsLoading: false,
-  protocolApprovalsError: '',
-  protocolApprovalBusyId: '',
-  handleCreateBridgeToken: jest.fn(),
-  handleTestBridgeConnection: jest.fn(),
-  handleRunBridgeAccessCheck: jest.fn(),
-  handleForgetBridgeHealth: jest.fn(),
-  handleCopyBridgeConfig: jest.fn(),
-  handleApproveProtocolApproval: jest.fn(),
-  handleRejectProtocolApproval: jest.fn()
-}));
-
-jest.mock('../hooks/useHandoffs', () => (options) => {
-  mockUseHandoffs(options);
-  return { handoffs: [], loading: false, sortedPersonalAgents: [] };
-});
-
-jest.mock('../hooks/integrations/useAgentTokens', () => () => ({
-  sortedTokens: [],
-  tokensLoading: false,
-  tokensError: '',
-  tokenLabel: '',
-  setTokenLabel: jest.fn(),
-  tokenScopes: ['read'],
-  handleScopeChange: jest.fn(),
-  tokenDailyQuota: '',
-  setTokenDailyQuota: jest.fn(),
-  tokenExpiresAt: '',
-  setTokenExpiresAt: jest.fn(),
-  creatingToken: false,
-  tokenBusyId: '',
-  issuedToken: null,
-  issuedSecret: '',
-  expandedTokenId: '',
-  tokenActionsById: {},
-  tokenActionsLoadingId: '',
-  tokenActionUndoId: '',
-  tokenActionsError: '',
-  handleCreateToken: jest.fn(),
-  handleRevokeToken: jest.fn(),
-  handleDeleteToken: jest.fn(),
-  handleToggleTokenActivity: jest.fn(),
-  handleUndoTokenAction: jest.fn()
-}));
+const openConnections = (path = '/connections') => {
+  window.history.replaceState({}, '', path);
+  jest.spyOn(router, 'useSearchParams').mockImplementation(() => [new URLSearchParams(window.location.search)]);
+  return render(<Integrations />);
+};
 
 describe('Connections center', () => {
   beforeEach(() => {
     getMorningPaperSettings.mockResolvedValue({ inboundAddress: '' });
+    listAgentTokens.mockResolvedValue({ tokens: [{ id: 't1', label: 'Reading helper' }] });
+    listPersonalAgents.mockResolvedValue([]);
+    getAgentEntitlements.mockResolvedValue({});
+    getAgentProtocolPolicy.mockResolvedValue({});
+    listAgentProtocolApprovals.mockResolvedValue({ approvals: [] });
+    listAgentHandoffs.mockResolvedValue({ handoffs: [] });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    window.history.replaceState({}, '', '/');
   });
 
   it('gives the reader their own forwarding address, only once email-in is set up', async () => {
     getMorningPaperSettings.mockResolvedValueOnce({ inboundAddress: 'read+abc.def@noeis.io' });
-    const { unmount } = render(<MemoryRouter><Integrations /></MemoryRouter>);
+    const { unmount } = openConnections();
     expect((await screen.findByText('read+abc.def@noeis.io')).closest('p'))
       .toHaveTextContent('Forward newsletters to read+abc.def@noeis.io.');
     unmount();
 
-    render(<MemoryRouter><Integrations /></MemoryRouter>);
-    await waitFor(() => expect(getMorningPaperSettings).toHaveBeenCalledTimes(2));
+    openConnections();
+    await screen.findByRole('tab', { name: 'Agents 1' });
+    expect(getMorningPaperSettings).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(/Forward newsletters/)).not.toBeInTheDocument();
   });
 
-  it('moves between Sources, Agents, and Activity without duplicating the global shell', () => {
-    render(
-      <MemoryRouter>
-        <Integrations />
-      </MemoryRouter>
-    );
-
+  it('keeps the agent count across tabs without reading developer settings or queues', async () => {
+    openConnections();
     expect(screen.getByRole('heading', { name: 'Connections' })).toBeInTheDocument();
     expect(screen.getByText('Bring your reading in. Choose who can work with it.')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Sources/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('connections-sources')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: /Agents/ }));
+    const agents = await screen.findByRole('tab', { name: 'Agents 1' });
+    expectDeveloperReads(0);
+    fireEvent.click(agents);
     expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect an agent' })).toBeInTheDocument();
     expect(screen.getByText('For developers')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Activity/ }));
     expect(screen.getByTestId('connections-activity')).toBeInTheDocument();
-  });
-  it('refreshes pending approvals when a queue action asks for one', () => {
-    render(<MemoryRouter><Integrations /></MemoryRouter>);
-
-    expect(mockUseHandoffs).toHaveBeenLastCalledWith(expect.objectContaining({ onProtocolApprovalQueued: mockLoadProtocolApprovals }));
+    expect(listAgentTokens).toHaveBeenCalledTimes(1);
+    expectDeveloperReads(0);
   });
 
-  it('opens the handoff queue under Advanced when linked to #queue', () => {
-    window.history.replaceState({}, '', '/connections#queue');
-    try {
-      render(<MemoryRouter><Integrations /></MemoryRouter>);
-      expect(screen.getByRole('tab', { name: /Agents/ })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByText('For developers').closest('details')).toHaveAttribute('open');
-      expect(screen.getByTestId('HandoffQueueCard')).toBeInTheDocument();
-    } finally {
-      window.history.replaceState({}, '', '/');
-    }
+  it('loads developer controls on demand and keeps drafts out of the DOM while hidden', async () => {
+    openConnections('/connections#agents');
+    await screen.findByText('Reading helper');
+    const summary = screen.getByText('For developers').closest('summary');
+    expectDeveloperReads(0);
+    fireEvent.click(summary);
+    const title = await screen.findByPlaceholderText(/Investigate contradictions/);
+    expectDeveloperReads(1);
+    fireEvent.change(title, { target: { value: 'Private draft' } });
+    fireEvent.click(summary);
+    await waitFor(() => expect(screen.queryByDisplayValue('Private draft')).not.toBeInTheDocument());
+    fireEvent.click(summary);
+    expect(await screen.findByDisplayValue('Private draft')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Activity/ }));
+    expect(screen.queryByDisplayValue('Private draft')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Agents/ }));
+    expect(screen.getByDisplayValue('Private draft')).toBeInTheDocument();
+    expectDeveloperReads(1);
+  });
+
+  it('shows queue errors after following #queue from another tab', async () => {
+    listAgentHandoffs.mockRejectedValueOnce({ response: { data: { error: 'Queue unavailable' } } });
+    openConnections('/connections#activity');
+    await screen.findByRole('tab', { name: 'Agents 1' });
+    expectDeveloperReads(0);
+    window.history.pushState({}, '', '/connections#queue');
+    fireEvent(window, new Event('hashchange'));
+    expect(await screen.findByText('Queue unavailable')).toBeInTheDocument();
+    expectDeveloperReads(1);
+    expect(screen.getByText('Reading helper')).toBeInTheDocument();
+  });
+
+  it('opens a linked handoff and refreshes pending approvals when a claim requires one', async () => {
+    listAgentHandoffs.mockResolvedValueOnce({ handoffs: [{ handoffId: 'h1', title: 'Read the draft' }] });
+    claimAgentHandoff.mockResolvedValueOnce({ status: 'approval_required' });
+    openConnections('/connections?handoffId=h1#queue');
+    expect(screen.getByRole('tab', { name: /Agents/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('For developers').closest('details')).toHaveAttribute('open');
+    const claim = await screen.findByRole('button', { name: 'Claim' });
+    expectDeveloperReads(1);
+    expect(listAgentHandoffs).toHaveBeenCalledWith(expect.objectContaining({ handoffId: 'h1', status: 'all' }));
+    expect(getMorningPaperSettings).not.toHaveBeenCalled();
+    fireEvent.click(claim);
+    expect(await screen.findByText('Claim queued for approval.')).toBeInTheDocument();
+    expect(listAgentProtocolApprovals).toHaveBeenCalledTimes(2);
   });
 });
