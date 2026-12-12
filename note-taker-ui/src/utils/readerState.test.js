@@ -50,11 +50,49 @@ test('a change the server never took is not replaced by its older copy, and goes
   expect(result.current[0]).toBe('new reason, written offline');
 });
 
+test('a late read cannot replace another account’s copy or notify its mounted reader', async () => {
+  const key = 'edition.e.draft:i';
+  serverHas({ [key]: 'my own words' });
+  let finish;
+  api.get.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const first = renderHook(() => useReaderState(key, null));
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+  first.unmount();
+  localStorage.setItem('token', token('other'));
+  const second = renderHook(() => useReaderState(key, null));
+  await waitFor(() => expect(second.result.current[0]).toBe('my own words'));
+  await act(async () => finish({ data: { [key]: 'someone else’s draft' } }));
+  expect(second.result.current[0]).toBe('my own words');
+  expect(readKept(key)).toBe('my own words');
+  expect(api.put).not.toHaveBeenCalled();
+});
+
+test('a late save cannot acknowledge the next reader’s identical pending change', async () => {
+  const key = 'edition.stand.view';
+  serverHas({});
+  localStorage.setItem('old.stand', 'stand');
+  let finish;
+  api.put.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const saving = settle(key, 'old.stand');
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+  localStorage.setItem('token', token('other'));
+  localStorage.setItem(`noeis:kept:other:${key}`, '"stand"');
+  localStorage.setItem('noeis:kept-unsent:other', JSON.stringify([key]));
+  finish({});
+  await saving;
+  expect(JSON.parse(localStorage.getItem('noeis:kept-unsent:other'))).toEqual([key]);
+});
+
 test('a change still waiting to be sent is dropped if another account signs in first', async () => {
   serverHas({});
   const { result } = renderHook(() => useReaderState('edition.e.draft:i', null));
   act(() => result.current[1]({ content: 'mine' }));
   localStorage.setItem('token', token('someone else'));
+  api.get.mockResolvedValue({ data: { 'edition.e.draft:i': 'their draft' } });
+  const second = renderHook(() => useReaderState('edition.e.draft:i', null));
+  await waitFor(() => expect(second.result.current[0]).toBe('their draft'));
+  act(() => result.current[1]('a late edit from the first reader'));
+  expect(readKept('edition.e.draft:i')).toBe('their draft');
   await new Promise(resolve => setTimeout(resolve, 600));
   expect(api.put).not.toHaveBeenCalled();
 });
