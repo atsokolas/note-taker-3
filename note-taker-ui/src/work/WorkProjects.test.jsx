@@ -8,6 +8,7 @@ import { FRIDAYS, boardOf, decisionsIn, entriesOf, fade, hillOn, moveOnBoard, pr
 import api from '../api';
 import { forgetWorkSession } from './workSessions';
 import { dayInZone, weekDays } from './workPlannerModel';
+import { readKept } from '../utils/readerState';
 jest.mock('../api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), put: jest.fn() }, clearStoredTokens: jest.fn() }));
 
 const today = dayInZone(new Date());
@@ -246,7 +247,7 @@ test('a project reads as its board: loose lines come first, arrows move a line b
   await waitFor(() => expect(records.find(record => record.title === 'Is churn seasonal?')?.project).toBe('f'));
   fireEvent.keyDown(document.body, { key: 'b' });
   expect(page.getByRole('textbox', { name: 'Fund II diligence board' })).toHaveValue('Ask for the cohort file\n## Questions\ntwo colours?');
-  expect(localStorage.getItem('noeis:work:project-view')).toBe('page');
+  expect(readKept('work.project-view')).toBe('page');
 });
 
 test('a line goes to Next only once the board without it is saved', async () => {

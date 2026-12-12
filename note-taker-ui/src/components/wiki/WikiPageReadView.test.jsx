@@ -30,6 +30,7 @@ import { recordClaimCheckIn, recordWikiPageVisit } from '../../api/dailyLoop';
 import authoredExplorations from '../../api/authoredExplorations';
 import api from '../../api';
 import { buildArticlePassageHref } from '../../utils/sourceRoutes';
+import { readKept } from '../../utils/readerState';
 
 const mockUseNoeisSurface = jest.fn();
 
@@ -3053,7 +3054,7 @@ describe('WikiPageReadView', () => {
     expect(document.querySelector('.wiki-read--diff-only')).toBeInTheDocument();
   });
 
-  it('keeps a private accept reason on this device, not on the page', async () => {
+  it('keeps a private accept reason with you, not on the page', async () => {
     getWikiPage.mockResolvedValueOnce({
       ...page,
       aiState: { candidateStatus: 'awaiting_maintenance_acceptance' }
@@ -3075,7 +3076,7 @@ describe('WikiPageReadView', () => {
 
     const reason = await screen.findByLabelText('Your reason · private');
     fireEvent.change(reason, { target: { value: 'UNIQUE_PRIVATE_REASON' } });
-    expect(JSON.parse(window.localStorage.getItem('noeis.wiki.private.wiki-1')).reason)
+    expect(readKept('wiki.private.wiki-1').reason)
       .toBe('UNIQUE_PRIVATE_REASON');
     expect(updateWikiPage).not.toHaveBeenCalled();
     expect(reviewWikiFirstHeadCandidate).toHaveBeenCalledWith('wiki-1', 'accept');

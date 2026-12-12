@@ -110,6 +110,7 @@ const {
   BoardEdge,
   WorkingMemoryItem,
   UiSettings,
+  ReaderState,
   WikiSchemaSettings,
   TourState,
   ReturnQueueEntry,
@@ -176,6 +177,7 @@ startWorkers();
 const { buildFolderService } = require('./services/folderService');
 const { getFoldersWithCounts } = buildFolderService({ Folder, Article, mongoose });
 const { buildWorkNoteRouter } = require('./routes/workNoteRoutes');
+const { buildReaderStateRouter } = require('./routes/readerStateRoutes');
 const { workProjectDeletion } = require('./routes/workProjectDeletion');
 const { startWorkProjectErasure } = require('./services/workProjectErasure');
 const { buildNotebookRouter } = require('./routes/notebookRoutes');
@@ -760,6 +762,7 @@ app.use(buildLibraryFilingRouter({
   })
 }));
 app.use(buildEntryHistoryRouter({ authenticateToken, EntryRevision }));
+app.use(buildReaderStateRouter({ authenticateToken, ReaderState }));
 app.use(buildWorkNoteRouter({ authenticateToken: authenticateUserOrAgentToken, NotebookEntry, NotebookFolder }));
 startWorkProjectErasure({ connection: mongoose.connection, eraseDue: workProjectDeletion({ NotebookEntry, NotebookFolder }).eraseDue });
 app.use(buildNotebookRouter({

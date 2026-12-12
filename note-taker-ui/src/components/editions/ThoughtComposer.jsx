@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getEditionThoughts, saveEditionThought } from '../../api/editions';
-import { readEditionLocal, writeEditionLocal } from './editionReadingState';
+import { useEdition } from './editionReadingState';
 
 /* Letters: what you wrote under "What stayed with you?" at the foot of the
    last issue, printed at the head of this one. */
@@ -66,7 +66,7 @@ export default function ThoughtComposer({
 }) {
   const saved = thoughts?.find((row) => row.itemId === itemId);
   const draftKey = `draft:${itemId}`;
-  const [draft, setDraft] = useState(() => readEditionLocal(editionId, draftKey));
+  const [draft, setDraft] = useEdition(editionId, draftKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState('');
@@ -79,11 +79,7 @@ export default function ThoughtComposer({
       revision: draft?.revision ?? saved?.revision ?? 0
     };
     setDraft(next);
-    setReceipt(
-      writeEditionLocal(editionId, draftKey, next)
-        ? 'Draft on this device'
-        : 'Draft not stored. Save before closing.'
-    );
+    setReceipt('Draft kept');
   };
   const save = async () => {
     setBusy(true);
@@ -97,7 +93,6 @@ export default function ThoughtComposer({
       });
       onSaved(row);
       setDraft(null);
-      writeEditionLocal(editionId, draftKey, null);
       setReceipt('Saved privately');
     } catch (err) {
       setError(
@@ -133,7 +128,7 @@ export default function ThoughtComposer({
         <small role="status">
           {receipt ||
             (draft
-              ? 'Draft on this device'
+              ? 'Draft kept'
               : saved?.content
                 ? 'Saved privately'
                 : 'Private · optional')}
@@ -150,7 +145,6 @@ export default function ThoughtComposer({
           <button
             onClick={() => {
               setDraft(null);
-              writeEditionLocal(editionId, draftKey, null);
               setError('');
               reload();
             }}

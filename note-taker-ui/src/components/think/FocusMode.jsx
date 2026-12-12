@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
+import { useReaderState } from '../../utils/readerState';
 import '../../styles/think-writing.css';
 
 /**
@@ -14,25 +15,9 @@ import '../../styles/think-writing.css';
 export const FOCUS_MODE_KEY = 'think.focusMode.v1';
 export const THINK_FOCUS_CLASS = 'think-focus-held';
 
-/* Remembered per reader, because a preference you have to restate every
-   morning is not a preference. Storage can refuse — a private window, cleared
-   site data — and a reader whose choice could not be read simply starts with
-   the rails where they have always been. */
-const remembered = () => {
-  try {
-    return window.localStorage.getItem(FOCUS_MODE_KEY) === '1';
-  } catch (_error) {
-    return false;
-  }
-};
-
-const remember = (on) => {
-  try {
-    window.localStorage.setItem(FOCUS_MODE_KEY, on ? '1' : '0');
-  } catch (_error) {
-    /* A preference we could not write is still a preference for this session. */
-  }
-};
+/* Remembered per reader on every device, because a preference you have to
+   restate every morning is not a preference. A reader whose choice could not
+   be read simply starts with the rails where they have always been. */
 
 /* Two marks, one gesture. Going in draws the measure the rails leave behind;
    coming out draws them back on either side of it. Nothing spins, nothing
@@ -54,7 +39,8 @@ const RailsMark = ({ held }) => (
 );
 
 const FocusMode = ({ inRail = false }) => {
-  const [held, setHeld] = useState(remembered);
+  const [kept, setHeld] = useReaderState('think.focus', false, FOCUS_MODE_KEY);
+  const held = Boolean(kept);
 
   useEffect(() => {
     if (!held) return undefined;
@@ -62,13 +48,7 @@ const FocusMode = ({ inRail = false }) => {
     return () => document.body.classList.remove(THINK_FOCUS_CLASS);
   }, [held]);
 
-  const toggle = useCallback(() => {
-    setHeld((current) => {
-      const next = !current;
-      remember(next);
-      return next;
-    });
-  }, []);
+  const toggle = useCallback(() => setHeld(current => !current), [setHeld]);
 
   return (
     <button

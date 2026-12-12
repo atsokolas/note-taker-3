@@ -48,3 +48,6 @@ jest.mock('react-router-dom', () => {
     createSearchParams: (init) => new URLSearchParams(init)
   };
 }, { virtual: true });
+
+// Tests run without a server: what a room leaves set stays in this jsdom, the way readerState paints before the server answers.
+jest.mock('./api/readerState', () => ({ readReaderState: () => Promise.resolve({}), saveReaderState: () => Promise.resolve() }));

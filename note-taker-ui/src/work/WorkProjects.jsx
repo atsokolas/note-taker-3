@@ -7,6 +7,7 @@ import { KeptBeside } from '../components/home/Depths';
 import { monthOf } from '../components/home/homeModel';
 import { noteTitle } from './workSession';
 import WorkIcon from './WorkIcon';
+import { useReaderState } from '../utils/readerState';
 import { WorkTaskRow } from './WorkPlanItem';
 import './work-project.css';
 import { dayInZone, displayDay, shiftDay, weekDays, writtenDay } from './workPlannerModel';
@@ -102,7 +103,6 @@ function Underneath({ done, onOpen }) {
 
 // A project reads as its log, or as its board sideways or as a page: whichever you last read it by.
 const VIEWS = { log: 'Log', board: 'Board', page: 'Board as a page' };
-const PROJECT_VIEW = 'noeis:work:project-view';
 
 // One project, laid out the same way every time: what it is, this week's question, its log on the left,
 // and on the right what is next, what is coming, what was decided and what is kept with it.
@@ -118,8 +118,8 @@ export function WorkProject({ record, notes, items, today, onAction, onCapture, 
   const [line, setLine] = useState('');
   const [answer, setAnswer] = useState('');
   const [closing, setClosing] = useState(null);
-  const [view, setView] = useState(() => { try { return VIEWS[localStorage.getItem(PROJECT_VIEW)] ? localStorage.getItem(PROJECT_VIEW) : 'log'; } catch (_) { return 'log'; } });
-  const read = value => { setView(value); try { localStorage.setItem(PROJECT_VIEW, value); } catch (_) { /* Optional display preference. */ } };
+  const [kept, read] = useReaderState('work.project-view', 'log', 'noeis:work:project-view');
+  const view = VIEWS[kept] ? kept : 'log';
   useEffect(() => {
     const key = event => { if (event.key === 'b' && keyed(event)) { event.preventDefault(); read(view === 'board' ? 'page' : 'board'); } };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);

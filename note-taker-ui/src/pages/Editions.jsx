@@ -7,7 +7,7 @@ import EditionRun from '../components/editions/EditionRun';
 import EditionStand from '../components/editions/EditionStand';
 import EditionZoom from '../components/editions/EditionZoom';
 import UnderneathIssues from '../components/editions/UnderneathIssues';
-import { editionIssuePath, findingHash, readEditionLocal, readingPosition } from '../components/editions/editionReadingState';
+import { editionIssuePath, findingHash, useEdition, readingPosition } from '../components/editions/editionReadingState';
 import { useNoeisAgentSurface } from '../agent/AgentRailContext';
 import EditionPress from '../components/editions/EditionPress';
 import useDocumentTitle from '../hooks/useDocumentTitle';
@@ -74,7 +74,8 @@ export default function Editions() {
   const navigate = useNavigate();
   const { editions, error } = useStand(id);
   const papers = useMemo(() => byPaper(editions || []), [editions]);
-  const resume = id ? null : readEditionLocal('last', 'place');
+  const [last] = useEdition('last', 'place');
+  const resume = id ? null : last;
 
   const item = params.get('item') || '';
   const by = params.get('by') || '';

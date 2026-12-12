@@ -176,7 +176,7 @@ describe('wikiVisitTracker', () => {
   });
 
   describe('private notes', () => {
-    it('stores thought and reason locally without mixing them into visit snapshots', () => {
+    it('keeps thought and reason privately without mixing them into visit snapshots', () => {
       const saved = savePrivateWikiNotes('wiki-1', {
         thought: 'What does this make me question?',
         reason: 'UNIQUE_PRIVATE_REASON'
