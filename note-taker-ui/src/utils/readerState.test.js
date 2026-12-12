@@ -63,7 +63,7 @@ test('a change still waiting to be sent is dropped if another account signs in f
    (or, for Work writing, the Work session) so it reaches every device. The files below keep only what
    truly belongs to one browser. A new entry needs a reason a person would accept. */
 const BROWSER_ONLY = {
-  'App.js': 'local development sign-in',
+  'Entry.jsx': 'local development sign-in',
   'api.js': 'the sign-in token',
   'components/auth/AuthPage.jsx': 'the sign-in token',
   'components/agent/AgentTicker.jsx': 'a short trace of what an agent just did in this tab',

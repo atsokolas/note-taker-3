@@ -1,22 +1,16 @@
 import React, { Suspense, lazy, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Home from './pages/Home';
-import Judgment from './pages/Judgment';
-import JudgmentMirror from './pages/JudgmentMirror';
+import Editions from './pages/Editions';
 import NotFound from './pages/NotFound';
 import deskContent from './pages/deskContent.json';
 import { forgetReturnPath, isAppRoute, readReturnPath, rememberReturnPath } from './navigation/appRoutes';
-import { Analytics } from '@vercel/analytics/react';
 import { GUIDE_SLUGS } from './seo/guideSlugs';
-import Register from './components/Register';
-import Login from './components/Login';
-import Landing from './pages/Landing';
 import CommandPalette from './components/CommandPalette';
 import KeyboardShortcutOverlay from './components/KeyboardShortcutOverlay';
 import ProductFeedbackModal from './components/ProductFeedbackModal';
 import ThemePicker from './components/settings/ThemePicker';
 import WallWalk, { WallLabel } from './components/settings/WallWalk';
-import { clearStoredTokens, hasUsableStoredToken } from './api';
 import { fetchUiSettings, saveUiSettings } from './api/uiSettings';
 import {
   applyUiSettingsToRoot,
@@ -27,6 +21,8 @@ import {
 import { formatAppearanceValue } from './settings/appearanceFieldModel';
 import { useRoomHours } from './settings/roomHours';
 import { Page } from './components/ui';
+import { roomModules, prepareRoom } from './navigation/roomModules';
+import RouteLoadingFallback from './layout/RouteLoadingFallback';
 import AppShell from './layout/AppShell';
 import TopBar from './layout/TopBar';
 import TourProvider from './tour/TourProvider';
@@ -58,51 +54,29 @@ import { hasPartnerPanel } from './agent/contextualAgentContracts';
 import { NoeisSurfaceProvider, useNoeisSurfaceState } from './surface/NoeisSurfaceContext';
 import { NoeisCapabilityProvider } from './system/NoeisCapabilityProvider';
 import { NoeisLoopProvider } from './system/NoeisLoopProvider';
-import './styles/theme.css';
-import './styles/global.css';
-import './App.css';
-import './styles/reading-layout.css';
-import './styles/dashboard-refresh.css';
-import './styles/editions.css';
-// The Museum hangs from every reading surface, so its wall, case and label sheet load with the app.
-import './styles/museum.css';
-import './styles/think-notes.css';
-import './surface/surface-frame.css';
-import './styles/semantic-theme.css';
-
-const Library = lazy(() => import('./pages/Library'));
+const Library = lazy(roomModules['/library']);
 const LibraryTrail = lazy(() => import('./pages/LibraryTrail'));
 const WriterPage = lazy(() => import('./components/library/Writers'));
 const SaveLink = lazy(() => import('./pages/SaveLink'));
-const Editions = lazy(() => import('./pages/Editions'));
-const EditionRead = lazy(() => import('./pages/EditionRead'));
 const Underneath = lazy(() => import('./pages/Underneath'));
 const ThinkMode = lazy(() => import('./pages/ThinkMode'));
-const ThinkNotes = lazy(() => import('./pages/ThinkNotes'));
-const WorkNotes = lazy(() => import('./work/WorkNotes'));
+const ThinkNotes = lazy(roomModules['/think']);
+const WorkNotes = lazy(roomModules['/work']);
 const WhileAway = lazy(() => import('./pages/WhileAway'));
 const WhatNoeisKnows = lazy(() => import('./pages/WhatNoeisKnows'));
 const AuthoredRecovery = lazy(() => import('./components/think/AuthoredRecovery'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Wiki = lazy(() => import('./pages/Wiki'));
-const WikiFrontPage = lazy(() => import('./components/wiki/WikiFrontPage'));
+const WikiFrontPage = lazy(roomModules['/wiki']);
 const Thread = lazy(() => import('./pages/Thread'));
-/* Home is not code-split (it is imported above).
-   / is where the wordmark and every sign-in land, so it is needed on
-   every cold start — and splitting it meant the browser only asked for it
-   after main.js had downloaded and parsed. That is a second round trip in
-   series before anything can be drawn, with a full-screen splash held over it
-   the whole way. A chunk you always need is not a chunk. */
 const WikiArticle = lazy(() => import('./components/wiki/WikiArticle'));
 const Contradictions = lazy(() => import('./pages/Contradictions'));
 const ReadingMap = lazy(() => import('./pages/ReadingMap'));
 const CommonplaceBook = lazy(() => import('./pages/CommonplaceBook'));
-const Books = lazy(() => import('./pages/Books'));
-const MuseumEditor = lazy(() => import('./pages/MuseumEditor'));
-/* Not code-split. /judgment is one of the four rooms and the one a citation
-   trail ends in, so its chunk is asked for on a cold open — and splitting it
-   means the browser only requests it after main.js has downloaded and parsed,
-   a second round trip in series before any of the claim can be drawn. */
+const Books = lazy(roomModules['/books']);
+const MuseumEditor = lazy(roomModules['/museum']);
+const Judgment = lazy(roomModules['/judgment']);
+const JudgmentMirror = lazy(() => import('./pages/JudgmentMirror'));
 const WikiIngestRun = lazy(() => import('./pages/WikiIngestRun'));
 const Welcome = lazy(() => import('./pages/Welcome'));
 const ReviewerFixtures = lazy(() => import('./pages/ReviewerFixtures'));
@@ -131,54 +105,6 @@ const QuestionSharePreview = lazy(() => import('./pages/QuestionSharePreview'));
 const SharedWikiPage = lazy(() => import('./pages/SharedWikiPage'));
 const SharedWikiCollectionPage = lazy(() => import('./pages/SharedWikiCollectionPage'));
 const PublicWikiComparison = lazy(() => import('./pages/PublicWikiComparison'));
-
-/* A route that is still arriving is not an event.
-   This used to be a full-viewport splash — an eyebrow, a headline in 3.4rem
-   serif, and a shimmering bar — announcing that the wiki workspace was being
-   prepared. Held for five seconds it read as the product's slowest moment
-   dressed as its grandest. Now nothing is drawn at all until the wait is long
-   enough to be worth admitting, and then it is one quiet line. */
-const RouteLoadingFallback = () => (
-  <div className="page-loading" role="status" aria-live="polite">
-    <span className="page-loading__word">Still coming…</span>
-  </div>
-);
-
-const scheduleDeferredStyleLoad = (callback) => {
-  let frame = 0;
-  let idle = 0;
-  let timeout = 0;
-  const run = () => {
-    if (typeof window.requestIdleCallback === 'function') {
-      idle = window.requestIdleCallback(callback, { timeout: 350 });
-      return;
-    }
-    timeout = window.setTimeout(callback, 0);
-  };
-  if (typeof window.requestAnimationFrame === 'function') frame = window.requestAnimationFrame(run);
-  else timeout = window.setTimeout(callback, 0);
-  return () => {
-    if (frame && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(frame);
-    if (idle && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle);
-    if (timeout) window.clearTimeout(timeout);
-  };
-};
-
-const bootstrapDevTokenFromLocation = () => {
-  if (process.env.NODE_ENV !== 'development') return false;
-  if (typeof window === 'undefined') return false;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const devToken = params.get('devToken');
-    if (!devToken) return false;
-    localStorage.setItem('token', devToken);
-    localStorage.setItem('authToken', devToken);
-    localStorage.setItem('jwt', devToken);
-    return true;
-  } catch (_error) {
-    return false;
-  }
-};
 
 /* Think has one face — the note — and a set of still-addressable postures
    behind it. Which one renders is decided by whether the URL names an object,
@@ -278,7 +204,7 @@ export const isPublicPage = (pathname = '') => (
   isPublicSharePath(pathname) || isDesignPreviewPath(pathname) || PUBLIC_PAGES.has(pathname)
 );
 
-const PublicRoutes = ({ handleLoginSuccess }) => {
+const PublicRoutes = () => {
   const location = useLocation();
   const isShareRoute = isPublicSharePath(location.pathname);
   const isLongformRoute = (
@@ -290,8 +216,7 @@ const PublicRoutes = ({ handleLoginSuccess }) => {
     || isDesignPreviewPath(location.pathname)
   );
   const isEditorialPublicRoute = (
-    location.pathname === '/'
-    || location.pathname === '/privacy'
+    location.pathname === '/privacy'
     || location.pathname === '/terms'
     || location.pathname === '/support'
     || isShareRoute
@@ -307,7 +232,6 @@ const PublicRoutes = ({ handleLoginSuccess }) => {
     <div className={publicContainerClassName}>
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
-          <Route path="/" element={<Landing />} />
           <Route path="/guides" element={<GuidesHub />} />
           <Route path="/examples" element={<Examples />} />
           <Route path="/proof" element={<PublicProofGallery />} />
@@ -336,22 +260,6 @@ const PublicRoutes = ({ handleLoginSuccess }) => {
           <Route path="/settings/connected-agents/connect" element={<ConnectAppAuthorize />} />
           <Route path="/settings/connected-agents/chatgpt" element={<ConnectAppAuthorize />} />
           <Route path="/a/run/:taskId" element={<AgentTaskRun />} />
-          <Route
-            path="/register"
-            element={(
-              <Register
-                onLoginSuccess={handleLoginSuccess}
-              />
-            )}
-          />
-          <Route
-            path="/login"
-            element={(
-              <Login
-                onLoginSuccess={handleLoginSuccess}
-              />
-            )}
-          />
           <Route path="*" element={<PublicFallback />} />
         </Routes>
       </Suspense>
@@ -488,7 +396,6 @@ const AuthenticatedAppRuntime = ({ renderLayout, openPalette, setShortcutOverlay
 const AppRouterContent = ({
   isAuthenticated,
   wallLabel,
-  publicRouteProps,
   renderLayout,
   openPalette,
   setShortcutOverlayOpen
@@ -496,7 +403,13 @@ const AppRouterContent = ({
   const location = useLocation();
   const shouldUsePublicRoutes = !isAuthenticated || isPublicPage(location.pathname);
 
-  if (shouldUsePublicRoutes) return <PublicRoutes {...publicRouteProps} />;
+  useEffect(() => {
+    if (location.pathname.startsWith('/wiki') || isPublicSharePath(location.pathname)) {
+      import('./styles/wiki.css');
+    }
+  }, [location.pathname]);
+
+  if (shouldUsePublicRoutes) return <PublicRoutes />;
   /* Work lived at /think?context=work before it had a place in the bar. */
   if (location.pathname === '/think' && new URLSearchParams(location.search).get('context') === 'work') {
     const params = new URLSearchParams(location.search); params.delete('context');
@@ -516,11 +429,7 @@ const AppRouterContent = ({
   );
 };
 
-function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(() => (
-    bootstrapDevTokenFromLocation() || hasUsableStoredToken()
-  ));
-  const [isLoading, setIsLoading] = useState(true);
+function App({ isAuthenticated, onLogout }) {
   useRoomHours();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteReturnFocusRef = useRef(null);
@@ -577,49 +486,6 @@ function App() {
   // Your existing Chrome Store link
   const chromeStoreLink = "https://chromewebstore.google.com/detail/note-taker/bekllegjmjbnamphjnkifpijkhoiepaa?hl=en-US&utm_source=ext_sidebar";
 
-  useEffect(() => (
-    scheduleDeferredStyleLoad(() => {
-      import('./styles/wiki.css');
-    })
-  ), []);
-
-  useEffect(() => {
-    if (process.env.NODE_ENV !== 'development') return;
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const devToken = params.get('devToken');
-      if (!devToken) return;
-      params.delete('devToken');
-      const nextQuery = params.toString();
-      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash || ''}`;
-      window.history.replaceState({}, '', nextUrl);
-      setIsAuthenticated(true);
-    } catch (_error) {
-      // Ignore malformed dev bootstrap parameters.
-    }
-  }, []);
-
-  useEffect(() => {
-    if (bootstrapDevTokenFromLocation() || hasUsableStoredToken()) {
-      setIsAuthenticated(true);
-    } else {
-      clearStoredTokens();
-    }
-    setIsLoading(false);
-  }, []);
-
-  useEffect(() => {
-    // Add the editorial body class. Don't pin color-scheme inline — that
-    // overrides the dark/light selectors in theme.css
-    // and was part of why the dark mode toggle appeared to do nothing.
-    // color-scheme is now set inside the theme CSS itself, gated on
-    // data-ui-theme, so flipping the theme attribute carries it along.
-    document.body.classList.add('noeis-editorial');
-    return () => {
-      document.body.classList.remove('noeis-editorial');
-    };
-  }, []);
-
   useLayoutEffect(() => {
     persistUiSettingsToStorage(uiSettings);
   }, [uiSettings]);
@@ -670,14 +536,8 @@ function App() {
   }, [isAuthenticated]);
 
   const handleLogout = () => {
-    clearStoredTokens();
-    setIsAuthenticated(false);
     persistUiSettingsToStorage(normalizeUiSettings(loadUiSettingsFromStorage()));
-    window.location.href = '/';
-  };
-
-  const handleLoginSuccess = () => {
-    setIsAuthenticated(true);
+    onLogout();
   };
 
   const handleAppearanceCommit = async (patch, nextDraft) => {
@@ -809,8 +669,6 @@ function App() {
   const primaryNavItems = [{ label: 'Home', to: '/' }, ...getPrimaryNavItems()];
   const secondaryNavItems = getSecondaryNavItems();
 
-  if (isLoading) return <RouteLoadingFallback />;
-
   const renderAppLayout = ({ shellLocation, surface, storageFailure }) => {
     const recoverableFailure = systemStatus.recoverableFailure || storageFailure;
     const topBarAccountMenuItems = [
@@ -868,7 +726,7 @@ function App() {
                 arrived. The Paper carries the door to it. */}
             <Route path="/editions" element={<Editions />} />
             <Route path="/editions/underneath/:month" element={<Underneath />} />
-            <Route path="/editions/:id" element={<EditionRead />} />
+            <Route path="/editions/:id" element={<Editions />} />
             {/* Think opens the note you were last in. The legacy postures stay
                 addressable: a URL that names a concept, question, thread or
                 entry still opens that object in the older workspace. */}
@@ -962,6 +820,7 @@ function App() {
           <TopBar
             routeLocation={shellLocation}
             primaryNav={primaryNavItems}
+            prepareRoom={prepareRoom}
             utilityNav={utilityNavItems}
             secondaryNav={secondaryNavItems}
             searchMode="field"
@@ -1012,18 +871,13 @@ function App() {
           onCancel={() => setWalking(false)}
         />
       ) : null}
-      <Router>
-        <Analytics />
-        <AppRouterContent
-          isAuthenticated={isAuthenticated}
-          wallLabel={walking ? null : <WallLabel backdrop={wearing.backdrop} onOpen={openWall} />}
-          publicRouteProps={{ handleLoginSuccess }}
-          renderLayout={renderAppLayout}
-          openPalette={openPalette}
-          setShortcutOverlayOpen={setShortcutOverlayOpen}
-        />
-      </Router>
-    </SystemStatusProvider>
+      <AppRouterContent
+        isAuthenticated={isAuthenticated}
+        wallLabel={walking ? null : <WallLabel backdrop={wearing.backdrop} onOpen={openWall} />}
+        renderLayout={renderAppLayout}
+        openPalette={openPalette}
+        setShortcutOverlayOpen={setShortcutOverlayOpen}
+      />    </SystemStatusProvider>
   );
 }
 

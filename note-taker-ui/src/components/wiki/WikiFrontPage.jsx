@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { getStoredAuthScope } from '../../system/authScopedSnapshotCache';
 import { listWikiChanges, listWikiPages } from '../../api/wiki';
 import { getReadingContinuation } from '../../api/readingRoom';
 import { fileReadingProposal, getDueView, getPushesAgainst } from '../../api/judgmentResolution';
@@ -423,18 +424,7 @@ const WikiFrontPage = ({ initialKind = '' }) => {
 
   useEffect(() => {
     let cancelled = false;
-    const cached = seed || readFrontPageCache();
-    const snapshot = {
-      pages: cached?.pages || [],
-      hasAnyWikiContent: cached?.hasAnyWikiContent ?? null
-    };
-    if (cached) {
-      setPages(cached.pages);
-      setHasAnyWikiContent(cached.hasAnyWikiContent);
-      setLoading(false);
-    }
-    setError('');
-    setAvailabilityNotice('');
+    const scope = getStoredAuthScope();
     if (!pageIndexRequestRef.current) {
       pageIndexRequestRef.current = listWikiPages({
         limit: INDEX_PAGE_LIMIT,
@@ -444,17 +434,17 @@ const WikiFrontPage = ({ initialKind = '' }) => {
     const pageIndexRequest = pageIndexRequestRef.current;
     pageIndexRequest
       .then((nextPages) => {
-        if (cancelled) return;
-        snapshot.pages = withoutHeldViews(nextPages);
-        snapshot.hasAnyWikiContent = snapshot.pages.length > 0;
-        setPages(snapshot.pages);
-        setHasAnyWikiContent(snapshot.hasAnyWikiContent);
-        writeFrontPageCache(snapshot);
+        if (cancelled || scope !== getStoredAuthScope()) return;
+        const pages = withoutHeldViews(nextPages);
+        const hasAnyWikiContent = pages.length > 0;
+        setPages(pages);
+        setHasAnyWikiContent(hasAnyWikiContent);
+        writeFrontPageCache({ pages, hasAnyWikiContent });
         setLoading(false);
       })
       .catch(() => {
-        if (cancelled) return;
-        if (cached) {
+        if (cancelled || scope !== getStoredAuthScope()) return;
+        if (seed) {
           setAvailabilityNotice('Showing your saved Wiki view because the latest page index could not be refreshed.');
         } else {
           setError('Failed to load wiki pages.');

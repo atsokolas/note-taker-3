@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import App, { isPublicPage, isPublicSharePath } from './App';
+import App from './Entry';
+import { isPublicPage, isPublicSharePath } from './App';
 import { hasUsableStoredToken } from './api';
 
 jest.mock('react-router-dom', () => {
@@ -57,6 +58,16 @@ beforeEach(() => {
 test('renders without crashing', () => {
   const { container } = render(<App />);
   expect(container).toBeTruthy();
+});
+
+test('retains a protected deep link through the sign-in entry', async () => {
+  const destination = '/editions/issue?item=story&source=1#note';
+  window.history.replaceState({}, '', destination);
+  const { container } = render(<App />);
+  expect(await screen.findByRole('textbox', { name: 'Username' })).toBeInTheDocument();
+  expect(container.querySelector('#public-site')).toBeNull();
+  expect(sessionStorage.getItem('auth_return_to')).toBe(destination);
+  sessionStorage.removeItem('auth_return_to');
 });
 
 test('treats shared routes as public even when auth is available', () => {

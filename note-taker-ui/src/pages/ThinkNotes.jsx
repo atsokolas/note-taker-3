@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import authoredExplorations from '../api/authoredExplorations';
 import { getAuthHeaders } from '../hooks/useAuthHeaders';
-import { clearNotebookCache, getNotebookShelf, moveNotebookEntry, quoteIntoNote } from '../api/notebook';
+import { clearNotebookCache, getNotebookShelf, peekNotebookShelf, moveNotebookEntry, quoteIntoNote } from '../api/notebook';
 import { getConcepts, updateConcept } from '../api/concepts';
 import { createQuestion, getQuestions } from '../api/questions';
 import { getAgentThread } from '../api/agent';
@@ -60,7 +60,7 @@ const ThinkNotes = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const target = readThinkTarget(searchParams);
   const view = readThinkView(searchParams);
-  const [notes, setNotes] = useState([]);
+  const [notes, setNotes] = useState(() => peekNotebookShelf() || []);
   const [concepts, setConcepts] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [openRecord, setOpenRecord] = useState(null);
@@ -91,7 +91,7 @@ const ThinkNotes = () => {
   const [freshId, setFreshId] = useState('');
   const previousOpenId = useRef(openId);
   const [entry, setEntry] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !notes.length);
   const [loadingEntry, setLoadingEntry] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -187,10 +187,9 @@ const ThinkNotes = () => {
     let cancelled = false;
     (async () => {
       try {
-        const summaries = await getNotebookShelf();
-        if (cancelled) return;
-        const list = Array.isArray(summaries) ? summaries : [];
-        setNotes(list);
+        const summaries = await getNotebookShelf({ force: true });
+        // A local edit or new note takes precedence over a late shelf response.
+        if (!cancelled) setNotes(current => current === notes ? summaries : current);
       } catch (loadError) {
         if (!cancelled) setError(loadError?.response?.data?.error || 'Could not open your notes.');
       } finally {

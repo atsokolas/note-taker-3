@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as router from 'react-router-dom';
 import { readKept } from '../../api/home';
 import WikiFrontPage from './WikiFrontPage';
@@ -80,6 +80,7 @@ describe('WikiFrontPage collection', () => {
     jest.spyOn(router, 'useNavigate').mockReturnValue(jest.fn());
     listWikiPages.mockResolvedValue(pages);
     readKept.mockResolvedValue([]);
+    getReadingContinuation.mockResolvedValue(null);
     api.listWikiChanges.mockResolvedValue({ pageCount: 0, changes: [] });
     getPushesAgainst.mockResolvedValue(null);
     getDueView.mockResolvedValue(null);
@@ -289,6 +290,25 @@ describe('WikiFrontPage collection', () => {
     expect(screen.getByText(/Opening your pages/i)).toBeInTheDocument();
     resolvePages(pages);
     expect(await screen.findByRole('link', { name: 'First Principles Thinking' })).toBeInTheDocument();
+  });
+
+  it('keeps the last Wiki visible while refreshing and never writes across accounts', async () => {
+    const signIn = id => localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id })) + '.test');
+    signIn('first');
+    const first = render(<router.MemoryRouter><WikiFrontPage /></router.MemoryRouter>);
+    await screen.findByRole('link', { name: pages[0].title });
+    first.unmount();
+    let reply;
+    listWikiPages.mockReturnValueOnce(new Promise(resolve => { reply = resolve; }));
+    const again = render(<router.MemoryRouter><WikiFrontPage /></router.MemoryRouter>);
+    expect(screen.getByRole('link', { name: pages[0].title })).toBeVisible();
+    signIn('second');
+    await act(async () => reply(pages));
+    again.unmount();
+    listWikiPages.mockReturnValueOnce(new Promise(() => {}));
+    render(<router.MemoryRouter><WikiFrontPage /></router.MemoryRouter>);
+    expect(screen.getByText(/Opening your pages/i)).toBeInTheDocument();
+    expect(screen.queryByText(pages[0].title)).toBeNull();
   });
 
   it('prints only the grounded canonical page for a duplicated title', async () => {

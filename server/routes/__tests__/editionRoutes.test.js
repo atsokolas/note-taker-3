@@ -169,6 +169,7 @@ describe('the newsstand', () => {
   let Edition;
   let EditionProfile;
   let articles;
+  let articleIds;
   let asAgent;
   let saved;
   let shares;
@@ -189,7 +190,11 @@ describe('the newsstand', () => {
       .every(([key, value]) => value?.$in
         ? value.$in.includes(row[key] ?? null)
         : String(row[key]) === String(value));
+    articleIds = jest.fn(async (key, { content, ...query }) => articles
+      .filter(row => matches(row, query) && !content.$not.test(row.content || ''))
+      .map(row => row[key]));
     const Article = {
+      distinct: articleIds,
       findOne: (query) => ({
         lean: async () => structuredClone(articles.find(row => matches(row, query)) || null)
       }),
@@ -896,6 +901,38 @@ describe('the newsstand', () => {
     expect(newest.items.map(row => row.title)).toEqual(['A paper about scaling', 'A second']);
     expect(newest.filings).toHaveLength(2);
     expect(older.items).toBeUndefined();
+  });
+
+  it('marks only the reader’s empty saved links, once per issue or opened stand, without loading articles', async () => {
+    const { body } = await send('/api/editions', 'POST', week());
+    const path = `/api/editions/${body._id}`;
+    await send(path);
+    expect(articleIds).not.toHaveBeenCalled();
+    articles.push(
+      { _id: 'link', userId: 'user-1', content: '  ' },
+      { _id: 'full', userId: 'user-1', content: '<p>Private article.</p>' },
+      { _id: 'theirs', userId: 'user-2', content: '' }
+    );
+    const [first, second] = Edition.rows[0].items;
+    first.savedArticleId = 'link';
+    second.savedArticleId = 'full';
+    await send('/api/editions');
+    expect(articleIds).not.toHaveBeenCalled();
+    const issue = (await send(path)).body;
+    const stand = (await send('/api/editions?open=newest')).body.editions;
+    expect(articleIds).toHaveBeenCalledTimes(2);
+    expect(stand[0].items).toEqual(issue.items);
+    expect(issue.items[0].savedLinkOnly).toBe(true);
+    expect(issue.items[1].savedLinkOnly).toBeUndefined();
+    expect(JSON.stringify(issue)).not.toContain('Private article.');
+    asAgent = true;
+    expect((await send(path)).body.items[0].savedLinkOnly).toBeUndefined();
+    expect(articleIds).toHaveBeenCalledTimes(2);
+    asAgent = false;
+    first.savedArticleId = 'theirs';
+    expect((await send(path)).body.items[0].savedLinkOnly).toBeUndefined();
+    articleIds.mockRejectedValueOnce(new Error('Library offline'));
+    expect((await send(path)).body.items[0].finding).toBe(first.finding);
   });
 
   /* OpenClaw lists the stand before filing so it continues a run. A hundred

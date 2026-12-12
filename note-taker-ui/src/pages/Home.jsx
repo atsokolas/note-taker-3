@@ -9,8 +9,11 @@ import { CameBack, ForNow, Kept, Underneath, useHome } from '../components/home/
 import EscherStair from '../components/home/EscherStair';
 import { formedAcross, pathOf } from '../components/home/homeModel';
 import { buildCanonicalArticlePath } from '../utils/sourceRoutes';
+import { createReadingSnapshot } from '../system/authScopedSnapshotCache';
 import { currentAccountId } from '../utils/browserScope';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+
+const continuation = createReadingSnapshot(getReadingContinuation);
 
 /* Home: three depths of the same reading. What you keep for good, what you
    are reading for now, which sinks on its own, and underneath, everything
@@ -18,27 +21,25 @@ import useDocumentTitle from '../hooks/useDocumentTitle';
    beside a new one. Nothing here asks to be done. */
 export default function Home() {
   useDocumentTitle('Home');
-  const { home, failed, read, keep, putAside } = useHome();
 
   const account = currentAccountId();
-  const [resume, setResume] = useState(null);
+  const [resume, setResume] = useState(() => ({ account, place: account ? continuation.peek() : null }));
   const [cameRound, setCameRound] = useState(false);
   useEffect(() => {
     if (!account) return undefined;
     let live = true;
-    getReadingContinuation().then(place => {
-      if (live && account === currentAccountId()) setResume(place?.articleId ? { ...place, account } : null);
-    }).catch(() => {});
+    continuation.read({ force: true }).then(place => {
+      if (live && account === currentAccountId()) setResume({ account, place });
+    }).catch(() => {
+      if (live) setResume(last => last.place ? last : { account, place: null });
+    });
     return () => { live = false; };
   }, [account]);
 
-  if (!home) {
-    return <main className="home" aria-busy={!failed}><p className="home__quiet" role={failed ? 'alert' : 'status'}>{failed ? 'Home could not be read just now.' : 'Opening…'}</p></main>;
-  }
-
-  const answer = choice => answerThread(home.forming.threadId, choice).then(read);
-  const reading = home.forNow.find(work => work.book);
-  const place = resume?.account === account ? resume : null;
+  const { home, failed, read, keep, putAside } = useHome();
+  const reading = home?.forNow.find(work => work.book);
+  const pending = account && (resume.account !== account || resume.place === undefined);
+  const place = resume.account === account && resume.place?.articleId ? resume.place : null;
   const progress = Number.isFinite(place?.ratio) && place.ratio > 0 && place.ratio < 1
     ? Math.min(99, Math.max(1, Math.round(place.ratio * 100))) : null;
   return (
@@ -59,54 +60,63 @@ export default function Home() {
                 {progress}% through
               </div>
             )}
-          </> : reading ? <p>You’re reading <Link to={pathOf(reading)}>{reading.title}</Link></p>
+          </> : !pending && reading ? <p>You’re reading <Link to={pathOf(reading)}>{reading.title}</Link></p>
             : <p>Your reading table</p>}
           <div className="home__reading-actions">
             {place ? <Link className="home__resume" to={buildCanonicalArticlePath(place.articleId)} state={{ resumeReading: true }}>Resume reading <span aria-hidden="true">→</span></Link>
-              : <Link className="home__resume" to="/library/save">Save a source <span aria-hidden="true">→</span></Link>}
+              : !pending && <Link className="home__resume" to="/library/save">Save a source <span aria-hidden="true">→</span></Link>}
             <Link to="/library">Browse Library <span aria-hidden="true">→</span></Link>
           </div>
         </div>
         <img className="home__print" src="/public-site/archipelago.svg" width="640" height="426" alt="" />
       </section>
 
-      <div className="home__depths" data-forming={Boolean(home.forming) || undefined}>
-        <section className="home__kept" aria-labelledby="home-kept">
-          <div className="home__section-head">
-            <h2 id="home-kept">Kept</h2>
-            <Link to="/library?scope=kept">See all kept <span aria-hidden="true">→</span></Link>
-          </div>
-          <Kept kept={home.kept} asks={home.asks} onKeep={keep} onNotNow={putAside}
-            empty="Nothing kept yet. Keep what matters for good: a whole source, one passage, or a thread when one forms." />
-        </section>
-
-        {home.forming && (
-          <section className="home__forming" aria-labelledby="home-forming">
-            <h2 id="home-forming">Something’s forming <span>{formedAcross(home.forming.marks)}, keep saying one thing.</span></h2>
-            <ThreadPassages marks={home.forming.marks.slice(0, 2)} />
-            <div className="home__forming-actions">
-              <Link to={pathOf({ threadId: home.forming.threadId })}>Open thread <span aria-hidden="true">→</span></Link>
-              <ThreadAnswers onAnswer={answer} />
-            </div>
-          </section>
-        )}
-
-        <section className="home__now" aria-labelledby="home-now">
-          <div className="home__section-head">
-            <h2 id="home-now">For now</h2>
-            <Link to="/library?scope=for-now">See recent reading <span aria-hidden="true">→</span></Link>
-          </div>
-          <ForNow works={home.forNow} empty="Nothing lately. What you read and mark rests here for a while, then sinks." />
-        </section>
-
-        <section className="home__under" aria-labelledby="home-under">
-          <h2 id="home-under">Underneath</h2>
-          <Underneath underneath={home.underneath} />
-          <Link to="/library?scope=underneath">Open older reading <span aria-hidden="true">→</span></Link>
-          {home.cameBack && <CameBack pair={home.cameBack} onKeep={keep} />}
-        </section>
-      </div>
-      <EscherStair onClimb={() => setCameRound(true)} />
+      {home ? <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
+        <p className="home__quiet" role={failed ? 'alert' : 'status'}>{failed ? 'Home could not be read just now.' : 'Opening…'}</p>
+      )}
+      {home && <EscherStair onClimb={() => setCameRound(true)} />}
     </main>
+  );
+}
+
+function Depths({ home, keep, putAside, read }) {
+  const answer = choice => answerThread(home.forming.threadId, choice).then(read);
+  return (
+    <div className="home__depths" data-forming={Boolean(home.forming) || undefined}>
+      <section className="home__kept" aria-labelledby="home-kept">
+        <div className="home__section-head">
+          <h2 id="home-kept">Kept</h2>
+          <Link to="/library?scope=kept">See all kept <span aria-hidden="true">→</span></Link>
+        </div>
+        <Kept kept={home.kept} asks={home.asks} onKeep={keep} onNotNow={putAside}
+          empty="Nothing kept yet. Keep what matters for good: a whole source, one passage, or a thread when one forms." />
+      </section>
+
+      {home.forming && (
+        <section className="home__forming" aria-labelledby="home-forming">
+          <h2 id="home-forming">Something’s forming <span>{formedAcross(home.forming.marks)}, keep saying one thing.</span></h2>
+          <ThreadPassages marks={home.forming.marks.slice(0, 2)} />
+          <div className="home__forming-actions">
+            <Link to={pathOf({ threadId: home.forming.threadId })}>Open thread <span aria-hidden="true">→</span></Link>
+            <ThreadAnswers onAnswer={answer} />
+          </div>
+        </section>
+      )}
+
+      <section className="home__now" aria-labelledby="home-now">
+        <div className="home__section-head">
+          <h2 id="home-now">For now</h2>
+          <Link to="/library?scope=for-now">See recent reading <span aria-hidden="true">→</span></Link>
+        </div>
+        <ForNow works={home.forNow} empty="Nothing lately. What you read and mark rests here for a while, then sinks." />
+      </section>
+
+      <section className="home__under" aria-labelledby="home-under">
+        <h2 id="home-under">Underneath</h2>
+        <Underneath underneath={home.underneath} />
+        <Link to="/library?scope=underneath">Open older reading <span aria-hidden="true">→</span></Link>
+        {home.cameBack && <CameBack pair={home.cameBack} onKeep={keep} />}
+      </section>
+    </div>
   );
 }

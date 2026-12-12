@@ -1,0 +1,31 @@
+# Noeis reading speed · December 12, 2026
+
+Measure from activation to the requested text or working control. A placeholder and an unrelated heading both fail this test, however quickly they appear.
+
+## Browser comparison
+
+Use optimized builds served with compression, a clean browser context for each run, the same fictional reader and the same API fixtures. The reference release is `ccaafcf3`. The updated branch includes the cross-device settings change from #769. Keep the API origin and network profile identical within a comparison.
+
+- Use Chromium at 430 × 900 with 4× CPU slowdown, 80 ms latency, 5 Mbps down and 1.5 Mbps up. Repeat each navigation three times and the sign-in click four times. Report medians. Confirm behavior separately at 1330 and 1440 px and in WebKit.
+- Give the fixture API a 300 ms response delay. On a cold Home visit give the shelf 1,000 ms. Provide a real-looking saved position, a Library source with text and a newsstand containing an issue with three saved links. Use only disposable local data.
+- Watch the first frame with a visible destination. Record the input on Sign in, the percentage and Resume link on Home, the first row and preview in Library, the lead headline in Editions and the first paragraph in the reader. Compare resource timings, successful requests, layout shifts and page errors alongside the visible result.
+- For warm journeys start at Home, then tap Library, Home, Library, Editions and the lead story. For cold journeys enter each URL directly in a fresh context. Do not infer production API latency from these timings.
+
+## Release checks
+
+1. Open the public homepage. The live Wiki example, artwork, registration attribution and ordinary Sign in link must work. Modified clicks retain native new-tab behavior. Direct sign-in and private links must never display the public homepage. Check a saved dark theme and return through authentication to a deep link with its query and fragment intact.
+2. Hold the Home shelf request open. Resume and Browse Library must work independently. Reopen Home and verify today’s last result is visible during refresh. Saving more progress, a day change, edits and sign-out invalidate the relevant snapshots.
+3. Open Library and inspect the network before selecting a row. No full article request or visit timestamp should occur. Check body search through formatted text, highlight and thought selections, scroll restoration, filters, account changes, edits during refresh and slow highlights. Existing marks must be available before a selection can create a duplicate.
+4. Open a current issue and an older issue directly. Delay the stand and check that a deliberate source read starts alongside the issue. Neither previewing a saved link nor hovering over a room should read a body. Verify agent text, close without saving, explicit Keep, failure and retry. Check both newspaper and magazine formats. Confirm another account’s saved article cannot supply text or availability.
+5. Revisit Think and Wiki with delayed results, then change accounts during a pending response. Verify that cached rows stay scoped to one account and a local edit wins over a late list. Test a shared page without the private shell. Check that style and background controls still work and that returning from Work preserves its day.
+
+## Commands
+
+Run from the repository root with Node 22 and the locked dependencies.
+
+```sh
+npm run test:ui -- --maxWorkers=2
+npm run test:server -- editionRoutes.test nightstand.mongo.test readableArticle.test articleReadingStateRoutes.mongo.test readingRoomRoutes.mongo.test
+npm run typecheck
+(cd note-taker-ui && CI=true npm run build)
+```

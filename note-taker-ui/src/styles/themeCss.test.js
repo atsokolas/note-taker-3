@@ -69,7 +69,7 @@ describe('app theme design-system tokens', () => {
   it('removes superseded token and rebrand layers instead of retaining dead theme authorities', () => {
     const globalCss = fs.readFileSync(path.join(__dirname, 'global.css'), 'utf8');
     const appCss = fs.readFileSync(path.join(__dirname, '..', 'App.css'), 'utf8');
-    const appEntry = fs.readFileSync(path.join(__dirname, '..', 'App.js'), 'utf8');
+    const appEntry = fs.readFileSync(path.join(__dirname, '..', 'Entry.jsx'), 'utf8');
 
     expect(globalCss).not.toMatch(/^:root/m);
     expect(appCss).not.toMatch(/^:root/m);

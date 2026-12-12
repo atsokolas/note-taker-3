@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import LibraryMain from '../components/library/LibraryMain';
 import LibraryContext from '../components/library/LibraryContext';
 import MoveToFolderModal from '../components/library/MoveToFolderModal';
 import { moveArticleToFolder, setArticleEvergreen, setArticlePlacement } from '../api/articles';
@@ -43,7 +42,7 @@ import LibraryCollection from '../components/library/LibraryCollection';
 import LibraryReadingRoom from '../components/library/LibraryReadingRoom';
 import { WriterShelf } from '../components/library/Writers';
 import LibraryPasteLink from '../components/library/LibraryPasteLink';
-import { buildArticlePassageHref, libraryReturnLink } from '../utils/sourceRoutes';
+import { libraryReturnLink } from '../utils/sourceRoutes';
 import LibraryShelfNav from '../components/library/LibraryShelfNav';
 import LibraryActions from '../components/library/LibraryActions';
 import ScreenWord from '../components/library/ScreenWord';
@@ -51,6 +50,9 @@ import useDocumentTitle from '../hooks/useDocumentTitle';
 import '../styles/library-column.css';
 import '../styles/reader-editorial.css';
 import '../styles/library-collection.css';
+import RouteLoadingFallback from '../layout/RouteLoadingFallback';
+
+const LibraryMain = lazy(() => import('../components/library/LibraryMain'));
 
 const SOURCE_TYPES = new Set(['article', 'highlight', 'note']);
 
@@ -181,7 +183,7 @@ const Library = () => {
     addHighlightOptimistic,
     replaceHighlight,
     removeHighlight
-  } = useArticleDetail(selectedArticleId, { enabled: Boolean(selectedArticleId) });
+  } = useArticleDetail(selectedArticleId, { showTextFirst: true });
 
   useEffect(() => {
     if (!requestedArticleId) setActiveHighlightId('');
@@ -397,9 +399,9 @@ const Library = () => {
     }
     clearBrowseSelectionParams(params);
     if (options.thought) params.set('thought', '1'); else params.delete('thought');
-    if (options.searchMissing) params.set('searchMissing', '1'); else params.delete('searchMissing');
-    const passageHref = options.anchor ? buildArticlePassageHref({ articleId: nextId, anchor: options.anchor }) : '';
-    navigate({ pathname: '/library', search: params.toString(), hash: passageHref.includes('#') ? passageHref.slice(passageHref.indexOf('#')) : '' });
+    params.delete('searchMissing');
+    const state = options.passageQuery ? { passageQuery: options.passageQuery } : options.resumeReading ? { resumeReading: true } : null;
+    navigate({ pathname: '/library', search: params.toString(), hash: '' }, { state });
   }, [searchParams, navigate]);
 
   const handleOpenSource = useCallback((source) => {
@@ -1138,11 +1140,11 @@ const Library = () => {
           )}
         </div> : null}
         <div className={`library-reader ${!isReadingView ? 'is-shelf' : ''}`} data-testid="library-main">
-          {collectionView ? <LibraryCollection
-            shelves={catalogue ? shelf : null}
-            readingRoom={catalogue && scope === 'all' && !articleQuery ? <LibraryReadingRoom onOpen={handleSelectArticle} /> : null}
-            writers={catalogue && scope === 'all' && !articleQuery ? <WriterShelf /> : null}
-            capture={catalogue && ['all', 'later', 'folder'].includes(scope) ? (
+          {catalogue ? <LibraryCollection
+            shelves={shelf}
+            readingRoom={scope === 'all' && !articleQuery ? <LibraryReadingRoom onOpen={handleSelectArticle} /> : null}
+            writers={scope === 'all' && !articleQuery ? <WriterShelf /> : null}
+            capture={['all', 'later', 'folder'].includes(scope) ? (
               <LibraryPasteLink
                 key={folderId || scope} folders={folders} folderId={scope === 'folder' ? folderId : ''}
                 onOpen={handleSelectArticle} onSaved={handleLinkSaved}
@@ -1152,7 +1154,7 @@ const Library = () => {
             scope={scope} folderId={shelfFolderId} folderName={selectedFolderName} revision={collectionRevision}
             query={articleQuery} sort={collectionSort} onQueryChange={handleArticleQueryChange}
             onSortChange={value => { const params = new URLSearchParams(searchParams); params.set('sort', value); setSearchParams(params); }}
-            showSuppressed={showSuppressedItems} selectedArticleId={selectedArticleId}
+            showSuppressed={showSuppressedItems}
             onSelectArticle={handleSelectArticle} onPlace={handleTogglePlacement} onMove={openMoveModal}
             keptPages={keptPages} letGo={letGo} onUndoLetGo={handleUndoLetGo}
             tools={<LibraryActions organizeLaunching={organizeLaunching} showSuppressedItems={showSuppressedItems}
@@ -1161,7 +1163,7 @@ const Library = () => {
           {!isReadingView && screenableFolder ? <div className="library-folder-screen">
             <ScreenWord asFeed={Boolean(screenableFolder.asFeed)} sentence={screenableFolder.name} onScreen={handleScreenFolder} />
           </div> : null}
-          {isReadingView || !collectionView ? mainPanel : null}
+          {!catalogue && <Suspense fallback={<RouteLoadingFallback />}>{mainPanel}</Suspense>}
           {readingContext}
         </div>
       </div>

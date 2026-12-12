@@ -65,6 +65,7 @@ const TopBarMenuPopover = ({
 const TopBar = ({
   rightSlot,
   primaryNav = [],
+  prepareRoom,
   utilityNav = [],
   secondaryNav = [],
   searchMode = 'field',
@@ -210,12 +211,15 @@ const TopBar = ({
             {primaryNav.map((item) => {
               const active = isNavItemActive(item);
               const goToKey = goToKeyFor(item.to);
+              const prepare = active ? undefined : () => prepareRoom?.(item.to);
               return (
                 <Link
                   key={item.label}
                   to={item.to}
                   className={`topbar__primary-link${active ? ' is-active' : ''}`}
                   onClick={() => setRoomsOpen(false)}
+                  onPointerEnter={prepare}
+                  onFocus={prepare}
                   aria-current={active ? 'page' : undefined}
                 >
                   {item.label}

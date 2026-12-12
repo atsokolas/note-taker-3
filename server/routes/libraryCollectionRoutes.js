@@ -1,14 +1,29 @@
 const express = require('express');
-const { stripTags } = require('../services/readableArticle');
+const { stripTags, visibleFragment } = require('../services/readableArticle');
 const plainTextFrom = (value) => stripTags(value).replace(/\s+/g, ' ').trim();
 const { projectReadingPlace } = require('./articleReadingStateRoutes');
 const { readingMinutes, lengthProjection } = require('../services/nightstand');
 const { forNowIds } = require('../services/home');
+const PREVIEW_LENGTH = 280;
+const MATCH_CONTEXT = 70;
+// A bounded slice of the saved source, never a reader open or a visit.
+const OPENING_SLICE = 4096;
+const openingProjection = { $substrCP: [{ $ifNull: ['$content', ''] }, 0, OPENING_SLICE] };
+const openingOf = (content = '') => {
+  try {
+    const html = visibleFragment(String(content || '').slice(0, OPENING_SLICE));
+    const lines = stripTags(html).split(/\n+/).map(line => line.trim());
+    return (lines.find(line => line.length >= 16) || lines[0] || '').slice(0, PREVIEW_LENGTH);
+  } catch (_) {
+    // An invalid numeric HTML entity must not hide the rest of the shelf.
+    return '';
+  }
+};
 const excerpt = (text, query = '') => {
   const value = plainTextFrom(text || '');
   const found = query ? value.toLowerCase().indexOf(query.toLowerCase()) : 0;
-  const start = Math.max(0, found - 70);
-  return `${start ? '…' : ''}${value.slice(start, start + 280)}${value.length > start + 280 ? '…' : ''}`;
+  const start = Math.max(0, found - MATCH_CONTEXT);
+  return `${start ? '…' : ''}${value.slice(start, start + PREVIEW_LENGTH)}${value.length > start + PREVIEW_LENGTH ? '…' : ''}`;
 };
 const personalTrace = (article) => {
   const highlights = article.highlights || [];
@@ -18,20 +33,21 @@ const personalTrace = (article) => {
   if (note)
     return {
       kind: 'thought',
-      text: String(note.note).slice(0, 280),
+      text: String(note.note).slice(0, PREVIEW_LENGTH),
+      passage: String(note.text || '').slice(0, PREVIEW_LENGTH),
       highlightId: String(note._id),
       anchor: note.anchor
     };
   if (article.readingState)
     return {
       kind: 'continue',
-      text: article.readingState.anchor.text.slice(0, 280)
+      text: article.readingState.anchor.text.slice(0, PREVIEW_LENGTH)
     };
   const marked = article.lastHighlight || highlights[highlights.length - 1];
   return marked
     ? {
         kind: 'passage',
-        text: String(marked.text || '').slice(0, 280),
+        text: String(marked.text || '').slice(0, PREVIEW_LENGTH),
         highlightId: String(marked._id),
         anchor: marked.anchor
       }
@@ -80,6 +96,7 @@ const searchMatch = (article, query) => {
     return {
       kind: 'thought',
       text: excerpt(note.note, query),
+      passage: String(note.text || '').slice(0, PREVIEW_LENGTH),
       highlightId: String(note._id),
       anchor: note.anchor
     };
@@ -228,7 +245,7 @@ const buildLibraryCollectionRouter = ({
         [total, rows] = await Promise.all([
           Article.countDocuments(match).maxTimeMS(10000),
           Article.find(match)
-            .select(metadataSelection)
+            .select({ ...metadataSelection, opening: openingProjection })
             .sort(ordering)
             .skip(Number(offset))
             .limit(Number(limit))
@@ -265,6 +282,7 @@ const buildLibraryCollectionRouter = ({
           placementReason: row.placementReason || '',
           pencil: row.pencil || null,
           minutes: readingMinutes(row.length),
+          opening: openingOf(needle ? row.content : row.opening),
           readingState,
           trace: personalTrace(withPlace),
           match: searchMatch(row, needle)

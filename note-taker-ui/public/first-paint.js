@@ -2,6 +2,10 @@
    script, so the content security policy can forbid inline script. */
 (function () {
   try {
+    // The static home page belongs only to a signed-out visit to /.
+    if (window.location.pathname !== '/' || window.localStorage.getItem('token')) {
+      document.documentElement.setAttribute('data-app-entry', '');
+    }
     var defaults = {
       theme: 'light',
       density: 'comfortable',

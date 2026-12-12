@@ -5,6 +5,7 @@
   font-weight: 400 700;
   font-display: swap;
 }
+html[data-app-entry] #root > #public-site { display: none; }
 #public-site {
   color-scheme: light;
   --canvas: #faf8f1;

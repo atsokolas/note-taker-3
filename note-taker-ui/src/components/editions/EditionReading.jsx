@@ -27,7 +27,6 @@ import CopyClip from '../CopyClip';
 import SectionSilence from './SectionSilence';
 import SourcePeek from './SourcePeek';
 import ThoughtComposer, { useEditionThoughts, useLetter } from './ThoughtComposer';
-import useEditionIssue from './useEditionIssue';
 import { editionClip, editionFindingPath, editionIssuePath, findingAnchor, findingHash, findingSourceAnchor, readingPosition, keepEdition } from './editionReadingState';
 
 const READ_AFTER_MS = 4000;
@@ -48,6 +47,7 @@ const ShareIcon = () => (
  */
 export default function EditionReading({
   issue,
+  reader,
   paper = null,
   overview,
   focusItem = '',
@@ -57,7 +57,7 @@ export default function EditionReading({
   onItem,
   onBy
 }) {
-  const { edition, pending, error, busy, receipts, act, showPending } = useEditionIssue(issue._id);
+  const { edition, pending, error, busy, receipts, act, showPending } = reader;
   const root = useRef(null);
   const selectionTools = useRef(null);
   const location = useLocation();
@@ -264,6 +264,10 @@ export default function EditionReading({
   const kept = all.filter(({ item }) => item.savedArticleId).length;
   const side = peek || (source && focusItem ? { itemId: focusItem, view: 'source', origin: findingSourceAnchor(focusItem) } : null);
   const sideItem = side && edition?.items.find(item => item.itemId === side.itemId);
+  const receiptFor = item => {
+    const receipt = receipts[item.itemId];
+    return { ...receipt, unreadable: receipt?.unreadable ?? item.savedLinkOnly };
+  };
   const findingLocation = new URLSearchParams(location.search);
   findingLocation.delete('source');
   if (sideItem) findingLocation.set('item', sideItem.itemId);
@@ -284,7 +288,7 @@ export default function EditionReading({
       editionId={issue._id}
       clippingCredit={clippingCredit}
       busy={busy}
-      receipt={receipts[item.itemId]}
+      receipt={receiptFor(item)}
       onAct={act}
       onPeek={openPeek}
       selectionTools={selection?.itemId === item.itemId && !peek && !source ? (
@@ -471,15 +475,15 @@ export default function EditionReading({
           </button>
         </div>
       ) : null}
-      {sideItem ? (
+      {sideItem || (side && !edition) ? (
         <SourcePeek
-          key={`${sideItem.itemId}:${side.view}`}
+          key={`${side.itemId}:${side.view}`}
           item={sideItem}
           editionId={issue._id}
-          onKeep={() => act(sideItem.itemId, 'keep')}
+          onKeep={() => act(side.itemId, 'keep')}
           busy={Boolean(busy)}
           saveError={error}
-          receipt={receipts[sideItem.itemId]}
+          receipt={sideItem && receiptFor(sideItem)}
           {...side}
           evidenceOrigin={evidenceOrigin}
           onClose={() => (peek ? setPeek(null) : onItem(focusItem, {}, { replace: true }))}

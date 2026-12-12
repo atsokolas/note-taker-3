@@ -8,10 +8,9 @@ import React, {
 import { Link } from 'react-router-dom';
 import {
   getLibraryCollection,
-  getLibraryCollectionTraces,
-  getLibraryPeek
+  getLibraryCollectionTraces
 } from '../../api/libraryCollection';
-import LibrarySourcePeek, { sourcePassage } from './LibrarySourcePeek';
+import LibrarySourcePeek, { sourceDestination } from './LibrarySourcePeek';
 import { LibraryMenu } from './LibraryActions';
 import { EmptyState, PageHeader } from '../ui';
 import { SHELVES, sourceLabel } from './libraryColumnModel';
@@ -20,6 +19,8 @@ import {
   evergreenHref,
   EVERGREEN_KIND_LABEL
 } from '../../pages/evergreenModel';
+import { getCached, setCached } from '../../utils/cache';
+import { getLibraryScope, getStoredAuthScope } from '../../system/authScopedSnapshotCache';
 import { scopedKey, currentAccountId } from '../../utils/browserScope';
 import { beginArticleDrag } from '../../pages/dragGrammar';
 import { sourceTitle } from '../../utils/sourceDisplayText';
@@ -66,6 +67,13 @@ const scrollerFor = (node) => {
     parent = parent.parentElement;
   return parent || window;
 };
+const LAST_COLLECTION = 'library:last';
+const PAGE_LIMIT = 100;
+const MAX_RESTORED_ROWS = 1000;
+const scrollTopFor = node => {
+  const scroller = scrollerFor(node);
+  return scroller === window ? window.scrollY : scroller.scrollTop;
+};
 const getSaved = (key) => {
   try {
     return JSON.parse(sessionStorage.getItem(key)) || {};
@@ -84,7 +92,6 @@ export default function LibraryCollection({
   onQueryChange,
   onSortChange,
   showSuppressed,
-  selectedArticleId,
   onSelectArticle,
   onPlace,
   onMove,
@@ -99,9 +106,8 @@ export default function LibraryCollection({
 }) {
   const root = useRef(null),
     request = useRef(0),
-    search = useRef(null),
-    previousArticle = useRef('');
-  const identity = JSON.stringify({
+    search = useRef(null);
+  const filters = JSON.stringify({
     scope,
     folderId,
     query,
@@ -109,66 +115,72 @@ export default function LibraryCollection({
     showSuppressed
   });
   const storageKey = currentAccountId()
-    ? scopedKey(`library.return:${identity}`)
+    ? scopedKey(`library.return:${filters}`)
     : '';
-  const [state, setState] = useState({
+  const identity = `${getStoredAuthScope()}:${filters}`;
+  const [initial] = useState(() => {
+    const last = storageKey && getCached(LAST_COLLECTION);
+    return last?.state?.identity === identity && last.state.libraryScope === getLibraryScope()
+      ? last : { place: getSaved(storageKey) };
+  });
+  const [state, setState] = useState(initial.state || {
     items: [],
     loading: true,
     total: 0,
     nextOffset: null,
     error: ''
   });
-  const [peekId, setPeekId] = useState(() => getSaved(storageKey).peekId ?? null);
+  const [peekId, setPeekId] = useState(initial.place.peekId ?? null);
   const [returned, setReturned] = useState('');
-  const [opening, setOpening] = useState('');
   const [released, setReleased] = useState(null);
   const [readingRoomOpen, setReadingRoomOpen] = useState(false);
-  const placeRef = useRef(getSaved(storageKey));
-  const loaded = useRef(40);
-  const restore = useRef(false);
+  const placeRef = useRef(initial.place);
+  const lastPage = useRef(null);
+  const restore = useRef(Boolean(initial.place.focusId || initial.place.top));
   const fetchPage = useCallback(
-    async (offset = 0, refreshCount = 40) => {
+    async function readPage(offset = 0, refreshCount = 40) {
       const generation = ++request.current;
-      setState((current) => ({ ...current, loading: true, error: '' }));
+      const libraryScope = getLibraryScope();
+      const stillCurrent = () => request.current === generation && libraryScope === getLibraryScope();
+      setState(current => ({ ...current, loading: Boolean(offset || !current.items.length), error: '' }));
       try {
         let items = [],
           payload,
           next = offset;
         do {
           payload = await getLibraryCollection({
-            ...JSON.parse(identity),
+            ...JSON.parse(filters),
             showSuppressed: showSuppressed ? '1' : '0',
             offset: next,
-            limit: Math.min(100, refreshCount - items.length)
+            limit: Math.min(PAGE_LIMIT, refreshCount - items.length)
           });
+          if (!stillCurrent()) return;
           items.push(...payload.items);
           next = payload.nextOffset;
         } while (next != null && items.length < refreshCount);
-        if (request.current !== generation) return;
         setState((current) => ({
           items: offset ? [...current.items, ...items] : items,
           loading: false,
           error: '',
           identity,
+          libraryScope,
           total: payload.total,
           nextOffset: next
         }));
-        loaded.current = offset + items.length;
-        const traceGeneration = generation;
-        getLibraryCollectionTraces(items.filter(item => !item.trace).map(item => item._id))
-          .then((traces) => {
-            if (request.current !== traceGeneration || !traces.length) return;
-            const byId = new Map(traces.map(row => [String(row.articleId), row.trace]));
-            setState(current => ({
-              ...current,
-              items: current.items.map(item => (
-                byId.has(String(item._id)) ? { ...item, trace: byId.get(String(item._id)) } : item
-              ))
-            }));
-          })
-          .catch(() => {});
+        const ids = items.filter(item => !item.trace).map(item => item._id);
+        for (let start = 0; start < ids.length && stillCurrent(); start += PAGE_LIMIT) {
+          const traces = await getLibraryCollectionTraces(ids.slice(start, start + PAGE_LIMIT)).catch(() => []);
+          if (!stillCurrent() || !traces.length) continue;
+          const byId = new Map(traces.map(row => [String(row.articleId), row.trace]));
+          setState(current => ({
+            ...current,
+            items: current.items.map(item => (
+              byId.has(String(item._id)) ? { ...item, trace: byId.get(String(item._id)) } : item
+            ))
+          }));
+        }
       } catch (_) {
-        if (request.current === generation)
+        if (stillCurrent())
           setState((current) => ({
             ...current,
             ...(current.identity === identity ? {} : { items: [], nextOffset: null, total: 0 }),
@@ -176,39 +188,57 @@ export default function LibraryCollection({
             loading: false,
             error: 'Your Library didn’t load. Try again.'
           }));
+      } finally {
+        if (generation === request.current && libraryScope !== getLibraryScope() &&
+            identity === `${getStoredAuthScope()}:${filters}`) {
+          readPage(0, refreshCount);
+        }
       }
     },
-    [identity, showSuppressed]
+    [identity, filters, showSuppressed]
   );
   useEffect(() => {
-    const saved = getSaved(storageKey);
+    const saved = initial.state?.identity === identity ? initial.place : getSaved(storageKey);
     placeRef.current = saved;
     setPeekId(saved.peekId ?? null);
-    restore.current = Boolean(saved.focusId);
-    const timer = window.setTimeout(
-      () => fetchPage(0, Math.max(40, Math.min(saved.loaded || 40, 1000))),
-      query ? 250 : 0
-    );
+    const count = Math.max(40, Math.min(saved.loaded || 40, MAX_RESTORED_ROWS));
+    const timer = window.setTimeout(() => fetchPage(0, count), query ? 250 : 0);
     return () => {
       window.clearTimeout(timer);
       request.current += 1;
     };
-  }, [fetchPage, query, storageKey]);
-  useEffect(() => {
-    if (previousArticle.current && !selectedArticleId) {
-      restore.current = true;
-      fetchPage(0, Math.max(40, loaded.current));
-    }
-    previousArticle.current = selectedArticleId;
-  }, [selectedArticleId, fetchPage]);
+  }, [fetchPage, identity, initial, query, storageKey]);
+  // Capture scroll only on exit, before React removes the list. The last
+  // collection is held in memory, never written to browser storage.
+  useLayoutEffect(() => {
+    lastPage.current = storageKey && state.identity === identity && !state.error &&
+      state.items.length && state.items.length <= MAX_RESTORED_ROWS
+      ? { state, peekId } : null;
+  }, [identity, peekId, state, storageKey]);
+  useLayoutEffect(() => {
+    const node = root.current;
+    return () => {
+      const last = lastPage.current;
+      if (!last || last.state.libraryScope !== getLibraryScope()) return;
+      setCached(LAST_COLLECTION, {
+        state: { ...last.state, loading: false },
+        place: {
+          focusId: placeRef.current.focusId,
+          top: scrollTopFor(node),
+          peekId: last.peekId,
+          loaded: last.state.items.length
+        }
+      }, { ttlMs: 60_000 });
+    };
+  }, []);
   const lastRevision = useRef(revision);
   useEffect(() => {
     if (lastRevision.current === revision) return;
     lastRevision.current = revision;
-    fetchPage(0, Math.max(40, loaded.current));
-  }, [revision, fetchPage]);
+    fetchPage(0, Math.max(40, state.items.length));
+  }, [revision, fetchPage, state.items.length]);
   useLayoutEffect(() => {
-    if (selectedArticleId || state.loading || state.error || state.identity !== identity || !restore.current) return;
+    if (state.loading || state.error || state.identity !== identity || !restore.current) return;
     const held = placeRef.current;
     const frame = requestAnimationFrame(() => {
       restore.current = false;
@@ -216,6 +246,8 @@ export default function LibraryCollection({
         top: held.top || 0,
         behavior: 'instant'
       });
+      if (!held.focusId) return;
+      placeRef.current = {};
       const row = Array.from(root.current?.querySelectorAll('[data-source-id]') || [])
         .find(item => item.dataset.sourceId === String(held.focusId || ''));
       const node = row?.querySelector('.library-source-title');
@@ -228,14 +260,10 @@ export default function LibraryCollection({
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [identity, selectedArticleId, state.error, state.identity, state.loading]);
+  }, [identity, state.error, state.identity, state.loading]);
   useEffect(() => {
     const key = (event) => {
-      if (
-        selectedArticleId ||
-        document.querySelector('[role="dialog"][aria-modal="true"]')
-      )
-        return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (event.key === 'Escape') {
         const capturePane = event.target.closest?.('.library-catalogue-capture[open]');
         if (capturePane || peek) {
@@ -267,40 +295,18 @@ export default function LibraryCollection({
       ?.querySelector(`[data-source-id="${id}"] .library-peek-trigger`)
       ?.focus();
   };
-  const open = async (row, destination = null) => {
-    const scroller = scrollerFor(root.current);
+  const open = (row, destination = sourceDestination(row.match)) => {
     placeRef.current = {
-      top: scroller === window ? window.scrollY : scroller.scrollTop,
+      top: scrollTopFor(root.current),
       peekId: peek?._id || '',
       focusId: row._id,
-      loaded: loaded.current
+      loaded: state.items.length
     };
     try {
       if (storageKey)
         sessionStorage.setItem(storageKey, JSON.stringify(placeRef.current));
     } catch (_) {}
-    if (!destination && row.match?.kind === 'body') {
-      setOpening(row._id);
-      try {
-        const article = await getLibraryPeek(row._id);
-        const { anchor } = sourcePassage(article, row);
-        destination = anchor ? { anchor } : { searchMissing: true };
-      } catch (_) {
-        destination = { searchMissing: true };
-      }
-      setOpening('');
-    }
-    const match = row.match;
-    onSelectArticle?.(
-      row._id,
-      destination ||
-        (match?.highlightId
-          ? {
-              highlightId: match.highlightId,
-              thought: match.kind === 'thought'
-            }
-          : {})
-    );
+    onSelectArticle?.(row._id, destination);
   };
   /* The nightstand reads by the evening, not the calendar: minutes on each
      row, one line naming what fits tonight, and a month's wait asked about
@@ -313,9 +319,7 @@ export default function LibraryCollection({
   const rows = nightstand
     ? [...items].sort((a, b) => hasWaitedLong(a, now) - hasWaitedLong(b, now))
     : items;
-  const peek = !selectedArticleId
-    ? (peekId === null ? rows[0] : rows.find(row => row._id === peekId))
-    : null;
+  const peek = peekId === null ? rows[0] : rows.find(row => row._id === peekId);
   const togglePeek = (id) => {
     if (peek?._id === id) {
       closePeek();
@@ -359,7 +363,6 @@ export default function LibraryCollection({
     <section
       ref={root}
       className="library-collection"
-      hidden={Boolean(selectedArticleId)}
       aria-label="Source collection"
     >
       <PageHeader
@@ -486,7 +489,6 @@ export default function LibraryCollection({
                             <button
                               className="library-source-title"
                               data-noeis-item
-                              disabled={opening === row._id}
                               onClick={() => open(row)}
                             >
                               {sourceTitle(row)}

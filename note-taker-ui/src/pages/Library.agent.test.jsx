@@ -330,11 +330,14 @@ describe('Library agent rail', () => {
       setSearchParams
     ]);
 
+    getLibraryCollection.mockClear();
     renderLibrary('/library?articleId=article-1#passage=exact-words');
 
     await waitFor(() => {
       expect(document.querySelector('.library-page-shell.is-reading')).toBeInTheDocument();
     });
+    expect(screen.queryByLabelText('Source collection')).toBeNull();
+    expect(getLibraryCollection).not.toHaveBeenCalled();
     // Replacing only search params would discard the incoming passage fragment.
     expect(setSearchParams).not.toHaveBeenCalled();
   });

@@ -1,10 +1,17 @@
 import React from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Landing from './Landing';
 import { getPublicWikiCollection } from '../api/wiki';
 import { trackMarketingCta } from '../utils/marketingAnalytics';
 import HOME from '../seo/homeCopy.json';
+
+jest.mock('react-router-dom', () => {
+  const { TextDecoder, TextEncoder } = require('node:util');
+  global.TextDecoder = TextDecoder;
+  global.TextEncoder = TextEncoder;
+  return jest.requireActual('react-router');
+});
 
 jest.mock('../api/wiki', () => ({ getPublicWikiCollection: jest.fn() }));
 
@@ -23,6 +30,31 @@ describe('Landing', () => {
       <Landing />
     </MemoryRouter>
   );
+
+  it('opens Sign in in place and leaves modified clicks to the browser', () => {
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/login" element={<p>Login form</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const link = screen.getByRole('link', { name: 'Sign in' });
+    const defaults = [];
+    const capture = event => { defaults.push(event.defaultPrevented); event.preventDefault(); };
+    document.addEventListener('click', capture);
+    try {
+      fireEvent.click(link, { metaKey: true });
+      fireEvent.click(link, { ctrlKey: true });
+      fireEvent.click(link);
+    } finally {
+      document.removeEventListener('click', capture);
+    }
+    expect(defaults).toEqual([false, false, true]);
+    expect(screen.getByText('Login form')).toBeInTheDocument();
+    expect(trackMarketingCta).not.toHaveBeenCalled();
+  });
 
   it('says what Noeis is, shows a page of it, and offers one way in', () => {
     open();

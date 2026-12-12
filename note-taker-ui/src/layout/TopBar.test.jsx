@@ -6,6 +6,20 @@ import TopBar from './TopBar';
 import { getPrimaryNavItems } from '../navigation/appNavigation';
 
 describe('TopBar help menu', () => {
+  it('prepares just the destination under the pointer or keyboard focus', () => {
+    const prepare = jest.fn();
+    render(
+      <MemoryRouter>
+        <TopBar primaryNav={getPrimaryNavItems()} routeLocation={{ pathname: '/library' }} prepareRoom={prepare} />
+      </MemoryRouter>
+    );
+    fireEvent.pointerEnter(screen.getByRole('link', { name: 'Library' }));
+    expect(prepare).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(screen.getByRole('link', { name: 'Books' }));
+    fireEvent.focus(screen.getByRole('link', { name: 'Think' }));
+    expect(prepare.mock.calls).toEqual([['/books'], ['/think']]);
+  });
+
   it('renders search as a command palette trigger instead of an inline input', () => {
     const onSearchOpen = jest.fn();
     render(

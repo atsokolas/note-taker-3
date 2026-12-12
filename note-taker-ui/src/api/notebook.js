@@ -39,6 +39,7 @@ export const clearNotebookCache = () => {
 
 export const getNotebookSummaries = async ({ force = false } = {}) => summariesCache.read({ force });
 
+export const peekNotebookShelf = thinkShelfCache.peek;
 export const getNotebookShelf = async ({ force = false } = {}) => thinkShelfCache.read({ force });
 
 export const getNotebookEntry = async (id) => {

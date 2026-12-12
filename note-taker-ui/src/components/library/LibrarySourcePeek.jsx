@@ -1,56 +1,30 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { getLibraryPeek } from '../../api/libraryCollection';
+import React, { useState } from 'react';
 import { sourceTitle } from '../../utils/sourceDisplayText';
 import { sourceLabel } from './libraryColumnModel';
-import { renderArticleContentWithHighlights } from '../../utils/highlightMarkup';
-import { previewPassage } from '../reader/articleReadingPlace';
 
-export const sourcePassage = (article, row) => {
-  const highlights = article.highlights || [];
-  const target =
-    !row.match || row.match.kind === 'title' ? row.trace : row.match;
-  const highlight = highlights.find(
-    (item) => String(item._id) === target?.highlightId
-  );
-  const doc = new DOMParser().parseFromString(
-    renderArticleContentWithHighlights(article, highlights),
-    'text/html'
-  );
-  const anchor = previewPassage(doc.body, {
-    readingState: row.readingState,
-    query: row.match?.query,
-    highlightId: target?.highlightId
-  });
-  return {
-    anchor,
-    highlight,
-    readable: Boolean(
-      String(article.content || '')
-        .replace(/<[^>]*>/g, '')
-        .trim()
-    )
+export const sourceDestination = (target) => {
+  if (target?.highlightId) return {
+    highlightId: target.highlightId,
+    thought: target.kind === 'thought'
   };
+  if (target?.kind === 'body') return { passageQuery: target.query };
+  return {};
 };
 
 export default function LibrarySourcePeek({ row, onRead, onPlace, onMove, onClose }) {
   const { _id } = row;
-  const [article, setArticle] = useState(null);
-  const [error, setError] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setError(false);
-    getLibraryPeek(_id)
-      .then((source) => {
-        if (!source) throw new Error('Missing source');
-        if (active) setArticle(source);
-      })
-      .catch(() => { if (active) setError(true); });
-    return () => { active = false; };
-  }, [_id, attempt]);
-  const passage = useMemo(() => article ? sourcePassage(article, row) : null, [article, row]);
+  const target = row.match?.kind === 'body' || row.match?.highlightId ? row.match : row.trace;
+  const marked = target?.highlightId;
+  const thought = target?.kind === 'thought' ? target.text : '';
+  const passage = marked
+    ? target.passage || target.anchor?.text || (!thought && target.text)
+    : target?.kind === 'body' ? target.text : row.readingState?.anchor?.text || row.opening;
+  // Only a deliberate search or mark outranks the reader's latest saved place.
+  const destination = marked || target?.kind === 'body'
+    ? sourceDestination(target)
+    : { resumeReading: true };
   const label = sourceLabel(row);
   const place = async (next) => {
     setBusy(true);
@@ -73,69 +47,40 @@ export default function LibrarySourcePeek({ row, onRead, onPlace, onMove, onClos
       </header>
       <h2 id={`peek-title-${_id}`}>{sourceTitle(row)}</h2>
       {label ? <p className="library-source-meta">{label}</p> : null}
-      {error ? (
-        <p role="alert">
-          This source could not open. Please retry.{' '}
-          <button onClick={() => setAttempt((value) => value + 1)}>
-            Retry
-          </button>
+      {passage ? <blockquote>{passage}</blockquote> : !marked ? (
+        <p>Open the original to read it.</p>
+      ) : null}
+      {thought ? (
+        <p className="library-peek-thought">
+          <span>Your thought</span>
+          {thought}
         </p>
-      ) : !passage ? <p role="status">Opening this source…</p> : (
-        <>
-          {!passage.readable ? <p className="library-row-label">Link saved, but the page’s text couldn’t be read</p> : null}
-          {passage.anchor ? (
-            <blockquote>{passage.anchor.text}</blockquote>
-          ) : (
-            <p>
-              Open the original to read it.
-            </p>
-          )}
-          {passage.highlight?.note ? (
-            <p className="library-peek-thought">
-              <span>Your thought</span>
-              {passage.highlight.note}
-            </p>
-          ) : null}
-          <div className="library-peek-actions">
+      ) : null}
+      <div className="library-peek-actions">
+        <button onClick={() => onRead(row, destination)}>
+          {marked ? 'Open mark →' : passage ? 'Read from here →' : 'Details →'}
+        </button>
+        <button disabled={busy} onClick={() => place('later')}>
+          Nightstand
+        </button>
+        <button onClick={() => onMove(row)}>File on a shelf…</button>
+      </div>
+      {receipt ? (
+        <p className="library-placement-receipt" role="status">
+          {receipt.error ||
+            (receipt.next === 'later'
+              ? 'On your nightstand. Still in your collection.'
+              : 'Back in your collection.')}
+          {!receipt.error ? (
             <button
-              onClick={() =>
-                onRead(
-                  row,
-                  passage.anchor || passage.highlight
-                    ? {
-                        anchor: passage.anchor,
-                        highlightId: passage.highlight?._id,
-                        thought: Boolean(passage.highlight?.note)
-                      }
-                    : {}
-                )
-              }
+              disabled={busy}
+              onClick={() => place(receipt.previous || 'stream')}
             >
-              {passage.anchor ? 'Read from here →' : passage.highlight ? 'Open mark →' : 'Details →'}
+              Undo
             </button>
-            <button disabled={busy} onClick={() => place('later')}>
-              Nightstand
-            </button>
-            <button onClick={() => onMove(row)}>File on a shelf…</button>
-          </div>
-          {receipt ? (
-            <p className="library-placement-receipt" role="status">
-              {receipt.error ||
-                (receipt.next === 'later'
-                  ? 'On your nightstand. Still in your collection.'
-                  : 'Back in your collection.')}
-              {!receipt.error ? (
-                <button
-                  disabled={busy}
-                  onClick={() => place(receipt.previous || 'stream')}
-                >
-                  Undo
-                </button>
-              ) : null}
-            </p>
           ) : null}
-        </>
-      )}
+        </p>
+      ) : null}
     </aside>
   );
 }

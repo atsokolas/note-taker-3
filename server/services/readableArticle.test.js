@@ -1,4 +1,4 @@
-const { bodyFrom, fetchReadableArticle, fillArticleBodies, paragraphsToHtml, stripTags, titleFrom } = require('./readableArticle');
+const { bodyFrom, fetchReadableArticle, fillArticleBodies, paragraphsToHtml, stripTags, titleFrom, visibleFragment } = require('./readableArticle');
 
 const headers = (values = {}) => ({ get: key => values[String(key).toLowerCase()] || null });
 const publicLookup = async () => [{ address: '93.184.216.34', family: 4 }];
@@ -10,6 +10,13 @@ const respond = (html, type = 'text/html; charset=utf-8') => async () => ({
 describe('what a reader would call the article', () => {
   /* A nav's text is worse than useless: it is text that looks like prose to
      everything downstream. */
+  it('does not quote hidden text or a tag cut off by the preview limit', () => {
+    const intro = '<p>The sentence.</p>';
+    for (const tail of ['<template>Hidden', '<script>Hidden', '<p hidden>Hidden</p>', '<div id="Hidden']) {
+      expect(stripTags(visibleFragment(intro + tail))).toBe('The sentence.');
+    }
+  });
+
   it('drops the furniture and keeps the piece', () => {
     const body = bodyFrom(page('<nav>Home About</nav><article><p>The claim.</p></article><footer>(c) 2026</footer>'));
     expect(body).toBe('The claim.');

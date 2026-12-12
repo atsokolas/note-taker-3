@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { endSession, recordLibraryWrite } from './system/authScopedSnapshotCache';
+import { clearCached } from './utils/cache';
 import { createBackendRecovery, shouldRecoverBackend } from './apiRecovery';
 
 const resolveBaseUrl = () => {
@@ -36,6 +38,8 @@ const parseJwtExpiry = (token) => {
 };
 
 const clearStoredTokens = () => {
+  endSession();
+  clearCached();
   localStorage.removeItem('token');
   localStorage.removeItem('authToken');
   localStorage.removeItem('jwt');
@@ -106,11 +110,11 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Add a response interceptor
 api.interceptors.response.use(
-  // If the response is successful, just return it
-  (response) => response,
-  // If the response has an error...
+  response => {
+    recordLibraryWrite(response.config);
+    return response;
+  },
   async (error) => {
     if (isPublicAuthRequest(error.config)) {
       return Promise.reject(error);

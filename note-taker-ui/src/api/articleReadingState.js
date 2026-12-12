@@ -1,4 +1,5 @@
 import api from '../api';
+import { recordReadingProgress } from '../system/authScopedSnapshotCache';
 import { getAuthHeaders } from '../hooks/useAuthHeaders';
 
 export const getArticleReadingState = async (articleId) =>
@@ -15,6 +16,7 @@ export const saveArticleReadingState = async (
   { keepalive = false } = {}
 ) => {
   const path = `/api/articles/${encodeURIComponent(articleId)}/reading-state`;
+  recordReadingProgress();
   if (keepalive) {
     // fetch keepalive survives pagehide; a beacon cannot carry our auth header.
     const response = await fetch(`${api.defaults.baseURL || ''}${path}`, {
@@ -27,9 +29,11 @@ export const saveArticleReadingState = async (
       body: JSON.stringify(place)
     });
     if (!response.ok) throw new Error('Reading place did not sync.');
-    return;
+  } else {
+    await api.put(path, place, getAuthHeaders());
   }
-  await api.put(path, place, getAuthHeaders());
+  // A refresh begun while the write was in flight may still have the old place.
+  recordReadingProgress();
 };
 
 /* Opening a passage again; the reader inks it a little deeper. */

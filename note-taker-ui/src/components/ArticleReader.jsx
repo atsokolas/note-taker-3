@@ -12,6 +12,7 @@ import SelectionMenu from './reader/SelectionMenu';
 import PassageThought from './reader/PassageThought';
 import ReadFresh, { useReadFresh } from './reader/ReadFresh';
 import { PASSAGES, walkPassages } from './reader/passageWalk';
+import { previewPassage } from './reader/articleReadingPlace';
 import useArticleReadingPlace from './reader/useArticleReadingPlace';
 import MagneticReadingRail from './reader/MagneticReadingRail';
 import ReturnGreeting from './reader/ReturnGreeting.jsx';
@@ -168,6 +169,7 @@ export const PushesAgainst = ({ reading, onSettled }) => {
 const ArticleReader = ({
   article,
   highlights = [],
+  marksPending = false,
   focusedHighlightId = '',
   graphConnections = null,
   preferredClaimId = '',
@@ -248,15 +250,18 @@ const ArticleReader = ({
       : { status: 'absent', anchor: null }),
     [articleId, passageLocation]
   );
+  const passageQuery = !location.hash && location.state?.passageQuery;
   const passageReturn = useMemo(() => {
-    if (passageFragment.status !== 'ready' || focusedHighlightId) {
+    if ((!passageQuery && passageFragment.status !== 'ready') || focusedHighlightId) {
       return { html, status: passageFragment.status };
     }
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, 'text/html');
-    const resolved = markExactArticlePassage(doc.body, passageFragment.anchor);
+    const anchor = passageQuery ? previewPassage(doc.body, { query: passageQuery }) : passageFragment.anchor;
+    if (!anchor) return { html, status: 'missing' };
+    const resolved = markExactArticlePassage(doc.body, anchor);
     return { html: doc.body.innerHTML, status: resolved.status };
-  }, [html, passageFragment, focusedHighlightId]);
+  }, [html, passageFragment, passageQuery, focusedHighlightId]);
   const contentMarkup = useMemo(() => ({ __html: passageReturn.html }), [passageReturn.html]);
   const focusedHighlight = useMemo(() => (
     highlights.find((item) => String(item?._id || item?.id || '') === String(focusedHighlightId)) || null
@@ -450,7 +455,7 @@ const ArticleReader = ({
   const arrival = useArticleReadingPlace({
     articleId, contentRef, contentKey: article?.content,
     focusOnArrival: Boolean(location.state?.resumeReading || location.state?.fromWikiReading),
-    explicitDestination: Boolean(focusedHighlightId || location.hash || new URLSearchParams(location.search).has('searchMissing') || location.state?.explicitPassage),
+    explicitDestination: Boolean(focusedHighlightId || passageQuery || location.hash || new URLSearchParams(location.search).has('searchMissing') || location.state?.explicitPassage),
     enabled: Boolean(articleId && hasReadableContent(article?.content))
   });
   const highlightSignature = highlightIdsOf(highlights).join('\n');
@@ -579,7 +584,7 @@ const ArticleReader = ({
     navigate({ pathname: '/library', search: params.toString(), hash: '' });
   });
   const ask = asking.available ? askAboutSelection : undefined;
-  const menuOpen = selectionState.isOpen && !reading.readFresh;
+  const menuOpen = selectionState.isOpen && !reading.readFresh && !marksPending;
   const walk = (step) => () => walkPassages(readerRootRef.current, step, { reducedMotion });
   keys.current = {
     j: walk(1),

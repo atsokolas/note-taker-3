@@ -3,6 +3,7 @@ import api from '../api';
 import { getAuthHeaders } from './useAuthHeaders';
 import { endPerfTimer, logPerf, startPerfTimer } from '../utils/perf';
 import { normalizeHighlights } from '../utils/highlightModel';
+import { getStoredAuthScope } from '../system/authScopedSnapshotCache';
 
 export const classifyArticleDetailError = (error) => {
   const status = Number(error?.response?.status || 0);
@@ -25,7 +26,8 @@ export const classifyArticleDetailError = (error) => {
 };
 
 const useArticleDetail = (articleId, options = {}) => {
-  const { enabled = true } = options;
+  const { enabled = true, showTextFirst = false } = options;
+  const scope = getStoredAuthScope();
   const [article, setArticle] = useState(null);
   const [highlights, setHighlights] = useState(/** @type {Highlight[]} */ ([]));
   const [references, setReferences] = useState({ notebookBlocks: [], collections: [] });
@@ -33,12 +35,15 @@ const useArticleDetail = (articleId, options = {}) => {
   const [error, setError] = useState('');
   const [errorKind, setErrorKind] = useState('');
   const requestSequence = useRef(0);
+  const removed = useRef(new Set());
 
   const fetchArticle = useCallback(async ({ clearCurrent = false } = {}) => {
     if (!articleId || !enabled) return;
     const requestId = ++requestSequence.current;
+    const current = () => requestSequence.current === requestId && scope === getStoredAuthScope();
     const startedAt = startPerfTimer();
     if (clearCurrent) {
+      removed.current = new Set();
       setArticle(null);
       setHighlights([]);
       setReferences({ notebookBlocks: [], collections: [] });
@@ -51,35 +56,47 @@ const useArticleDetail = (articleId, options = {}) => {
       const references = api.get(`/api/articles/${articleId}/backlinks`, getAuthHeaders())
         .then(res => res.data || { notebookBlocks: [], collections: [] })
         .catch(() => ({ notebookBlocks: [], collections: [] }));
-      const [articleRes, highlightRes] = await Promise.all([
-        api.get(`/articles/${articleId}`, getAuthHeaders()),
-        api.get(`/api/articles/${articleId}/highlights`, getAuthHeaders()).catch(() => ({ data: [] }))
-      ]);
-      const articleData = articleRes.data || null;
+      const source = api.get(`/articles/${articleId}`, getAuthHeaders());
+      const marks = api.get(`/api/articles/${articleId}/highlights`, getAuthHeaders()).catch(() => ({ data: [] }));
+      const articleData = (await source).data || null;
+      if (!current()) return;
       if (!articleData) {
         const missing = new Error('Article response was empty.');
         missing.response = { status: 404 };
         throw missing;
       }
-      if (requestSequence.current !== requestId) return;
-      const highlightData = highlightRes.data?.length ? highlightRes.data : (articleData?.highlights || []);
-      setArticle(articleData);
-      setHighlights(normalizeHighlights(highlightData, articleData));
+      // Books and saved links without body text need their marks on arrival.
+      // Ordinary prose is ready as soon as the article itself is here.
+      const early = showTextFirst && clearCurrent && Boolean(articleData.content);
+      if (early) setArticle(articleData);
+      references.then(found => { if (current()) setReferences(found); });
+      const highlightRes = await marks;
+      if (!current()) return;
+      const highlightData = highlightRes.data?.length ? highlightRes.data : (articleData.highlights || []);
+      if (!early) setArticle(articleData);
+      const saved = normalizeHighlights(highlightData, articleData);
+      const deleted = removed.current;
+      setHighlights(local => {
+        if (!early || (!local.length && !deleted.size)) return saved;
+        const byId = new Map(saved.map(mark => [mark._id, mark]));
+        local.forEach(mark => byId.set(mark._id, mark));
+        deleted.forEach(id => byId.delete(id));
+        return [...byId.values()];
+      });
       logPerf('library.article.detail.load', {
         articleId,
         highlights: highlightData.length,
         durationMs: endPerfTimer(startedAt)
       });
-      references.then(found => { if (requestSequence.current === requestId) setReferences(found); });
     } catch (err) {
-      if (requestSequence.current !== requestId) return;
+      if (!current()) return;
       const failure = classifyArticleDetailError(err);
       setError(failure.message);
       setErrorKind(failure.kind);
     } finally {
-      if (requestSequence.current === requestId) setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [articleId, enabled]);
+  }, [articleId, enabled, scope, showTextFirst]);
 
   useEffect(() => {
     if (!articleId || !enabled) {
@@ -93,6 +110,7 @@ const useArticleDetail = (articleId, options = {}) => {
       return;
     }
     fetchArticle({ clearCurrent: true });
+    return () => { requestSequence.current += 1; };
   }, [articleId, enabled, fetchArticle]);
 
   const retry = useCallback(() => fetchArticle({ clearCurrent: false }), [fetchArticle]);
@@ -109,6 +127,7 @@ const useArticleDetail = (articleId, options = {}) => {
   }, [article]);
 
   const removeHighlight = useCallback((id) => {
+    removed.current.add(id);
     setHighlights(prev => prev.filter(item => item._id !== id));
   }, []);
 

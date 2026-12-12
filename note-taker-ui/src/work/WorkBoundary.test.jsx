@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import App from '../App';
+import App from '../Entry';
 import { hasUsableStoredToken } from '../api';
 import { hasPartnerPanel } from '../agent/contextualAgentContracts';
 jest.mock('../api', () => ({ clearStoredTokens: jest.fn(), hasUsableStoredToken: jest.fn(() => true) }));
