@@ -1,3 +1,4 @@
+import { useFirstContent } from '../navigation/firstContent';
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import WorkNoteEditor from './WorkNoteEditor';
@@ -207,6 +208,7 @@ export default function WorkNotes() {
     window.addEventListener('online', online); window.addEventListener('storage', account); window.addEventListener('focus', back); document.addEventListener('visibilitychange', back); window.addEventListener('beforeunload', unload);
     return () => { window.clearTimeout(timer.current); timers.forEach(value => window.clearTimeout(value)); releaseWorkSession(session); window.removeEventListener('online', online); window.removeEventListener('storage', account); window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); window.removeEventListener('beforeunload', unload); };
   }, [session]);
+  useFirstContent(!session.loading());
   useEffect(() => {
     if (initialized.current || session.loading()) return;
     initialized.current = true;

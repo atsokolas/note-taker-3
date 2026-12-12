@@ -1,3 +1,4 @@
+import { scheduleAfterFirstPaint } from '../../navigation/firstContent';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ShareDestinations from '../sharing/ShareDestinations';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -236,36 +237,6 @@ const scrollToElementId = (id = '') => {
 const cssEscape = (value = '') => {
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(value);
   return String(value || '').replace(/["\\]/g, '\\$&');
-};
-
-const scheduleAfterFirstPaint = (callback) => {
-  let frame = 0;
-  let idle = 0;
-  let timeout = 0;
-  let fallback = 0;
-  let didRun = false;
-  const runCallback = () => {
-    if (didRun) return;
-    didRun = true;
-    if (fallback) window.clearTimeout(fallback);
-    callback();
-  };
-  const run = () => {
-    if (typeof window.requestIdleCallback === 'function') {
-      idle = window.requestIdleCallback(runCallback, { timeout: 250 });
-      return;
-    }
-    timeout = window.setTimeout(runCallback, 0);
-  };
-  if (typeof window.requestAnimationFrame === 'function') frame = window.requestAnimationFrame(run);
-  else timeout = window.setTimeout(runCallback, 0);
-  fallback = window.setTimeout(runCallback, 3000);
-  return () => {
-    if (frame && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(frame);
-    if (idle && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle);
-    if (timeout) window.clearTimeout(timeout);
-    if (fallback) window.clearTimeout(fallback);
-  };
 };
 
 const collectFootnoteCitations = (node, fallbackPrefix = 'body') => {

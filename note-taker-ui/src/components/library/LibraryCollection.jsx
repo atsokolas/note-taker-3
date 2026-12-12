@@ -1,3 +1,4 @@
+import { useFirstContent } from '../../navigation/firstContent';
 import React, {
   useCallback,
   useEffect,
@@ -321,6 +322,7 @@ export default function LibraryCollection({
   const current = state.identity === identity;
   const items = current ? state.items : [];
   const loading = state.loading || !current;
+  useFirstContent(!loading);
   const rows = nightstand
     ? [...items].sort((a, b) => hasWaitedLong(a, now) - hasWaitedLong(b, now))
     : items;

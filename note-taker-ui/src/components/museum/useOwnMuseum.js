@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getStoredAuthScope } from '../../system/authScopedSnapshotCache';
 import { onOwnMuseum, readOwnMuseum } from '../../api/museum';
 
 const UNREAD = Object.freeze({ museum: null, kept: [] });
@@ -7,11 +8,16 @@ const UNREAD = Object.freeze({ museum: null, kept: [] });
 export default function useOwnMuseum() {
   const [state, setState] = useState(null);
   useEffect(() => {
-    let live = true;
-    const show = data => { if (live) setState(data); };
-    readOwnMuseum().then(show).catch(() => show(UNREAD));
+    const owner = getStoredAuthScope();
+    let initial = true;
+    const show = data => {
+      initial = false;
+      if (owner === getStoredAuthScope()) setState(data);
+    };
     const stop = onOwnMuseum(show);
-    return () => { live = false; stop(); };
+    // A change to the wall can overtake the first request.
+    readOwnMuseum().catch(() => UNREAD).then(data => { if (initial) show(data); });
+    return () => { initial = false; stop(); };
   }, []);
   return state;
 }

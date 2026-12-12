@@ -1,3 +1,4 @@
+import { useFirstContent } from '../navigation/firstContent';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { updateHighlight } from '../api/highlights';
@@ -188,6 +189,7 @@ const Shelf = () => {
   const navigate = useNavigate();
   const [books, setBooks] = useState(null);
   const [error, setError] = useState('');
+  useFirstContent(books || error);
   const [name, setName] = useState('');
   const [starting, setStarting] = useState(false);
   const [place] = useState(() => window.history.state?.bookshelfPlace);
@@ -859,6 +861,7 @@ const Book = ({ id }) => {
   const navigate = useNavigate();
   const asked = searchParams.get('highlight') || '';
   const { article, highlights, error, addHighlightOptimistic, replaceHighlight, removeHighlight } = useArticleDetail(id);
+  useFirstContent(article || error);
   // What changes on the book while it is open: closing it, lending it.
   const [changed, setChanged] = useState(null);
   const change = more => setChanged(held => ({ ...held, ...more }));

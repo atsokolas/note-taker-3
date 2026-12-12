@@ -1,9 +1,11 @@
+import { FirstPage } from './navigation/firstContent';
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { BrowserRouter, matchPath, Routes, Route } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { clearStoredTokens, hasUsableStoredToken } from './api';
 import RouteLoadingFallback from './layout/RouteLoadingFallback';
 import { prepareCollection } from './components/library/collectionPage';
+import { readOwnMuseum } from './api/museum';
 import { prepareEditions } from './components/editions/editionPages';
 import { EDITIONS_ROUTE, prepareRoom, roomModules } from './navigation/roomModules';
 import Register from './components/Register';
@@ -72,7 +74,11 @@ export default function Entry() {
         () => setStartup({ App: LazyApp })
       );
     } else if (signedIn) {
-      if (startup.App === LazyApp) prepareRoom(window.location.pathname);
+      if (startup.App === LazyApp) {
+        const path = window.location.pathname;
+        if (path === '/museum') readOwnMuseum().catch(() => {});
+        prepareRoom(path);
+      }
     } else {
       clearStoredTokens();
     }
@@ -105,7 +111,7 @@ export default function Entry() {
     <BrowserRouter>
       <Analytics />
       <Suspense fallback={<RouteLoadingFallback />}>
-        {signedIn ? app : (
+        {signedIn ? <FirstPage>{app}</FirstPage> : (
           <Routes>
             <Route path="/" element={<div className="auth-pages-container auth-pages-container--public"><Landing /></div>} />
             <Route path="/login" element={<div className="auth-pages-container" onInput={prepare}><Login onLoginSuccess={signIn} /></div>} />

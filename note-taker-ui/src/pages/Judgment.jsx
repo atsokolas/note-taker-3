@@ -1,3 +1,4 @@
+import { useFirstContent } from '../navigation/firstContent';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { createWikiPage, listWikiPages, updateWikiPage } from '../api/wiki';
@@ -151,6 +152,7 @@ const Judgment = () => {
   const initialHold = oneSentence(searchParams.get('hold') || '');
   const [pages, setPages] = useState([]);
   const [loading, setLoading] = useState(true);
+  useFirstContent(!loading);
   const [error, setError] = useState('');
 
   useEffect(() => {

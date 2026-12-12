@@ -1,15 +1,15 @@
 import api from '../api';
+import { createAuthScopedSnapshotCache, getStoredAuthScope } from '../system/authScopedSnapshotCache';
 
 /* Your own museum is read once and shared by every "Hang in museum" on the
    page, so each one can say whether its piece is already on the wall. Any
    change re-reads it and tells them all. */
-let mine = null;
+const wall = createAuthScopedSnapshotCache({
+  ttlMs: Infinity,
+  load: async () => (await api.get('/api/museum')).data
+});
 const listeners = new Set();
-
-export const readOwnMuseum = () => {
-  mine ||= api.get('/api/museum').then(({ data }) => data).catch((error) => { mine = null; throw error; });
-  return mine;
-};
+export const readOwnMuseum = wall.read;
 
 export const onOwnMuseum = (listener) => {
   listeners.add(listener);
@@ -17,9 +17,13 @@ export const onOwnMuseum = (listener) => {
 };
 
 const changed = async (request) => {
+  const owner = getStoredAuthScope();
   const { data } = await request;
-  mine = null;
-  readOwnMuseum().then(fresh => listeners.forEach(listener => listener(fresh))).catch(() => {});
+  if (owner !== getStoredAuthScope()) return data;
+  wall.reset();
+  readOwnMuseum().then(fresh => {
+    if (owner === getStoredAuthScope() && wall.peek() === fresh) listeners.forEach(listener => listener(fresh));
+  }).catch(() => {});
   return data;
 };
 

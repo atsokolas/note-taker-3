@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
+import { useFirstContent } from '../../navigation/firstContent';
 import ArticleReader from '../ArticleReader';
 import LibraryArticleList from './LibraryArticleList';
 import LibraryHighlights from './LibraryHighlights';
@@ -61,6 +62,9 @@ const LibraryMain = ({
   reviewBacklogCount,
   reviewBacklogHref = ''
 }) => {
+  useFirstContent(selectedArticleId
+    ? selectedArticle?._id === selectedArticleId || articleError
+    : !articlesLoading);
   const relevance = relevanceState || {
     loading: true,
     loadingMore: false,
