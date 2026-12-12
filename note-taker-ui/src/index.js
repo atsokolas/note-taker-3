@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/newsreader/opsz.css';
 import '@fontsource-variable/newsreader/opsz-italic.css';
 import './index.css';
-import App from './App';
+import Entry from './Entry';
 import { takeOmarchyColors } from './settings/omarchyColors';
 
 takeOmarchyColors();
@@ -11,7 +11,7 @@ takeOmarchyColors();
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
-    <App />
+    <Entry />
   </React.StrictMode>
 );
 

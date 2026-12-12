@@ -6,14 +6,16 @@ import { trackGuideCta, trackMarketingCta } from '../../utils/marketingAnalytics
 export default function PublicSite({ section, entry, pageType, markup, children }) {
   const navigate = useNavigate();
   const trackLink = event => {
-    const link = event.target.closest?.('a[data-cta]');
+    const link = event.target.closest?.('a[data-cta], a[href="/login"]');
     if (!link) return;
     const target = link.dataset.target || link.getAttribute('href');
-    const eventData = { page: entry, cta: link.dataset.cta, target };
-    if (pageType === 'guide') trackGuideCta(eventData);
-    else trackMarketingCta({ ...eventData, pageType });
+    if (link.dataset.cta) {
+      const eventData = { page: entry, cta: link.dataset.cta, target };
+      if (pageType === 'guide') trackGuideCta(eventData);
+      else trackMarketingCta({ ...eventData, pageType });
+    }
 
-    if (target === '/register' && !event.defaultPrevented && event.button === 0 &&
+    if ((target === '/register' || target === '/login') && !link.target && !event.defaultPrevented && event.button === 0 &&
         !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       navigate(link.getAttribute('href'));

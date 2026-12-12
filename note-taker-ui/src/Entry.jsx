@@ -1,0 +1,100 @@
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
+import { clearStoredTokens, hasUsableStoredToken } from './api';
+import RouteLoadingFallback from './layout/RouteLoadingFallback';
+import { prepareRoom } from './navigation/roomModules';
+import Register from './components/Register';
+import Login from './components/Login';
+import Landing from './pages/Landing';
+import './styles/home.css';
+import './styles/theme.css';
+import './styles/global.css';
+import './App.css';
+import './styles/reading-layout.css';
+import './styles/dashboard-refresh.css';
+import './styles/editions.css';
+// The Museum hangs from every reading surface, so its wall, case and label sheet load with the app.
+import './styles/museum.css';
+import './styles/think-notes.css';
+import './surface/surface-frame.css';
+import './styles/semantic-theme.css';
+
+const loadApp = () => import('./App');
+const App = lazy(loadApp);
+
+const bootstrapDevTokenFromLocation = () => {
+  if (process.env.NODE_ENV !== 'development') return false;
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const devToken = params.get('devToken');
+    if (!devToken) return false;
+    localStorage.setItem('token', devToken);
+    localStorage.setItem('authToken', devToken);
+    localStorage.setItem('jwt', devToken);
+    return true;
+  } catch (_error) {
+    return false;
+  }
+};
+
+export default function Entry() {
+  const [signedIn, setSignedIn] = useState(() => bootstrapDevTokenFromLocation() || hasUsableStoredToken());
+  const signIn = () => setSignedIn(true);
+  const signOut = () => {
+    clearStoredTokens();
+    window.location.href = '/';
+  };
+
+  useLayoutEffect(() => {
+    document.body.classList.add('noeis-editorial');
+    return () => document.body.classList.remove('noeis-editorial');
+  }, []);
+
+  useEffect(() => {
+    if (signedIn) {
+      // Start a deep link alongside the shell, before its router mounts.
+      const path = window.location.pathname;
+      prepareRoom(path.startsWith('/editions/') ? '/editions' : path);
+    } else {
+      clearStoredTokens();
+    }
+  }, [signedIn]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'development') return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const devToken = params.get('devToken');
+      if (!devToken) return;
+      params.delete('devToken');
+      const nextQuery = params.toString();
+      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash || ''}`;
+      window.history.replaceState({}, '', nextUrl);
+      setSignedIn(true);
+    } catch (_error) {
+      // Ignore malformed dev bootstrap parameters.
+    }
+  }, []);
+
+  const app = <App isAuthenticated={signedIn} onLogout={signOut} />;
+  const prepare = () => {
+    if (!navigator.connection?.saveData) loadApp().catch(() => {});
+  };
+  return (
+    <BrowserRouter>
+      <Analytics />
+      <Suspense fallback={<RouteLoadingFallback />}>
+        {signedIn ? app : (
+          <Routes>
+            <Route path="/" element={<div className="auth-pages-container auth-pages-container--public"><Landing /></div>} />
+            <Route path="/login" element={<div className="auth-pages-container" onInput={prepare}><Login onLoginSuccess={signIn} /></div>} />
+            <Route path="/register" element={<div className="auth-pages-container" onInput={prepare}><Register onLoginSuccess={signIn} /></div>} />
+            <Route path="*" element={app} />
+          </Routes>
+        )}
+      </Suspense>
+    </BrowserRouter>
+  );
+}
