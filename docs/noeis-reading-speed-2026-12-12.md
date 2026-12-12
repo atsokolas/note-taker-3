@@ -77,3 +77,14 @@ Compare these observations with API request timings in the same windows. Total i
 - Check account switching and a write during a delayed read. No previous account's rows should appear. Test a saved link, an external source, agent notes and optional Keep on fixtures. Confirm no source is opened by just seeing its cover.
 - Inspect Home, Books, Think and its indexes, Wiki, Judgment, Museum, Work, Connections and Settings. Check Wiki changes across two users with quiet pages, compressed revisions and private attribution. The same 12 most recent eligible pages and 20 revisions per page are inspected. The revision model decodes the qualifying snapshots.
 - Compare production web and API revisions. Confirm anonymous data requests are rejected before reporting a release as live.
+
+## First visible content
+
+For the follow-up, compare the optimized UI to `190b4a66` with the same fictional returning account, a saved local appearance and completed onboarding. Start each route in a fresh context. Count application requests through network idle plus three seconds so delayed work is included. Record the primary response and the start of the background reads separately.
+
+- On a normal Library, Editions, Think or Museum visit, look for the collection, covers, notebook or private wall before the storage and loop checks. Repeat with a stalled page and confirm those checks begin within three seconds of shell mount. Check a fresh account still gets onboarding and its appearance immediately.
+- Give Museum the same 300 ms API delay and 55 ms asset delay on both builds. Alternate the order for six pairs. Confirm one private wall read per visit. On a public wall, check only the public wall is requested. Switch accounts mid-read and verify the new wall prevails.
+- Open the same article with and without an explicit highlight or pull request. Use Enter on Article actions and Continue with this source. Check drafts survive closing and reopening. A subsequent plain article should start closed.
+- Visit Sources, Agents, Activity and the queue link. Verify the agent count, no developer reads until opened, and exactly one initial read each for personal agents, entitlements, policy, approvals and handoffs. Reopen with a draft.
+- Verify the command palette refreshes connector status when opened. Verify the closed guide makes no read. Resume at the server step and check another account cannot inherit the open guide. Change theme while settings are delayed and confirm a newer remote backdrop survives.
+- Exercise Library paging, filing, Undo, search, Editions covers, issue notes and optional saving on disposable fixtures in Chromium and WebKit at 1440, 1330 and 430 pixels. Use the signed-in production account only for read-only navigations. Measure actual titles, covers, Wiki content and wall visibility on hard reload. Report live variation separately from controlled tests.
