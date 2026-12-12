@@ -1,6 +1,7 @@
 import { useFirstContent } from '../navigation/firstContent';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { backIssuesOf } from '../components/editions/editionPages';
 import EditionPowerThrough from '../components/editions/EditionPowerThrough';
 import EditionReading from '../components/editions/EditionReading';
 import useEditionIssue from '../components/editions/useEditionIssue';
@@ -12,8 +13,26 @@ import { editionIssuePath, findingHash, useEdition, readingPosition } from '../c
 import { useNoeisAgentSurface } from '../agent/AgentRailContext';
 import EditionPress from '../components/editions/EditionPress';
 import useDocumentTitle from '../hooks/useDocumentTitle';
-import { byPaper, hasNew, issueLine, windowLine } from './editionModel';
+import { hasUsableStoredToken } from '../api';
+import { COVER_SNAPSHOT, forgetCovers, getEditionScope, getTokenFingerprint } from '../system/authScopedSnapshotCache';
+import { byPaper, coverPreview, hasNew, issueLine, latestOf, windowLine } from './editionModel';
 import '../styles/edition-reading.css';
+
+// A full run, a single paper and a selected magazine always wait for their own read.
+const previousCovers = () => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(COVER_SNAPSHOT));
+    if (!saved) return null;
+    if (hasUsableStoredToken() && saved.owner === getTokenFingerprint() && Date.now() < saved.expiresAt) {
+      const papers = byPaper(saved.rows);
+      if (papers.length > 1 && papers.every(paper => Array.isArray(latestOf(paper).cover))) {
+        return { scope: getEditionScope(), rows: saved.rows };
+      }
+    }
+  } catch (_) { /* A blocked or damaged copy costs only the preview. */ }
+  forgetCovers();
+  return null;
+};
 
 /* A path with only the parameters that say something. */
 const at = (path, params = {}) => {
@@ -33,7 +52,7 @@ const at = (path, params = {}) => {
  * ?by= narrows an issue to one agent's hand; ?power=1 reads what is new, one
  * finding at a time. With one paper, the stand is that paper's run.
  */
-export default function EditionsView({ id, editions, error, view, setView }) {
+export default function EditionsView({ id, editions: live, revision, expiresAt, error, view, setView }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [last] = useEdition('last', 'place');
@@ -43,6 +62,10 @@ export default function EditionsView({ id, editions, error, view, setView }) {
   const by = params.get('by') || '';
   const scope = params.get('paper') || '';
   const powering = params.get('power') === '1';
+  const index = !id && !powering && !scope && !params.get('open');
+  const rack = index && view === 'stand';
+  const [preview, setPreview] = useState(() => rack && !live ? previousCovers() : null);
+  const editions = live || (index && preview && preview.scope === revision ? preview.rows : null);
   const listed = id && editions?.find(row => row._id === id);
   const reader = useEditionIssue(powering ? null : id, listed, item);
   useFirstContent(id && !powering ? reader.edition || reader.error : editions || error);
@@ -50,6 +73,20 @@ export default function EditionsView({ id, editions, error, view, setView }) {
   const issue = id ? reader.edition || listed || { _id: id } : null;
   const extra = !listed && reader.edition;
   const papers = useMemo(() => byPaper(extra ? [...(editions || []), extra] : editions), [editions, extra]);
+  useEffect(() => {
+    if (!live) return;
+    setPreview(null);
+    if (!rack || Date.now() >= expiresAt || papers.length < 2 || revision !== getEditionScope()) return;
+    try {
+      if (!hasUsableStoredToken()) return;
+      const labels = new Set(backIssuesOf(papers).map(({ issue }) => issue));
+      const snapshot = {
+        owner: getTokenFingerprint(), expiresAt,
+        rows: live.map(issue => coverPreview(issue, labels.has(issue)))
+      };
+      sessionStorage.setItem(COVER_SNAPSHOT, JSON.stringify(snapshot));
+    } catch (_) { forgetCovers(); }
+  }, [rack, live, expiresAt, papers, revision]);
   const paper = id
     ? papers.find(row => row.issues.some(issue => issue._id === id))
     : papers.find(row => row.profile === scope) || (papers.length === 1 && !powering ? papers[0] : null);
@@ -118,9 +155,9 @@ export default function EditionsView({ id, editions, error, view, setView }) {
       {level === 4 && editions?.length === 0 ? null : <EditionZoom rungs={rungs} at={4 - level} power={powerPath} {...zoom} />}
       {level >= 3 && editions && <EditionPress papers={papers} />}
       <div className="edition-reading__page">
-        {!id && error ? <p role="alert">{error}</p> : null}
+        {!id && error ? <p role="alert">{rack && editions ? 'These covers may be out of date. Your papers couldn’t refresh.' : error}</p> : null}
         {!id && !editions && !error ? <p role="status">Opening your papers…</p> : null}
-        {level === 4 && papers.length ? <EditionStand papers={papers} resume={resume} view={view} setView={setView} /> : null}
+        {level === 4 && papers.length ? <EditionStand papers={papers} resume={resume} view={live ? view : 'stand'} setView={setView} /> : null}
         {level === 3 ? <EditionRun paper={paper} resume={resume} /> : null}
         {level >= 3 && editions ? <UnderneathIssues /> : null}
         {issue ? (

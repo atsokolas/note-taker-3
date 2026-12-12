@@ -534,3 +534,21 @@ export const coverFigure = (issue = null) => (issue?.items || issue?.cover || []
   .map(({ item }) => item.figures?.[0])
   .find(Boolean) || null;
 
+// Retain only the printed figure and date, even when a cover has many filings.
+export const coverPreview = (issue, visibleBackIssue) => {
+  const { _id, profile, issueLabel, number, windowStart, windowEnd, createdAt, updatedAt, newCount } = issue;
+  const row = {
+    _id, profile, issueLabel, number, windowStart, windowEnd, createdAt, updatedAt, newCount,
+    profileLabel: issue.profileLabel || issue.title
+  };
+  if (visibleBackIssue || issue.cover || issue.items) row.headline = issue.headline || issue.standfirst;
+  if (issue.cover || issue.items) {
+    const figure = coverFigure(issue);
+    const filed = newestFilingAt(issue);
+    row.cover = [{
+      figures: figure && [{ value: figure.value, label: figure.label }],
+      filedAt: filed ? new Date(filed).toISOString() : null
+    }];
+  }
+  return row;
+};

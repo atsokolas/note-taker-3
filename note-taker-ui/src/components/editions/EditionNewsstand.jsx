@@ -1,5 +1,5 @@
 import EditionPrint from './EditionPrint';
-import { BACK_ISSUES } from './editionPages';
+import { backIssuesOf } from './editionPages';
 import React, { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { costLine, coverFigure, frontPage, headlineOf, hasNew, issueLine, latestOf, sourcePath, updatedLine, windowLine } from '../../pages/editionModel';
@@ -108,10 +108,7 @@ export default function EditionNewsstand({ papers, opened }) {
   const [params] = useSearchParams();
   const open = papers.find(paper => paper.profile === params.get('open'));
   if (open) return <Spread papers={papers} paper={open} opened={opened} />;
-  const backIssues = papers
-    .flatMap(paper => paper.issues.slice(0, -1).map(issue => ({ paper, issue })))
-    .sort((left, right) => Date.parse(right.issue.windowStart) - Date.parse(left.issue.windowStart))
-    .slice(0, BACK_ISSUES);
+  const backIssues = backIssuesOf(papers);
   return (
     <section className="stand" aria-label="Newsstand">
       <h1 className="stand__mast">Newsstand</h1>

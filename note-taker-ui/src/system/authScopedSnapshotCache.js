@@ -25,11 +25,15 @@ let libraryRevision = 0;
 let editionRevision = 0;
 let readingRevision = 0;
 
-export const endSession = () => { session += 1; };
-export const getStoredAuthScope = () => {
-  const token = typeof window === 'undefined' ? '' : window.localStorage?.getItem('token');
-  return `${session}:${fingerprint(token)}`;
+// Unlike the in-memory revisions, the last closed rack can survive a reload.
+export const COVER_SNAPSHOT = 'noeis:edition-covers:v1';
+export const forgetCovers = () => {
+  try { sessionStorage.removeItem(COVER_SNAPSHOT); } catch (_) { /* Storage is optional. */ }
 };
+
+export const endSession = () => { session += 1; forgetCovers(); };
+export const getTokenFingerprint = () => fingerprint(typeof window === 'undefined' ? '' : window.localStorage?.getItem('token'));
+export const getStoredAuthScope = () => `${session}:${getTokenFingerprint()}`;
 
 export const getLibraryScope = () => `${getStoredAuthScope()}:${libraryRevision}`;
 
@@ -44,9 +48,11 @@ export const recordLibraryWrite = ({ method, url = '' } = {}) => {
   if (!/^(post|patch|put|delete)$/i.test(method)) return;
   // Opening or dismissing a finding only changes the paper. Keep and Later change both.
   if (/^\/api\/editions\/[^/]+\/items\/[^/]+\/state$/.test(url)) editionRevision += 1;
-  if (/^\/(?:api\/)?articles\/[^/]+\/(?:reading-state|highlights\/[^/]+\/opened)(?:\?|$)/.test(url)) return;
-  if (/^\/(?:api\/)?(?:articles?|library|folders|import|kept|threads|books|highlights|ink|strike)(?:[/?]|$)/.test(url)
+  else if (/^\/(?:api\/)?articles\/[^/]+\/(?:reading-state|highlights\/[^/]+\/opened)(?:\?|$)/.test(url)) return;
+  else if (/^\/(?:api\/)?(?:articles?|library|folders|import|kept|threads|books|highlights|ink|strike)(?:[/?]|$)/.test(url)
     || /^\/api\/editions\/[^/]+\/items\/[^/]+\/(?:save|later)$/.test(url)) libraryRevision += 1;
+  else return;
+  forgetCovers();
 };
 
 export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value => value, getScope = getStoredAuthScope }) => {
