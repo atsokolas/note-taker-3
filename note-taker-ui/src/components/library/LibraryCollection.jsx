@@ -168,7 +168,7 @@ export default function LibraryCollection({
             ...(current.identity === identity ? {} : { items: [], nextOffset: null, total: 0 }),
             identity,
             loading: false,
-            retryOffset: offset,
+            retryFromStart: offset ? null : refreshCount,
             error: offset ? 'More sources couldn’t load.' : 'Your Library didn’t load.'
           }));
       } finally {
@@ -437,7 +437,7 @@ export default function LibraryCollection({
           ) : null}
           {current && state.error ? (
             <p role="alert">
-              {state.error} <button onClick={state.retryOffset ? loadMore : () => fetchPage()}>Retry</button>
+              {state.error} <button onClick={state.retryFromStart ? () => fetchPage(0, state.retryFromStart) : loadMore}>Retry</button>
             </p>
           ) : null}
           {!query && !items.length && loading ? (

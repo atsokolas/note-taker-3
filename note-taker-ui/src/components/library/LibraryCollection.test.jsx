@@ -309,6 +309,7 @@ test('More during a save refresh reads from the new first row', async () => {
   const rows = Array.from({ length: 12 }, (_, i) => ({ ...row, _id: String(i), title: 'Essay ' + i }));
   getLibraryCollection.mockResolvedValueOnce({ items: rows, nextOffset: 12 })
     .mockReturnValueOnce(new Promise(() => {}))
+    .mockRejectedValueOnce(new Error('interrupted'))
     .mockResolvedValueOnce({ items: [row, ...rows], nextOffset: null });
   const { rerender } = renderCollection(allSources);
   await screen.findByText('More sources');
@@ -316,6 +317,7 @@ test('More during a save refresh reads from the new first row', async () => {
   rerender(collection({ ...allSources, revision: 1 }));
   await waitFor(() => expect(getLibraryCollection).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole('button', { name: 'More sources' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
   expect(screen.getAllByRole('button', { name: 'Essay 11' })).toHaveLength(1);
   expect(getLibraryCollection).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0, limit: 52 }));
