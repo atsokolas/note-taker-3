@@ -54,7 +54,7 @@ import { hasPartnerPanel } from './agent/contextualAgentContracts';
 import { NoeisSurfaceProvider, useNoeisSurfaceState } from './surface/NoeisSurfaceContext';
 import { NoeisCapabilityProvider } from './system/NoeisCapabilityProvider';
 import { NoeisLoopProvider } from './system/NoeisLoopProvider';
-const Library = lazy(roomModules['/library']);
+const LazyLibrary = lazy(roomModules['/library']);
 const LibraryTrail = lazy(() => import('./pages/LibraryTrail'));
 const WriterPage = lazy(() => import('./components/library/Writers'));
 const SaveLink = lazy(() => import('./pages/SaveLink'));
@@ -429,7 +429,7 @@ const AppRouterContent = ({
   );
 };
 
-function App({ isAuthenticated, onLogout }) {
+function App({ isAuthenticated, onLogout, Library = LazyLibrary }) {
   useRoomHours();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteReturnFocusRef = useRef(null);

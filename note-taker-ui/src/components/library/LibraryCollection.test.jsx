@@ -2,6 +2,7 @@ import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import LibraryCollection from './LibraryCollection';
+import { prepareCollection } from './collectionPage';
 import {
   getLibraryCollection,
   getLibraryCollectionTraces
@@ -240,6 +241,68 @@ test('a search opens its exact passage from either the title or preview, ahead o
 });
 
 const signIn = id => localStorage.setItem('token', `x.${btoa(JSON.stringify({ id }))}.x`);
+
+const allSources = { folderId: '', showSuppressed: false };
+
+test('the first page starts before mount, is consumed once and refreshes on return', async () => {
+  signIn('reader');
+  prepareCollection(new URLSearchParams());
+  expect(getLibraryCollection).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all', limit: 40, offset: 0 }));
+  const { unmount } = renderCollection(allSources);
+  expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
+  expect(getLibraryCollection).toHaveBeenCalledTimes(1);
+  unmount();
+  renderCollection(allSources);
+  await waitFor(() => expect(getLibraryCollection).toHaveBeenCalledTimes(2));
+});
+
+test('a restored folder starts with its saved row count, order and visibility', async () => {
+  signIn('reader');
+  const options = { scope: 'folder', folderId: 'f', sort: 'oldest', showSuppressed: true };
+  const rows = Array.from({ length: 70 }, (_, i) => ({ ...row, _id: String(i), title: 'Essay ' + i }));
+  getLibraryCollection.mockResolvedValueOnce({ items: rows, nextOffset: null });
+  const { unmount } = renderCollection({ ...options, onSelectArticle: jest.fn() });
+  fireEvent.click(await screen.findByRole('button', { name: 'Essay 69' }));
+  unmount();
+  clearCached();
+  getLibraryCollection.mockClear();
+  prepareCollection(new URLSearchParams('scope=folder&folderId=f&sort=oldest&showSuppressed=1'));
+  expect(getLibraryCollection).toHaveBeenCalledWith(expect.objectContaining({ ...options, showSuppressed: '1', limit: 70 }));
+  renderCollection(options);
+  expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
+  expect(getLibraryCollection).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['account switch', () => signIn('other')],
+  ['sign out', () => endSession()],
+  ['write', () => recordLibraryWrite({ method: 'post', url: '/articles' })],
+  ['different shelf', () => ({ scope: 'kept' })]
+])('a prepared page cannot cross a %s', async (_, change) => {
+  signIn('reader');
+  getLibraryCollection.mockResolvedValueOnce({ items: [{ ...row, title: 'Old private title' }], nextOffset: null });
+  prepareCollection(new URLSearchParams());
+  renderCollection({ ...allSources, ...change() });
+  expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
+  expect(screen.queryByText('Old private title')).toBeNull();
+  expect(getLibraryCollection).toHaveBeenCalledTimes(2);
+});
+
+test('a failed early request leaves the catalogue free to retry', async () => {
+  signIn('reader');
+  getLibraryCollection.mockRejectedValueOnce(new Error('disconnected'));
+  prepareCollection(new URLSearchParams());
+  renderCollection(allSources);
+  expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
+  expect(getLibraryCollection).toHaveBeenCalledTimes(2);
+});
+
+test('search, article links, highlights and review do not request a default catalogue', () => {
+  for (const query of ['aq=notes', 'articleId=one', 'scope=highlights', 'sourceView=needs_review']) {
+    prepareCollection(new URLSearchParams(query));
+  }
+  expect(getLibraryCollection).not.toHaveBeenCalled();
+});
 
 test('returns at the same scroll and preview before revalidation, without storing text in the browser', async () => {
   signIn('reader');

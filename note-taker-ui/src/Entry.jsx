@@ -3,7 +3,8 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { clearStoredTokens, hasUsableStoredToken } from './api';
 import RouteLoadingFallback from './layout/RouteLoadingFallback';
-import { prepareRoom } from './navigation/roomModules';
+import { prepareCollection } from './components/library/collectionPage';
+import { prepareRoom, roomModules } from './navigation/roomModules';
 import Register from './components/Register';
 import Login from './components/Login';
 import Landing from './pages/Landing';
@@ -21,7 +22,14 @@ import './surface/surface-frame.css';
 import './styles/semantic-theme.css';
 
 const loadApp = () => import('./App');
-const App = lazy(loadApp);
+// A direct Library visit has one loading boundary. Let the shell and the
+// catalogue arrive together so React can reveal the first page in one paint.
+const App = lazy(async () => {
+  if (window.location.pathname !== '/library' || !hasUsableStoredToken()) return loadApp();
+  prepareCollection(new URLSearchParams(window.location.search));
+  const [{ default: Shell }, { default: Library }] = await Promise.all([loadApp(), roomModules['/library']()]);
+  return { default: props => <Shell {...props} Library={Library} /> };
+});
 
 const bootstrapDevTokenFromLocation = () => {
   if (process.env.NODE_ENV !== 'development') return false;
@@ -56,7 +64,7 @@ export default function Entry() {
     if (signedIn) {
       // Start a deep link alongside the shell, before its router mounts.
       const path = window.location.pathname;
-      prepareRoom(path.startsWith('/editions/') ? '/editions' : path);
+      if (path !== '/library') prepareRoom(path.startsWith('/editions/') ? '/editions' : path);
     } else {
       clearStoredTokens();
     }

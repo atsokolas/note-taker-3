@@ -38,6 +38,7 @@ import { isImboxArticle, mergeArticles, placementOf } from './placementModel';
 import { isProceduralShelf } from './readingDriftModel';
 import { useAgentRail, useNoeisAgentSurface } from '../agent/AgentRailContext';
 import { takeFirstPaint } from '../motion/columnMotion';
+import { collectionRoute } from '../components/library/collectionPage';
 import LibraryCollection from '../components/library/LibraryCollection';
 import LibraryReadingRoom from '../components/library/LibraryReadingRoom';
 import { WriterShelf } from '../components/library/Writers';
@@ -70,21 +71,14 @@ const Library = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const scope = searchParams.get('scope') || 'all';
-  const folderId = searchParams.get('folderId') || '';
-  const topicId = searchParams.get('topic') || '';
-  const shelfFolderId = scope === 'feed' ? topicId : folderId;
-  const requestedArticleId = searchParams.get('articleId') || '';
+  const {
+    scope, folderId, shelfFolderId, requestedArticleId, articleQuery, showSuppressedItems,
+    sourceView, collectionView, collectionSort
+  } = collectionRoute(searchParams);
   const requestedHighlightId = searchParams.get('highlightId') || '';
   const shouldOpenReferencePullIn = searchParams.get('pull') === '1';
-  const articleQuery = searchParams.get('aq') || '';
-  const showSuppressedItems = searchParams.get('showSuppressed') === '1';
   const highlightQuery = searchParams.get('hq') || '';
   const highlightView = searchParams.get('highlightView') || 'concept';
-  const sourceView = ['recent', 'active', 'needs_review', 'unconnected']
-    .includes(searchParams.get('sourceView'))
-    ? searchParams.get('sourceView')
-    : 'recent';
   const browseSourceType = SOURCE_TYPES.has(searchParams.get('sourceType'))
     ? searchParams.get('sourceType')
     : '';
@@ -137,9 +131,7 @@ const Library = () => {
   // The room projection belongs to Library, not merely its index. Keep it
   // alive while a source is open so shelves and counts do not disappear and
   // the legacy full-corpus loaders do not return behind the reader.
-  const collectionView = scope !== 'highlights' && sourceView === 'recent';
   const roomProjectionEnabled = scope !== 'highlights';
-  const collectionSort = ['oldest', 'title'].includes(searchParams.get('sort')) ? searchParams.get('sort') : 'recent';
   const libraryRoom = useLibraryRoom({
     view: sourceView,
     showSuppressed: showSuppressedItems,
@@ -965,20 +957,16 @@ const Library = () => {
     () => mergeArticles(allArticles, libraryRoom.piles?.later, libraryRoom.piles?.setAside),
     [allArticles, libraryRoom.piles]
   );
-  /* Pending promises, for the ledger at the foot of the Later pile. Read
-     once beside everything else and derived against the articles at hand;
-     a ledger we could not read is an absent ledger, and the paper still
-     prints what is due. */
+  const showPiles = !collectionView && scope !== 'highlights' && !isReadingView;
   const [promiseEntries, setPromiseEntries] = useState([]);
   useEffect(() => {
+    if (!showPiles) return;
     let cancelled = false;
-    /* Resolved a tick out, so even a stub that answers nothing degrades to
-       an absent ledger instead of throwing inside the effect. */
-    Promise.resolve().then(() => listReturnQueue({ filter: 'all' }))
-      .then((rows) => { if (!cancelled) setPromiseEntries(Array.isArray(rows) ? rows : []); })
+    listReturnQueue({ filter: 'all' })
+      .then(rows => { if (!cancelled) setPromiseEntries(Array.isArray(rows) ? rows : []); })
       .catch(() => { if (!cancelled) setPromiseEntries([]); });
     return () => { cancelled = true; };
-  }, []);
+  }, [showPiles]);
   const ledger = useMemo(() => {
     const byId = new Map(
       (Array.isArray(allArticles) ? allArticles : [])
