@@ -14,7 +14,7 @@ const original = '<p>Two sites can support the pilot.</p><p>Keep these authored 
 beforeEach(() => {
   forgetWorkSession('owner'); localStorage.clear(); localStorage.setItem('token', `x.${btoa(JSON.stringify({ id: 'owner' }))}.x`); jest.clearAllMocks();
   folders = [{ _id: 'f', name: 'Customer discovery', revision: 0 }, { _id: 'g', name: 'Launch planning', revision: 0 }];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayInZone();
   records = [{ _id: 'note', revision: 0, title: 'Fieldwell · pilot follow-up', content: original, folder: 'f', takenOn: today, timeZone: 'UTC', occurredOn: today, withText: 'Mira Chen' },
     { _id: 'task', revision: 0, title: 'Confirm service-training dates', folder: 'f', takenOn: today, workItem: { kind: 'task', noteId: 'note', priority: 0, history: [] } },
     { _id: 'owed', revision: 0, title: 'The pilot numbers', folder: 'f', takenOn: today, workItem: { kind: 'task', list: 'waiting', waitingOn: 'Mira', sortedOn: today, priority: 0, history: [] } }];
@@ -101,7 +101,7 @@ test('Today on a new line plans it for today and leaves it sorted', async () => 
   const list = within(await screen.findByRole('region', { name: 'To sort' }));
   fireEvent.click(await list.findByLabelText('Actions for Confirm service-training dates'));
   fireEvent.click(list.getByRole('button', { name: 'Move to today' }));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayInZone();
   await waitFor(() => expect(records.find(x => x._id === 'task').workItem).toMatchObject({ list: 'next', sortedOn: today, history: [expect.objectContaining({ type: 'plan', plannedOn: today })] }));
 });
 
@@ -149,7 +149,7 @@ test('a note with Mira shows what Mira owes you in its margin', async () => {
 });
 
 test('the check-in reads the week back as a new Work note, and offers the one it already holds', async () => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayInZone();
   const draft = { _id: 'week', revision: 0, title: 'Week of 5–11 Nov 2026', tags: ['work-edition'], occurredOn: today, takenOn: today, timeZone: 'UTC', folder: null, content: '<p>Drafted by Claude from 2 entries in 1 note.</p><h2>What got done</h2><ul><li><p>Agreed the pilot sites. · Fieldwell, 9 Nov</p></li></ul>' };
   const post = api.post.getMockImplementation();
   api.post.mockImplementation(async (path, body) => {
@@ -234,7 +234,7 @@ test('Next shows the linked priority once on the canonical task row', async () =
 });
 
 test('a Next row offers one way to plan it for today', async () => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayInZone();
   records.push({ _id: 'next-once', revision: 0, title: 'Plan me once', takenOn: today, workItem: { kind: 'task', list: 'next', sortedOn: today, history: [] } });
   work('actions');
   const menu = (await screen.findByLabelText('Actions for Plan me once')).closest('details');
