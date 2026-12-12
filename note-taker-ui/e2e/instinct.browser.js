@@ -13,8 +13,8 @@ const capture = (page, name) => {
 };
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
-async function openWorkspace(page, url) {
-  const payload = { id: id(999), sub: 'playwright', exp: Math.floor(Date.now() / 1000) + 3600 };
+async function openWorkspace(page, url, now = Date.now()) {
+  const payload = { id: id(999), sub: 'playwright', exp: Math.floor(now / 1000) + 3600 };
   const token = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.signature';
   await installDevAuth(page, { token, workspacePanels: [] });
   await page.goto(url);
@@ -48,7 +48,8 @@ test.afterEach(async ({ page }) => {
 });
 
 test('Home opens one waiting decision, a book and a private weekly review', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
+  const sunday = new Date('2026-12-13T15:00:00Z');
+  await page.clock.setFixedTime(sunday);
   await page.route(/\/api\/home\?today=/, route => route.fulfill({ json: {
     kept: [], asks: [], forNow: [], underneath: { marks: 0 },
     review: {
@@ -57,7 +58,7 @@ test('Home opens one waiting decision, a book and a private weekly review', asyn
       finished: 2, sunday: true
     }
   } }));
-  await openWorkspace(page, '/');
+  await openWorkspace(page, '/', sunday.getTime());
   const review = page.getByRole('region', { name: 'Sunday review' });
   await expect(review.getByRole('link', { name: /Review the proposed change/ })).toHaveAttribute('href', '/wiki/read/' + id(6) + '?review=1');
   await expect(review.getByRole('link', { name: 'The living city' })).toHaveAttribute('href', '/books/' + id(7));

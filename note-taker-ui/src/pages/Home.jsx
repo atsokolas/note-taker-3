@@ -91,7 +91,7 @@ function MorningReview({ review: { proposal, book, finished, sunday } }) {
       {finished > 0 && <p><Link to="/away">{finished} {finished === 1 ? 'handoff finished' : 'handoffs finished'} in the last seven days</Link></p>}
       {book && <p>Your last mark in <Link to={`/books/${book.id}`}>{book.title}</Link> was a week ago.</p>}
       {proposal && <p><Link to={wikiReadPath(proposal.id, 'review=1')}>Review the proposed change to {proposal.title}</Link>
-        {' · '}{proposal.days === 1 ? 'Yesterday' : `${proposal.days} days ago`}</p>}
+        {' · '}{proposal.days === 1 ? '1 day ago' : `${proposal.days} days ago`}</p>}
     </section>
   );
 }

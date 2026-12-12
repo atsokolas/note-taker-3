@@ -44,11 +44,12 @@ describe('Home', () => {
 
   it('links directly to the waiting revision, set-down book and completed handoffs', async () => {
     readHome.mockResolvedValueOnce({ ...shelf, review: {
-      proposal: { id: 'page', title: 'New capacity', days: 3 },
+      proposal: { id: 'page', title: 'New capacity', days: 1 },
       book: { id: 'book', title: 'The river' }, finished: 1, sunday: true
     } });
     renderHome();
     expect(await screen.findByRole('heading', { name: 'Sunday review' })).toBeVisible();
+    expect(screen.getByText(/1 day ago/)).toBeVisible();
     expect(screen.getByRole('link', { name: /Review the proposed change/ })).toHaveAttribute('href', '/wiki/read/page?review=1');
     expect(screen.getByRole('link', { name: 'The river' })).toHaveAttribute('href', '/books/book');
     expect(screen.getByRole('link', { name: /1 handoff finished/ })).toHaveAttribute('href', '/away');
