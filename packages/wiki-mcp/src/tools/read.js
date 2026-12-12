@@ -11,6 +11,14 @@ const pageIdShape = {
 
 export const readTools = [
   {
+    name: 'funnel',
+    description: 'Site-wide signup and activation numbers. Only answers a connection granted admin-read by an admin.',
+    inputSchema: {
+      days: z.number().int().min(1).max(180).optional().default(30).describe('Number of days to include.')
+    },
+    handler: (client, args) => client.getFunnel(args)
+  },
+  {
     name: 'get_museum',
     description: 'The reader\'s Museum: the few pieces that shaped how they think, hung in their order, each with its accession number, passage, why it is there, room and what it led to. Pieces in pencil (hung by an agent, not yet inked) carry pencil.agent and are not on the public wall. keptNotHung lists what the reader kept for good and has not hung: the first place to look for what belongs on the wall.',
     inputSchema: {},

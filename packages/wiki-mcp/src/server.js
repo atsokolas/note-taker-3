@@ -93,7 +93,7 @@ const chatgptIngestResult = result => {
 
 export const toolMetadata = (tool, accessProfile) => {
   const writes = writeNames.has(tool.name);
-  const securitySchemes = [{ type: 'oauth2', scopes: [writes ? 'agent-write' : 'read'] }];
+  const securitySchemes = [{ type: 'oauth2', scopes: [tool.name === 'funnel' ? 'admin-read' : writes ? 'agent-write' : 'read'] }];
   return {
     description: accessProfile === CHATGPT_ACCESS_PROFILE ? (chatgptDescriptions[tool.name] || tool.description) : tool.description,
     inputSchema: tool.inputSchema,
@@ -166,7 +166,7 @@ export const createMcpServer = ({ client, token, apiUrl, appUrl, grantedScopes, 
       tool.name,
       toolMetadata(tool, accessProfile),
       async (args = {}) => {
-        const scope = writeNames.has(tool.name) ? 'agent-write' : 'read';
+        const scope = tool.name === 'funnel' ? 'admin-read' : writeNames.has(tool.name) ? 'agent-write' : 'read';
         if (grantedScopes && !grantedScopes.includes(scope) && !(scope === 'read' && grantedScopes.includes('agent-write'))) {
           return {
             isError: true,

@@ -259,6 +259,7 @@ Each hit carries a passage, an id, a link and the tool that opens it, usually
 `read`. Read tools return normalized JSON:
 
 - `connection_info`
+- `funnel`
 - `brief`
 - `recall`
 - `read`

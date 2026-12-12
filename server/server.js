@@ -533,6 +533,7 @@ const userOr = agentAuth => function authenticateUserOrAgent(req, res, next) {
 };
 const authenticateUserOrAgentToken = userOr(authenticateAgentToken);
 const authenticateCapture = userOr(buildAuthenticateAgentToken({ AgentToken, requiredScope: 'capture', ...oauthTokenOptions }));
+const authenticateAdmin = userOr(buildAuthenticateAgentToken({ AgentToken, requiredScope: 'admin-read', ...oauthTokenOptions }));
 
 async function authenticatePersonalAgentKey(req, res, next) {
   try {
@@ -672,7 +673,8 @@ app.use(buildMarketingAnalyticsRouter({
 }));
 
 app.use(buildMarketingFunnelRouter({
-  authenticateToken,
+  authenticateAdmin,
+  findUsernameById: async id => (await User.findById(id).select('username').lean())?.username,
   buildMarketingFunnelSnapshot,
   buildMarketingFunnelSeries
 }));

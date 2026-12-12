@@ -1,14 +1,27 @@
 const express = require('express');
-const { requireAdmin } = require('../utils/requireAdmin');
+const { requireAdmin, isAdminUsername } = require('../utils/requireAdmin');
+const { hasRequiredScope } = require('../services/agentTokenService');
 
 const buildMarketingFunnelRouter = ({
-  authenticateToken,
+  authenticateAdmin,
+  findUsernameById,
   buildMarketingFunnelSnapshot,
   buildMarketingFunnelSeries
 }) => {
   const router = express.Router();
 
-  router.get('/api/analytics/marketing/funnel', authenticateToken, requireAdmin, async (req, res) => {
+  const requireFunnelAdmin = async (req, res, next) => {
+    if (!req.agentToken) return requireAdmin(req, res, next);
+    if (!hasRequiredScope(req.agentToken, 'admin-read')) return res.status(403).json({ error: 'Not authorized.' });
+    try {
+      if (isAdminUsername(await findUsernameById(req.user.id))) return next();
+      return res.status(403).json({ error: 'Not authorized.' });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  router.get('/api/analytics/marketing/funnel', authenticateAdmin, requireFunnelAdmin, async (req, res) => {
     try {
       const days = Math.max(1, Math.min(180, Number(req.query.days) || 30));
       const snapshot = await buildMarketingFunnelSnapshot({ days });
@@ -19,7 +32,7 @@ const buildMarketingFunnelRouter = ({
     }
   });
 
-  router.get('/api/analytics/marketing/funnel/timeseries', authenticateToken, requireAdmin, async (req, res) => {
+  router.get('/api/analytics/marketing/funnel/timeseries', authenticateAdmin, requireFunnelAdmin, async (req, res) => {
     try {
       const days = Math.max(1, Math.min(180, Number(req.query.days) || 30));
       const series = await buildMarketingFunnelSeries({ days });

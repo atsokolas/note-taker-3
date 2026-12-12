@@ -317,6 +317,10 @@ export class NoeisClient {
     }
   }
 
+  getFunnel({ days }) {
+    return this.request('/api/analytics/marketing/funnel', { query: { days } });
+  }
+
   getConnectionInfo() {
     return this.request('/api/agent-connection');
   }

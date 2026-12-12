@@ -8,12 +8,14 @@ const AGENT_TOKEN_PREFIX = 'ntk_at_';
    brings links, files, text and passages in, sees the nightstand, keeps
    the place they stopped reading, and inks or strikes what a source added;
    it writes nothing else. `work` opens Work and is never implied by another scope:
-   it is asked for by name, on top of read or agent-write. */
+   it is asked for by name, on top of read or agent-write. `admin-read` likewise
+   grants only site-wide admin reads and is never implied by another scope. */
 const SCOPE_GRANTS = {
   read: ['read'],
   capture: ['capture'],
   'agent-write': ['read', 'capture', 'agent-write'],
-  work: ['work']
+  work: ['work'],
+  'admin-read': ['admin-read']
 };
 const AGENT_TOKEN_SCOPES = Object.keys(SCOPE_GRANTS);
 const AGENT_TOKEN_SCOPE_SET = new Set(AGENT_TOKEN_SCOPES);
@@ -223,5 +225,6 @@ module.exports = {
   requireHumanOrDesktop,
   sanitizeAgentToken,
   buildAuthenticateAgentToken,
-  requiredScopeForRequest
+  requiredScopeForRequest,
+  hasRequiredScope
 };
