@@ -247,13 +247,103 @@ const allSources = { folderId: '', showSuppressed: false };
 test('the first page starts before mount, is consumed once and refreshes on return', async () => {
   signIn('reader');
   prepareCollection(new URLSearchParams());
-  expect(getLibraryCollection).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all', limit: 40, offset: 0 }));
+  expect(getLibraryCollection).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all', limit: 12, offset: 0 }));
   const { unmount } = renderCollection(allSources);
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
   expect(getLibraryCollection).toHaveBeenCalledTimes(1);
   unmount();
   renderCollection(allSources);
   await waitFor(() => expect(getLibraryCollection).toHaveBeenCalledTimes(2));
+});
+
+test('only scrolling toward the end continues a short first page, retaining late marks and manual pagination', async () => {
+  const rows = Array.from({ length: 53 }, (_, i) => ({
+    ...row, _id: String(i), title: 'Essay ' + i, hasHighlights: i === 1
+  }));
+  getLibraryCollection.mockImplementation(async ({ offset, limit }) => ({
+    items: rows.slice(offset, offset + limit),
+    nextOffset: offset + limit < rows.length ? offset + limit : null
+  }));
+  let finishMarks;
+  getLibraryCollectionTraces.mockReturnValueOnce(new Promise(resolve => { finishMarks = resolve; }));
+  const { container } = renderCollection();
+  await screen.findByText('Essay 11');
+  expect(screen.queryByText('Essay 12')).toBeNull();
+  expect(getLibraryCollectionTraces).toHaveBeenCalledWith(['1']);
+  expect(getLibraryCollection).toHaveBeenCalledTimes(1);
+
+  const original = window.scrollY;
+  Object.defineProperties(document.documentElement, {
+    scrollHeight: { value: 1800, configurable: true },
+    clientHeight: { value: 800, configurable: true }
+  });
+  try {
+    window.scrollY = 100;
+    fireEvent.scroll(window);
+    expect(getLibraryCollection).toHaveBeenCalledTimes(1);
+    window.scrollY = 900;
+    fireEvent.scroll(window);
+    await screen.findByText('Essay 51');
+    expect(getLibraryCollection).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 12, limit: 40 }));
+    fireEvent.scroll(window);
+    expect(getLibraryCollection).toHaveBeenCalledTimes(2);
+    expect(getLibraryCollectionTraces).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finishMarks([{ articleId: '1', trace: { kind: 'passage', text: 'Still here.' } }]);
+    });
+    expect(screen.getByText('Still here.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'More sources' }));
+    await screen.findByText('Essay 52');
+    expect([...container.querySelectorAll('[data-source-id]')].map(node => node.dataset.sourceId))
+      .toEqual(rows.map(item => item._id));
+    expect(screen.queryByText('More sources')).toBeNull();
+  } finally {
+    window.scrollY = original;
+    delete document.documentElement.scrollHeight;
+    delete document.documentElement.clientHeight;
+  }
+});
+
+test('More during a save refresh reads from the new first row', async () => {
+  signIn('reader');
+  const rows = Array.from({ length: 12 }, (_, i) => ({ ...row, _id: String(i), title: 'Essay ' + i }));
+  getLibraryCollection.mockResolvedValueOnce({ items: rows, nextOffset: 12 })
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce({ items: [row, ...rows], nextOffset: null });
+  const view = renderCollection(allSources);
+  await screen.findByText('More sources');
+  recordLibraryWrite({ method: 'post', url: '/articles' });
+  view.rerender(collection({ ...allSources, revision: 1 }));
+  await waitFor(() => expect(getLibraryCollection).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole('button', { name: 'More sources' }));
+  expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
+  expect(screen.getAllByRole('button', { name: 'Essay 11' })).toHaveLength(1);
+  expect(getLibraryCollection).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0, limit: 52 }));
+});
+
+test('a slow return refresh cannot replace a longer list after More sources', async () => {
+  signIn('reader');
+  const first = { items: Array.from({ length: 12 }, (_, i) => ({ ...row, _id: String(i) })), nextOffset: 12 };
+  getLibraryCollection.mockResolvedValueOnce(first);
+  const { unmount } = renderCollection(allSources);
+  await screen.findByText('More sources');
+  unmount();
+  let finishRefresh;
+  getLibraryCollection.mockReturnValueOnce(new Promise(resolve => { finishRefresh = resolve; }))
+    .mockResolvedValueOnce({ items: [{ ...row, _id: 'b', title: 'Earlier essay' }], nextOffset: null });
+  renderCollection(allSources);
+  await waitFor(() => expect(getLibraryCollection).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole('button', { name: 'More sources' }));
+  await screen.findByText('Earlier essay');
+  await act(async () => { finishRefresh(first); });
+  expect(screen.getByText('Earlier essay')).toBeVisible();
+  expect(getLibraryCollection).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 12, limit: 40 }));
+});
+
+test.each([['later', ''], ['all', 'passage']])('keeps the offline and search window for %s %s', async (scope, query) => {
+  renderCollection({ scope, query });
+  await screen.findByRole('button', { name: row.title });
+  expect(getLibraryCollection).toHaveBeenCalledWith(expect.objectContaining({ scope, query, limit: 40 }));
 });
 
 test('a restored folder starts with its saved row count, order and visibility', async () => {

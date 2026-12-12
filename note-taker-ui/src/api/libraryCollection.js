@@ -5,7 +5,10 @@ export const getLibraryCollection = async (options = {}) => {
     Object.entries(options).filter(([, value]) => value !== '' && value != null)
   );
   // Offline Nightstand copies are keyed by the full request URL in sw.js.
-  if (!options.query && options.scope !== 'later') params.set('includeTotal', '0');
+  if (!options.query && options.scope !== 'later') {
+    params.set('includeTotal', '0');
+    params.set('includeMinutes', '0');
+  }
   return (await api.get(`/api/library/collection?${params}`, getAuthHeaders()))
     .data;
 };

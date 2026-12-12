@@ -139,7 +139,7 @@ test('real Mongo: browsing reads one page in one trip and joins only the readerâ
     ]);
     const createdAt = new Date('2026-10-01T00:00:00Z');
     const rows = [
-      { title: 'A', folder: theirs._id },
+      { title: 'A', folder: theirs._id, highlights: [{ text: 'A line.' }] },
       { title: 'B', folder: mine._id },
       { title: 'Archived', archived: true },
       { title: 'Hidden', hiddenFromHome: true },
@@ -183,6 +183,12 @@ test('real Mongo: browsing reads one page in one trip and joins only the readerâ
     assert.deepEqual(last.items.map(row => row.title), ['A']);
     assert.equal(last.items[0].folder, null);
     assert.equal(last.items[0].readingState, null);
+    const browse = await get('includeTotal=0&includeMinutes=0');
+    assert.deepEqual(browse.items.map(row => [row.title, row.hasHighlights]), [['B', false], ['A', true]]);
+    assert.ok(browse.items.every(row => !('minutes' in row) && !('highlights' in row)));
+    assert.equal(item.minutes, 1);
+    const { minutes, ...withoutMinutes } = item;
+    assert.deepEqual(browse.items[0], withoutMinutes);
     const exact = await get('limit=1');
     assert.equal(exact.total, 2);
     assert.equal(exact.nextOffset, 1);

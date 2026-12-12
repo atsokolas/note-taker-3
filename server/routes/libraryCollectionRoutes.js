@@ -159,6 +159,7 @@ const buildLibraryCollectionRouter = ({
       showSuppressed = '0'
     } = req.query;
     if (
+      typeof scope !== 'string' || typeof sort !== 'string' ||
       ![
         'all',
         'folder',
@@ -216,7 +217,9 @@ const buildLibraryCollectionRouter = ({
               _id: sort === 'oldest' ? 1 : -1
             };
       const metadata = ['title', 'url', 'author', 'siteName', 'createdAt', 'folder', 'evergreen', 'placement', 'placementAt', 'placementReason', 'pencil'];
-      const metadataSelection = { ...Object.fromEntries(metadata.map((field) => [field, 1])), length: lengthProjection };
+      const metadataSelection = Object.fromEntries(metadata.map((field) => [field, 1]));
+      // Sizing an article walks its entire body. Only the Nightstand plans by minutes.
+      if (scope === 'later' || req.query.includeMinutes !== '0') Object.assign(metadataSelection, { length: lengthProjection });
       const start = Number(offset);
       const pageSize = Number(limit);
       let total, rows;
@@ -267,7 +270,11 @@ const buildLibraryCollectionRouter = ({
             { $sort: ordering },
             { $skip: start },
             { $limit: includeTotal ? pageSize : pageSize + 1 },
-            { $project: { ...metadataSelection, opening: openingProjection } },
+            { $project: {
+              ...metadataSelection,
+              opening: openingProjection,
+              hasHighlights: { $gt: [{ $size: { $ifNull: ['$highlights', []] } }, 0] }
+            } },
             ownedLookup(mongoose.model('Folder'), 'folder', '_id', 'folder', { name: 1, asFeed: 1 }),
             ownedLookup(ArticleReadingState, '_id', 'articleId', 'readingState', {
               _id: 0, anchor: 1, ratio: 1, visitedAt: 1
@@ -293,7 +300,8 @@ const buildLibraryCollectionRouter = ({
           placementAt: row.placementAt || null,
           placementReason: row.placementReason || '',
           pencil: row.pencil || null,
-          minutes: readingMinutes(row.length),
+          minutes: row.length == null ? undefined : readingMinutes(row.length),
+          hasHighlights: row.hasHighlights ?? Boolean(row.highlights?.length),
           opening: openingOf(needle ? row.content : row.opening),
           readingState,
           trace: personalTrace(withPlace),

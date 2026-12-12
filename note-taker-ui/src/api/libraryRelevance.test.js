@@ -111,7 +111,7 @@ describe('Library relevance API', () => {
   });
 
   it.each([
-    ['all', '', 'scope=all&limit=40&includeTotal=0'],
+    ['all', '', 'scope=all&limit=40&includeTotal=0&includeMinutes=0'],
     ['later', '', 'scope=later&limit=40'],
     ['all', 'essay', 'scope=all&query=essay&limit=40']
   ])('skips browse counts without changing offline or search URLs (%s, %s)', async (scope, query, params) => {
