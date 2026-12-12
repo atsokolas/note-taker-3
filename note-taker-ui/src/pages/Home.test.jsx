@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from './Home';
+import { endSession, recordReadingProgress } from '../system/authScopedSnapshotCache';
 import { getReadingContinuation } from '../api/readingRoom';
 
 jest.mock('../api/readingRoom', () => ({ getReadingContinuation: jest.fn() }));
@@ -35,6 +36,7 @@ const renderHome = () => render(<MemoryRouter><Home /></MemoryRouter>);
 describe('Home', () => {
   beforeEach(() => {
     localStorage.clear();
+    endSession();
     readHome.mockReset().mockResolvedValue(shelf);
     keepPassage.mockReset().mockResolvedValue({});
   });
@@ -45,6 +47,38 @@ describe('Home', () => {
     renderHome();
     expect(await screen.findByText('32% through')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Resume reading' })).toHaveAttribute('href', expect.stringContaining('harbor'));
+  });
+
+  it('opens the last article independently of a slow shelf', async () => {
+    localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id: 'reader' })) + '.test');
+    readHome.mockReturnValueOnce(new Promise(() => {}));
+    getReadingContinuation.mockResolvedValue({ articleId: 'harbor', ratio: 0.5 });
+    renderHome();
+    expect(screen.getByRole('link', { name: 'Browse Library' })).toHaveAttribute('href', '/library');
+    expect(screen.queryByText('Save a source')).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Resume reading' })).toHaveAttribute('href', expect.stringContaining('harbor'));
+    expect(screen.queryByText('Kept')).toBeNull();
+  });
+
+  it('returns immediately to the last shelf and forgets the old place after reading further', async () => {
+    localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id: 'reader' })) + '.test');
+    getReadingContinuation.mockResolvedValue({ articleId: 'harbor', ratio: 0.5 });
+    const first = renderHome();
+    await screen.findByText('50% through');
+    await screen.findByText('Kept');
+    first.unmount();
+    getReadingContinuation.mockReturnValueOnce(new Promise(() => {}));
+    readHome.mockReturnValueOnce(new Promise(() => {}));
+    const second = renderHome();
+    expect(screen.getByText('50% through')).toBeVisible();
+    expect(screen.getByText('Kept')).toBeVisible();
+    await waitFor(() => expect(readHome).toHaveBeenCalledTimes(2));
+    second.unmount();
+    recordReadingProgress();
+    getReadingContinuation.mockResolvedValue({ articleId: 'harbor', ratio: 0.7 });
+    renderHome();
+    expect(screen.queryByText('50% through')).toBeNull();
+    expect(await screen.findByText('70% through')).toBeVisible();
   });
 
   it('offers capture without inventing progress for a new reader', async () => {

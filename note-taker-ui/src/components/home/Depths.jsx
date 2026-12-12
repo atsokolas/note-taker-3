@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createReadingSnapshot, getStoredAuthScope } from '../../system/authScopedSnapshotCache';
+import { currentAccountId } from '../../utils/browserScope';
 import { Link } from 'react-router-dom';
 import { keepPassage, readHome, readKept, readWorld } from '../../api/home';
 import { apart, dayOf, depthOf, depthSince, hostOf, keptBeside, monthOf, pathOf, yearsHeld } from './homeModel';
 import { useReaderState } from '../../utils/readerState';
-import '../../styles/home.css';
 
 /* The three depths of one reading, read once and shown wherever a room
    wants them: Home shows them all, the Library its sources, Books its books.
@@ -21,14 +22,19 @@ const keptAs = held => ({
   source: held.book ? 'A book' : 'A source'
 }[held.kind]);
 
-// Home as the server reads it, with keeping and letting rest, for any room.
+const shelf = createReadingSnapshot(readHome);
 export const useHome = () => {
-  const [home, setHome] = useState(null);
+  const [home, setHome] = useState(() => currentAccountId() ? shelf.peek() : null);
   const [failed, setFailed] = useState(false);
   // What you put aside stays aside on every device.
   const [aside, setAside] = useReaderState('home.not-now', [], LET_GO);
   const notNow = new Set(aside);
-  const read = useCallback(() => readHome().then(setHome).catch(() => setFailed(true)), []);
+  const read = useCallback(() => {
+    const scope = getStoredAuthScope();
+    return shelf.read({ force: true }).then(next => {
+      if (scope === getStoredAuthScope()) setHome(next);
+    }).catch(() => setFailed(true));
+  }, []);
   useEffect(() => { read(); }, [read]);
   const keep = passage => keepPassage(passage).then(read);
   const putAside = ({ highlightId }) => setAside(current => [...new Set([...current, highlightId])]);
