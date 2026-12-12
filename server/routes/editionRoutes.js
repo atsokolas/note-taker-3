@@ -336,11 +336,26 @@ const buildEditionRouter = ({
      the window of its oldest issue holding one. An empty section in an issue
      from before then is never called unreported. */
   const receiptsSinceFor = async (userId, profileKey) => {
-    const [first] = await Edition.find({ userId, profile: profileKey, 'checks.0': { $exists: true } })
+    const [first] = await Edition.find({ userId, profile: profileKey, 'checks.0': { $exists: true } }, 'windowStart')
       .sort({ windowStart: 1 })
       .limit(1)
       .lean();
     return first?.windowStart || null;
+  };
+
+  // A paper's first receipt can predate the stand's limit or search results.
+  const standReceipts = async (userId, editions) => {
+    const keys = [...new Set(editions.map(edition => edition.profile))];
+    if (!keys.length) return new Map();
+    const starts = await Edition.aggregate([
+      { $match: {
+        userId: Edition.castObject({ userId }).userId,
+        profile: { $in: keys },
+        'checks.0': { $exists: true }
+      } },
+      { $group: { _id: '$profile', since: { $min: '$windowStart' } } }
+    ]);
+    return new Map(starts.map(row => [row._id, row.since]));
   };
 
   const present = async (edition, userId, profiles) => serializeEdition(edition, {
@@ -440,7 +455,11 @@ const buildEditionRouter = ({
   };
 
   const ownedItem = async (req, res) => {
-    const edition = await Edition.findOne({ _id: req.params.id, userId: req.user.id });
+    const key = { _id: req.params.id, userId: req.user.id };
+    // A read needs one filing. Only mutations need a document they can save.
+    const edition = req.method === 'GET'
+      ? await Edition.findOne(key, { items: { $elemMatch: { itemId: req.params.itemId } } }).lean()
+      : await Edition.findOne(key);
     if (!edition) {
       res.status(404).json({ error: 'No such edition.' });
       return null;
@@ -873,17 +892,22 @@ const buildEditionRouter = ({
   router.get('/api/editions', auth, async (req, res) => {
     try {
       const query = { userId: req.user.id };
-      const profiles = await loadProfiles(req.user.id);
-      const profile = resolveEditionProfile(req.query?.profile, { profiles });
-      if (profile) query.profile = profile.key;
+      const topics = loadProfiles(req.user.id);
+      if (req.query?.profile) {
+        const profile = resolveEditionProfile(req.query.profile, { profiles: await topics });
+        if (profile) query.profile = profile.key;
+      }
       /* Inbox already loads 200. The stand can be asked for 500, never more. */
       const limit = Math.min(Number(req.query?.limit) || 40, 500);
       const terms = searchTermsOf(req.query?.q);
       /* A search reads the same 500 the stand can show, then keeps the hits. */
-      const found = await Edition.find(query)
-        .sort({ windowEnd: -1, createdAt: -1 })
-        .limit(terms.length ? 500 : limit)
-        .lean();
+      const [profiles, found] = await Promise.all([
+        topics,
+        Edition.find(query)
+          .sort({ windowEnd: -1, createdAt: -1 })
+          .limit(terms.length ? 500 : limit)
+          .lean()
+      ]);
       const matched = terms.length
         ? found.map(edition => ({ edition, matches: matchEdition(edition, terms) }))
           .filter(entry => entry.matches).slice(0, limit)
@@ -900,12 +924,10 @@ const buildEditionRouter = ({
         }
       }
       const opened = new Set(newest.values());
-      const [entries, savedLinks] = await Promise.all([
-        Promise.all([...new Set(editions.map(edition => edition.profile))]
-          .map(async key => /** @type {const} */ ([key, await receiptsSinceFor(req.user.id, key)]))),
+      const [receipts, savedLinks] = await Promise.all([
+        standReceipts(req.user.id, editions),
         savedLinksFor(req, [...opened])
       ]);
-      const receipts = new Map(entries);
       return res.status(200).json({
         editions: matched.map(({ edition, matches }) => ({
           ...serializeEdition(edition, {

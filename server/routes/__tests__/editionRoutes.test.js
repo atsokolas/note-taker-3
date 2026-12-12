@@ -62,6 +62,7 @@ const makeStore = () => {
   });
   const matches = (row, query) => Object.entries(query).every(([key, value]) => {
     if (key === '$expr') return matchExpr(row, value);
+    if (Array.isArray(value?.$in)) return value.$in.includes(row[key]);
     if (key.startsWith('followUps.')) return elementMatches(row, { [key]: value });
     if (key === 'checks.0') return Boolean((row.checks || []).length) === Boolean(value.$exists);
     if (value?.$not?.$elemMatch) return !(row[key] || []).some(element => elementMatches(element, value.$not.$elemMatch));
@@ -78,6 +79,14 @@ const makeStore = () => {
   const attach = row => Object.assign(row, { save: async () => { row.updatedAt = 'now'; } });
   return {
     rows,
+    castObject: value => value,
+    aggregate: async ([{ $match }]) => {
+      const starts = new Map();
+      for (const { profile, windowStart } of rows.filter(row => matches(row, $match))) {
+        if (!starts.has(profile) || windowStart < starts.get(profile)) starts.set(profile, windowStart);
+      }
+      return [...starts].map(([_id, since]) => ({ _id, since }));
+    },
     /* Awaitable, and .lean()-able, because the read paths ask for plain rows
        and the write paths ask for a document they can save. */
     findOne: (query) => {
