@@ -46,7 +46,7 @@ const WIKI_JUDGMENT_FIELDS = Object.freeze([
 ]);
 
 const WIKI_JUDGMENT_INDEX_FIELDS = Object.freeze([
-  '_id', 'title', 'updatedAt', 'createdAt',
+  '_id', 'title', 'updatedAt', 'createdAt', 'visibility',
   'evergreen', 'evergreenAt',
   // A verdict binds named evidence before it writes. Carry only the source
   // identity card in the fast casebook projection so the picker is truthful

@@ -11,6 +11,7 @@ const SHAPES = {
   home: <path d="M2.5 7.5L8 3l5.5 4.5V13h-11z" />,
   search: <><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></>,
   new: <path d="M8 3v10M3 8h10" />,
+  trash: <path d="M2.5 4h11M6 4V2h4v2M4 5.5l.8 8h6.4l.8-8" />,
   cuttings: <><circle cx="4.75" cy="11.5" r="2" /><circle cx="11.25" cy="11.5" r="2" /><path d="M6.2 10L11 2.5M9.8 10L5 2.5" /></>
 };
 

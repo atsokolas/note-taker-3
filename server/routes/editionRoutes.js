@@ -114,6 +114,11 @@ const addToHeld = (held, incoming, profile, filedBy, filedAt) => {
    the words come back with it, best first, so a caller can open the finding
    rather than the whole issue. Nothing matches, nothing comes back. */
 const EDITION_ITEM_TEXT = ['title', 'sourceLabel', 'finding', 'boundary', 'plain', 'why', 'note', 'passage'];
+// Imported acceptance runs keep their direct URLs and receipts. They do
+// not occupy a paper slot, a search result or a new arrival.
+const acceptanceProfile = /^noeis_acceptance_\d{8}$/;
+const readerPapers = { $not: acceptanceProfile };
+
 const searchTermsOf = (query = '') => [...new Set(String(query).toLowerCase().slice(0, 200).split(/\s+/).filter(Boolean))];
 const textOf = (row, keys) => keys.map(key => row?.[key] || '').join(' ').toLowerCase();
 
@@ -719,7 +724,7 @@ const buildEditionRouter = ({
     try {
       const rows = EditionProfile ? await EditionProfile.find({ userId: req.user.id }).sort({ createdAt: 1 }).lean() : [];
       return res.status(200).json({
-        profiles: rows.map(serializeProfile),
+        profiles: rows.filter(row => !acceptanceProfile.test(row.key)).map(serializeProfile),
         builtIn: profileKeysFor(null).filter(key => !rows.some(row => row.key === key))
       });
     } catch (error) {
@@ -903,12 +908,9 @@ const buildEditionRouter = ({
      that matter: what the week left empty, and how much of it you took. */
   router.get('/api/editions', auth, async (req, res) => {
     try {
-      const query = { userId: req.user.id };
       const topics = loadProfiles(req.user.id);
-      if (req.query?.profile) {
-        const profile = resolveEditionProfile(req.query.profile, { profiles: await topics });
-        if (profile) query.profile = profile.key;
-      }
+      const profile = req.query?.profile && resolveEditionProfile(req.query.profile, { profiles: await topics });
+      const query = { userId: req.user.id, profile: profile?.key || readerPapers };
       /* Inbox already loads 200. The stand can be asked for 500, never more. */
       const limit = Math.min(Number(req.query?.limit) || 40, 500);
       const terms = searchTermsOf(req.query?.q);
@@ -964,7 +966,7 @@ const buildEditionRouter = ({
     try {
       const userId = req.user.id;
       const profiles = await loadProfiles(userId);
-      const editions = await Edition.find({ userId })
+      const editions = await Edition.find({ userId, profile: readerPapers })
         .sort({ windowEnd: -1, createdAt: -1 })
         .limit(200)
         .lean();

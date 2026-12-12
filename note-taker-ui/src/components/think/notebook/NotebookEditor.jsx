@@ -256,6 +256,7 @@ const NotebookEditor = ({
   error,
   onSave,
   onRegisterSave,
+  onDelete,
   startWriting = false,
   startPull = false,
   claimCandidates = EMPTY_CLAIM_CANDIDATES,
@@ -458,6 +459,8 @@ const NotebookEditor = ({
   const writeOnKeyRef = useRef(null);
 
   const editor = useEditor({
+    // Wait for the lazy route to commit before creating a live editor view.
+    immediatelyRender: false,
     editable: false,
     extensions: [
       ...notebookWritingExtensions(),
@@ -810,9 +813,11 @@ const NotebookEditor = ({
   }, [writingPlace, updateWorkbench]);
 
   const flushWriting = useCallback(async () => {
-    let saved;
-    do { saved = await commitDraft(); } while (saved && dirtyRef.current);
-    return saved && await flushWorkbench();
+    do {
+      if (!await commitDraft()) return false;
+      if (!dirtyRef.current && !await flushWorkbench()) return false;
+    } while (dirtyRef.current);
+    return true;
   }, [commitDraft, flushWorkbench]);
 
   useEffect(() => {
@@ -1742,6 +1747,12 @@ const NotebookEditor = ({
           <Button variant="quiet" onClick={handleSettle} disabled={settlement.settling}>{settlement.action}</Button>
           <Button variant="quiet" onClick={() => setOrganizeOpen(previous => !previous)}>Structure</Button>
           <Button variant="quiet" onClick={openHistory}>History</Button>
+          {onDelete ? (
+            <Button variant="quiet" onClick={event => {
+              event.currentTarget.closest('details')?.removeAttribute('open');
+              onDelete();
+            }}>{stage === 'idea' ? 'Delete idea' : 'Delete note'}</Button>
+          ) : null}
           {isMongoObjectId(entry._id) ? <HangInMuseum kind="note" id={entry._id} className={buttonClass('quiet')} /> : null}
           <HandOff key={entry._id} context={{ kind: 'note', id: entry._id, title: entry.title || 'Untitled' }}
             readExcerpt={() => {

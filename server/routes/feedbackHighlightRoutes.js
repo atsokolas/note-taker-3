@@ -143,8 +143,12 @@ const buildFeedbackHighlightRouter = ({
         ];
       }
 
+      // A passage row needs no article body or anchor. Drop both before
+      // expanding the array, especially for books with hundreds of marks.
       const pipeline = [
-        { $match: match },
+        { $match: { ...match, 'highlights.0': { $exists: true } } },
+        { $project: { title: 1, ...Object.fromEntries(Object.values(HIGHLIGHT_AGGREGATE_PROJECTION)
+          .filter(field => field.startsWith('$highlights.')).map(field => [field.slice(1), 1])) } },
         { $unwind: '$highlights' }
       ];
 

@@ -136,7 +136,7 @@ describe('NotebookEditor', () => {
     useConcepts.mockReturnValue({ concepts: [] });
     exportNotebookMarkdown.mockReset();
     exportNotebookMarkdown.mockResolvedValue(new Blob(['# Letter\n'], { type: 'text/markdown' }));
-    readNoteAgainstViews.mockResolvedValue(null);
+    readNoteAgainstViews.mockReturnValue(new Promise(() => {}));
     setOppositeAside.mockResolvedValue(undefined);
     mockUseEditor.mockReturnValue(mockEditor);
     mockEditor.chain.mockReturnValue(mockChain);
@@ -219,8 +219,10 @@ describe('NotebookEditor', () => {
   });
 
   it('opens More below the note utilities instead of covering the title', () => {
+    const onDelete = jest.fn();
     render(
       <NotebookEditor
+        onDelete={onDelete}
         entry={{ _id: 'note-1', title: 'Playing to Win', content: '<p>Draft</p>', blocks: [], type: 'note', tags: [] }}
         saving={false}
         error=""
@@ -234,6 +236,9 @@ describe('NotebookEditor', () => {
     expect(exportDraft).toBeVisible();
     expect(title.compareDocumentPosition(exportDraft) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(0);
     expect(exportDraft.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete idea' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('More').closest('details')).not.toHaveAttribute('open');
   });
 
   describe('settling into Wiki', () => {

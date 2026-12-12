@@ -12,9 +12,9 @@ body {
 }
 
 .page-loading {
-  min-height: 42vh;
-  display: grid;
-  place-items: center;
+  width: min(100% - 40px, 760px);
+  margin: 0 auto;
+  padding-top: clamp(32px, 7vh, 80px);
   color: var(--text-secondary);
 }
 
@@ -22,11 +22,19 @@ body {
    hundred milliseconds, and drawing anything in that window makes a fast load
    look like a slow one. */
 .page-loading__word {
-  font-family: var(--font-sans);
-  font-size: 0.86rem;
+  display: grid;
+  gap: 16px;
   opacity: 0;
-  animation: page-loading-admit 240ms ease-out 700ms forwards;
+  animation: page-loading-admit 160ms ease-out 280ms forwards;
 }
+
+.page-loading__word i {
+  height: 0.65rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.page-loading__word i:first-child { width: 36%; height: 1.35rem; margin-bottom: 12px; }
+.page-loading__word i:last-child { width: 74%; }
 
 @keyframes page-loading-admit {
   from { opacity: 0; }

@@ -90,7 +90,7 @@ test('real Mongo: saving a note through its route keeps its history, read back t
     const authenticateToken = (req, _res, next) => { req.user = { id: String(userId) }; next(); };
     const app = express();
     app.use(express.json());
-    app.use(buildEntryHistoryRouter({ authenticateToken, EntryRevision }));
+    app.use(buildEntryHistoryRouter({ authenticateToken, EntryRevision, NotebookEntry }));
     app.use(buildNotebookRouter({
       authenticateToken,
       NotebookEntry,
@@ -131,6 +131,13 @@ test('real Mongo: saving a note through its route keeps its history, read back t
     assert.equal(after[0].reason, 'restore');
     assert.equal((await NotebookEntry.findById(entry._id)).blocks[0].text, 'Members renew.');
     assert.equal((await fetch(`${url}/api/think/history/wiki/${entry._id}`)).status, 400);
+    const move = trashed => fetch(`${url}/api/notebook/${entry._id}/trash`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed })
+    });
+    assert.equal((await move(true)).status, 200);
+    assert.deepEqual(await read(), [], 'deleted note history is unavailable');
+    assert.equal((await move(false)).status, 200);
+    assert.deepEqual(await read(), after, 'restoration recovers every revision');
   } finally {
     server?.close();
   }

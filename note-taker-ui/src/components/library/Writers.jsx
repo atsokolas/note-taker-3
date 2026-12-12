@@ -1,3 +1,4 @@
+import RouteLoadingFallback from '../../layout/RouteLoadingFallback';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { addWriter, listWriters, markPieceRead, openPiece, readWriter, removeWriter, turnWriter } from '../../api/writers';
@@ -173,7 +174,7 @@ export const Writer = ({ id }) => {
   };
 
   if (!writer) {
-    return <main className="writer" aria-busy={!error}><p className="writer__quiet" role={error ? 'alert' : 'status'}>{error || 'Opening…'}</p></main>;
+    return <main className="writer" aria-busy={!error}>{error ? <p className="writer__quiet" role="alert">{error}</p> : <RouteLoadingFallback label="Loading writer" />}</main>;
   }
   const { current } = writer;
   const pieces = writer.newestFirst ? [...writer.pieces].reverse() : writer.pieces;

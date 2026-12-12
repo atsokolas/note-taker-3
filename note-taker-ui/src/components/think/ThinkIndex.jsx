@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import ThinkMark from './ThinkMark';
 import { STAGES, dayLabel, stageLine } from './notebook/notebookStages';
 
+const PAGE_SIZE = 50;
 const SENSE = {
+  trash: 'Restore a note to the place you left it.',
   ...Object.fromEntries(STAGES.map(({ key, sense }) => [key, sense])),
   concept: 'The ideas you’ve named, and what you know about each.',
   question: 'What you are still asking, and what you settled.'
 };
 const EMPTY = {
+  trash: 'Trash is empty.',
   in_progress: 'Nothing underway. Open an idea and choose Working under its title.',
   idea: 'No ideas yet. Choose New idea and write a line.',
   done: 'Nothing closed yet.',
@@ -21,8 +24,9 @@ const NAMING = {
 
 /* One way of looking at Think, as a ruled list: Working, Ideas, Closed,
    Concepts or Questions. Concepts and questions are started from here. */
-const ThinkIndex = ({ view, items, onOpen, onName, creating }) => {
+const ThinkIndex = ({ view, items, onOpen, onName, creating, restoring }) => {
   const naming = NAMING[view.mark];
+  const [visible, setVisible] = useState(PAGE_SIZE);
   const [draft, setDraft] = useState('');
   const [saying, setSaying] = useState('');
 
@@ -52,17 +56,22 @@ const ThinkIndex = ({ view, items, onOpen, onName, creating }) => {
       ) : null}
       {items.length ? (
         <ul className="think-index__list">
-          {items.map(item => (
+          {items.slice(0, visible).map(item => (
             <li key={`${item.kind}:${item.id}`}>
-              <button type="button" onClick={() => onOpen(item)}>
+              <button type="button" disabled={view.key === 'trash' && restoring} onClick={() => onOpen(item)}>
                 <ThinkMark mark={item.kind === 'note' ? item.stage : item.kind} />
                 <span>{item.title}</span>
-                <small>{stageLine(item) || (item.settled ? 'settled' : dayLabel(item.updatedAt))}</small>
+                <small>{view.key === 'trash' ? 'Restore' : stageLine(item) || (item.settled ? 'settled' : dayLabel(item.updatedAt))}</small>
               </button>
             </li>
           ))}
         </ul>
       ) : <p className="think-index__empty">{EMPTY[view.mark]}</p>}
+      {items.length > visible && (
+        <button type="button" className="think-desk__more" onClick={() => setVisible(count => count + PAGE_SIZE)}>
+          Show {Math.min(PAGE_SIZE, items.length - visible)} more
+        </button>
+      )}
     </section>
   );
 };

@@ -6,6 +6,17 @@
   color: var(--text-primary, var(--vellum-ink, #1c1915));
 }
 
+.public-judgments {
+  width: min(100% - 40px, 42rem);
+  margin: 3rem auto 6rem;
+  overflow-wrap: anywhere;
+}
+.public-judgments section { border-top: 1px solid var(--noeis-rule); padding-top: 1.5rem; }
+.public-judgments section p:first-of-type { font-size: clamp(1.35rem, 3vw, 1.75rem); line-height: 1.3; }
+.public-judgments section p:nth-of-type(2) { color: var(--text-muted); font: 0.9rem var(--font-sans); margin-bottom: 0.4rem; }
+.public-judgments section blockquote { margin: 0; font: 1.12rem/1.5 var(--font-serif); }
+.public-judgments a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
 .public-casebook__hero {
   display: grid;
   gap: 0.55rem;

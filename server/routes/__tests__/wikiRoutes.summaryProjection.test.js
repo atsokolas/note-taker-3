@@ -111,7 +111,7 @@ assert.ok(!asksFor('citations.quote'), 'citation quotes are not read by any list
 assert.ok(Object.isFrozen(WIKI_PAGE_SUMMARY_FIELDS), 'the projection is shared across requests and must not be mutable');
 
 const judgmentFields = new Set(WIKI_JUDGMENT_INDEX_FIELDS);
-['_id', 'title', 'evergreen', 'evergreenAt',
+['_id', 'title', 'visibility', 'evergreen', 'evergreenAt',
   'judgment.currentJudgment', 'judgment.governingQuestion',
   'judgment.why.text', 'judgment.why.sourceLabel', 'judgment.why.acceptedFrom', 'judgment.why.createdAt',
   'judgment.against.text', 'judgment.against.sourceLabel', 'judgment.against.acceptedFrom', 'judgment.against.createdAt',

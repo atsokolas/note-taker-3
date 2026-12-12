@@ -62,7 +62,7 @@ function buildWorkNoteRouter({ authenticateToken, NotebookEntry, NotebookFolder,
       result[key] = body[key];
     }
     if (body.trashedAt !== undefined) {
-      if (current?.workItem || body.workItem) throw fail(400, 'Only authored notes can move to Trash.');
+      if ((current?.workItem || body.workItem) && !['task', 'question'].includes(current?.workItem?.kind)) throw fail(400, 'Only notes, tasks and questions can move to Deleted.');
       if (body.trashedAt !== null && (typeof body.trashedAt !== 'string' || !Number.isFinite(Date.parse(body.trashedAt)))) throw fail(400, 'Choose a valid Trash date.');
       result.trashedAt = body.trashedAt === null ? null : new Date(body.trashedAt);
     }
@@ -224,6 +224,9 @@ function buildWorkNoteRouter({ authenticateToken, NotebookEntry, NotebookFolder,
     const current = await find(req); if (!current) throw fail(404, 'Work note not found.');
     if (current.deletionBatchId) throw fail(409, 'Restore the deleted project before changing its writing.', current);
     if (current.workItem?.kind === 'week') throw fail(400, 'Edit this plan through the weekly planner.');
+    // Move a single task without rewriting its history, source, or the linked note.
+    if (current.workItem && req.body.trashedAt !== undefined && Object.keys(req.body).some(key => !['expectedRevision', 'trashedAt'].includes(key))) throw fail(400, 'Save edits separately before moving a task.');
+    if (current.workItem && current.trashedAt && req.body.trashedAt !== null) throw fail(409, 'Restore this task before editing it.', current);
     if (replayedActions(current.workItem, req.body.workActions)) return res.json({ ...current.toObject(), _actionReplay: true });
     if (current.revision !== expected) throw fail(409, 'This note changed elsewhere.', current);
     let values;

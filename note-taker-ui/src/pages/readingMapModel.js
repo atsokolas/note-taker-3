@@ -29,6 +29,26 @@ export const project = (point, frame, view = IDENTITY) => ({
   y: (frame.height / 2 + (point.y - frame.my) * frame.scale) * view.k + view.ty
 });
 
+/* Place names in screen pixels. Try the original position first, then
+   adjacent rows. Include gap names so the two kinds of label never collide. */
+export const placeLabels = (labels, { width, height }) => {
+  const placed = [];
+  for (const label of labels) {
+    if (label.x < 0 || label.x > width || label.y < 0 || label.y > height) continue;
+    const half = label.width / 2 + 7;
+    const x = clamp(label.x, half, width - half);
+    const base = clamp(label.y + (label.offsetY || 0), 18, height - 18);
+    for (let row = 0; row <= 2 * Math.ceil(height / 28); row += 1) {
+      const y = base + (row % 2 ? -1 : 1) * Math.ceil(row / 2) * 28;
+      if (y < 16 || y > height - 16) continue;
+      if (placed.some(other => Math.abs(y - other.y) < 27 && Math.abs(x - other.x) < half + other.half)) continue;
+      placed.push({ ...label, x, y, half, from: { x: label.x, y: label.y } });
+      break;
+    }
+  }
+  return placed;
+};
+
 /* Zoom by `factor` keeping the screen point under the cursor fixed. */
 export const zoomAt = (view, factor, at) => {
   const k = clamp(view.k * factor, MIN_ZOOM, MAX_ZOOM);

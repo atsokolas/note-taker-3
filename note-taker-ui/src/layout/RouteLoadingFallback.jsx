@@ -1,7 +1,8 @@
-export default function RouteLoadingFallback() {
+export default function RouteLoadingFallback({ label = 'Loading page' }) {
   return (
     <div className="page-loading" role="status" aria-live="polite">
-      <span className="page-loading__word">Still coming…</span>
+      <span className="sr-only">{label}</span>
+      <span className="page-loading__word" aria-hidden="true"><i /><i /><i /></span>
     </div>
   );
 }

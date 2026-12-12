@@ -318,6 +318,7 @@ export const buildJudgmentIndex = (pages = [], _events = [], now = Date.now()) =
     headline: judgmentHeadline(page),
     sentence: claimSentence(page),
     card: indexCardLine(page, now),
+    ledgerReady: page.visibility === 'shared' && Boolean(normalizeSpaces(page.judgment.resolutionCriteria)) && !Number.isNaN(time(heldSinceOf(page))),
     state: setAside(page) ? 'parked' : 'open',
     updatedAt: page?.judgment?.lastReviewedAt || page?.updatedAt || null
   }))

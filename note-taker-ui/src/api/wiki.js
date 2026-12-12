@@ -223,8 +223,8 @@ export const getWikiPage = (id, params = {}) => {
   );
 };
 
-export const getPublicWikiPage = async (idOrSlug) => {
-  const res = await api.get(`/api/public/wiki/pages/${safeId(idOrSlug)}`);
+export const getPublicWikiPage = async (idOrSlug, { ledger = false } = {}) => {
+  const res = await api.get(`/api/public/wiki/pages/${safeId(idOrSlug)}${ledger ? '?ledger=1' : ''}`);
   return res.data || {};
 };
 

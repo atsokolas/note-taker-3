@@ -1,3 +1,4 @@
+import RouteLoadingFallback from '../layout/RouteLoadingFallback';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { keepPassage, readUnderneath } from '../api/home';
@@ -39,7 +40,7 @@ export default function Underneath() {
   };
 
   if (!issue) {
-    return <main className="home home--issue"><p className="home__quiet" role={problem ? 'alert' : 'status'}>{problem || 'Opening…'}</p></main>;
+    return <main className="home home--issue">{problem ? <p className="home__quiet" role="alert">{problem}</p> : <RouteLoadingFallback label="Loading issue" />}</main>;
   }
   const { cameBack, formed, collided } = issue;
   return (

@@ -163,7 +163,8 @@ export default function LibraryCollection({
             ...(current.identity === identity ? {} : { items: [], nextOffset: null, total: 0 }),
             identity,
             loading: false,
-            error: 'Your Library didn’t load. Try again.'
+            retryOffset: offset,
+            error: offset ? 'More sources couldn’t load.' : 'Your Library didn’t load.'
           }));
       } finally {
         if (generation === request.current && libraryScope !== getLibraryScope() &&
@@ -396,7 +397,7 @@ export default function LibraryCollection({
               </details>
             ) : null}
           </div>
-          {query ? (
+          {query && !state.error ? (
             <p className="library-search-coverage">
               {loading
                 ? 'Searching saved sources…'
@@ -409,7 +410,7 @@ export default function LibraryCollection({
           ) : null}
           {current && state.error ? (
             <p role="alert">
-              {state.error} <button onClick={() => fetchPage()}>Retry</button>
+              {state.error} <button onClick={() => fetchPage(state.retryOffset)}>Retry</button>
             </p>
           ) : null}
           {!query && !items.length && loading ? (

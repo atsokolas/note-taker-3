@@ -1,3 +1,4 @@
+import RouteLoadingFallback from '../layout/RouteLoadingFallback';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { answerThread } from '../api/home';
@@ -8,6 +9,7 @@ import { WritersToday } from '../components/library/Writers';
 import { CameBack, ForNow, Kept, Underneath, useHome } from '../components/home/Depths';
 import EscherStair from '../components/home/EscherStair';
 import { formedAcross, pathOf } from '../components/home/homeModel';
+import { wikiReadPath } from '../utils/wikiFeatureFlags';
 import { buildCanonicalArticlePath } from '../utils/sourceRoutes';
 import { createReadingSnapshot } from '../system/authScopedSnapshotCache';
 import { currentAccountId } from '../utils/browserScope';
@@ -71,11 +73,26 @@ export default function Home() {
         <img className="home__print" src="/public-site/archipelago.svg" width="640" height="426" alt="" />
       </section>
 
+      {home?.review && <MorningReview review={home.review} />}
       {home ? <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
-        <p className="home__quiet" role={failed ? 'alert' : 'status'}>{failed ? 'Home could not be read just now.' : 'Opening…'}</p>
+        failed ? <p className="home__quiet" role="alert">Home could not be read just now. <button type="button" onClick={read}>Retry</button></p>
+          : <RouteLoadingFallback label="Loading your reading" />
       )}
       {home && <EscherStair onClimb={() => setCameRound(true)} />}
     </main>
+  );
+}
+
+function MorningReview({ review: { proposal, book, finished, sunday } }) {
+  if (!proposal && !book && !finished) return null;
+  return (
+    <section className="home__review" aria-labelledby="home-review">
+      <h2 id="home-review">{sunday ? 'Sunday review' : 'Worth a look'}</h2>
+      {finished > 0 && <p><Link to="/away">{finished} {finished === 1 ? 'handoff finished' : 'handoffs finished'} in the last seven days</Link></p>}
+      {book && <p>Your last mark in <Link to={`/books/${book.id}`}>{book.title}</Link> was a week ago.</p>}
+      {proposal && <p><Link to={wikiReadPath(proposal.id, 'review=1')}>Review the proposed change to {proposal.title}</Link>
+        {' · '}{proposal.days === 1 ? 'Yesterday' : `${proposal.days} days ago`}</p>}
+    </section>
   );
 }
 

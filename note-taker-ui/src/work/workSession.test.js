@@ -467,6 +467,40 @@ test('Trash preserves note content and linked items and restores through the sam
   expect(api.put.mock.calls[1][1]).toMatchObject({ expectedRevision: 3, trashedAt: null });
   expect(await session.trash('task')).toBe(false);
 });
+test('task deletion keeps drafts visible on failed sync and never splits project batches', async () => {
+  const task = note({ _id: 'task', workItem: { kind: 'task' } });
+  const batch = { ...task, _id: 'batch', trashedAt: '2026-11-16', deletionBatchId: 'batch-1' };
+  api.get.mockResolvedValue({ data: { entries: [], items: [task, batch], folders: [] } });
+  await session.load();
+  await expect(session.setTaskDeleted('batch', false)).rejects.toThrow(/changed/);
+  expect(api.put).not.toHaveBeenCalled();
+  session.edit('task', { content: 'Latest words' });
+  api.put.mockRejectedValueOnce(new Error('offline'));
+  await expect(session.setTaskDeleted('task', true)).rejects.toThrow(/Sync paused/);
+  expect(session.items()[0].content).toBe('Latest words');
+  expect(session.deletedTasks()).toEqual([]);
+  expect(api.put).toHaveBeenCalledTimes(1);
+  expect(api.put.mock.calls[0][1].trashedAt).toBeUndefined();
+});
+
+test('a task delete retries a lost response without overwriting a newer remote revision', async () => {
+  const task = note({ _id: 'task', workItem: { kind: 'task' } });
+  api.get.mockResolvedValue({ data: { entries: [], items: [task], folders: [] } });
+  await session.load();
+  const changed = { ...task, revision: 3, title: 'Remote title' };
+  api.put.mockRejectedValueOnce({ response: { status: 409, data: { current: changed } } });
+  await expect(session.setTaskDeleted('task', true)).rejects.toThrow(/changed elsewhere/);
+  expect(session.items()[0].title).toBe('Remote title');
+  const deleted = { ...changed, revision: 4, trashedAt: '2026-11-16' };
+  api.put.mockRejectedValueOnce({ response: { status: 409, data: { current: deleted } } });
+  expect(await session.setTaskDeleted('task', true)).toEqual(deleted);
+  expect(session.items()).toEqual([]);
+  expect(session.deletedTasks()).toHaveLength(1);
+  localStorage.setItem('token', token('another'));
+  expect(await session.setTaskDeleted('task', false)).toBeNull();
+  expect(api.put).toHaveBeenCalledTimes(2);
+});
+
 test('offline Trash persists across reload and undo remains a durable edit', async () => {
   await session.load();
   api.put.mockRejectedValue(new Error('offline'));

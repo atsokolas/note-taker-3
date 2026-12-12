@@ -65,6 +65,13 @@ const openQuestions = books => books
   .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   .slice(0, OPEN_QUESTIONS);
 
+// Use the same one-day window on Home and in the Morning Paper.
+const setDownThisMorning = (books, now) => books.find(book => {
+  if (book.finishedOn || !book.highlights?.length) return false;
+  const last = book.highlights.reduce((at, mark) => Math.max(at, new Date(mark.createdAt).getTime() || 0), 0);
+  return last && Math.floor((now - last) / DAY_MS) === STOPPED_DAYS;
+});
+
 /* What the Morning Paper says about your books this morning, each line only
    on the one morning it is true, so nothing is said twice: a question you
    asked that something you marked in the last day (since the paper before) speaks to, and the book in
@@ -80,13 +87,12 @@ const booksThisMorning = async ({ Article, userId, now = new Date(), answerTo })
       break;
     }
   }
-  const stopped = books
-    .filter(book => !book.finishedOn && book.highlights?.length)
-    .map(book => {
-      const marks = [...book.highlights].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-      return { bookId: book._id, title: book.title, at: marks[0].createdAt, page: marks.find(mark => mark.page)?.page || null, words: marks[0].text || marks[0].note };
-    })
-    .find(book => daysSince(book.at) === STOPPED_DAYS) || null;
+  const book = setDownThisMorning(books, now);
+  const marks = book && [...book.highlights].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const stopped = book ? {
+    bookId: book._id, title: book.title, at: marks[0].createdAt,
+    page: marks.find(mark => mark.page)?.page || null, words: marks[0].text || marks[0].note
+  } : null;
   return { answered, stopped };
 };
 
@@ -160,4 +166,4 @@ const lentCopy = book => ({
   marks: (book.highlights || []).map(shelfMark)
 });
 
-module.exports = { BOOK_MARKS, READWISE_BOOK_PAGE, SHELF_BOOK, bookOnShelf, bookTyped, booksThisMorning, echoToday, isQuestion, lentCopy, openQuestions, shelfMark, shelveBooks };
+module.exports = { BOOK_MARKS, READWISE_BOOK_PAGE, SHELF_BOOK, bookOnShelf, bookTyped, booksThisMorning, echoToday, isQuestion, lentCopy, openQuestions, setDownThisMorning, shelfMark, shelveBooks };

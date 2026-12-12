@@ -48,7 +48,24 @@ test('home: kept, for now, underneath, and what came back', async () => {
 
   const app = express();
   app.use(express.json());
-  app.use(buildHomeRouter({ authenticateToken: (req, _res, next) => { req.user = { id: 'reader' }; next(); }, Article, ArticleReadingState, Thread, echoOf, formingAround: async () => [], now: () => NOW }));
+  let pending = [];
+  const WikiPage = { find: filter => {
+    assert.equal(filter.userId, 'reader');
+    assert.equal(filter.status.$ne, 'archived');
+    assert.deepEqual(filter['aiState.candidateStatus'].$in, ['awaiting_first_head_acceptance', 'awaiting_maintenance_acceptance']);
+    const query = { select: () => query, sort: () => query, limit: () => query, maxTimeMS: () => query, lean: async () => pending };
+    return query;
+  } };
+  let counted = 0;
+  const Handoff = { countDocuments: filter => {
+    assert.equal(filter.userId, 'reader');
+    assert.equal(filter.cancelledAt, null);
+    assert.deepEqual(filter.finishedAt.$gte, ago(7));
+    assert.deepEqual(filter['context.kind'].$nin, ['work_note', 'work_task']);
+    counted++;
+    return { maxTimeMS: async () => 2 };
+  } };
+  app.use(buildHomeRouter({ authenticateToken: (req, _res, next) => { req.user = { id: 'reader' }; next(); }, Article, ArticleReadingState, Thread, WikiPage, Handoff, echoOf, formingAround: async () => [], now: () => NOW }));
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = async (path, init) => {
@@ -72,6 +89,24 @@ test('home: kept, for now, underneath, and what came back', async () => {
 
     await call('/api/home?today=2026-11-25');
     assert.equal(asked.length, 1, 'what came back holds all day');
+    assert.equal(body.review, null);
+    assert.equal(counted, 0);
+    pending = [
+      { _id: id(6), title: 'Too recent', aiState: { candidateStatus: 'awaiting_first_head_acceptance', firstHeadCandidateAt: ago(0.5) } },
+      { _id: id(7), title: 'An older revision', aiState: { candidateStatus: 'awaiting_maintenance_acceptance', maintenanceCandidateAt: ago(3) } }
+    ];
+    charlie.highlights[0].createdAt = ago(7);
+    const sunday = (await call('/api/home?today=2026-11-22')).body.review;
+    assert.deepEqual(sunday, {
+      sunday: true, finished: 2, book: { id: id(1), title: charlie.title },
+      proposal: { id: id(7), title: 'An older revision', days: 3 }
+    });
+    pending.pop();
+    charlie.finishedOn = '2026-11-25';
+    assert.equal((await call('/api/home?today=2026-11-25')).body.review, null);
+    assert.equal(counted, 1);
+    charlie.highlights[0].createdAt = ago(2);
+    delete charlie.finishedOn;
 
     assert.equal((await call(`/articles/${id(1)}/highlights/${id(12)}/kept`, { method: 'PATCH', body: JSON.stringify({ kept: 'yes' }) })).status, 400);
     const keptNow = await call(`/articles/${id(1)}/highlights/${id(12)}/kept`, { method: 'PATCH', body: JSON.stringify({ kept: true }) });

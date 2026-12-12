@@ -550,6 +550,14 @@ body.noeis-editorial .home__lead > p {
 }
 
 /* Today's reading: the next piece from each writer you are reading through. */
+.home__review {
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--border-subtle-2);
+  overflow-wrap: anywhere;
+}
+.home__review p { margin: .4rem 0 0; font-size: 1rem; line-height: 1.5; }
+.home__review a { text-decoration: underline; text-underline-offset: .18em; }
+.home__review h2,
 .home__writers h2 { margin: 0 0 var(--space-2); font: 500 .875rem/1.4 var(--font-sans); }
 .home__writers ol { margin: 0; padding: 0; list-style: none; }
 .home__writers li { display: grid; gap: 2px; padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle-2); }

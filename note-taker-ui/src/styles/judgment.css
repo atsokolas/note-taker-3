@@ -32,6 +32,16 @@
   font-family: var(--font-serif);
 }
 
+.judgment-ledger-picker {
+  margin: 2rem 0;
+  color: var(--judgment-muted);
+  font: 400 0.94rem/1.5 var(--judgment-ui);
+  overflow-wrap: anywhere;
+}
+.judgment-ledger-picker summary { cursor: pointer; color: var(--judgment-ink); }
+.judgment-ledger-picker label { display: flex; align-items: baseline; gap: 10px; padding-block: 10px; }
+.judgment-ledger-picker a { display: inline-block; padding-block: 12px; color: var(--judgment-thread); }
+
 /* ---------- the column ---------- */
 
 .judgment {

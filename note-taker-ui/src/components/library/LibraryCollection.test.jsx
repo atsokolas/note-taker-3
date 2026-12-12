@@ -2,7 +2,7 @@ import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import LibraryCollection from './LibraryCollection';
-import { prepareCollection } from './collectionPage';
+import { collectionRoute, prepareCollection } from './collectionPage';
 import {
   getLibraryCollection,
   getLibraryCollectionTraces
@@ -288,6 +288,19 @@ test.each([
   expect(getLibraryCollection).toHaveBeenCalledTimes(2);
 });
 
+test('Retry on the next page preserves earlier sources and repeats only the failed offset', async () => {
+  const first = Array.from({ length: 40 }, (_, i) => ({ ...row, _id: String(i), title: 'Reading ' + i }));
+  getLibraryCollection.mockResolvedValueOnce({ items: first, total: 41, nextOffset: 40 })
+    .mockRejectedValueOnce(new Error('interrupted'))
+    .mockResolvedValueOnce({ items: [row], total: 41, nextOffset: null });
+  renderCollection();
+  fireEvent.click(await screen.findByRole('button', { name: 'More sources' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Reading 0' })).toBeVisible();
+  expect(getLibraryCollection.mock.calls.map(([page]) => page.offset)).toEqual([0, 40, 40]);
+});
+
 test('a failed early request leaves the catalogue free to retry', async () => {
   signIn('reader');
   getLibraryCollection.mockRejectedValueOnce(new Error('disconnected'));
@@ -298,7 +311,8 @@ test('a failed early request leaves the catalogue free to retry', async () => {
 });
 
 test('search, article links, highlights and review do not request a default catalogue', () => {
-  for (const query of ['aq=notes', 'articleId=one', 'scope=highlights', 'sourceView=needs_review']) {
+  expect(collectionRoute(new URLSearchParams('scope=passages'))).toMatchObject({ scope: 'highlights', collectionView: false });
+  for (const query of ['aq=notes', 'articleId=one', 'scope=passages', 'scope=highlights', 'sourceView=needs_review']) {
     prepareCollection(new URLSearchParams(query));
   }
   expect(getLibraryCollection).not.toHaveBeenCalled();

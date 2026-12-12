@@ -11,7 +11,7 @@ import LibraryConceptModal from './LibraryConceptModal';
 import LibraryNotebookModal from './LibraryNotebookModal';
 import LibraryQuestionModal from './LibraryQuestionModal';
 import { createQuestion } from '../../api/questions';
-import { createWikiPage, holdClaimFromHighlight } from '../../api/wiki';
+import { createWikiPage, holdClaimFromHighlight, listWikiPages } from '../../api/wiki';
 import api from '../../api';
 import { quoteIntoNote } from '../../api/notebook';
 import { getAuthHeaders } from '../../hooks/useAuthHeaders';
@@ -64,7 +64,7 @@ const LibraryHighlights = ({
   const [questionModal, setQuestionModal] = useState({ open: false, highlight: null });
   const [claimModal, setClaimModal] = useState({ open: false, highlight: null });
   const [heldClaim, setHeldClaim] = useState(null);
-  const [bulkSelected, setBulkSelected] = useState(() => new Set());
+  const [bulkSelected, setBulkSelected] = useState(() => new Map());
   const [bulkConceptModal, setBulkConceptModal] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState('');
@@ -76,6 +76,9 @@ const LibraryHighlights = ({
     return Math.min(700, Math.max(360, viewport ? viewport - 300 : 580));
   }, []);
 
+  // Virtual rows remount as the reader scrolls. Share one lookup across
+  // the shelf and keep the passages usable if the optional links fail.
+  const [wikiPages, setWikiPages] = useState([]);
   const { tags } = useTags();
   const filters = useMemo(() => ({
     folderId: folderId || undefined,
@@ -83,7 +86,17 @@ const LibraryHighlights = ({
     articleId: articleId || undefined,
     q: query || undefined
   }), [folderId, tag, articleId, query]);
-  const { highlights, loading, error, setHighlights } = useHighlightsQuery(filters, { debounceMs: 260 });
+  const { highlights, loading, error, refresh, setHighlights } = useHighlightsQuery(filters, { debounceMs: query ? 260 : 0 });
+
+  const hasPassages = highlights.length > 0;
+  useEffect(() => {
+    if (!hasPassages) return undefined;
+    let live = true;
+    listWikiPages({ limit: 500, summary: 1 }).then(pages => {
+      if (live && Array.isArray(pages)) setWikiPages(pages);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [hasPassages]);
 
   const rows = useMemo(
     () => highlights.map(h => ({ ...h, tags: h.tags || [] })),
@@ -104,7 +117,7 @@ const LibraryHighlights = ({
           acc[tagName].push(highlight);
         });
         return acc;
-      }, {});
+      }, Object.create(null));
     }
     if (view === 'article') {
       return filteredRows.reduce((acc, highlight) => {
@@ -112,7 +125,7 @@ const LibraryHighlights = ({
         if (!acc[key]) acc[key] = [];
         acc[key].push(highlight);
         return acc;
-      }, {});
+      }, Object.create(null));
     }
     return {};
   }, [filteredRows, view]);
@@ -258,6 +271,8 @@ const LibraryHighlights = ({
 
   const handleHighlightOrganized = useCallback((updated) => {
     if (!updated?._id) return;
+    const id = String(updated._id);
+    setBulkSelected(prev => prev.has(id) ? new Map(prev).set(id, { ...prev.get(id), ...updated }) : prev);
     setHighlights(prev => prev.map(item => (
       String(item._id) === String(updated._id) ? { ...item, ...updated } : item
     )));
@@ -268,33 +283,39 @@ const LibraryHighlights = ({
     if (!window.confirm('Delete this highlight?')) return;
     await deleteHighlight({ articleId: highlight.articleId, highlightId: highlight._id });
     setHighlights(prev => prev.filter(item => String(item._id) !== String(highlight._id)));
+    setBulkSelected(prev => {
+      const next = new Map(prev);
+      next.delete(String(highlight._id));
+      return next;
+    });
   }, [setHighlights]);
 
   // Bulk selection helpers --------------------------------------------------
-  // Selection is a Set of highlight ids. We keep it independent of filter state
-  // so users can build a selection across pages of filters; selection is only
-  // explicitly cleared by the user or after a bulk action completes.
-
-  const toggleBulkSelected = useCallback((highlightId) => {
+  // Hold the selected passages across searches, keyed by id so a passage
+  // filed under several tags is acted on only once.
+  const toggleBulkSelected = useCallback((highlight) => {
+    const highlightId = String(highlight._id);
     setBulkSelected(prev => {
-      const next = new Set(prev);
+      const next = new Map(prev);
       if (next.has(highlightId)) next.delete(highlightId);
-      else next.add(highlightId);
+      else next.set(highlightId, highlight);
       return next;
     });
   }, []);
 
   const handleSelectAllInView = useCallback(() => {
-    setBulkSelected(new Set(displayRows.map(row => String(row._id))));
+    setBulkSelected(prev => {
+      const next = new Map(prev);
+      displayRows.forEach(row => next.set(String(row._id), row));
+      return next;
+    });
   }, [displayRows]);
 
   const handleClearBulkSelection = useCallback(() => {
-    setBulkSelected(new Set());
+    setBulkSelected(new Map());
   }, []);
 
-  const selectedHighlightObjects = useMemo(() => (
-    displayRows.filter(row => bulkSelected.has(String(row._id)))
-  ), [displayRows, bulkSelected]);
+  const selectedHighlightObjects = useMemo(() => Array.from(bulkSelected.values()), [bulkSelected]);
 
   useEffect(() => {
     writeHighlightActionContext(selectedHighlightObjects);
@@ -322,7 +343,7 @@ const LibraryHighlights = ({
           // Best-effort graph link; blocks already carry refs.
         }
       }
-      setBulkSelected(new Set());
+      setBulkSelected(new Map());
       navigate(buildQuestionReviewPath(created?._id));
     } catch (_err) {
       setBulkError('Could not draft a question from the selected highlights.');
@@ -340,7 +361,7 @@ const LibraryHighlights = ({
         highlights: selectedHighlightObjects
       });
       const page = await createWikiPage(payload);
-      setBulkSelected(new Set());
+      setBulkSelected(new Map());
       openWikiDraft({ navigate, pageId: page._id });
     } catch (_err) {
       setBulkError('Could not draft a wiki section from the selected highlights.');
@@ -361,8 +382,7 @@ const LibraryHighlights = ({
       list.push(highlight._id);
       idsByArticle.set(highlight.articleId, list);
     });
-    let succeeded = 0;
-    let failed = 0;
+    const remaining = new Map(bulkSelected);
     // Iterate single-delete endpoints. No server bulk route exists yet — once
     // it does, swap this for a single call. Sequential keeps the error
     // surface predictable and avoids hammering the API on slow connections.
@@ -370,17 +390,17 @@ const LibraryHighlights = ({
       for (const highlightId of highlightIds) {
         try {
           await deleteHighlight({ articleId, highlightId });
-          succeeded += 1;
+          remaining.delete(String(highlightId));
         } catch (_err) {
-          failed += 1;
+          // Keep failures visible and selected so they can be retried.
         }
       }
     }
-    setHighlights(prev => prev.filter(item => !bulkSelected.has(String(item._id))));
-    setBulkSelected(new Set());
+    setHighlights(prev => prev.filter(item => !bulkSelected.has(String(item._id)) || remaining.has(String(item._id))));
+    setBulkSelected(remaining);
     setBulkBusy(false);
-    if (failed > 0) {
-      setBulkError(`Deleted ${succeeded}, failed ${failed}.`);
+    if (remaining.size) {
+      setBulkError(`Deleted ${bulkSelected.size - remaining.size}, failed ${remaining.size}.`);
     }
   }, [bulkSelected, selectedHighlightObjects, setHighlights]);
 
@@ -410,7 +430,7 @@ const LibraryHighlights = ({
       }
     }
     setBulkConceptModal(false);
-    setBulkSelected(new Set());
+    setBulkSelected(new Map());
     setBulkBusy(false);
     if (succeeded > 0) {
       fireTourSignal('concept_from_highlight', { conceptName, count: succeeded });
@@ -467,7 +487,11 @@ const LibraryHighlights = ({
         />
       </div>
       {loading && <p className="muted small">Loading highlights…</p>}
-      {error && <p className="status-message error-message">{error}</p>}
+      {error && (
+        <p className="status-message error-message" role="alert">
+          Passages couldn’t load. <Button variant="quiet" onClick={refresh}>Retry</Button>
+        </p>
+      )}
       <Profiler id="LibraryHighlightsRows" onRender={createProfilerLogger('library.highlights-list')}>
         <div className="library-highlights-list">
           {displayRows.length > 0 && (
@@ -507,11 +531,13 @@ const LibraryHighlights = ({
                       <input
                         type="checkbox"
                         checked={isBulkSelected}
-                        onChange={() => toggleBulkSelected(highlightIdStr)}
+                        disabled={bulkBusy}
+                        onChange={() => toggleBulkSelected(highlight)}
                       />
                     </label>
                     <HighlightCard
                       highlight={highlight}
+                      wikiPages={wikiPages}
                       compact
                       organizable
                       forceExpandedState={cardsExpanded}
@@ -533,7 +559,7 @@ const LibraryHighlights = ({
               }}
             />
           )}
-          {!loading && displayRows.length === 0 && (
+          {!loading && !error && displayRows.length === 0 && (
             <p className="muted small">No highlights match those filters.</p>
           )}
         </div>
@@ -552,7 +578,7 @@ const LibraryHighlights = ({
           <div className="library-highlights-bulk-bar__actions">
             <Button variant="quiet"
               onClick={handleSelectAllInView}
-              disabled={bulkBusy || displayRows.length === 0 || bulkSelected.size === displayRows.length}
+              disabled={bulkBusy || displayRows.every(row => bulkSelected.has(String(row._id)))}
             >
               Select all in view
             </Button>

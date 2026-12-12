@@ -240,6 +240,35 @@ export function createWorkSession({ token, api = apiClient, storage = localStora
       edit(id, { trashedAt: null }); return flush(id);
     },
     items: () => records().filter(note => note.workItem && !['week', 'board'].includes(note.workItem.kind) && !note.trashedAt),
+    deletedTasks: () => records().filter(note => note.trashedAt && !note.deletionBatchId && ['task', 'question'].includes(note.workItem?.kind)),
+    async setTaskDeleted(id, deleted, undoRevision) {
+      if (!isCurrent()) return null;
+      // Flush the card first. Never hide unsynced writing or replay an edit as a deletion.
+      if (deleted && !await flush(id)) throw new Error(this.status(id));
+      await requireServer();
+      if (!isCurrent()) return null;
+      const task = entry(id);
+      if (!task?._id || !['task', 'question'].includes(task.workItem?.kind) || task.deletionBatchId || drafts[id]?.dirty) throw new Error('This task changed. Review it again.');
+      // Undo belongs to one deletion. A refresh can replace it with a later one.
+      if (undoRevision !== undefined && task.revision !== undoRevision) throw new Error('This task changed since deletion. Review it in Deleted.');
+      if (Boolean(task.trashedAt) === deleted) return task;
+      const request = { ...options };
+      try {
+        const { data } = await api.put('/api/work-notes/' + task._id, { expectedRevision: task.revision, trashedAt: deleted ? new Date().toISOString() : null }, request);
+        if (!isCurrent() || request.signal.aborted) return null;
+        keepSaved(data); emit(); return data;
+      } catch (error) {
+        if (!isCurrent() || request.signal.aborted) return null;
+        const current = error?.response?.data?.current;
+        if (current?._id === task._id) {
+          keepSaved(current); emit();
+          // A previous attempt may have succeeded before its reply was lost.
+          if (!current.deletionBatchId && current.revision === task.revision + 1 && Boolean(current.trashedAt) === deleted) return current;
+          throw new Error('This task changed elsewhere. Review it again.');
+        }
+        throw new Error(requestError(error));
+      }
+    },
     weeks: () => records().filter(note => note.workItem?.kind === 'week'),
     // One board per place, named by the place, so every device opens and creates the same one.
     board: place => records().find(note => note.workItem?.kind === 'board' && [note.clientId, note.operationId].includes(boardIntent(place))),

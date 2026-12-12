@@ -21,3 +21,27 @@ it('guards a reload until the actual workbench write succeeds', async () => {
   expect(savedLeave.defaultPrevented).toBe(false);
   unmount();
 });
+
+it.each([true, false])('waits for the latest scratchpad edit before leaving, including failure (saved %s)', async success => {
+  let first, second, flush, leaving;
+  updateNotebookWorkbench.mockReset()
+    .mockImplementationOnce(() => new Promise(resolve => { first = resolve; }))
+    .mockImplementationOnce(() => new Promise((resolve, reject) => {
+      second = () => success ? resolve({ revision: 2 }) : reject(new Error('offline'));
+    }));
+  const { result } = renderHook(() => useNotebookWorkbench({ _id: 'note', workingState: {} }));
+  const write = text => result.current.update(state => ({ ...state, looseThoughts: [{ id: 'keep', text }] }));
+  const done = jest.fn();
+  act(() => { write('First'); flush = result.current.flush(); });
+  act(() => { write('Latest'); leaving = result.current.flush().then(done); });
+  await act(async () => first({ revision: 1 }));
+  expect(done).not.toHaveBeenCalled();
+  expect(updateNotebookWorkbench).toHaveBeenCalledTimes(2);
+  expect(updateNotebookWorkbench).toHaveBeenLastCalledWith('note', expect.objectContaining({
+    looseThoughts: [expect.objectContaining({ text: 'Latest' })]
+  }), 1);
+  await act(async () => { second(); await Promise.all([flush, leaving]); });
+  expect(done).toHaveBeenCalledWith(success);
+  expect(result.current.saveState).toBe(success ? 'saved' : 'error');
+  expect(result.current.state.looseThoughts[0].text).toBe('Latest');
+});

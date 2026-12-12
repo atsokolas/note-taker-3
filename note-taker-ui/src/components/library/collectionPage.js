@@ -10,7 +10,8 @@ export const restoredCount = saved => Math.max(PAGE_SIZE, Math.min(saved.loaded 
 const preparedKey = (filters, limit) => `library:first-page:${getLibraryScope()}:${filters}:${limit}`;
 
 export const collectionRoute = searchParams => {
-  const scope = searchParams.get('scope') || 'all';
+  const requestedScope = searchParams.get('scope');
+  const scope = requestedScope === 'passages' ? 'highlights' : requestedScope || 'all';
   const folderId = searchParams.get('folderId') || '';
   const topicId = searchParams.get('topic') || '';
   const shelfFolderId = scope === 'feed' ? topicId : folderId;

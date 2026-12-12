@@ -39,6 +39,7 @@ const stuffed = {
   judgment: {
     currentJudgment: 'Compute stays scarce through 2027.',
     bornAt: '2026-01-15T12:00:00.000Z',
+    resolutionCriteria: 'Capacity exceeds demand for two quarters.',
     confidence: 0.87,
     why: [{ text: 'PRIVATE_NOTE_WHY_LEAK' }],
     against: [{ text: 'PRIVATE_NOTE_AGAINST_LEAK' }],
@@ -162,6 +163,21 @@ const run = async () => {
     });
     assert.ok(wire.includes('https://example.com/doe-capacity'));
     assert.ok(!payload.page.sourceRefs[0].snippet);
+
+    const ledgerUrl = `${base}/api/public/wiki/pages/${PAGE_ID}?ledger=1`;
+    const ledger = await fetch(ledgerUrl);
+    assert.strictEqual(ledger.status, 200);
+    assert.strictEqual(ledger.headers.get('cache-control'), 'private, no-store');
+    const { claim, criterion, verdicts } = payload.casebook;
+    assert.deepStrictEqual(await ledger.json(), { casebook: {
+      claim: { text: claim.text, bornAt: claim.bornAt }, criterion,
+      verdicts: verdicts.map(({ label, recordedAt }) => ({ label, recordedAt }))
+    } });
+    stuffed.visibility = 'private';
+    const revoked = await fetch(ledgerUrl);
+    assert.strictEqual(revoked.status, 404, 'a warm public page cache must not grant ledger access');
+    assert.strictEqual(revoked.headers.get('cache-control'), 'private, no-store');
+    stuffed.visibility = 'shared';
 
     const exported = await fetch(`${base}/api/public/wiki/pages/compute-stays-scarce/export`);
     assert.strictEqual(exported.status, 200);

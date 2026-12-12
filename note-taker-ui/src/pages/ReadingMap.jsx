@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getReadingMap } from '../api/library';
 import useDocumentTitle from '../hooks/useDocumentTitle';
@@ -13,6 +13,7 @@ import {
   gapSentence,
   orderClusters,
   panBy,
+  placeLabels,
   project,
   sourcesIn,
   stepToward,
@@ -230,6 +231,38 @@ const MapCanvas = ({ map, onOpen, reduced }) => {
   };
 
   const at = point => project(point, frame, view);
+  const names = useMemo(() => [
+    ...map.gaps.map(gap => ({ ...gap, id: 'gap-' + gap.name, gap: true })),
+    ...clusters.map(cluster => {
+      // Anchor the name near the highest source in the group. Distinct
+      // subjects can have the same centre even when their dots are far apart.
+      const top = map.sources.reduce((best, source) => source.cluster === cluster.id
+        && (!best || source.y < best.y) ? source : best, null);
+      return top ? { ...cluster, x: top.x, y: top.y } : cluster;
+    })
+  ].map(item => ({
+    ...item,
+    label: item.name.length > 32 ? item.name.slice(0, 31).trimEnd() + '…' : item.name
+  })), [clusters, map.gaps, map.sources]);
+  const ruler = useRef(null);
+  const [widths, setWidths] = useState([]);
+  useLayoutEffect(() => {
+    let active = true;
+    const measure = () => {
+      if (!active) return;
+      const nodes = ruler.current.querySelectorAll('text');
+      const measured = new Map(Array.from(nodes, node => [node.dataset.label, node.getComputedTextLength?.()]));
+      setWidths(names.map(item => measured.get(item.id)));
+    };
+    measure();
+    document.fonts?.ready.then(measure);
+    return () => { active = false; };
+  }, [names]);
+  const labels = placeLabels(names.map((item, i) => ({
+    ...item, x: at(item).x,
+    y: at(item).y, offsetY: item.gap ? 0 : -24,
+    width: widths[i] || item.label.length * 11
+  })), size);
   const fitted = view === IDENTITY || (view.k === 1 && !view.tx && !view.ty);
 
   return (
@@ -269,7 +302,6 @@ const MapCanvas = ({ map, onOpen, reduced }) => {
           return (
             <g key={gap.name} className="reading-map__gap" data-testid="reading-map-gap">
               <circle className="reading-map__gap-ring" cx={place.x} cy={place.y} r={34 * Math.sqrt(view.k)} />
-              <text className="reading-map__gap-name" x={place.x} y={place.y + 5} textAnchor="middle">{gap.name}</text>
             </g>
           );
         })}
@@ -290,18 +322,15 @@ const MapCanvas = ({ map, onOpen, reduced }) => {
             />
           );
         })}
-        {/* Names last, so a dot never sits on top of a word. */}
-        {map.clusters.map(cluster => (
-          <text
-            key={cluster.id}
-            className={`reading-map__name${keyedCluster?.id === cluster.id ? ' is-active' : ''}`}
-            x={at(cluster).x}
-            y={at(cluster).y - (cluster.radius * frame.scale * view.k + 16) - 8}
-            textAnchor="middle"
-          >
-            {cluster.name}
-          </text>
+        {labels.map(({ id, x, y, from }) => Math.hypot(x - from.x, y - from.y) > 12 && (
+          <line key={id} x1={from.x} y1={from.y} x2={x} y2={y} stroke="var(--noeis-rule)" pointerEvents="none" />
         ))}
+        <g ref={ruler}>
+          {labels.map(({ id, x, y, gap, label }) => (
+            <text key={id} data-label={id} className={gap ? 'reading-map__gap-name' : `reading-map__name${keyedCluster?.id === id ? ' is-active' : ''}`}
+              x={x} y={y} textAnchor="middle" dominantBaseline="central">{label}</text>
+          ))}
+        </g>
       </svg>
       {shown ? <Card source={shown} at={at(shown)} /> : null}
       {!fitted ? (

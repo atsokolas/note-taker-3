@@ -625,16 +625,16 @@ const JudgmentView = ({ pageId, initialPage = null }) => {
         </div>
       )}
 
-      {view.shared || view.revised ? (
+      {view.shared || view.revised || page.judgment?.resolutionCriteria?.trim() ? (
         <section className="judgment-view__sharing" aria-labelledby="judgment-sharing-title">
           <h2 id="judgment-sharing-title">Sharing</h2>
-          <p id="judgment-sharing-audience">{view.shared ? 'Anyone with the link can open this Wiki page.' : 'Sharing makes a Wiki page available to anyone with the link.'}</p>
+          <p id="judgment-sharing-audience">{view.shared ? 'Anyone with the link can open this Wiki page.' : 'Sharing makes this Wiki page, its public sources, your test and recorded verdicts available to anyone with the link.'}</p>
           <div className="judgment-view__record-foot">
             {view.shared ? (
               <a href={`/share/wiki/${encodeURIComponent(pageId)}`} target="_blank" rel="noopener noreferrer">Public page</a>
             ) : null}
             <button type="button" onClick={() => share(!view.shared)} aria-describedby="judgment-sharing-audience" disabled={busy}>
-              {view.shared ? 'Stop sharing' : 'Share how this changed'}
+              {view.shared ? 'Stop sharing' : view.revised ? 'Share how this changed' : 'Share this view'}
             </button>
           </div>
         </section>

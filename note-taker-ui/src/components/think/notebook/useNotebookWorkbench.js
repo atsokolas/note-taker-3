@@ -20,6 +20,7 @@ const useNotebookWorkbench = (entry, { onEntryChange } = {}) => {
 
   useEffect(() => {
     activeIdRef.current = entryId;
+    inFlightRef.current = null;
     const incoming = normalizeNotebookWorkingState(entry?.workingState);
     desiredRef.current = incoming;
     revisionRef.current = incoming.revision;
@@ -46,16 +47,13 @@ const useNotebookWorkbench = (entry, { onEntryChange } = {}) => {
           snapshot,
           revisionRef.current
         ));
-        if (activeIdRef.current !== entryId) return true;
+        if (activeIdRef.current !== entryId) return false;
         revisionRef.current = saved.revision;
         savedVersionRef.current = savingVersion;
         desiredRef.current = { ...desiredRef.current, revision: saved.revision };
         setState(desiredRef.current);
         onEntryChange?.(saved);
         setSaveState(savedVersionRef.current === dirtyVersionRef.current ? 'saved' : 'dirty');
-        if (savedVersionRef.current !== dirtyVersionRef.current) {
-          timerRef.current = window.setTimeout(() => flushRef.current?.(), 0);
-        }
         return true;
       } catch (saveError) {
         if (activeIdRef.current !== entryId) return false;
@@ -69,14 +67,23 @@ const useNotebookWorkbench = (entry, { onEntryChange } = {}) => {
         setSaveState('error');
         return false;
       } finally {
-        inFlightRef.current = null;
+        if (activeIdRef.current === entryId) inFlightRef.current = null;
       }
     })();
     inFlightRef.current = attempt;
     return attempt;
   }, [entryId, onEntryChange]);
 
-  flushRef.current = commit;
+  // A navigation or deletion flush must cover edits made while an earlier
+  // save was running. Every caller waits for the latest acknowledged version.
+  const flush = useCallback(async () => {
+    do {
+      window.clearTimeout(timerRef.current);
+      if (!await commit()) return false;
+    } while (activeIdRef.current === entryId && savedVersionRef.current !== dirtyVersionRef.current);
+    return activeIdRef.current === entryId;
+  }, [commit, entryId]);
+  flushRef.current = flush;
 
   const update = useCallback((updater) => {
     const previous = desiredRef.current;
@@ -111,7 +118,7 @@ const useNotebookWorkbench = (entry, { onEntryChange } = {}) => {
     };
   }, []);
 
-  return { state, update, flush: commit, saveState, error };
+  return { state, update, flush, saveState, error };
 };
 
 export default useNotebookWorkbench;
