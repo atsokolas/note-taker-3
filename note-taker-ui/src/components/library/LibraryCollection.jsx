@@ -437,7 +437,7 @@ export default function LibraryCollection({
           ) : null}
           {current && state.error ? (
             <p role="alert">
-              {state.error} <button onClick={() => fetchPage(state.retryOffset)}>Retry</button>
+              {state.error} <button onClick={state.retryOffset ? loadMore : () => fetchPage()}>Retry</button>
             </p>
           ) : null}
           {!query && !items.length && loading ? (

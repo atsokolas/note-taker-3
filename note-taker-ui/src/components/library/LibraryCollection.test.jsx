@@ -310,10 +310,10 @@ test('More during a save refresh reads from the new first row', async () => {
   getLibraryCollection.mockResolvedValueOnce({ items: rows, nextOffset: 12 })
     .mockReturnValueOnce(new Promise(() => {}))
     .mockResolvedValueOnce({ items: [row, ...rows], nextOffset: null });
-  const view = renderCollection(allSources);
+  const { rerender } = renderCollection(allSources);
   await screen.findByText('More sources');
   recordLibraryWrite({ method: 'post', url: '/articles' });
-  view.rerender(collection({ ...allSources, revision: 1 }));
+  rerender(collection({ ...allSources, revision: 1 }));
   await waitFor(() => expect(getLibraryCollection).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole('button', { name: 'More sources' }));
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
