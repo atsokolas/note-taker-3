@@ -15,7 +15,11 @@ struct SignInView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Noeis").font(.system(size: 52, weight: .medium, design: .serif))
+                    HStack(alignment: .bottom) {
+                        Text("Noeis").font(.system(size: 52, weight: .medium, design: .serif))
+                        Spacer()
+                        Harbor()
+                    }
                     Text("Everything you read should add up.")
                         .font(.readingLarge)
                         .foregroundStyle(Ink.muted)
@@ -71,7 +75,7 @@ struct SignInView: View {
             .padding(28)
             .frame(maxWidth: 440)
             .frame(maxWidth: .infinity)
-            .padding(.top, 72)
+            .padding(.top, 32)
         }
         .scrollDismissesKeyboard(.interactively)
         .paper()
@@ -122,5 +126,28 @@ struct PaperFieldStyle: TextFieldStyle {
             .background(Ink.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Ink.rule))
             .foregroundStyle(Ink.text)
+    }
+}
+
+/// A small companion to the book illustration on the web.
+private struct Harbor: View {
+    var body: some View {
+        Canvas { context, _ in
+            context.fill(Path(ellipseIn: CGRect(x: 64, y: 6, width: 37, height: 37)), with: .color(Color(red: 0.98, green: 0.33, blue: 0.17)))
+            func silhouette(_ points: [(CGFloat, CGFloat)], _ ink: Color) {
+                var path = Path()
+                path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
+                path.closeSubpath()
+                context.fill(path, with: .color(ink))
+            }
+            silhouette([(17, 53), (48, 4), (46, 52)], Ink.action)
+            silhouette([(51, 9), (70, 50), (50, 52)], Ink.text)
+            silhouette([(10, 56), (77, 54), (66, 63), (23, 64)], Ink.text)
+            for (x, y, width): (CGFloat, CGFloat, CGFloat) in [(73, 47, 36), (82, 52, 34), (78, 59, 17), (0, 67, 116), (22, 72, 54), (82, 71, 18), (47, 77, 21)] {
+                silhouette([(x, y), (x + width, y - 1), (x + width / 2, y + 2)], Ink.action)
+            }
+        }
+        .frame(width: 116, height: 80)
+        .accessibilityHidden(true)
     }
 }

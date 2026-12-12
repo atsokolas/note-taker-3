@@ -3,13 +3,14 @@ import UIKit
 
 /// The web app's paper and ink, light and dark (note-taker-ui/src/styles/semantic-theme.css).
 enum Ink {
-    static let canvas = pair(0xF7F4ED, 0x16140F)
-    static let paper = pair(0xFFFDF8, 0x211E17)
-    static let paperMuted = pair(0xF4EEE2, 0x1C1813)
-    static let text = pair(0x332F29, 0xF1EADC)
-    static let muted = pair(0x5F625F, 0xC5BDA9)
-    static let subtle = pair(0x7A756C, 0x948B7D)
-    static let thread = pair(0x8B5F1D, 0xE0B971)
+    static let canvas = pair(0xFAF8F1, 0x101E31)
+    static let paper = pair(0xFFFEF9, 0x172941)
+    static let paperMuted = pair(0xEEEFE9, 0x1C324E)
+    static let text = pair(0x182E49, 0xF7F2E4)
+    static let muted = pair(0x43566B, 0xC7D4DF)
+    static let subtle = pair(0x586A78, 0xA3B5C7)
+    static let action = pair(0x194DAE, 0x9BC6FF)
+    static let thread = pair(0xB0381A, 0xFF9776)
     static let living = pair(0x6F7340, 0xA9AE70)
     static let danger = pair(0x9B5A46, 0xC78978)
     static let rule = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
@@ -89,7 +90,7 @@ struct Passage: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Rectangle().fill(Ink.thread.opacity(0.6)).frame(width: 2)
+            Rectangle().fill(Ink.thread).frame(width: 2)
             VStack(alignment: .leading, spacing: 6) {
                 Text("“\(text)”").font(.quote).foregroundStyle(Ink.text)
                 if !source.isEmpty {

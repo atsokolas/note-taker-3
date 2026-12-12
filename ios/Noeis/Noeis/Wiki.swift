@@ -208,18 +208,19 @@ struct WikiPageView: View {
             return (try await page, await disagreements)
         }) { loaded, reload in
             let (page, disagreements) = loaded
+            let sources = page["sourceRefs"]?.array ?? []
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Text(page["title"].text).font(.masthead)
                     if let at = page["updatedAt"]?.date {
-                        Text("Updated \(at.longDay) · \(page["sourceRefs"]?.array.count ?? 0) sources")
+                        Text("Updated \(at.longDay) · \(sources.count) \(sources.count == 1 ? "source" : "sources")")
                             .font(.footnote).foregroundStyle(Ink.subtle)
                     }
-                    DocumentView(doc: page["body"] ?? .null, sources: page["sourceRefs"]?.array ?? [])
+                    DocumentView(doc: page["body"] ?? .null, sources: sources)
                     ForEach(disagreements, id: \.self) { item in
                         DisagreementCard(item: item) { holding = $0 }
                     }
-                    References(sources: page["sourceRefs"]?.array ?? [])
+                    References(sources: sources)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 24)
