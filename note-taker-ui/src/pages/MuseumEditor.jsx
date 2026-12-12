@@ -1,3 +1,4 @@
+import { useFirstContent } from '../navigation/firstContent';
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { inkPiece, rehang, saveMuseum, strikePiece } from '../api/museum';
@@ -76,6 +77,7 @@ function WallSettings({ museum }) {
    for good wait below it to be hung. */
 export default function MuseumEditor() {
   const own = useOwnMuseum();
+  useFirstContent(own);
   const [params, setParams] = useSearchParams();
   const [editing, setEditing] = useState(null);
   useDocumentTitle('Museum');

@@ -1,3 +1,4 @@
+import { useFirstContent } from '../navigation/firstContent';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api';
@@ -78,6 +79,12 @@ const WritingMatch = ({ item }) => {
   const start = Math.max(0, Math.min(text.length, item.matchStart || 0));
   const end = Math.min(text.length, start + (item.matchLength || 0));
   return <>{text.slice(0, start)}<mark>{text.slice(start, end)}</mark>{text.slice(end)}</>;
+};
+
+// Report from inside the editor's Suspense boundary, once its chunk is visible.
+const ThinkContent = ({ ready }) => {
+  useFirstContent(ready);
+  return null;
 };
 
 const ThinkNotes = () => {
@@ -688,6 +695,9 @@ const ThinkNotes = () => {
           </div>
         ) : null}
         <Suspense fallback={<p className="think-notes__quiet" role="status">Opening the editor…</p>}>
+        <ThinkContent ready={openTarget
+          ? entryMatchesRoute || openRecord?.key === openKey || error
+          : viewState !== 'loading'} />
         {openTarget && openTarget.kind !== 'note' ? (
           <div className={step(2)}>
             <ThinkEntryEditor

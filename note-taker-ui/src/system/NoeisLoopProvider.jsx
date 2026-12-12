@@ -1,3 +1,4 @@
+import { useBackgroundReady } from '../navigation/firstContent';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSystemLoops } from '../api/systemLoops';
 import { useSystemStatusControls, useSystemStatusSnapshot } from './SystemStatusContext';
@@ -106,15 +107,16 @@ export const NoeisLoopProvider = ({ children }) => {
     }
   }, [clearRecoverableFailure, projectSystemStatus, setRecoverableFailure]);
 
+  const backgroundReady = useBackgroundReady();
   useEffect(() => {
     mountedRef.current = true;
-    refresh({ force: false });
+    if (backgroundReady) refresh({ force: false });
     return () => { mountedRef.current = false; };
-  }, [refresh]);
+  }, [backgroundReady, refresh]);
 
   useEffect(() => {
     const refreshIfVisible = () => {
-      if (document.visibilityState === 'hidden') return;
+      if (!backgroundReady || document.visibilityState === 'hidden') return;
       refresh({ force: false });
     };
     const refreshAfterMutation = () => refresh({ force: true });
@@ -128,7 +130,7 @@ export const NoeisLoopProvider = ({ children }) => {
       document.removeEventListener('visibilitychange', refreshIfVisible);
       window.removeEventListener(NOEIS_LOOP_STATUS_CHANGED_EVENT, refreshAfterMutation);
     };
-  }, [refresh]);
+  }, [backgroundReady, refresh]);
 
   const value = useMemo(() => ({ provided: true, ...state, refresh }), [refresh, state]);
   return <NoeisLoopContext.Provider value={value}>{children}</NoeisLoopContext.Provider>;

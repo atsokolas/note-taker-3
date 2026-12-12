@@ -6,6 +6,7 @@ import { createHighlight } from '../api/highlights';
 import { fileReadingProposal, getPushesAgainst } from '../api/judgmentResolution';
 import EvergreenToggle from './EvergreenToggle';
 import PlacementSwitch from './PlacementSwitch';
+import ReaderDetails from './reader/ReaderDetails';
 import useTourSignal from '../tour/useTourSignal';
 import useTextSelection from './reader/useTextSelection';
 import SelectionMenu from './reader/SelectionMenu';
@@ -638,10 +639,9 @@ const ArticleReader = ({
         </div>
         <div className="article-reader-decisions">
           <ReadFresh {...reading} />
-          <details className="article-source-actions" data-reader-control>
-            <summary>Article actions</summary>
+          <ReaderDetails key={articleId} summary="Article actions" className="article-source-actions" data-reader-control>
             <div className="article-source-actions__items">
-              <OpenSource key={article._id} article={article} />
+              <OpenSource article={article} />
               <AddToProject kind="article" id={article._id} title={article.title} />
               <HangInMuseum kind="article" id={article._id} />
               {onTogglePlacement ? (
@@ -662,7 +662,7 @@ const ArticleReader = ({
               ) : null}
               {onMove ? <button type="button" className="source-decision" onClick={onMove}>Move</button> : null}
             </div>
-          </details>
+          </ReaderDetails>
         </div>
       </div>
       {new URLSearchParams(location.search).has('searchMissing') ? <p role="status">The matching text could not be located in the readable source. Your source record is still here.</p> : null}
@@ -672,10 +672,10 @@ const ArticleReader = ({
       {!focusedHighlight && passageFragment.status === 'ready' ? (
         <LibraryOriginReturn ticket={matchingReturnTicket({ articleId, passage: passageFragment.anchor.text, anchor: passageFragment.anchor })} />
       ) : null}
-      <ReturnGreeting key={articleId} article={article} highlights={highlights} arrival={arrival} contentRef={contentRef} />
+      <ReturnGreeting key={`greeting:${articleId}`} article={article} highlights={highlights} arrival={arrival} contentRef={contentRef} />
       {articleId ? (
         <OpenedLibraryPassage
-          key={articleId}
+          key={`passage:${articleId}`}
           article={article}
           readFresh={reading.readFresh}
           highlight={focusedHighlight}

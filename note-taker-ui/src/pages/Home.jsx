@@ -1,3 +1,4 @@
+import { useFirstContent } from '../navigation/firstContent';
 import RouteLoadingFallback from '../layout/RouteLoadingFallback';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -39,6 +40,7 @@ export default function Home() {
   }, [account]);
 
   const { home, failed, read, keep, putAside } = useHome();
+  useFirstContent(home || failed);
   const reading = home?.forNow.find(work => work.book);
   const pending = account && (resume.account !== account || resume.place === undefined);
   const place = resume.account === account && resume.place?.articleId ? resume.place : null;

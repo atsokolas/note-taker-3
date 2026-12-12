@@ -28,7 +28,7 @@ import { chatWithAgent } from '../api/agent';
 import { startLibraryFilingSuggestions } from '../api/library';
 import { useSystemStatusControls, useSystemStatusSnapshot } from '../system/SystemStatusContext';
 import { normalizeSystemReceipt } from '../system/systemStatusModel';
-import { EditorialSideRailCollapsible } from '../components/think/EditorialSideRail';
+import ReaderDetails from '../components/reader/ReaderDetails';
 import { filterLibraryBrowseItems } from '../utils/cruftSuppression';
 import { getLibrarySourceDetail } from '../api/libraryRelevance';
 import { sourceRowKey } from '../components/library/librarySourceIdentity';
@@ -100,9 +100,10 @@ const Library = () => {
   const [conceptModal, setConceptModal] = useState({ open: false, highlight: null });
   const [notebookModal, setNotebookModal] = useState({ open: false, highlight: null });
   const [questionModal, setQuestionModal] = useState({ open: false, highlight: null });
-  const [activeHighlightId, setActiveHighlightId] = useState('');
+  const [sourceContext, setSourceContext] = useState(null);
+  const currentContext = sourceContext?.articleId === selectedArticleId ? sourceContext : null;
+  const activeHighlightId = currentContext?.highlightId ?? requestedHighlightId;
   const [openedSentenceText, setOpenedSentenceText] = useState('');
-  const [sourceContextOpen, setSourceContextOpen] = useState(Boolean(requestedHighlightId));
   const [articleGraphConnections, setArticleGraphConnections] = useState({ outgoing: [], incoming: [] });
   const [sourceDetailState, setSourceDetailState] = useState({
     source: null,
@@ -178,8 +179,8 @@ const Library = () => {
   } = useArticleDetail(selectedArticleId, { showTextFirst: true });
 
   useEffect(() => {
-    if (!requestedArticleId) setActiveHighlightId('');
-  }, [requestedArticleId]);
+    setSourceContext(null);
+  }, [selectedArticleId, requestedHighlightId]);
 
   useEffect(() => {
     if (!selectedArticleId) return;
@@ -247,12 +248,6 @@ const Library = () => {
       cancelled = true;
     };
   }, [selectedArticleId]);
-
-  useEffect(() => {
-    if (!requestedHighlightId || !selectedArticleId) return;
-    setActiveHighlightId(requestedHighlightId);
-    setSourceContextOpen(true);
-  }, [requestedHighlightId, selectedArticleId, articleHighlights]);
 
   const handleSelectScope = useCallback((nextScope) => {
     const params = new URLSearchParams(searchParams);
@@ -383,12 +378,8 @@ const Library = () => {
     } else {
       params.delete('articleId');
     }
-    if (highlightId) {
-      params.set('highlightId', highlightId);
-      setSourceContextOpen(true);
-    } else {
-      params.delete('highlightId');
-    }
+    if (highlightId) params.set('highlightId', highlightId);
+    else params.delete('highlightId');
     clearBrowseSelectionParams(params);
     if (options.thought) params.set('thought', '1'); else params.delete('thought');
     params.delete('searchMissing');
@@ -488,8 +479,8 @@ const Library = () => {
   }, [fileArticle, systemStatus]);
 
   const handleHighlightClick = useCallback((highlight) => {
-    setActiveHighlightId(highlight._id);
-  }, []);
+    setSourceContext({ articleId: selectedArticleId, highlightId: highlight._id });
+  }, [selectedArticleId]);
 
   const handleDeleteHighlight = useCallback(async (highlight) => {
     if (!highlight?._id || !selectedArticleId) return;
@@ -500,18 +491,17 @@ const Library = () => {
     });
     removeHighlight(highlight._id);
     if (String(activeHighlightId) === String(highlight._id)) {
-      setActiveHighlightId('');
+      setSourceContext({ articleId: selectedArticleId, highlightId: '' });
     }
   }, [activeHighlightId, removeHighlight, selectedArticleId]);
 
   useEffect(() => {
-    if (!shouldOpenReferencePullIn) return;
-    setSourceContextOpen(true);
-    if (!selectedArticleId) return;
+    if (!shouldOpenReferencePullIn || !selectedArticleId) return;
+    setSourceContext({ articleId: selectedArticleId, highlightId: activeHighlightId });
     const params = new URLSearchParams(searchParams);
     params.delete('pull');
     setSearchParams(params, { replace: true });
-  }, [searchParams, selectedArticleId, setSearchParams, shouldOpenReferencePullIn]);
+  }, [activeHighlightId, searchParams, selectedArticleId, setSearchParams, shouldOpenReferencePullIn]);
 
   const handleOrganizeLibrary = useCallback(async () => {
     if (organizeLaunching) return;
@@ -680,8 +670,7 @@ const Library = () => {
     if (articleId) params.set('articleId', articleId);
     params.set('highlightId', highlightId);
     setSearchParams(params, { replace: true });
-    setActiveHighlightId(highlightId);
-    setSourceContextOpen(true);
+    setSourceContext({ articleId, highlightId });
   }, [searchParams, selectedArticleId, setSearchParams]);
 
   const handleOpenConceptModal = useCallback((highlight) => {
@@ -1028,16 +1017,17 @@ const Library = () => {
     />
   );
 
-  const readingContext = isReadingView && selectedArticle ? (
+  const readingContext = selectedArticle?._id === selectedArticleId ? (
     <div className="section-stack library-context-stack library-context-stack--reading">
       {/* This is source work, not another agent. The persistent shell rail is
           the only place that asks and proposes; this fold keeps the exact
           highlights, references, and connection actions with the article. */}
-      <EditorialSideRailCollapsible
-        title="Continue with this source"
-        className="library-reading-rail__secondary"
-        testId="library-reading-secondary-rail"
-        defaultOpen={sourceContextOpen || Boolean(activeHighlightId)}
+      <ReaderDetails
+        key={selectedArticleId}
+        summary={<span>Continue with this source</span>}
+        className="editorial-side-rail__collapsible editorial-side-rail__section library-reading-rail__secondary"
+        data-testid="library-reading-secondary-rail"
+        defaultOpen={Boolean(currentContext || requestedHighlightId || shouldOpenReferencePullIn)}
       >
         <ReferencePullIn
           targetType="article"
@@ -1060,7 +1050,7 @@ const Library = () => {
           onAddQuestion={handleOpenQuestionModal}
           onDeleteHighlight={handleDeleteHighlight}
         />
-      </EditorialSideRailCollapsible>
+      </ReaderDetails>
     </div>
   ) : null;
 

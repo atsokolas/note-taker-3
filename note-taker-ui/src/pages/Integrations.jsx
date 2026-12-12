@@ -1,24 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Page, PageHeader } from '../components/ui';
 import { getMorningPaperSettings } from '../api/dailyLoop';
-import AgentLaunchLinkCard from '../components/integrations/AgentLaunchLinkCard';
 import ConnectionsActivity from '../components/integrations/ConnectionsActivity';
 import ConnectionsAgents from '../components/integrations/ConnectionsAgents';
-import ExternalBridgeCard from '../components/integrations/ExternalBridgeCard';
-import HandoffQueueCard from '../components/integrations/HandoffQueueCard';
-import OrchestrationPolicyCard from '../components/integrations/OrchestrationPolicyCard';
-import PersonalAgentsCard from '../components/integrations/PersonalAgentsCard';
-import WikiMcpConnectCard from '../components/integrations/WikiMcpConnectCard';
-import useHandoffs from '../hooks/useHandoffs';
-import useAgentBridge from '../hooks/integrations/useAgentBridge';
-import useAgentEntitlements from '../hooks/integrations/useAgentEntitlements';
-import useAgentProtocolPolicy from '../hooks/integrations/useAgentProtocolPolicy';
 import useAgentTokens from '../hooks/integrations/useAgentTokens';
-import usePersonalAgents from '../hooks/integrations/usePersonalAgents';
 import DataIntegrations from './DataIntegrations';
 import ExtensionCaptureCard from '../onboarding/ExtensionCaptureCard';
+import { useFirstContent } from '../navigation/firstContent';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+
+const ConnectionsDeveloperTools = lazy(() => import('../components/integrations/ConnectionsDeveloperTools'));
 
 /* Email-in, said once and quietly: the reader's own address to forward to.
    Absent until email-in is configured. */
@@ -39,45 +30,26 @@ const ForwardingLine = () => {
 
 const Integrations = () => {
   useDocumentTitle('Connections');
+  useFirstContent(true);
   // #queue is the agents tab with the handoff queue open under Advanced.
-  const [showConnectionDetails, setShowConnectionDetails] = useState(() => window.location.hash === '#queue');
+  const [developerPanel, setDeveloperPanel] = useState(() => window.location.hash === '#queue' ? 'open' : 'unopened');
   const [activeTab, setActiveTab] = useState(() => {
     const hash = String(window.location.hash || '').replace(/^#/, '');
     if (hash === 'queue') return 'agents';
     return ['agents', 'activity'].includes(hash) ? hash : 'sources';
   });
 
-  const personalAgentsModel = usePersonalAgents();
-  const entitlementsModel = useAgentEntitlements();
-  const policyModel = useAgentProtocolPolicy();
-  const bridgeModel = useAgentBridge();
   const agentTokensModel = useAgentTokens();
-
-  const formatDate = (value) => {
-    if (!value) return '';
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return '';
-    return parsed.toLocaleString();
-  };
-
-  // A handoff's working thread opens in the Partner, where the agent writes.
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const handoffsModel = useHandoffs({
-    enabled: true,
-    handoffId: searchParams.get('handoffId') || '',
-    onOpenThread: threadId => navigate(`/think?threadId=${encodeURIComponent(threadId)}`),
-    onProtocolApprovalQueued: bridgeModel.loadProtocolApprovals,
-    personalAgentsOverride: personalAgentsModel.sortedAgents,
-    initialStatusFilter: 'all'
-  });
+  const agentsVisible = activeTab === 'agents';
+  const developerStarted = developerPanel !== 'unopened';
+  const developerOpen = developerPanel === 'open';
 
   useEffect(() => {
     const syncTabFromHash = () => {
       const hash = String(window.location.hash || '').replace(/^#/, '');
       if (hash === 'queue') {
         setActiveTab('agents');
-        setShowConnectionDetails(true);
+        setDeveloperPanel('open');
       } else if (['sources', 'agents', 'activity'].includes(hash)) setActiveTab(hash);
       else if (['readwise', 'notion', 'evernote', 'files', 'capture'].includes(hash)) setActiveTab('sources');
     };
@@ -144,48 +116,27 @@ const Integrations = () => {
           </section>
         ) : null}
 
-        {activeTab === 'agents' ? (
-          <section id="agents" aria-label="Agents">
-            <ConnectionsAgents tokenModel={agentTokensModel} />
+        {agentsVisible || developerStarted ? (
+          <section id="agents" aria-label="Agents" hidden={!agentsVisible}>
+            {agentsVisible ? <ConnectionsAgents tokenModel={agentTokensModel} /> : null}
 
             <details
               id="advanced"
               className="integrations-advanced-details connections-advanced"
-              open={showConnectionDetails}
-              onToggle={(event) => setShowConnectionDetails(event.currentTarget.open)}
+              open={developerOpen}
+              onToggle={(event) => setDeveloperPanel(event.currentTarget.open ? 'open' : 'closed')}
             >
               <summary>
                 <span>
                   <strong>For developers</strong>
                   <em>MCP setup, task links, bridges and agent queues.</em>
                 </span>
-                <b>{showConnectionDetails ? 'Hide' : 'Show'}</b>
+                <b>{developerOpen ? 'Hide' : 'Show'}</b>
               </summary>
-              {showConnectionDetails ? (
-                <>
-                  <AgentLaunchLinkCard compact />
-                  <WikiMcpConnectCard />
-                  <ExternalBridgeCard
-                    bridgeModel={bridgeModel}
-                    sortedAgents={personalAgentsModel.sortedAgents}
-                  />
-                  <HandoffQueueCard
-                    handoffsModel={handoffsModel}
-                    sortedAgents={personalAgentsModel.sortedAgents}
-                    formatDate={formatDate}
-                    onShowAll={() => navigate('/connections#queue')}
-                  />
-                  <PersonalAgentsCard
-                    agentModel={personalAgentsModel}
-                    entitlementsModel={entitlementsModel}
-                    formatDate={formatDate}
-                  />
-                  <OrchestrationPolicyCard
-                    policyModel={policyModel}
-                    sortedAgents={personalAgentsModel.sortedAgents}
-                  />
-                  <a className="connections-contract-link" href="/.well-known/noeis-agent.json">The connection file agents read (JSON)</a>
-                </>
+              {developerStarted ? (
+                <Suspense fallback={<p className="muted" role="status">Loading developer tools…</p>}>
+                  <ConnectionsDeveloperTools visible={agentsVisible && developerOpen} />
+                </Suspense>
               ) : null}
             </details>
           </section>

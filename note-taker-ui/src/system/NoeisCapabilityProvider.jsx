@@ -40,9 +40,8 @@ export const NoeisCapabilityProvider = ({ children }) => {
 
   useEffect(() => {
     mountedRef.current = true;
-    refresh({ force: false });
     return () => { mountedRef.current = false; };
-  }, [refresh]);
+  }, []);
 
   const connectors = useMemo(() => createConnectorRuntimeSnapshot(state), [state]);
   const value = useMemo(() => ({

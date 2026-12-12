@@ -265,7 +265,7 @@ const CommandPalette = ({ open, onOpen, onClose }) => {
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const systemStatus = useSystemStatusControls();
-  const capabilityModel = useNoeisCapabilities();
+  const capabilityModel = useNoeisCapabilities(open);
   const [query, setQuery] = useState('');
   const [articles, setArticles] = useState([]);
   /* The folders and their open pieces, only so the palette can name a screened

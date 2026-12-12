@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resetTourState } from '../../api/tourApi';
+import { scopedKey } from '../../utils/browserScope';
 import { TOUR_CACHE_KEY } from '../../tour/tourConfig';
 import SystemInventoryCard from './SystemInventoryCard';
 import { Button, Card } from '../ui';
@@ -51,7 +52,7 @@ const AdvancedSection = ({ uiSettings = {}, section = 'advanced' }) => {
             } catch (error) {
               console.error('Failed to reset tour state:', error);
             }
-            localStorage.removeItem(TOUR_CACHE_KEY);
+            localStorage.removeItem(scopedKey(TOUR_CACHE_KEY));
             setStatus('The guide starts again next time you open a room.');
           }}
         >

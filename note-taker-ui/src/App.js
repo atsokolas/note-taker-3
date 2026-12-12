@@ -1,3 +1,4 @@
+import { useBackgroundReady } from './navigation/firstContent';
 import React, { Suspense, lazy, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Home from './pages/Home';
@@ -14,6 +15,7 @@ import WallWalk, { WallLabel } from './components/settings/WallWalk';
 import { fetchUiSettings, saveUiSettings } from './api/uiSettings';
 import {
   applyUiSettingsToRoot,
+  UI_SETTINGS_STORAGE_KEY,
   loadUiSettingsFromStorage,
   normalizeUiSettings,
   persistUiSettingsToStorage
@@ -300,7 +302,10 @@ const AuthenticatedLoginRedirect = () => {
  * but this component identity does not. */
 const AuthenticatedLayoutRuntime = ({ renderLayout, openPalette, setShortcutOverlayOpen }) => {
   const shellLocation = useLocation();
-  useEffect(() => prepareNavigation(window.location.pathname), []);
+  const backgroundReady = useBackgroundReady();
+  useEffect(() => {
+    if (backgroundReady) return prepareNavigation(window.location.pathname);
+  }, [backgroundReady]);
   const navigate = useNavigate();
   const { surface } = useNoeisSurfaceState();
 
@@ -374,7 +379,7 @@ const AuthenticatedLayoutRuntime = ({ renderLayout, openPalette, setShortcutOver
     };
   }, [navigate, openPalette, setShortcutOverlayOpen]);
 
-  const storageFailure = useStorageStatus(true);
+  const storageFailure = useStorageStatus(backgroundReady);
   return renderLayout({ shellLocation, navigate, surface, storageFailure });
 };
 
@@ -443,6 +448,8 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
   const themeOwner = useRef(null);
   const openThemePicker = () => { themeOwner.current = localStorage.getItem('token'); setThemePickerOpen(true); };
   const openWall = () => { themeOwner.current = localStorage.getItem('token'); setThemePickerOpen(false); setWalking(true); };
+  const [hasLocalAppearance] = useState(() => Boolean(localStorage.getItem(UI_SETTINGS_STORAGE_KEY)));
+  const syncAppearance = useBackgroundReady() || !hasLocalAppearance;
   const [uiSettings, setUiSettings] = useState(() => loadUiSettingsFromStorage());
   const [trying, setTrying] = useState({});
   const wearing = useMemo(() => ({ ...uiSettings, ...trying }), [uiSettings, trying]);
@@ -518,7 +525,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
   }, [walking, wearing]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !syncAppearance) return;
     let cancelled = false;
     const ownerToken = localStorage.getItem('token');
     const syncUiSettings = async () => {
@@ -536,18 +543,17 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, syncAppearance]);
 
   const handleLogout = () => {
     persistUiSettingsToStorage(normalizeUiSettings(loadUiSettingsFromStorage()));
     onLogout();
   };
 
-  const handleAppearanceCommit = async (patch, nextDraft) => {
-    const optimistic = normalizeUiSettings({ ...uiSettings, ...patch });
+  const handleAppearanceCommit = async (patch) => {
     const ownerToken = localStorage.getItem('token');
     try {
-      const saved = await saveUiSettings(optimistic);
+      const saved = await saveUiSettings(patch);
       if (localStorage.getItem('token') !== ownerToken) return { ok: false, stale: true };
       const normalized = normalizeUiSettings(saved);
       setUiSettings(normalized);
@@ -600,7 +606,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
     if (!stillCurrent) {
       return { ok: false, partial: true };
     }
-    return handleAppearanceCommit(undoPatch, normalizeUiSettings({ ...uiSettings, ...undoPatch }));
+    return handleAppearanceCommit(undoPatch);
   };
 
   const openPalette = useCallback(() => {

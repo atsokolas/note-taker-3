@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useFirstContent } from '../navigation/firstContent';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import '../styles/settings-redesign.css';
 import SettingsShell from '../components/settings/SettingsShell';
@@ -27,6 +28,7 @@ const Settings = ({
   onLogout
 }) => {
   useDocumentTitle('Settings');
+  useFirstContent(true);
   const location = useLocation();
   const navigate = useNavigate();
   const parsed = parseSettingsLocation(location.search, location.hash);

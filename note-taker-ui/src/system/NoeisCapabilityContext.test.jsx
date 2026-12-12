@@ -6,8 +6,8 @@ import { useNoeisCapabilities } from './noeisCapabilityContext';
 
 jest.mock('../api/imports', () => ({ listImportConnections: jest.fn() }));
 
-const Probe = () => {
-  const model = useNoeisCapabilities();
+const Probe = ({ visible }) => {
+  const model = useNoeisCapabilities(visible);
   return (
     <div>
       <span>{model.connectors['connector.readwise'].status}</span>
@@ -21,6 +21,24 @@ describe('NoeisCapabilityProvider', () => {
   beforeEach(() => {
     localStorage.clear();
     resetNoeisCapabilitySnapshotForTests();
+  });
+
+  it('skips hidden consumers and shares a single read when two become visible', async () => {
+    listImportConnections.mockResolvedValueOnce([]);
+    const view = visible => (
+      <NoeisCapabilityProvider>
+        <Probe visible={visible} /><Probe visible={visible} />
+      </NoeisCapabilityProvider>
+    );
+    const { rerender } = render(view(false));
+    await act(async () => { await Promise.resolve(); });
+    expect(listImportConnections).not.toHaveBeenCalled();
+    rerender(view(true));
+    expect(await screen.findAllByText('needs_setup')).toHaveLength(2);
+    rerender(view(false));
+    rerender(view(true));
+    await act(async () => { await Promise.resolve(); });
+    expect(listImportConnections).toHaveBeenCalledTimes(1);
   });
 
   it('loads one workspace connection snapshot and refreshes it', async () => {

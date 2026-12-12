@@ -6,13 +6,10 @@ import { writeReturnTicket } from './wiki/open-sentence/openSentenceJourney';
 import { checkOriginalSource, getArticleReadingState, markPassageOpened, saveArticleReadingState } from '../api/articleReadingState';
 import { createHighlight } from '../api/highlights';
 import { libraryExplorations } from '../api/authoredExplorations';
-jest.mock('../api/authoredExplorations', () => ({
-  ...jest.requireActual('../api/authoredExplorations'),
-  libraryExplorations: { load: jest.fn(), save: jest.fn(), keep: jest.fn(), discard: jest.fn() }
-}));
 import { getConcepts } from '../api/concepts';
 import { getNotebookSummaries } from '../api/notebook';
 import { listReturnQueue } from '../api/returnQueue';
+import { readOwnMuseum } from '../api/museum';
 import { canExplainBack } from '../api/readingRoom';
 import { listWikiPages } from '../api/wiki';
 import { fetchAdded, fetchMarginNotes } from '../api/retrieval';
@@ -25,6 +22,10 @@ import { buildArticlePassageHref } from '../utils/sourceRoutes';
 import { cleanSourceTextForDisplay } from '../utils/sourceDisplayText';
 import { passageFromSelection } from './wiki/open-sentence/LibraryPassagePicker';
 
+jest.mock('../api/authoredExplorations', () => ({
+  ...jest.requireActual('../api/authoredExplorations'),
+  libraryExplorations: { load: jest.fn(), save: jest.fn(), keep: jest.fn(), discard: jest.fn() }
+}));
 jest.mock('../api/articleReadingState', () => ({ getArticleReadingState: jest.fn(async () => null), saveArticleReadingState: jest.fn(async () => {}), markPassageOpened: jest.fn(async () => {}), checkOriginalSource: jest.fn(async () => null) }));
 jest.mock('../api/highlights', () => ({
   createHighlight: jest.fn(),
@@ -37,6 +38,7 @@ jest.mock('../api/retrieval', () => ({ fetchMarginNotes: jest.fn(async () => [])
 jest.mock('../api/concepts', () => ({ getConcepts: jest.fn() }));
 jest.mock('../api/notebook', () => ({ getNotebookSummaries: jest.fn() }));
 jest.mock('../api/returnQueue', () => ({ listReturnQueue: jest.fn() }));
+jest.mock('../api/museum', () => ({ readOwnMuseum: jest.fn(), onOwnMuseum: () => () => {} }));
 jest.mock('../api/readingRoom', () => ({
   canExplainBack: jest.fn(async () => false),
   explainBack: jest.fn()
@@ -74,7 +76,13 @@ const render = async (ui) => {
   return { ...view, rerender: async (next) => { await act(async () => view.rerender(next)); } };
 };
 
+const openArticleActions = async () => {
+  fireEvent.click(screen.getByText('Article actions'));
+  await screen.findByRole('button', { name: 'Add to project' });
+};
+
 beforeEach(() => {
+  readOwnMuseum.mockResolvedValue({ museum: { pieces: [] } });
   fetchAdded.mockResolvedValue([]);
   canExplainBack.mockResolvedValue(false);
   getConcepts.mockResolvedValue([]);
@@ -251,6 +259,7 @@ describe('ArticleReader', () => {
     };
     const { container } = await render(<ArticleReader article={article} highlights={[]} />);
     expect(container.querySelector('.article-reader')).toHaveAttribute('data-source-kind', 'filing');
+    await openArticleActions();
     expect(screen.getByText(/The original is gone\. Your copy isn/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: '1' }));
     expect(screen.getByRole('note')).toHaveTextContent('Net of membership fees.');
@@ -811,6 +820,7 @@ describe('keeping a source for life', () => {
       />
     );
 
+    await openArticleActions();
     const keep = screen.getByRole('button', { name: 'Keep for good' });
     expect(keep).toHaveAttribute('aria-pressed', 'false');
 
@@ -831,6 +841,7 @@ describe('keeping a source for life', () => {
       />
     );
 
+    await openArticleActions();
     fireEvent.click(screen.getByRole('button', { name: 'Keep for good' }));
     expect(await screen.findByRole('button', { name: 'Kept for good' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -863,6 +874,7 @@ describe('keeping a source for life', () => {
         onToggleEvergreen={jest.fn()}
       />
     );
+    await openArticleActions();
     const keep = screen.getByRole('button', { name: 'Keep for good' });
     const move = screen.getByRole('button', { name: 'Move' });
     expect(keep.parentElement).toBe(move.parentElement);
@@ -871,6 +883,7 @@ describe('keeping a source for life', () => {
 
   it('is absent where nothing can be kept', async () => {
     await render(<ArticleReader article={{ _id: 'a1', title: 'A source', content: '<p>Text.</p>' }} highlights={[]} />);
+    await openArticleActions();
     expect(screen.queryByRole('button', { name: 'Keep for good' })).not.toBeInTheDocument();
   });
 });
@@ -905,6 +918,11 @@ describe('Later and Set aside', () => {
       />
     );
 
+    expect(listReturnQueue).not.toHaveBeenCalled();
+    expect(readOwnMuseum).not.toHaveBeenCalled();
+    await openArticleActions();
+    expect(listReturnQueue).toHaveBeenCalledWith({ filter: 'all', itemType: 'article', itemId: 'a1' });
+    expect(readOwnMuseum).toHaveBeenCalledTimes(1);
     const group = screen.getByRole('group', { name: 'Where this sits' });
     const later = within(group).getByRole('button', { name: 'Put it on the nightstand' });
     const toggles = within(group).getAllByRole('button').filter(b => b.hasAttribute('aria-pressed'));
@@ -925,6 +943,7 @@ describe('Later and Set aside', () => {
       />
     );
 
+    await openArticleActions();
     const keep = within(document.querySelector('.article-reader-decisions')).getByRole('button', { name: 'Keep for good' });
     const group = screen.getByRole('group', { name: 'Where this sits' });
     expect(group.contains(keep)).toBe(false);
@@ -1009,6 +1028,7 @@ describe('Later and Set aside', () => {
     /* The pile you are in is the way out of it, and now the button says so
        rather than leaving the reader to discover it by pressing a lit
        control and seeing what happens. */
+    await openArticleActions();
     const aside = screen.getByRole('button', { name: 'Take it back home' });
     expect(aside).toHaveAttribute('aria-pressed', 'true');
     expect(aside).toHaveTextContent('SET ASIDE');
@@ -1024,6 +1044,7 @@ describe('Later and Set aside', () => {
         onTogglePlacement={jest.fn()}
       />
     );
+    await openArticleActions();
     expect(document.querySelector('.placement-switch__cap')).toBeNull();
 
     await rerender(

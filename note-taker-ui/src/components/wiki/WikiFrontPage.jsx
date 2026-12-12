@@ -1,3 +1,4 @@
+import { useFirstContent } from '../../navigation/firstContent';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getStoredAuthScope } from '../../system/authScopedSnapshotCache';
@@ -369,6 +370,7 @@ const WikiFrontPage = ({ initialKind = '' }) => {
   const [pages, setPages] = useState(() => seed?.pages || []);
   const [hasAnyWikiContent, setHasAnyWikiContent] = useState(() => seed?.hasAnyWikiContent ?? null);
   const [loading, setLoading] = useState(() => !seed);
+  useFirstContent(!loading);
   const [error, setError] = useState('');
   const [availabilityNotice, setAvailabilityNotice] = useState('');
   const [wikiSearch, setWikiSearch] = useState('');

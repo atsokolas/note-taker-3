@@ -1,3 +1,4 @@
+import { useFirstContent } from '../navigation/firstContent';
 import React, { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import EditionPowerThrough from '../components/editions/EditionPowerThrough';
@@ -44,6 +45,7 @@ export default function EditionsView({ id, editions, error, view, setView }) {
   const powering = params.get('power') === '1';
   const listed = id && editions?.find(row => row._id === id);
   const reader = useEditionIssue(powering ? null : id, listed, item);
+  useFirstContent(id && !powering ? reader.edition || reader.error : editions || error);
   // A direct issue can arrive before the stand, or be older than its limit.
   const issue = id ? reader.edition || listed || { _id: id } : null;
   const extra = !listed && reader.edition;
