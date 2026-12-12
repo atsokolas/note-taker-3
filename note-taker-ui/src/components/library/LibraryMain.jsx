@@ -222,6 +222,7 @@ const LibraryMain = ({
         {hasReadableArticle && (
           <ArticleReader
             article={selectedArticle}
+            marksPending={articleLoading}
             highlights={articleHighlights}
             focusedHighlightId={focusedHighlightId}
             graphConnections={articleGraphConnections}

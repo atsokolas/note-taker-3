@@ -25,7 +25,15 @@ const MAX_CONTENT_LENGTH = 200000;
 /* Everything that is on the page but not in the piece. Removed with their
    contents, since a nav's text is worse than useless — it is text that looks
    like prose to everything downstream. */
-const FURNITURE = /<(script|style|noscript|iframe|svg|form|nav|aside|header|footer|template|button|select)\b[^>]*>[\s\S]*?<\/\1>/gi;
+const FURNITURE_TAGS = 'script|style|noscript|iframe|svg|form|nav|aside|header|footer|template|button|select';
+const FURNITURE = new RegExp('<(' + FURNITURE_TAGS + ')\\b[^>]*>[\\s\\S]*?<\\/\\1>', 'gi');
+const UNFINISHED = new RegExp('<(?:' + FURNITURE_TAGS + ')\\b', 'i');
+
+// A preview may end mid-tag or before an excluded element's closing tag.
+const visibleFragment = html => html.replace(/<[^>]*$/, '')
+  .replace(FURNITURE, ' ')
+  .split(UNFINISHED, 1)[0]
+  .split(/<\w+\b[^>]*\shidden(?:\s|=|>)/i, 1)[0];
 
 /* Self-closing furniture, which the pair above cannot catch. */
 const VOID_FURNITURE = /<(link|meta|input|img|source|track)\b[^>]*\/?>/gi;
@@ -223,5 +231,6 @@ module.exports = {
   fillEmptyArticleBody,
   paragraphsToHtml,
   stripTags,
+  visibleFragment,
   titleFrom
 };

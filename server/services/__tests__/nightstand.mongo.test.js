@@ -62,6 +62,22 @@ test('real Mongo: the nightstand is sized in minutes, and tonight is the longest
     const found = await get('scope=later&query=word');
     assert.equal(found.items.length, 3);
     assert.ok(found.items.every(row => row.minutes >= 4));
+
+    const privateBody = '<script>secret</script><p>First &amp; visible <em>passage</em> here.</p>' + words(2000) + '<p>Some deep <strong>needle</strong> here.</p>';
+    const source = await Article.create({ userId, title: 'Visible', url: 'https://x.example/visible', content: privateBody });
+    await Article.create([
+      { userId, title: 'Hidden', url: 'https://x.example/hidden', content: privateBody, archived: true },
+      { userId: new mongoose.Types.ObjectId(), title: 'Other', url: 'https://x.example/other', content: privateBody }
+    ]);
+    const all = (await get('scope=all')).items;
+    assert.equal(all.find(row => row.title === 'Visible').opening, 'First & visible passage here.');
+    assert.ok(all.every(row => row.opening.length <= 280 && !row.content));
+    const matches = (await get('query=deep%20needle')).items;
+    assert.deepEqual(matches.map(row => row.title), ['Visible']);
+    assert.match(matches[0].match.text, /deep needle/);
+    assert.equal(matches[0].match.query, 'deep needle');
+    assert.deepEqual((await get('query=deep%20needle&showSuppressed=1')).items.map(row => row.title).sort(), ['Hidden', 'Visible']);
+    assert.equal((await Article.findById(source._id)).lastOpenedAt, null);
   } finally {
     server?.close();
     await mongoose.disconnect();

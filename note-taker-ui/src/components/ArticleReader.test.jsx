@@ -421,6 +421,24 @@ describe('ArticleReader', () => {
     Element.prototype.scrollIntoView = previousScrollIntoView;
   });
 
+  it('resolves a search against the readable article, including after hidden metadata', async () => {
+    Router.useLocation.mockReturnValue({ pathname: '/library', search: '?articleId=article-1', hash: '', state: { passageQuery: 'chosen' } });
+    const content = '<p>Reading Time: 7 minutes</p><p>Second &amp; chosen paragraph.</p><p>After.</p>';
+    await render(<ArticleReader article={{ _id: 'article-1', title: 'Searching', content }} />);
+    expect(screen.getByText('Second & chosen paragraph.')).toHaveAttribute('data-transient-passage', 'true');
+    expect(createHighlight).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text readable while waiting to check a selection against existing marks', async () => {
+    useTextSelection.mockReturnValue({ selectionState: { text: 'Picking', isOpen: true }, clearSelection: jest.fn() });
+    const article = { _id: 'article-1', title: 'A selection', content: '<p>Picking a sentence to remember.</p>' };
+    const view = await render(<ArticleReader article={article} marksPending />);
+    expect(screen.getByText('Picking a sentence to remember.')).toBeVisible();
+    expect(screen.queryByText('Work with this passage')).toBeNull();
+    await view.rerender(<ArticleReader article={article} />);
+    expect(screen.getByText('Work with this passage')).toBeVisible();
+  });
+
   it('returns a canonical chooser selection to its exact paragraph and decoded entities', async () => {
     listWikiPages.mockImplementation(() => new Promise(() => {}));
     const content = '<p>Before &amp; context.</p><p>Second &amp; chosen paragraph.</p><p>After.</p>';

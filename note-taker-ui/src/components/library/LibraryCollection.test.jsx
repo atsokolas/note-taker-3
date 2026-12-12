@@ -1,12 +1,13 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import LibraryCollection from './LibraryCollection';
 import {
   getLibraryCollection,
-  getLibraryCollectionTraces,
-  getLibraryPeek
+  getLibraryCollectionTraces
 } from '../../api/libraryCollection';
+import { endSession, recordLibraryWrite } from '../../system/authScopedSnapshotCache';
+import { clearCached } from '../../utils/cache';
 import { saveArticleReadingState } from '../../api/articleReadingState';
 jest.mock('../../api/libraryCollection');
 jest.mock('../../api/articleReadingState');
@@ -14,7 +15,8 @@ const row = {
   _id: 'a',
   title: 'A quiet reading',
   placement: 'later',
-  evergreen: true
+  evergreen: true,
+  opening: 'The real passage that the reader can return to.'
 };
 const collection = (extra) => (
     <MemoryRouter>
@@ -37,11 +39,11 @@ beforeEach(() => {
     nextOffset: null
   });
   getLibraryCollectionTraces.mockResolvedValue([]);
-  getLibraryPeek.mockResolvedValue({
-    ...row,
-    content: '<p>The real passage that the reader can return to.</p>',
-    highlights: []
-  });
+});
+afterEach(() => {
+  clearCached();
+  localStorage.removeItem('token');
+  sessionStorage.clear();
 });
 test('the first source is previewed beside the list, title opens directly, and Escape restores focus', async () => {
   const onSelectArticle = jest.fn();
@@ -56,14 +58,8 @@ test('the first source is previewed beside the list, title opens directly, and E
   fireEvent.click(
     await screen.findByRole('button', { name: 'Read from here →' })
   );
-  expect(onSelectArticle).toHaveBeenLastCalledWith(
-    'a',
-    expect.objectContaining({
-      anchor: expect.objectContaining({
-        text: 'The real passage that the reader can return to.'
-      })
-    })
-  );
+  expect(preview).toHaveTextContent(row.opening);
+  expect(onSelectArticle).toHaveBeenLastCalledWith('a', { resumeReading: true });
   expect(saveArticleReadingState).not.toHaveBeenCalled();
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(trigger).toHaveFocus();
@@ -75,16 +71,20 @@ test('the first source is previewed beside the list, title opens directly, and E
 test('paints before personal traces finish and enriches the preview without refetching the source', async () => {
   let resolveTraces;
   getLibraryCollectionTraces.mockReturnValue(new Promise(resolve => { resolveTraces = resolve; }));
-  renderCollection();
+  const onSelectArticle = jest.fn();
+  renderCollection({ onSelectArticle });
 
   expect(await screen.findByRole('button', { name: 'A quiet reading' })).toBeInTheDocument();
   expect(screen.queryByText('A thought already held')).not.toBeInTheDocument();
 
   await act(async () => {
-    resolveTraces([{ articleId: 'a', trace: { kind: 'thought', text: 'A thought already held' } }]);
+    resolveTraces([{ articleId: 'a', trace: { kind: 'thought', text: 'A thought already held', passage: 'The last page.', highlightId: 'h' } }]);
   });
-  expect(screen.getByText('A thought already held')).toBeInTheDocument();
-  expect(getLibraryPeek).toHaveBeenCalledTimes(1);
+  const preview = within(screen.getByRole('complementary'));
+  expect(preview.getByText('A thought already held')).toBeInTheDocument();
+  expect(preview.getByText('The last page.')).toBeInTheDocument();
+  fireEvent.click(preview.getByRole('button', { name: 'Open mark →' }));
+  expect(onSelectArticle).toHaveBeenCalledWith('a', { highlightId: 'h', thought: true });
 });
 test('one Peek at a time, including keyboard search access', async () => {
   getLibraryCollection.mockResolvedValue({
@@ -155,6 +155,7 @@ test('Kept retains pages and beliefs alongside sources, including retired belief
     screen.getByRole('link', { name: 'The belief I hold.' }).closest('li')
   ).toHaveClass('is-retired');
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(getLibraryCollection).toHaveBeenCalledTimes(2));
   expect(undo).toHaveBeenCalledWith({ id: 'old', title: 'Let go source' });
 });
 test('missing kept pages are not claimed to be an empty canon', async () => {
@@ -220,5 +221,80 @@ test('the nightstand reads by the evening: minutes, why, tonight, and a month as
   expect(onPlace).toHaveBeenCalledWith('old', 'stream');
   expect(await screen.findByText(/It stays in your Library\./)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(screen.queryByText(/It stays in your Library\./)).toBeNull());
   expect(onPlace).toHaveBeenLastCalledWith('old', 'later');
+});
+
+test('a search opens its exact passage from either the title or preview, ahead of a saved place', async () => {
+  const match = { kind: 'body', text: 'A match deep in the text', query: 'deep' };
+  const onSelectArticle = jest.fn();
+  getLibraryCollection.mockResolvedValue({
+    items: [{ ...row, readingState: { anchor: { text: 'Earlier' } }, match }],
+    total: 1, nextOffset: null
+  });
+  renderCollection({ onSelectArticle, query: 'deep' });
+  fireEvent.click(await screen.findByRole('button', { name: row.title }));
+  fireEvent.click(screen.getByRole('button', { name: 'Read from here →' }));
+  expect(screen.getByRole('complementary')).toHaveTextContent(match.text);
+  expect(onSelectArticle.mock.calls).toEqual([['a', { passageQuery: 'deep' }], ['a', { passageQuery: 'deep' }]]);
+});
+
+const signIn = id => localStorage.setItem('token', `x.${btoa(JSON.stringify({ id }))}.x`);
+
+test('returns at the same scroll and preview before revalidation, without storing text in the browser', async () => {
+  signIn('reader');
+  const anchor = { text: 'The place I left.', prefix: 'Before.', suffix: 'After.', startOffsetApprox: 1400 };
+  const second = { ...row, _id: 'b', title: 'Second reading', readingState: { anchor } };
+  getLibraryCollection.mockResolvedValue({ items: [row, second], total: 2, nextOffset: null });
+  const { unmount } = renderCollection();
+  fireEvent.click(await screen.findByRole('button', { name: 'Peek: Second reading' }));
+  const scroll = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const original = window.scrollY;
+  window.scrollY = 580;
+  unmount();
+  window.scrollY = 0;
+  let refresh;
+  getLibraryCollection.mockReturnValue(new Promise(resolve => { refresh = resolve; }));
+  const onSelectArticle = jest.fn();
+  renderCollection({ onSelectArticle });
+  expect(screen.getByText(anchor.text)).toBeVisible();
+  expect(screen.queryByText('Opening your collection…')).toBeNull();
+  await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 580, behavior: 'instant' }));
+  window.scrollY = original;
+  scroll.mockRestore();
+  fireEvent.click(screen.getByRole('button', { name: 'Read from here →' }));
+  expect(onSelectArticle).toHaveBeenCalledWith('b', { resumeReading: true });
+  expect(JSON.stringify(sessionStorage)).not.toContain(anchor.text);
+  await act(async () => { refresh({ items: [row], total: 1, nextOffset: null }); });
+  expect(screen.queryByText(anchor.text)).toBeNull();
+});
+
+test.each([
+  ['account change', () => signIn('other')],
+  ['sign out and back in', () => endSession()],
+  ['saving an edit', () => recordLibraryWrite({ method: 'patch', url: '/articles/a' })],
+  ['hiding suppressed items', () => {}, { showSuppressed: false }],
+  ['a new query', () => {}, { query: 'different' }]
+])('never restores private rows after %s', async (_, change, extra = {}) => {
+  signIn('reader');
+  const { unmount } = renderCollection({ showSuppressed: true });
+  await screen.findByRole('button', { name: row.title });
+  unmount();
+  change();
+  getLibraryCollection.mockReturnValue(new Promise(() => {}));
+  renderCollection({ showSuppressed: true, ...extra });
+  expect(screen.queryByText(row.opening)).toBeNull();
+  expect(screen.queryByRole('button', { name: row.title })).toBeNull();
+});
+
+test.each(['resolve', 'reject'])('an edit during loading retries a superseded request (%s)', async outcome => {
+  signIn('reader');
+  let answer;
+  getLibraryCollection.mockReturnValueOnce(new Promise((resolve, reject) => { answer = outcome === 'resolve' ? resolve : reject; }));
+  renderCollection();
+  await waitFor(() => expect(getLibraryCollection).toHaveBeenCalledTimes(1));
+  recordLibraryWrite({ method: 'delete', url: '/articles/gone' });
+  await act(async () => { answer({ items: [{ _id: 'gone', title: 'Deleted' }], total: 1, nextOffset: null }); });
+  expect(await screen.findByRole('button', { name: row.title })).toBeInTheDocument();
+  expect(screen.queryByText('Deleted')).toBeNull();
 });

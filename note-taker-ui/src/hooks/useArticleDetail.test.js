@@ -66,6 +66,43 @@ describe('useArticleDetail', () => {
     expect(result.current.references.collections).toEqual([{ _id: 'c1' }]);
   });
 
+  it('shows text while marks load and preserves additions, replacements and removals', async () => {
+    let finish;
+    api.get.mockImplementation(url => {
+      if (url === '/articles/a1') return Promise.resolve({ data: { _id: 'a1', content: 'A long read.' } });
+      if (url.endsWith('/highlights')) return new Promise(resolve => { finish = resolve; });
+      return Promise.resolve(supportingResponse(url));
+    });
+    const { result } = renderHook(() => useArticleDetail('a1', { showTextFirst: true }));
+    await waitFor(() => expect(result.current.article?.content).toBe('A long read.'));
+    expect(result.current.loading).toBe(true);
+    act(() => {
+      result.current.addHighlightOptimistic({ _id: 'temporary', text: 'new' });
+      result.current.replaceHighlight('temporary', { _id: 'recent', text: 'new' });
+      result.current.removeHighlight('removed');
+    });
+    await act(async () => {
+      finish({ data: [{ _id: 'saved', text: 'earlier' }, { _id: 'recent', text: 'old' }, { _id: 'removed' }] });
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.highlights.map(mark => mark.text)).toEqual(['earlier', 'new']);
+  });
+
+  it('ignores annotations that belong to an earlier article', async () => {
+    let finish;
+    api.get.mockImplementation(url => {
+      if (url.includes('/a1/highlights')) return new Promise(resolve => { finish = resolve; });
+      if (url.startsWith('/articles/')) return Promise.resolve({ data: { _id: url.split('/').pop(), content: 'Text.' } });
+      return Promise.resolve(supportingResponse(url));
+    });
+    const { result, rerender } = renderHook(id => useArticleDetail(id, { showTextFirst: true }), { initialProps: 'a1' });
+    await waitFor(() => expect(result.current.article?._id).toBe('a1'));
+    rerender('a2');
+    await waitFor(() => expect(result.current.article?._id).toBe('a2'));
+    await act(async () => { finish({ data: [{ _id: 'wrong' }] }); });
+    expect(result.current.highlights).toEqual([]);
+  });
+
   it('does not let a late response replace a newer source', async () => {
     let resolveFirst;
     const first = new Promise(resolve => { resolveFirst = resolve; });
