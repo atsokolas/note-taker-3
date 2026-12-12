@@ -1,7 +1,7 @@
 import { getLibraryCollection } from '../../api/libraryCollection';
 import { getLibraryScope } from '../../system/authScopedSnapshotCache';
 import { currentAccountId, scopedKey } from '../../utils/browserScope';
-import { clearCached, getCached, setCached } from '../../utils/cache';
+import { prepareRequest, takePrepared } from '../../utils/cache';
 
 export const PAGE_SIZE = 40;
 export const PAGE_LIMIT = 100;
@@ -56,21 +56,10 @@ export const prepareCollection = searchParams => {
   const filters = collectionFilters(scope, shelfFolderId, articleQuery, collectionSort, showSuppressedItems);
   const saved = getSaved(returnKey(filters));
   const limit = Math.min(PAGE_LIMIT, restoredCount(saved));
-  const key = preparedKey(filters, limit);
-  if (getCached(key)) return;
-  const request = getLibraryCollection(pageOptions(filters, 0, limit));
-  setCached(key, request, { ttlMs: 30_000 });
-  request.catch(() => clearCached(key));
+  prepareRequest(preparedKey(filters, limit), () => getLibraryCollection(pageOptions(filters, 0, limit)));
 };
 
 export const readCollectionPage = (filters, offset, limit) => {
-  if (offset === 0) {
-    const key = preparedKey(filters, limit);
-    const pending = getCached(key);
-    if (pending) {
-      clearCached(key);
-      return pending;
-    }
-  }
-  return getLibraryCollection(pageOptions(filters, offset, limit));
+  const prepared = offset === 0 && takePrepared(preparedKey(filters, limit));
+  return prepared || getLibraryCollection(pageOptions(filters, offset, limit));
 };

@@ -1,10 +1,11 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, matchPath, Routes, Route } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { clearStoredTokens, hasUsableStoredToken } from './api';
 import RouteLoadingFallback from './layout/RouteLoadingFallback';
 import { prepareCollection } from './components/library/collectionPage';
-import { prepareRoom, roomModules } from './navigation/roomModules';
+import { prepareEditions } from './components/editions/editionPages';
+import { EDITIONS_ROUTE, prepareRoom, roomModules } from './navigation/roomModules';
 import Register from './components/Register';
 import Login from './components/Login';
 import Landing from './pages/Landing';
@@ -42,9 +43,12 @@ const bootstrapDevTokenFromLocation = () => {
 
 export default function Entry() {
   const [signedIn, setSignedIn] = useState(() => bootstrapDevTokenFromLocation() || hasUsableStoredToken());
-  const [startup, setStartup] = useState(() =>
-    signedIn && window.location.pathname === '/library' ? null : { App: LazyApp }
-  );
+  const [startup, setStartup] = useState(() => {
+    const path = window.location.pathname;
+    if (signedIn && path === '/library') return { room: path, view: 'Library' };
+    const route = signedIn && matchPath(EDITIONS_ROUTE, path);
+    return route ? { room: '/editions', view: 'EditionsView', id: route.params.id } : { App: LazyApp };
+  });
   const signIn = () => setSignedIn(true);
   const signOut = () => {
     clearStoredTokens();
@@ -57,18 +61,18 @@ export default function Entry() {
   }, []);
 
   useEffect(() => {
-    if (!startup) {
-      // Mount the catalogue as soon as its code arrives. A Suspense reveal
-      // can leave a ready page waiting behind the loading message.
-      prepareCollection(new URLSearchParams(window.location.search));
-      Promise.all([loadApp(), roomModules['/library']()]).then(
-        ([shell, library]) => setStartup({ App: shell.default, Library: library.default }),
+    if (startup.room) {
+      // Fetch the first page alongside both modules, then reveal them together.
+      const { room, id } = startup;
+      const params = new URLSearchParams(window.location.search);
+      if (room === '/library') prepareCollection(params);
+      else if (params.get('power') !== '1') prepareEditions(id);
+      Promise.all([loadApp(), roomModules[room]()]).then(
+        ([shell, view]) => setStartup({ App: shell.default, [startup.view]: view.default }),
         () => setStartup({ App: LazyApp })
       );
     } else if (signedIn) {
-      // Start a deep link alongside the shell, before its router mounts.
-      const path = window.location.pathname;
-      if (path !== '/library') prepareRoom(path.startsWith('/editions/') ? '/editions' : path);
+      if (startup.App === LazyApp) prepareRoom(window.location.pathname);
     } else {
       clearStoredTokens();
     }
@@ -90,9 +94,9 @@ export default function Entry() {
     }
   }, []);
 
-  const { App, Library } = startup || {};
+  const { App, ...views } = startup;
   const app = App
-    ? <App isAuthenticated={signedIn} onLogout={signOut} Library={Library} />
+    ? <App isAuthenticated={signedIn} onLogout={signOut} {...views} />
     : <RouteLoadingFallback />;
   const prepare = () => {
     if (!navigator.connection?.saveData) loadApp().catch(() => {});

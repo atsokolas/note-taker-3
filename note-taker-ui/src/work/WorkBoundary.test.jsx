@@ -10,7 +10,10 @@ jest.mock('@vercel/analytics/react', () => ({ Analytics: () => null }), { virtua
 jest.mock('@vercel/analytics', () => ({ track: jest.fn() }), { virtual: true });
 jest.mock('react-router-dom', () => {
   const React = require('react'); const pass = ({ children }) => <>{children}</>;
-  return { BrowserRouter: pass, Routes: pass, Route: () => null, Navigate: ({ to }) => <p>Redirected to {to}</p>, Link: pass, NavLink: pass, useLocation: () => ({ pathname: '/think', search: '?context=work&date=2026-10-26', hash: '' }), useNavigate: () => jest.fn(), useParams: () => ({}), useSearchParams: () => [new URLSearchParams('context=work'), jest.fn()] };
+  const { TextDecoder, TextEncoder } = require('node:util');
+  global.TextDecoder = TextDecoder;
+  global.TextEncoder = TextEncoder;
+  return { matchPath: jest.requireActual('react-router').matchPath, BrowserRouter: pass, Routes: pass, Route: () => null, Navigate: ({ to }) => <p>Redirected to {to}</p>, Link: pass, NavLink: pass, useLocation: () => ({ pathname: '/think', search: '?context=work&date=2026-10-26', hash: '' }), useNavigate: () => jest.fn(), useParams: () => ({}), useSearchParams: () => [new URLSearchParams('context=work'), jest.fn()] };
 });
 
 test('the old Work address in Think lands on /work with its day kept', async () => {
