@@ -9,8 +9,18 @@ const observedSorts = [];
 class Query {
   constructor(value) { this.value = value; }
   sort(value) { observedSorts.push(value); return this; }
-  select() { return this; }
-  lean() { return this; }
+  select(fields) {
+    if (this.value) {
+      const keys = new Set(['_id', ...fields.split(' ')]);
+      this.value = Object.fromEntries(Object.entries(this.value).filter(([key]) => keys.has(key)));
+    }
+    this.projected = true;
+    return this;
+  }
+  lean() {
+    assert.ok(this.projected, 'a status check must not fetch whole pages or runs');
+    return this;
+  }
   then(resolve, reject) { return Promise.resolve(this.value).then(resolve, reject); }
 }
 
@@ -81,7 +91,10 @@ const run = async () => {
   assert.deepStrictEqual(Object.keys(result.loops).sort(), [...LOOP_IDS].sort());
   assert.strictEqual(result.loops['loop.morning-paper'].status, 'ready');
   assert.strictEqual(result.loops['loop.morning-paper'].receipt.id, 'paper-1');
+  assert.strictEqual(result.loops['loop.morning-paper'].updatedAt, '2026-08-22T07:05:00.000Z');
   assert.strictEqual(result.loops['loop.wiki-maintenance'].status, 'running');
+  assert.strictEqual(result.loops['loop.wiki-maintenance'].updatedAt, '2026-08-22T11:59:00.000Z');
+  assert.strictEqual(result.loops['loop.wiki-maintenance'].href, `/wiki/workspace?page=${pageId}`);
   assert.strictEqual(result.loops['loop.wiki-maintenance'].receipt.provenance, undefined);
   assert.strictEqual(result.loops['loop.weekly-ai'].status, 'needs_review');
   assert.strictEqual(result.loops['loop.outcome-review'].status, 'needs_review');

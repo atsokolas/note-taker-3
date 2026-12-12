@@ -196,16 +196,24 @@ const buildSystemLoopStatus = async ({ userId, models = {}, now = new Date() } =
     briefingCache,
     morningDelivery,
     weeklyPage,
-    outcomeDueCount
+    outcomeDueCount,
+    morningReceipt,
+    outcomeReceipt
   ] = await Promise.all([
-    findLatest(WikiMaintenanceRun, { userId }),
-    findLatest(WikiBriefingCache, { userId }, { sort: { generatedAt: -1, updatedAt: -1 } }),
-    findLatest(MorningPaperDelivery, { userId }, { sort: { attemptedAt: -1, updatedAt: -1 } }),
+    findLatest(WikiMaintenanceRun, { userId }, {
+      select: 'status pageId completedAt startedAt updatedAt createdAt'
+    }),
+    findLatest(WikiBriefingCache, { userId }, {
+      sort: { generatedAt: -1, updatedAt: -1 }, select: 'generatedAt updatedAt'
+    }),
+    findLatest(MorningPaperDelivery, { userId }, {
+      sort: { attemptedAt: -1, updatedAt: -1 }, select: 'status sentAt failedAt attemptedAt'
+    }),
     findLatest(WikiPage, {
       userId,
       archived: { $ne: true },
       'createdFrom.label': /^this-week-in-ai:/i
-    }, { sort: { 'createdFrom.label': -1, createdAt: -1 } }),
+    }, { sort: { 'createdFrom.label': -1, createdAt: -1 }, select: '_id updatedAt createdAt' }),
     countRows(WikiPage, {
       userId,
       archived: { $ne: true },
@@ -216,24 +224,24 @@ const buildSystemLoopStatus = async ({ userId, models = {}, now = new Date() } =
           'outcome.reviewedAt': null
         }
       }
-    })
+    }),
+    findLatestReceipt({ NoeisReceipt, userId, kinds: ['morning_paper_email'] }),
+    findLatestReceipt({ NoeisReceipt, userId, kinds: ['wiki_decision_outcome_recorded'] })
   ]);
 
-  const [maintenanceReceipt, morningReceipt, weeklyReceipt, outcomeReceipt] = await Promise.all([
+  const [maintenanceReceipt, weeklyReceipt] = await Promise.all([
     findLatestReceipt({
       NoeisReceipt,
       userId,
       kinds: ['wiki_maintenance'],
       query: maintenanceRun?._id ? { 'provenance.maintenanceRunId': idOf(maintenanceRun._id) } : {}
     }),
-    findLatestReceipt({ NoeisReceipt, userId, kinds: ['morning_paper_email'] }),
     findLatestReceipt({
       NoeisReceipt,
       userId,
       kinds: WEEKLY_RECEIPT_KINDS,
       query: weeklyPage?._id ? { 'provenance.pageId': idOf(weeklyPage._id) } : {}
-    }),
-    findLatestReceipt({ NoeisReceipt, userId, kinds: ['wiki_decision_outcome_recorded'] })
+    })
   ]);
 
   const loops = [

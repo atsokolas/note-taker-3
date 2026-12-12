@@ -30,14 +30,20 @@ const buildConceptService = ({ Article, TagMeta, NotebookEntry, ReferenceEdge, m
   );
 
   const getConcepts = async (userId) => {
-    const tagCounts = await Article.aggregate([
-      { $match: { userId: new mongoose.Types.ObjectId(userId) } },
-      { $unwind: '$highlights' },
-      { $unwind: '$highlights.tags' },
-      { $group: { _id: '$highlights.tags', count: { $sum: 1 } } },
-      { $sort: { count: -1, _id: 1 } }
+    const owner = { userId: new mongoose.Types.ObjectId(userId) };
+    const [tagCounts, meta] = await Promise.all([
+      Article.aggregate([
+        { $match: owner },
+        { $unwind: '$highlights' },
+        { $unwind: '$highlights.tags' },
+        { $group: { _id: '$highlights.tags', count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } }
+      ]),
+      TagMeta.find(owner, [
+        'name description pinnedHighlightIds pinnedNoteIds isPublic slug hiddenFromHome debugOnly archived updatedAt',
+        'ideaWorkbenchMeta ideaWorkbench.meta ideaWorkbench.changeDrafts.status ideaWorkbench.changeDrafts.kind ideaWorkbench.changeDrafts.cards'
+      ].join(' ')).lean()
     ]);
-    const meta = await TagMeta.find({ userId: new mongoose.Types.ObjectId(userId) }).lean();
     const metaMap = new Map(meta.map(m => [String(m.name).toLowerCase(), m]));
     const countsMap = new Map(tagCounts.map(row => [String(row._id).toLowerCase(), row]));
     const conceptMap = new Map();
@@ -90,6 +96,24 @@ const buildConceptService = ({ Article, TagMeta, NotebookEntry, ReferenceEdge, m
       .sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name));
   };
 
+  const readPinnedHighlights = (userId, ids) => {
+    if (!ids.length) return [];
+    const pinned = { 'highlights._id': { $in: ids } };
+    return Article.aggregate([
+      { $match: { userId, ...pinned } },
+      { $unwind: '$highlights' },
+      { $match: pinned },
+      { $project: {
+        _id: '$highlights._id',
+        text: '$highlights.text',
+        tags: '$highlights.tags',
+        articleTitle: '$title',
+        articleId: '$_id',
+        createdAt: '$highlights.createdAt'
+      } }
+    ]);
+  };
+
   const getConceptMeta = async (userId, name) => {
     let cleanName = normalizeName(name);
     const userObjectId = new mongoose.Types.ObjectId(userId);
@@ -110,49 +134,27 @@ const buildConceptService = ({ Article, TagMeta, NotebookEntry, ReferenceEdge, m
     const pinnedNoteIds = meta?.pinnedNoteIds || [];
     const pinnedArticleIds = meta?.pinnedArticleIds || [];
 
-    let pinnedHighlights = [];
-    if (pinnedHighlightIds.length > 0) {
-      pinnedHighlights = await Article.aggregate([
-        { $match: { userId: userObjectId } },
-        { $unwind: '$highlights' },
-        { $match: { 'highlights._id': { $in: pinnedHighlightIds } } },
-        { $project: {
-          _id: '$highlights._id',
-          text: '$highlights.text',
-          tags: '$highlights.tags',
-          articleTitle: '$title',
-          articleId: '$_id',
-          createdAt: '$highlights.createdAt'
-        } }
-      ]);
-    }
-
-    const pinnedNotes = pinnedNoteIds.length
-      ? await NotebookEntry.find({ userId: userObjectId, _id: { $in: pinnedNoteIds } })
-        .select('title content updatedAt')
-      : [];
-    const pinnedArticles = pinnedArticleIds.length
-      ? await Article.find({ userId: userObjectId, _id: { $in: pinnedArticleIds } })
-        .select('title url createdAt')
-      : [];
-
-    const relatedAgg = await Article.aggregate([
-      { $match: { userId: userObjectId } },
+    const tagged = [
+      { $match: { userId: userObjectId, 'highlights.tags': cleanName } },
       { $unwind: '$highlights' },
-      { $match: { 'highlights.tags': cleanName } },
-      { $unwind: '$highlights.tags' },
-      { $match: { 'highlights.tags': { $ne: cleanName } } },
-      { $group: { _id: '$highlights.tags', count: { $sum: 1 } } },
-      { $sort: { count: -1, _id: 1 } }
+      { $match: { 'highlights.tags': cleanName } }
+    ];
+    const [pinnedHighlights, pinnedNotes, pinnedArticles, relatedAgg, countAgg] = await Promise.all([
+      readPinnedHighlights(userObjectId, pinnedHighlightIds),
+      pinnedNoteIds.length ? NotebookEntry.find({ userId: userObjectId, _id: { $in: pinnedNoteIds } })
+        .select('title content updatedAt') : [],
+      pinnedArticleIds.length ? Article.find({ userId: userObjectId, _id: { $in: pinnedArticleIds } })
+        .select('title url createdAt') : [],
+      Article.aggregate([
+        ...tagged,
+        { $unwind: '$highlights.tags' },
+        { $match: { 'highlights.tags': { $ne: cleanName } } },
+        { $group: { _id: '$highlights.tags', count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } }
+      ]),
+      Article.aggregate([...tagged, { $count: 'total' }])
     ]);
     const relatedTags = relatedAgg.map(r => ({ tag: r._id, count: r.count }));
-
-    const countAgg = await Article.aggregate([
-      { $match: { userId: userObjectId } },
-      { $unwind: '$highlights' },
-      { $match: { 'highlights.tags': cleanName } },
-      { $count: 'total' }
-    ]);
     const allHighlightCount = countAgg[0]?.total || 0;
 
     return {
@@ -248,22 +250,7 @@ const buildConceptService = ({ Article, TagMeta, NotebookEntry, ReferenceEdge, m
     const meta = await TagMeta.findOne({ name: sameName(cleanName), userId: userObjectId }).lean();
     const pinnedIds = meta?.pinnedHighlightIds || [];
 
-    let pinnedHighlights = [];
-    if (pinnedIds.length > 0) {
-      pinnedHighlights = await Article.aggregate([
-        { $match: { userId: userObjectId } },
-        { $unwind: '$highlights' },
-        { $match: { 'highlights._id': { $in: pinnedIds } } },
-        { $project: {
-          _id: '$highlights._id',
-          text: '$highlights.text',
-          tags: '$highlights.tags',
-          articleTitle: '$title',
-          articleId: '$_id',
-          createdAt: '$highlights.createdAt'
-        } }
-      ]);
-    }
+    const pinnedHighlights = await readPinnedHighlights(userObjectId, pinnedIds);
 
     const recentHighlights = await Article.aggregate([
       { $match: { userId: userObjectId } },

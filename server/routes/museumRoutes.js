@@ -108,7 +108,8 @@ const buildMuseumRouter = ({ auth, humanOnly, Museum, Article, WikiPage, Noteboo
 
   router.get('/api/museum', auth, safely(async (req, res) => {
     const museum = await Museum.findOne({ userId: req.user.id });
-    return res.json({ museum: await shown(museum), kept: await keptNotHung(req.user.id, museum) });
+    const [wall, kept] = await Promise.all([shown(museum), keptNotHung(req.user.id, museum)]);
+    return res.json({ museum: wall, kept });
   }));
 
   // What one thing would bring to the wall, and the piece it already is if it hangs there.
