@@ -7,6 +7,7 @@ const {
   collectInbox,
   hashPublicEdition,
   isArrival,
+  publicHttpUrl,
   mergeChecks,
   normalizeChecks,
   normalizeEdition,
@@ -23,6 +24,7 @@ const {
   sectionSilences,
   windowFor
 } = require('../services/editionShape');
+const { editionIndex, STAND_ORDER } = require('../services/editionIndex');
 const { normalizeRuntime } = require('../services/agentRuntime');
 const { quotedIn } = require('../services/agentGrounding');
 const { rawCosineToAtlasScore } = require('../ai/vectorStore');
@@ -167,11 +169,6 @@ const serializeItem = (item) => {
   };
 };
 
-// Back issues need dates and unread state. Only an opened issue needs
-// the reader layer, section reports and agent commentary.
-const directoryFields = 'profile title number windowStart windowEnd createdAt updatedAt items.readerState.status items.title items.finding items.boundary items.url';
-const coverFields = directoryFields + ' headline standfirst items.figures items.passageCheck items.confidence items.plain items.filedAt items.readings.filedAt';
-
 const issueIndex = (edition, profile) => ({
   _id: String(edition._id),
   profile: edition.profile,
@@ -181,7 +178,9 @@ const issueIndex = (edition, profile) => ({
   number: edition.number ?? null,
   windowStart: edition.windowStart,
   windowEnd: edition.windowEnd,
-  newCount: (edition.items || []).filter(isArrival).length,
+  newCount: edition.arrivals
+    ? edition.arrivals.filter(publicHttpUrl).length
+    : (edition.items || []).filter(isArrival).length,
   createdAt: edition.createdAt,
   updatedAt: edition.updatedAt
 });
@@ -329,9 +328,9 @@ const buildEditionRouter = ({
   /* The reader's own topics, shaped like the two Noeis ships with so that
      everything downstream — validation, sections, the empty-section sentence —
      cannot tell the difference. */
-  const loadProfiles = async (userId) => {
+  const loadProfiles = async (userId, fields = null) => {
     if (!EditionProfile) return null;
-    const rows = await EditionProfile.find({ userId }).lean();
+    const rows = await EditionProfile.find({ userId }, fields).lean();
     if (!rows.length) return null;
     return Object.fromEntries(rows.map(row => [row.key, {
       key: row.key,
@@ -917,65 +916,44 @@ const buildEditionRouter = ({
      that matter: what the week left empty, and how much of it you took. */
   router.get('/api/editions', auth, async (req, res) => {
     try {
-      const topics = loadProfiles(req.user.id);
+      const terms = searchTermsOf(req.query?.q);
+      const open = terms.length && req.query?.open !== 'newest' ? '' : req.query?.open;
+      const indexOnly = open === 'covers' || open === 'directory';
+      const topics = loadProfiles(req.user.id, indexOnly ? 'key title issueLabel' : null);
       const profile = req.query?.profile && resolveEditionProfile(req.query.profile, { profiles: await topics });
       const query = { userId: req.user.id, profile: profile?.key || readerPapers };
       /* Inbox already loads 200. The stand can be asked for 500, never more. */
-      const limit = Math.min(Number(req.query?.limit) || 40, 500);
-      const terms = searchTermsOf(req.query?.q);
+      const limit = Math.min(Math.abs(Math.trunc(Number(req.query?.limit))) || 40, 500);
       /* A search reads the same 500 the stand can show, then keeps the hits. */
       const fetchLimit = terms.length ? 500 : limit;
-      const open = terms.length && req.query?.open !== 'newest' ? '' : req.query?.open;
-      const fields = open === 'covers' ? coverFields : open === 'directory' ? directoryFields : null;
       const [profiles, found] = await Promise.all([
         topics,
-        Edition.find(query, fields, { batchSize: Math.abs(fetchLimit) })
-          .sort({ windowEnd: -1, createdAt: -1 })
-          .limit(fetchLimit)
-          .lean()
+        indexOnly
+          ? editionIndex(Edition, query, fetchLimit, open, Number(req.query.backIssues))
+          : Edition.find(query, null, { batchSize: fetchLimit })
+            .sort(STAND_ORDER).limit(fetchLimit).lean()
       ]);
+      const indexOfIssue = row => issueIndex(row, resolveEditionProfile(row.profile, { profiles }));
+      if (indexOnly) {
+        return res.json({ editions: found.map(row => ({
+          ...indexOfIssue(row), headline: row.headline, cover: row.cover
+        })) });
+      }
+
       const matched = terms.length
         ? found.map(edition => ({ edition, matches: matchEdition(edition, terms) }))
           .filter(entry => entry.matches).slice(0, limit)
         : found.map(edition => ({ edition }));
       const editions = matched.map(entry => entry.edition);
-      const indexOfIssue = row => issueIndex(row, resolveEditionProfile(row.profile, { profiles }));
-      if (open === 'directory') {
-        return res.json({ editions: editions.map(indexOfIssue) });
-      }
-
       // Newest follows the run's window start, even when windows overlap.
       const newest = new Map();
-      if (['newest', 'covers', 'front'].includes(open)) {
+      if (['newest', 'front'].includes(open)) {
         for (const edition of editions) {
           const held = newest.get(edition.profile);
           if (!held || new Date(edition.windowStart) >= new Date(held.windowStart)) newest.set(edition.profile, edition);
         }
       }
       const opened = new Set(newest.values());
-      if (open === 'covers') {
-        // Only the visible shelf needs headlines. Keep ties at its boundary
-        // so the stand can break them in paper order. Older dates still
-        // support navigation, unread indicators and resuming a saved place.
-        const depth = Number(req.query.backIssues);
-        const cutoff = depth > 0 && depth < editions.length
-          ? editions.filter(row => !opened.has(row)).map(row => +new Date(row.windowStart))
-            .sort((a, b) => b - a)[depth - 1] : null;
-        return res.json({ editions: editions.map(row => ({
-          ...indexOfIssue(row),
-          ...((opened.has(row) || cutoff == null || +new Date(row.windowStart) >= cutoff)
-            && { headline: row.headline || row.standfirst }),
-          // Retain only what ranks a cover figure and dates the latest filing.
-          ...(opened.has(row) && { cover: (row.items || []).map(item => ({
-            figures: item.figures?.slice(0, 1),
-            plain: Boolean(item.plain),
-            confidence: item.confidence,
-            passageCheck: item.passageCheck,
-            filedAt: item.filedAt,
-            readings: item.readings?.map(({ filedAt }) => ({ filedAt }))
-          })) })
-        })) });
-      }
       const [receipts, savedLinks] = await Promise.all([
         found.length < fetchLimit ? firstChecks(found) : earlierChecks(req.user.id, editions),
         savedLinksFor(req, [...opened])
