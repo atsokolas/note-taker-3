@@ -25,10 +25,9 @@ export const articleParagraphs = (html) => {
 
 // Opening a source never creates an article. Leave the text in place when
 // the reader chooses Keep, so a new article ID doesn't reset their position.
-function useSource(editionId, item, visible) {
+function useSource(editionId, itemId, visible) {
   const [source, setSource] = useState(null);
   const retry = () => setSource(null);
-  const { itemId } = item;
   useEffect(() => {
     if (!visible || source) return undefined;
     const controller = new AbortController();
@@ -44,7 +43,7 @@ function useSource(editionId, item, visible) {
           });
         }
       } catch (_) {
-        if (!signal.aborted) setSource({ paragraphs: [], unavailable: true });
+        if (!signal.aborted) setSource({ paragraphs: [] });
       }
     };
     read();
@@ -53,9 +52,16 @@ function useSource(editionId, item, visible) {
   return { source: source || { loading: true, paragraphs: [] }, retry };
 }
 
-export default function SourcePeek({ editionId, item, view, origin, evidenceOrigin, quote, onClose, thoughtProps, onKeep, busy, saveError, receipt }) {
+export default function SourcePeek({ editionId, item, itemId = item.itemId, view, ...props }) {
   const [tab, setTab] = useState(view);
-  const { source, retry } = useSource(editionId, item, tab === 'source');
+  const { source, retry } = useSource(editionId, itemId, tab === 'source');
+  // The URL can start a read immediately. Only the issue supplies the
+  // finding, its agent note and the controls for keeping it.
+  if (!item) return null;
+  return <SourcePanel {...props} item={item} tab={tab} setTab={setTab} source={source} retry={retry} />;
+}
+
+function SourcePanel({ item, tab, setTab, source, retry, origin, evidenceOrigin, quote, onClose, thoughtProps, onKeep, busy, saveError, receipt }) {
   // A saved link may have become readable since the last visit.
   const canFill = source.paragraphs.length && !source.savedArticleId && !receipt?.kept;
   const savedId = source.savedArticleId || (!canFill && item.savedArticleId);

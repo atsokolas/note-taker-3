@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getEdition, listEditions } from '../api/editions';
+import { listEditions } from '../api/editions';
 import EditionPowerThrough from '../components/editions/EditionPowerThrough';
 import EditionReading from '../components/editions/EditionReading';
+import useEditionIssue from '../components/editions/useEditionIssue';
 import EditionRun from '../components/editions/EditionRun';
 import EditionStand from '../components/editions/EditionStand';
 import EditionZoom from '../components/editions/EditionZoom';
@@ -20,30 +21,30 @@ const at = (path, params = {}) => {
   return query ? `${path}?${query}` : path;
 };
 
-/* Every paper you keep, fresh while you read: each visible minute, and on
-   return to the tab, with each paper's newest issue already opened. A direct
-   link to an issue older than the stand still resolves. */
-const useStand = (issueId) => {
+/* Keep the stand mounted while reading. Refresh on the way back, each
+   visible minute and on return to the tab. */
+const useStand = (reading) => {
   const [editions, setEditions] = useState(null);
   const [error, setError] = useState('');
-  const load = useCallback(async () => {
-    const rows = await listEditions({ limit: 500, open: 'newest' });
-    return issueId && !rows.some(row => row._id === issueId) ? [...rows, await getEdition(issueId)] : rows;
-  }, [issueId]);
+  const loadOnEntry = !reading || !editions;
 
   useEffect(() => {
     let active = true;
+    let loading = false;
     const refresh = async ({ first = false } = {}) => {
-      if (!first && document.visibilityState !== 'visible') return;
+      if (loading || (!first && document.visibilityState !== 'visible')) return;
+      loading = true;
       try {
-        const rows = await load();
+        const rows = await listEditions({ limit: 500, open: 'newest' });
         if (active) { setEditions(rows); setError(''); }
       } catch (_error) {
         /* A failed refresh keeps the paper readable; only a first load says so. */
         if (active && first) setError('Your papers did not open. Please try again.');
+      } finally {
+        loading = false;
       }
     };
-    refresh({ first: true });
+    if (loadOnEntry) refresh({ first: true });
     const interval = window.setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', refresh);
     return () => {
@@ -51,7 +52,7 @@ const useStand = (issueId) => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [load]);
+  }, [loadOnEntry]);
 
   return { editions, error };
 };
@@ -70,10 +71,13 @@ const useStand = (issueId) => {
  */
 export default function Editions() {
   const { id } = useParams();
+  const stand = useStand(Boolean(id));
+  return <EditionsView key={id} id={id} {...stand} />;
+}
+
+function EditionsView({ id, editions, error }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { editions, error } = useStand(id);
-  const papers = useMemo(() => byPaper(editions || []), [editions]);
   const [last] = useEdition('last', 'place');
   const resume = id ? null : last;
 
@@ -81,11 +85,16 @@ export default function Editions() {
   const by = params.get('by') || '';
   const scope = params.get('paper') || '';
   const powering = params.get('power') === '1';
+  const listed = id && editions?.find(row => row._id === id);
+  const reader = useEditionIssue(powering ? null : id, listed, item);
+  // A direct issue can arrive before the stand, or be older than its limit.
+  const issue = id ? reader.edition || listed || { _id: id } : null;
+  const extra = !listed && reader.edition;
+  const papers = useMemo(() => byPaper(extra ? [...(editions || []), extra] : editions), [editions, extra]);
   const paper = id
     ? papers.find(row => row.issues.some(issue => issue._id === id))
     : papers.find(row => row.profile === scope) || (papers.length === 1 && !powering ? papers[0] : null);
-  const issue = id ? paper?.issues.find(row => row._id === id) || { _id: id } : null;
-  const level = id ? (item ? (params.get('source') ? 0 : 1) : 2) : paper ? 3 : 4;
+  const level = id ? (item ? (params.get('source') === '1' ? 0 : 1) : 2) : paper ? 3 : 4;
   useDocumentTitle(issue?.headline || paper?.title, 'Editions');
   const stand = papers.length > 1 ? '/editions' : null;
 
@@ -150,15 +159,15 @@ export default function Editions() {
       {level === 4 && editions?.length === 0 ? null : <EditionZoom rungs={rungs} at={4 - level} power={powerPath} {...zoom} />}
       {level >= 3 && editions && <EditionPress papers={papers} />}
       <div className="edition-reading__page">
-        {error ? <p role="alert">{error}</p> : null}
-        {!editions && !error ? <p role="status">Opening your papers…</p> : null}
+        {!id && error ? <p role="alert">{error}</p> : null}
+        {!id && !editions && !error ? <p role="status">Opening your papers…</p> : null}
         {level === 4 && papers.length ? <EditionStand papers={papers} resume={resume} /> : null}
         {level === 3 ? <EditionRun paper={paper} resume={resume} /> : null}
         {level >= 3 && editions ? <UnderneathIssues /> : null}
-        {issue && editions ? (
+        {issue ? (
           <EditionReading
-            key={issue._id}
             issue={issue}
+            reader={reader}
             paper={paper}
             overview={overview}
             focusItem={item}

@@ -162,9 +162,14 @@ const serializeItem = (item) => {
   };
 };
 
-const serializeEdition = (edition = {}, { withItems = true, profiles = null, receiptsSince = null, now = new Date() } = {}) => {
+const serializeEdition = (edition = {}, {
+  withItems = true, withFilings = !withItems, savedLinks = null, profiles = null, receiptsSince = null, now = new Date()
+} = {}) => {
   const profile = resolveEditionProfile(edition.profile, { profiles });
   const items = (Array.isArray(edition.items) ? edition.items : []).map(serializeItem);
+  if (withItems && savedLinks?.size) {
+    for (const item of items) if (savedLinks.has(item.savedArticleId)) item.savedLinkOnly = true;
+  }
   const silences = sectionSilences({
     profile: edition.profile,
     items,
@@ -205,7 +210,8 @@ const serializeEdition = (edition = {}, { withItems = true, profiles = null, rec
     updatedAt: edition.updatedAt,
     /* A list row carries who filed into which column, and who read the same
        source after them, and nothing of what any of them said. */
-    ...(withItems ? { items } : {
+    ...(withItems ? { items } : {}),
+    ...(withFilings ? {
       filings: items.map(item => ({
         section: item.section,
         filedBy: item.filedBy,
@@ -216,7 +222,7 @@ const serializeEdition = (edition = {}, { withItems = true, profiles = null, rec
           readings: item.readings.map(({ filedBy, filedByRuntime, filedAt }) => ({ filedBy, filedByRuntime, filedAt }))
         } : {})
       }))
-    })
+    } : {})
   };
 };
 
@@ -341,6 +347,23 @@ const buildEditionRouter = ({
     profiles,
     receiptsSince: await receiptsSinceFor(userId, edition.profile)
   });
+
+  // Reading an issue isn't a visit to each saved article. Only the owner
+  // needs to know which links lack text, and only for issues returned in full.
+  const savedLinksFor = async (req, editions) => {
+    if (req.agentToken) return undefined;
+    const ids = editions.flatMap(edition => (edition.items || []).map(item => item.savedArticleId)).filter(Boolean);
+    if (!ids.length) return undefined;
+    try {
+      const links = await Article.distinct('_id', {
+        userId: req.user.id, _id: { $in: ids }, content: { $not: /\S/ }
+      });
+      return new Set(links.map(String));
+    } catch (_) {
+      // A missing Library receipt must not prevent the paper from opening.
+      return undefined;
+    }
+  };
 
   const ownerNameOf = async (userId) => {
     if (!User) return '';
@@ -877,18 +900,21 @@ const buildEditionRouter = ({
         }
       }
       const opened = new Set(newest.values());
-      const receipts = new Map(await Promise.all(
-        [...new Set(editions.map(edition => edition.profile))]
-          .map(async key => [key, await receiptsSinceFor(req.user.id, key)])
-      ));
+      const [entries, savedLinks] = await Promise.all([
+        Promise.all([...new Set(editions.map(edition => edition.profile))]
+          .map(async key => /** @type {const} */ ([key, await receiptsSinceFor(req.user.id, key)]))),
+        savedLinksFor(req, [...opened])
+      ]);
+      const receipts = new Map(entries);
       return res.status(200).json({
         editions: matched.map(({ edition, matches }) => ({
           ...serializeEdition(edition, {
-            withItems: false,
+            withItems: opened.has(edition),
+            withFilings: true,
+            savedLinks,
             profiles,
             receiptsSince: receipts.get(edition.profile)
           }),
-          ...(opened.has(edition) ? { items: (edition.items || []).map(serializeItem) } : {}),
           ...(matches ? { matches } : {})
         }))
       });
@@ -924,8 +950,12 @@ const buildEditionRouter = ({
     try {
       const edition = await Edition.findOne({ _id: req.params.id, userId: req.user.id }).lean();
       if (!edition) return res.status(404).json({ error: 'No such edition.' });
-      const profiles = await loadProfiles(req.user.id);
-      return res.status(200).json(await present(edition, req.user.id, profiles));
+      const [profiles, receiptsSince, savedLinks] = await Promise.all([
+        loadProfiles(req.user.id),
+        receiptsSinceFor(req.user.id, edition.profile),
+        savedLinksFor(req, [edition])
+      ]);
+      return res.status(200).json(serializeEdition(edition, { profiles, receiptsSince, savedLinks }));
     } catch (error) {
       return refuse(res, error, 'Failed to open the edition.');
     }

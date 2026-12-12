@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getEdition, saveEditionItem, saveEditionItemLater, setEditionItemState } from '../../api/editions';
-import api from '../../api';
-import { getAuthHeaders } from '../../hooks/useAuthHeaders';
 import { stateOf } from '../../pages/editionModel';
 
-export default function useEditionIssue(id) {
-  const [edition, setEdition] = useState(null);
+export default function useEditionIssue(id, listed, itemId) {
+  const [edition, setEdition] = useState(() => {
+    if (!listed?.items || (itemId && !listed.items.some(item => item.itemId === itemId))) return null;
+    // Filings summarize the stand. Compare only issue fields on refresh.
+    const issue = { ...listed };
+    delete issue.filings;
+    return issue;
+  });
   const [pending, setPending] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [receipts, setReceipts] = useState({});
-  const held = useRef(null);
+  const held = useRef(edition);
   const readerPatches = useRef(new Map());
-  const checkedSources = useRef(new Set());
   const active = useRef(true);
   useEffect(() => {
+    if (!id) return undefined;
     active.current = true;
     let fetching = false;
     const refresh = async () => {
@@ -43,7 +47,7 @@ export default function useEditionIssue(id) {
         fetching = false;
       }
     };
-    refresh();
+    if (!held.current) refresh();
     const interval = window.setInterval(() => {
       if (!held.current || stateOf(held.current) !== 'closed') refresh();
     }, 60000);
@@ -52,24 +56,6 @@ export default function useEditionIssue(id) {
       window.clearInterval(interval);
     };
   }, [id]);
-  useEffect(() => {
-    for (const item of edition?.items || []) {
-      if (!item.savedArticleId || checkedSources.current.has(item.savedArticleId)) continue;
-      checkedSources.current.add(item.savedArticleId);
-      api
-        .get(`/articles/${encodeURIComponent(item.savedArticleId)}`, getAuthHeaders())
-        .then(({ data }) => {
-          if (active.current && !String(data?.content || '').trim())
-            setReceipts((current) => ({
-              ...current,
-              [item.itemId]: { unreadable: true, ...current[item.itemId] }
-            }));
-        })
-        .catch(() => {
-          checkedSources.current.delete(item.savedArticleId);
-        });
-    }
-  }, [edition]);
   const showPending = () => {
     held.current = pending;
     setEdition(pending);
