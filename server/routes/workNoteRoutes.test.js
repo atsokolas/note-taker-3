@@ -499,3 +499,16 @@ test('empty project erases and foreign member IDs fail closed without touching e
   assert.equal((await inWork(NotebookEntry.findById(foreign._id))).content, 'Foreign private text');
   assert.equal((await inWork(NotebookFolder.findById(own.project._id))).deleted.erasureBlocked, 'membership_changed');
 });
+test('a board is one shared page per place: created once, saved like a note, gone with its project', async () => {
+  const project = (await call('/folders', 'POST', { name: 'Board project', kind: 'project', operationId: 'board-project' })).body;
+  const board = { operationId: `work-board:${project._id}`, workItem: { kind: 'board' }, project: project._id, title: 'Board project board', content: '<p>left up overnight</p>' };
+  const [laptop, ipad] = await Promise.all([call('', 'POST', board), call('', 'POST', board)]);
+  assert.equal(laptop.body._id, ipad.body._id, 'two devices opening the same board get one record');
+  const saved = await call('/' + laptop.body._id, 'PUT', { expectedRevision: 0, workItem: { kind: 'board' }, content: '<p>more</p>' });
+  assert.equal(saved.body.content, '<p>more</p>');
+  assert.equal((await call('/' + laptop.body._id, 'PUT', { expectedRevision: 0, workItem: { kind: 'board' }, content: '<p>stale</p>' })).status, 409);
+  assert.equal((await call('/' + laptop.body._id, 'PUT', { expectedRevision: 1, workActions: [{ type: 'complete', operationId: 'tick', actionAt: new Date().toISOString(), timeZone: 'UTC' }] })).status, 400, 'a board has nothing to tick');
+  const listed = (await call('')).body;
+  assert.ok(listed.items.some(item => item._id === laptop.body._id) && !listed.entries.some(entry => entry._id === laptop.body._id));
+  assert.deepEqual((await call(`/projects/${project._id}/delete-preview`)).body.counts, { notes: 1, tasks: 0, alreadyDeleted: 0, excludedTasks: 0 });
+});

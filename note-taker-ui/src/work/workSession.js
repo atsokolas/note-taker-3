@@ -19,6 +19,7 @@ export const noteTitle = note => {
   const content = note?.content?.replace(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi, (heading, text) => entryDay(plainTextFrom(text)) ? '' : heading);
   return noteWords({ blocks, content }).split('\n').find(line => line.trim())?.trim().slice(0, 80) || 'Untitled note';
 };
+export const boardIntent = place => `work-board:${place}`;
 export const noteDate = note => displayDay(note?.occurredOn);
 export const noteWords = note => note?.blocks?.length ? note.blocks.map(block => block.text || '').join('\n') : plainTextFrom(note?.content);
 const body = (note, creating = false) => ({ ...(creating ? { capturedAt: note.capturedAt, timeZone: note.timeZone } : {}), ...(note.workItem ? { workItem: itemMetadata(note.workItem) } : {}), ...(note.workActions?.length ? { workActions: note.workActions } : {}), ...(!note.workItem ? { trashedAt: note.trashedAt || null } : {}), title: note.title || '', content: note.content || '', blocks: note.blocks || [], folder: note.folder?._id || note.folder || null, project: note.project?._id || note.project || null, occurredOn: note.occurredOn, withText: note.withText || '' });
@@ -238,8 +239,10 @@ export function createWorkSession({ token, api = apiClient, storage = localStora
       const note = entry(id); if (!isCurrent() || !note || note.workItem) return Promise.resolve(false);
       edit(id, { trashedAt: null }); return flush(id);
     },
-    items: () => records().filter(note => note.workItem && note.workItem.kind !== 'week' && !note.trashedAt),
+    items: () => records().filter(note => note.workItem && !['week', 'board'].includes(note.workItem.kind) && !note.trashedAt),
     weeks: () => records().filter(note => note.workItem?.kind === 'week'),
+    // One board per place, named by the place, so every device opens and creates the same one.
+    board: place => records().find(note => note.workItem?.kind === 'board' && [note.clientId, note.operationId].includes(boardIntent(place))),
     // Memory-only UI recovery belongs to this account, not the note draft queue.
     weeklyDraft: () => workAccount(storage.getItem('token') || '') === account ? weeklyDraft : null,
     hasWeeklyDraft: () => Boolean(weeklyDraft),

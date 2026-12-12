@@ -65,7 +65,8 @@ export function withClosed(groups, closed) {
   }).filter(group => group.lines.length);
 }
 
-export default function WorkPanes({ paper, open, onClose, onWrite, account, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
+export default function WorkPanes({ paper, open, onClose, onWrite, session, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
+  const account = session.account;
   const [shape, setShape] = useState(() => remembered(account));
   useEffect(() => { try { localStorage.setItem(shapeKey(account), JSON.stringify(shape)); } catch (_) { /* The shape is a preference; losing it costs nothing. */ } }, [account, shape]);
   const reshape = patch => setShape(current => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }));
@@ -150,7 +151,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, account, load
         <button aria-pressed={!shape.list} onClick={() => reshape({ list: false })}>Board</button><button aria-pressed={shape.list} onClick={() => reshape({ list: true })}>Notes</button>
         <button className="work-panes-write" onClick={() => onWrite(shape.project === NO_PROJECT ? '' : shape.project)}>Write{projectName ? ` in ${projectName}` : ''}</button>
       </div>
-      {onWall ? <WorkWall key={project?._id || 'yours'} account={account} place={project?._id || 'yours'} name={project?.name || 'Your'} lines={project?.board}
+      {onWall ? <WorkWall key={project?._id || 'yours'} session={session} place={project?._id || 'yours'} project={project?._id || null} name={project?.name || 'Your'} lines={project?.board}
         onMakeOpen={line => onCapture(line, project?._id || null)} />
       : <ul className="work-panes-list">
         {notesIn(shape.project, notes).map(note => <li key={note.clientId}><button onClick={() => onOpen(note.clientId)}>

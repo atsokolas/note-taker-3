@@ -13,7 +13,7 @@ async function workItemFields(input, current, findNote, findFolder = async () =>
   const allowed = ['kind', 'noteId', 'plannedOn', 'dueOn', 'priority', 'startTime', 'endTime', 'list', 'waitingOn', 'sortedOn', 'returnOn', 'oneThingOn', 'origin'];
   if (Object.keys(input).some(key => !allowed.includes(key))) throw fail(400, 'Work item history is maintained by its actions.');
   const item = { ...current, ...input, history: current?.history || [] };
-  if (!['task', 'question', 'appointment', 'jot'].includes(item.kind) || (current && current.kind !== item.kind)) throw fail(400, 'Choose a supported Work item kind.');
+  if (!['task', 'question', 'appointment', 'jot', 'board'].includes(item.kind) || (current && current.kind !== item.kind)) throw fail(400, 'Choose a supported Work item kind.');
   const note = item.noteId && await findNote(item.noteId);
   if (item.noteId && !note) throw fail(400, 'Link one of your Work notes.');
   if (current?.origin) {
@@ -55,7 +55,7 @@ function replayedActions(item, actions) {
 function applyWorkActions(item, actions = []) {
   if (!actions.length) return item;
   validateActions(actions);
-  if (!item || item.kind === 'jot') throw fail(400, 'This item does not accept follow-up actions.');
+  if (!item || ['jot', 'board'].includes(item.kind)) throw fail(400, 'This item does not accept follow-up actions.');
   const history = [...(item.history || [])];
   for (const action of actions) {
     const saved = history.find(event => event.operationId === action.operationId);
