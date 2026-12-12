@@ -71,7 +71,7 @@ const rememberSurfaceThread = (key, threadId) => {
 const isAbortError = error => error?.name === 'AbortError' || error?.code === 'ERR_CANCELED';
 
 export const AgentRailProvider = ({ children }) => {
-  const capabilityModel = useNoeisCapabilities();
+  const capabilityModel = useNoeisCapabilities(false);
   const [surface, setSurface] = useState(EMPTY_SURFACE);
   const [proposals, setProposals] = useState([]);
   const [messages, setMessages] = useState([]);

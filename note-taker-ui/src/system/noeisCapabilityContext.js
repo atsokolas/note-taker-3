@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import {
   createConnectorCommands,
   createConnectorRuntimeSnapshot,
@@ -20,6 +20,14 @@ export const DEFAULT_NOEIS_CAPABILITY_VALUE = Object.freeze({
 
 export const NoeisCapabilityContext = createContext(DEFAULT_NOEIS_CAPABILITY_VALUE);
 
-export const useNoeisCapabilities = () => useContext(NoeisCapabilityContext);
+// Only the palette, Connections and inventory display live import status.
+export const useNoeisCapabilities = (visible = true) => {
+  const model = useContext(NoeisCapabilityContext);
+  const { provided, refresh } = model;
+  useEffect(() => {
+    if (visible && provided) refresh({ force: false });
+  }, [visible, provided, refresh]);
+  return model;
+};
 
 export default NoeisCapabilityContext;
