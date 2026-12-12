@@ -143,6 +143,33 @@ test('filters and previews title-only records without needing artwork or a readi
   expect(screen.getByRole('complementary', { name: 'Persuasion' })).toHaveTextContent('I would read it again.');
 });
 
+test('browsing the covers moves the bookmark and opens the right passage', async () => {
+  listBooks.mockResolvedValue([
+    { _id: 'one', title: 'The Mountain' },
+    { _id: 'two', title: 'A room', marks: [{ _id: 'm2', page: 32, text: 'A quiet morning.', createdAt: new Date().toISOString() }] }
+  ]);
+  at();
+  const next = await screen.findByRole('button', { name: 'Next book' });
+  const previous = screen.getByRole('button', { name: 'Previous book' });
+  expect(previous).toBeDisabled();
+  fireEvent.click(next);
+  expect(next).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'A room' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('link', { name: 'Open at p. 32' })).toHaveAttribute('href', '/books/two?highlight=m2');
+  fireEvent.click(previous);
+  expect(screen.getByRole('link', { name: 'Open book' })).toHaveAttribute('href', '/books/one');
+});
+
+test('the only marked page opens directly without a duplicate quotation', async () => {
+  useArticleDetail.mockReturnValue({
+    article: { _id: 'room', title: 'A room' }, error: '',
+    highlights: [{ _id: 'm2', page: 32, text: 'A quiet morning.', createdAt: new Date(Date.now() - 86400000).toISOString() }]
+  });
+  at('room');
+  const desk = await screen.findByRole('region', { name: 'Reading desk' });
+  expect(within(desk).getByText('A quiet morning.').closest('li')).toHaveAttribute('data-highlight-id', 'highlight-m2');
+});
+
 test('naming a book opens its page', async () => {
   listBooks.mockResolvedValue([]);
   startBook.mockResolvedValue({ article: { _id: 'b2' } });

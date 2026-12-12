@@ -9,8 +9,11 @@
 
 .book-desk__lede {
   margin: 0;
+  padding: 16px 20px;
+  border-inline-start: 3px solid var(--noeis-thread);
+  background: var(--noeis-paper);
   color: var(--muted);
-  font: 1.05rem/1.55 var(--font-serif);
+  font: 1.15rem/1.55 var(--font-serif);
 }
 
 .book-desk__label {
@@ -149,11 +152,25 @@
 }
 
 .book-desk__page[aria-current] > .book-desk__folio::after {
-  content: 'You are here';
+  content: '';
   display: block;
-  font-variant: normal;
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
+  width: 13px;
+  height: 22px;
+  margin-top: 6px;
+  background: var(--noeis-thread);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+}
+
+/* On a single marked page the passage itself is the return point. */
+.books--one .book-desk__page:only-child[aria-current] {
+  padding: clamp(16px, 3cqw, 32px) clamp(12px, 2cqw, 24px);
+  background: var(--noeis-paper);
+  box-shadow: 0 3px 0 var(--noeis-rule), 0 8px 15px #301e1608;
+}
+.books--one .book-desk__page:only-child[aria-current] blockquote {
+  font-size: clamp(1.2rem, 2.5cqw, 1.55rem);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 /* Wide enough for a margin, your words move into it beside the passage. A
