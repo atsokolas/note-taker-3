@@ -7,6 +7,7 @@ const {
   sanitizeAgentToken,
   buildAuthenticateAgentToken,
   requiredScopeForRequest,
+  hasRequiredScope,
   requireHumanOrDesktop,
   AGENT_TOKEN_SCOPES
 } = require('../agentTokenService');
@@ -53,6 +54,11 @@ const run = async () => {
   assert.deepStrictEqual(normalizeAgentTokenScopes(['read', 'bad', 'agent-write', 'read']), ['read', 'agent-write']);
   assert.deepStrictEqual(normalizeAgentTokenScopes([]), ['read']);
   assert.deepStrictEqual(normalizeAgentTokenScopes(['read', 'agent-write', 'work']), ['read', 'agent-write', 'work'], 'Work is kept only when asked for by name');
+  assert.deepStrictEqual(normalizeAgentTokenScopes(['admin-read']), ['admin-read']);
+  for (const scope of AGENT_TOKEN_SCOPES) {
+    assert.strictEqual(hasRequiredScope({ scopes: [scope] }, 'admin-read'), scope === 'admin-read');
+    assert.strictEqual(hasRequiredScope({ scopes: ['admin-read'] }, scope), scope === 'admin-read');
+  }
   assert.strictEqual(requiredScopeForRequest({ method: 'GET' }), 'read');
   assert.strictEqual(requiredScopeForRequest({ method: 'POST' }), 'agent-write');
 

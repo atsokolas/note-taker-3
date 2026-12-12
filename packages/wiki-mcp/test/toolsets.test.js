@@ -46,6 +46,16 @@ const run = async () => {
   {
     const mcp = await connect({ client: noCalls, grantedScopes: ['read'], toolsets: 'all' });
     assert.strictEqual((await names(mcp)).length, toolDefinitions.length);
+    assert.ok((await names(mcp)).includes('funnel'));
+    assert.ok((await mcp.callTool({ name: 'funnel', arguments: {} })).isError);
+    await mcp.close();
+  }
+
+  {
+    const mcp = await connect({ client: { getFunnel: async args => args }, grantedScopes: ['admin-read'], toolsets: 'all' });
+    const result = await mcp.callTool({ name: 'funnel', arguments: {} });
+    assert.ok(!result.isError);
+    assert.match(result.content[0].text, /30/);
     await mcp.close();
   }
 
