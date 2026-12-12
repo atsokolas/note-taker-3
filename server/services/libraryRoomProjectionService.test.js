@@ -42,6 +42,12 @@ const articles = [
     updatedAt: '2026-08-20T00:00:00.000Z'
   },
   {
+    _id: 'set-aside',
+    userId: USER,
+    title: 'A paused article',
+    placement: 'setAside'
+  },
+  {
     _id: 'parked-feed',
     userId: USER,
     title: 'Parked letter',
@@ -87,6 +93,9 @@ const run = async () => {
 
   assert.strictEqual(room.shelves.counts.articles, 1, 'Imbox count excludes feed-home');
   assert.strictEqual(room.shelves.counts.laterArticles, 1);
+  assert.strictEqual(room.shelves.counts.setAsideArticles, 1);
+  assert.strictEqual(room.shelves.counts.laterArticles, room.shelves.piles.later.length);
+  assert.strictEqual(room.shelves.counts.setAsideArticles, room.shelves.piles.setAside.length);
   assert.ok(Array.isArray(room.shelves.feedTopics));
   assert.deepStrictEqual(room.shelves.feedTopics.map((topic) => topic.id), [NEWS]);
   assert.strictEqual(room.shelves.feedTopics[0].name, 'Newsletters');

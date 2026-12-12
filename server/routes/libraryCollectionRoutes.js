@@ -217,7 +217,8 @@ const buildLibraryCollectionRouter = ({
             };
       const metadata = ['title', 'url', 'author', 'siteName', 'createdAt', 'folder', 'evergreen', 'placement', 'placementAt', 'placementReason', 'pencil'];
       const metadataSelection = { ...Object.fromEntries(metadata.map((field) => [field, 1])), length: lengthProjection };
-      const searchSelection = { ...metadataSelection, content: 1, highlights: 1 };
+      const start = Number(offset);
+      const pageSize = Number(limit);
       let total, rows;
       if (needle) {
         // Search the owned corpus, not the loaded page. Streaming keeps the
@@ -226,47 +227,58 @@ const buildLibraryCollectionRouter = ({
         total = 0;
         rows = [];
         const cursor = Article.find(match)
-          .select(searchSelection)
+          .select({ ...metadataSelection, content: 1, highlights: 1 })
           .sort(ordering)
           .maxTimeMS(10000)
           .lean()
           .cursor();
         try {
           for await (const row of cursor) {
-            if (!searchMatch(row, needle)) continue;
-            if (total >= Number(offset) && rows.length < Number(limit))
-              rows.push(row);
+            const hit = searchMatch(row, needle);
+            if (!hit) continue;
+            if (total >= start && rows.length < pageSize)
+              rows.push({ ...row, hit });
             total += 1;
           }
         } finally {
           await cursor.close();
         }
+        if (rows.length) {
+          const [, places] = await Promise.all([
+            Article.populate(rows, { path: 'folder', select: 'name asFeed', match: { userId } }),
+            ArticleReadingState.find({ userId, articleId: { $in: rows.map(row => row._id) } }).lean()
+          ]);
+          const byId = new Map(places.map(place => [String(place.articleId), place]));
+          for (const row of rows) row.readingState = byId.get(String(row._id));
+        }
       } else {
+        // Browsing needs only a next page. Keep exact counts for existing clients.
+        const includeTotal = req.query.includeTotal !== '0';
+        const ownedLookup = (model, localField, foreignField, as, projection) => ({
+          $lookup: {
+            from: model.collection.name, localField, foreignField, as,
+            pipeline: [{ $match: { userId } }, { $project: projection }]
+          }
+        });
         [total, rows] = await Promise.all([
-          Article.countDocuments(match).maxTimeMS(10000),
-          Article.find(match)
-            .select({ ...metadataSelection, opening: openingProjection })
-            .sort(ordering)
-            .skip(Number(offset))
-            .limit(Number(limit))
-            .maxTimeMS(10000)
-            .lean()
+          includeTotal ? Article.countDocuments(match).maxTimeMS(10000) : null,
+          Article.aggregate([
+            { $match: match },
+            { $sort: ordering },
+            { $skip: start },
+            { $limit: includeTotal ? pageSize : pageSize + 1 },
+            { $project: { ...metadataSelection, opening: openingProjection } },
+            ownedLookup(mongoose.model('Folder'), 'folder', '_id', 'folder', { name: 1, asFeed: 1 }),
+            ownedLookup(ArticleReadingState, '_id', 'articleId', 'readingState', {
+              _id: 0, anchor: 1, ratio: 1, visitedAt: 1
+            }),
+            { $set: { folder: { $first: '$folder' }, readingState: { $first: '$readingState' } } }
+          ]).option({ maxTimeMS: 10000 })
         ]);
       }
-      await Article.populate(rows, {
-        path: 'folder',
-        select: 'name asFeed',
-        match: { userId }
-      });
-      const places = await ArticleReadingState.find({
-        userId,
-        articleId: { $in: rows.map((row) => row._id) }
-      }).lean();
-      const byId = new Map(
-        places.map((row) => [String(row.articleId), projectReadingPlace(row)])
-      );
-      const items = rows.map((row) => {
-        const readingState = byId.get(String(row._id)) || null;
+      const hasMore = total === null ? rows.length > pageSize : start + rows.length < total;
+      const items = rows.slice(0, pageSize).map((row) => {
+        const readingState = projectReadingPlace(row.readingState);
         const withPlace = { ...row, readingState };
         return {
           _id: String(row._id),
@@ -275,7 +287,7 @@ const buildLibraryCollectionRouter = ({
           author: row.author,
           siteName: row.siteName,
           createdAt: row.createdAt,
-          folder: row.folder,
+          folder: row.folder || null,
           evergreen: Boolean(row.evergreen),
           placement: row.placement || 'stream',
           placementAt: row.placementAt || null,
@@ -285,7 +297,7 @@ const buildLibraryCollectionRouter = ({
           opening: openingOf(needle ? row.content : row.opening),
           readingState,
           trace: personalTrace(withPlace),
-          match: searchMatch(row, needle)
+          match: row.hit || null
         };
       });
       res
@@ -293,10 +305,7 @@ const buildLibraryCollectionRouter = ({
         .json({
           items,
           total,
-          nextOffset:
-            Number(offset) + rows.length < total
-              ? Number(offset) + rows.length
-              : null,
+          nextOffset: hasMore ? start + items.length : null,
           coverage: 'saved-corpus',
           query: needle
         });

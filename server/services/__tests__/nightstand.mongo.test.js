@@ -8,12 +8,32 @@ const { buildLibraryCollectionRouter } = require('../../routes/libraryCollection
 
 const words = (count) => 'words '.repeat(count);
 
+const serveCollection = async (userId) => {
+  const { Article, ArticleReadingState } = require('../../models');
+  const app = express();
+  app.use(buildLibraryCollectionRouter({
+    auth: (req, _res, next) => { req.user = { id: String(userId) }; next(); },
+    humanOnly: (_req, _res, next) => next(),
+    mongoose,
+    Article,
+    ArticleReadingState
+  }));
+  const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  const get = async (query) => {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/library/collection?${query}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return response.json();
+  };
+  return { get, close: () => server.close() };
+};
+
 test('real Mongo: the nightstand is sized in minutes, and tonight is the longest-waiting short piece', async () => {
   const memory = await MongoMemoryServer.create();
   let server;
   try {
     await mongoose.connect(memory.getUri());
-    const { Article, ArticleReadingState } = require('../../models');
+    const { Article } = require('../../models');
     const userId = new mongoose.Types.ObjectId();
     const day = (n) => new Date(Date.UTC(2026, 9, n));
 
@@ -34,16 +54,8 @@ test('real Mongo: the nightstand is sized in minutes, and tonight is the longest
       { articleId: String((await Article.findOne({ url: 'https://x.example/short' }))._id), title: 'The Shape of Attention', reason: 'Sam sent this', minutes: 9 }
     );
 
-    const app = express();
-    app.use(buildLibraryCollectionRouter({
-      auth: (req, _res, next) => { req.user = { id: String(userId) }; next(); },
-      humanOnly: (_req, _res, next) => next(),
-      mongoose,
-      Article,
-      ArticleReadingState
-    }));
-    server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
-    const get = async (query) => (await fetch(`http://127.0.0.1:${server.address().port}/api/library/collection?${query}`)).json();
+    server = await serveCollection(userId);
+    const { get } = server;
 
     // Rows carry minutes and why, without the text being sent.
     const { items } = await get('scope=later&sort=oldest');
@@ -102,18 +114,90 @@ test('real Mongo: For now is the fortnight you saved, read or marked in, and Und
     ]);
     await ArticleReadingState.create({ userId, articleId: read, anchor: { text: 'Where you stopped.', startOffsetApprox: 0 }, ratio: 0.4, visitedAt: ago(3) });
 
-    const app = express();
-    app.use(buildLibraryCollectionRouter({
-      auth: (req, _res, next) => { req.user = { id: String(userId) }; next(); },
-      humanOnly: (_req, _res, next) => next(),
-      mongoose,
-      Article,
-      ArticleReadingState
-    }));
-    server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
-    const titles = async scope => (await (await fetch(`http://127.0.0.1:${server.address().port}/api/library/collection?scope=${scope}`)).json()).items.map(row => row.title).sort();
+    server = await serveCollection(userId);
+    const titles = async scope => (await server.get(`scope=${scope}`)).items.map(row => row.title).sort();
     assert.deepEqual(await titles('for-now'), ['Marked yesterday', 'Read again Monday', 'Saved this week']);
     assert.deepEqual(await titles('underneath'), ['Sank long ago']);
+  } finally {
+    server?.close();
+    await mongoose.disconnect();
+    await memory.stop();
+  }
+});
+
+test('real Mongo: browsing reads one page in one trip and joins only the reader’s own folder and place', async () => {
+  const memory = await MongoMemoryServer.create();
+  let server;
+  try {
+    await mongoose.connect(memory.getUri(), { monitorCommands: true });
+    const { Article, ArticleReadingState, Folder } = require('../../models');
+    const userId = new mongoose.Types.ObjectId();
+    const other = new mongoose.Types.ObjectId();
+    const [mine, theirs] = await Folder.create([
+      { userId, name: 'Essays', asFeed: true },
+      { userId: other, name: 'Private' }
+    ]);
+    const createdAt = new Date('2026-10-01T00:00:00Z');
+    const rows = [
+      { title: 'A', folder: theirs._id },
+      { title: 'B', folder: mine._id },
+      { title: 'Archived', archived: true },
+      { title: 'Hidden', hiddenFromHome: true },
+      { title: 'Debug', debugOnly: true },
+      { title: 'Agent', pencil: { agent: 'Reader' } },
+      { title: 'Foreign', userId: other }
+    ].map((row, i) => ({
+      _id: new mongoose.Types.ObjectId(), userId, createdAt, url: `https://x.example/${i}`,
+      content: '<p>A shared <em>phrase</em> across tags.</p>', ...row
+    }));
+    await Article.collection.insertMany(rows);
+    const place = { anchor: { text: 'A shared phrase', startOffsetApprox: 0 }, ratio: 0.25, visitedAt: createdAt };
+    await ArticleReadingState.create([
+      { userId: other, articleId: rows[0]._id, ...place },
+      { userId: other, articleId: rows[1]._id, ...place, ratio: 0.75 },
+      { userId, articleId: rows[1]._id, ...place }
+    ]);
+    server = await serveCollection(userId);
+    const { get } = server;
+    const commands = [];
+    const record = ({ commandName }) => commands.push(commandName);
+    const client = mongoose.connection.getClient();
+    client.on('commandStarted', record);
+    const first = await get('limit=1&includeTotal=0');
+    client.off('commandStarted', record);
+    assert.deepEqual(commands.filter(name => ['find', 'count', 'aggregate', 'getMore'].includes(name)), ['aggregate']);
+    assert.equal(first.total, null);
+    assert.equal(first.nextOffset, 1);
+    assert.deepEqual(first.items.map(row => row.title), ['B']);
+    const [item] = first.items;
+    assert.deepEqual(item.folder, { _id: String(mine._id), name: 'Essays', asFeed: true });
+    assert.deepEqual(item.readingState, {
+      anchor: { ...place.anchor, prefix: '', suffix: '' }, ratio: place.ratio, visitedAt: createdAt.toISOString()
+    });
+    assert.deepEqual(item.trace, { kind: 'continue', text: place.anchor.text });
+    assert.equal(item.opening, 'A shared phrase across tags.');
+    assert.equal(item.content, undefined);
+
+    const last = await get(`limit=1&includeTotal=0&offset=${first.nextOffset}`);
+    assert.equal(last.nextOffset, null);
+    assert.deepEqual(last.items.map(row => row.title), ['A']);
+    assert.equal(last.items[0].folder, null);
+    assert.equal(last.items[0].readingState, null);
+    const exact = await get('limit=1');
+    assert.equal(exact.total, 2);
+    assert.equal(exact.nextOffset, 1);
+    assert.deepEqual(exact.items, first.items);
+    assert.equal((await get('showSuppressed=1&includeTotal=0')).items.length, 5);
+    const search = await get('query=shared%20phrase&includeTotal=0&limit=1&sort=oldest');
+    assert.equal(search.total, 2);
+    assert.equal(search.nextOffset, 1);
+    assert.equal(search.items[0].match.kind, 'body');
+    assert.equal(search.items[0].folder, null);
+    assert.equal(search.items[0].readingState, null);
+    const next = await get('query=shared%20phrase&includeTotal=0&limit=1&sort=oldest&offset=1');
+    assert.equal(next.nextOffset, null);
+    assert.deepEqual(next.items[0].readingState, item.readingState);
+    assert.deepEqual(next.items[0].folder, item.folder);
   } finally {
     server?.close();
     await mongoose.disconnect();

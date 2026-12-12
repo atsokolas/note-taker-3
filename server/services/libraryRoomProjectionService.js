@@ -73,7 +73,7 @@ const buildLibraryShelvesProjection = async ({
   const laterQuery = { ...visibleQuery, placement: 'later' };
   const setAsideQuery = { ...visibleQuery, placement: 'setAside' };
 
-  const [rawArticles, visibleArticles, unfiledArticles, keptArticles, laterArticles, setAsideArticles, laterPile, setAsidePile, arrivals, ordinaryVisibleArticles] = await Promise.all([
+  const [rawArticles, visibleArticles, unfiledArticles, keptArticles, laterPile, setAsidePile, arrivals, ordinaryVisibleArticles] = await Promise.all([
     count(Article, { userId }),
     count(Article, imboxQuery),
     count(Article, {
@@ -81,8 +81,6 @@ const buildLibraryShelvesProjection = async ({
       $or: [{ folder: null }, { folder: { $exists: false } }]
     }),
     count(Article, { ...visibleQuery, evergreen: true }),
-    count(Article, laterQuery),
-    count(Article, setAsideQuery),
     findPile(Article, laterQuery, 1),
     findPile(Article, setAsideQuery, -1),
     feedArrivals(Article, visibleQuery, feedFolderIds),
@@ -96,8 +94,8 @@ const buildLibraryShelvesProjection = async ({
       rawArticles,
       unfiledArticles,
       keptArticles,
-      laterArticles,
-      setAsideArticles,
+      laterArticles: laterPile.length,
+      setAsideArticles: setAsidePile.length,
       suppressedArticles: Math.max(0, rawArticles - ordinaryVisibleArticles)
     },
     piles: {
