@@ -21,7 +21,6 @@ const continuation = createReadingSnapshot(getReadingContinuation);
    beside a new one. Nothing here asks to be done. */
 export default function Home() {
   useDocumentTitle('Home');
-  const { home, failed, read, keep, putAside } = useHome();
 
   const account = currentAccountId();
   const [resume, setResume] = useState(() => ({ account, place: account ? continuation.peek() : null }));
@@ -37,6 +36,7 @@ export default function Home() {
     return () => { live = false; };
   }, [account]);
 
+  const { home, failed, read, keep, putAside } = useHome();
   const reading = home?.forNow.find(work => work.book);
   const pending = account && (resume.account !== account || resume.place === undefined);
   const place = resume.account === account && resume.place?.articleId ? resume.place : null;

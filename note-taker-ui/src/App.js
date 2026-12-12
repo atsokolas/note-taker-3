@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Home from './pages/Home';
+import Editions from './pages/Editions';
 import NotFound from './pages/NotFound';
 import deskContent from './pages/deskContent.json';
 import { forgetReturnPath, isAppRoute, readReturnPath, rememberReturnPath } from './navigation/appRoutes';
@@ -57,7 +58,6 @@ const Library = lazy(roomModules['/library']);
 const LibraryTrail = lazy(() => import('./pages/LibraryTrail'));
 const WriterPage = lazy(() => import('./components/library/Writers'));
 const SaveLink = lazy(() => import('./pages/SaveLink'));
-const Editions = lazy(roomModules['/editions']);
 const Underneath = lazy(() => import('./pages/Underneath'));
 const ThinkMode = lazy(() => import('./pages/ThinkMode'));
 const ThinkNotes = lazy(roomModules['/think']);
