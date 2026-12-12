@@ -61,11 +61,32 @@ test('the stand batches each reader’s first receipts across papers, and a read
     assert.deepEqual(editions.map(row => row.silences[0].state), ['unreported', 'unknown', 'unknown']);
     assert.equal(editions[0].items[1].note, 'Filed for you.');
     assert.equal(reads.length, 4, 'profiles, stand, one receipt batch and empty saved links');
+    // A full stand already has all checks. No follow-up query, even for a
+    // search that hides every checked issue and returns just one result.
+    reads.length = 0;
+    client.on('commandStarted', record);
+    const complete = await (await get('?open=newest&limit=500')).json();
+    client.off('commandStarted', record);
+    assert.deepEqual(complete.editions.slice(0, 3), editions);
+    assert.deepEqual(reads.sort(), ['distinct', 'find', 'find']);
+    const hit = await (await get('?q=second&limit=1')).json();
+    assert.equal(hit.editions.length, 1);
+    assert.equal(hit.editions[0].silences[0].state, 'unreported');
+
     const filtered = await (await get('?profile=daily')).json();
     assert.deepEqual(filtered.editions.map(row => row.silences[0].state), [
       'unreported', 'checked', 'unreported', 'checked', 'unknown'
     ]);
     assert.ok(filtered.editions.every(row => !row.items));
+
+    // A larger stand fits in one batch instead of pausing after 101 rows.
+    await Edition.insertMany(Array.from({ length: 110 }, (_, index) => issue('weekly', 20 + index)));
+    reads.length = 0;
+    client.on('commandStarted', record);
+    const history = await (await get('?limit=500')).json();
+    client.off('commandStarted', record);
+    assert.equal(history.editions.length, 117);
+    assert.deepEqual(reads, ['find', 'find']);
 
     const results = [];
     const capture = ({ commandName, reply }) => {
