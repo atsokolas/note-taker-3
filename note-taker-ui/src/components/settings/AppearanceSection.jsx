@@ -1,8 +1,7 @@
 import React from 'react';
 import { DEFAULT_UI_SETTINGS, MOTION_OPTIONS } from '../../settings/uiPreferences';
 import { appearanceFieldLabel, formatAppearanceValue } from '../../settings/appearanceFieldModel';
-import { ThemeSwatch } from './ThemePicker';
-import { labelOf } from './WallWalk';
+import { ThemeSwatch, WallSwatch } from './ThemePicker';
 import { SettingsBlock, SettingsSection } from './SettingsShell';
 import { Button } from '../ui';
 
@@ -55,25 +54,35 @@ const Receipt = ({ receipt, onUndo }) => (
 /* Every choice takes effect as it is made, across Noeis, and the line under
    it offers Undo. There is nothing to apply and nothing to preview: the page
    you are on is the preview. */
-const AppearanceSection = ({ settings, onChange, saveState, lastReceipt, onUndo, onRetry, onOpenThemePicker }) => (
-  <SettingsSection title="Appearance" lede="Each choice takes effect at once, everywhere." aria-label="Appearance preferences">
-    <Field id="reading-size" label="Reading size" help="Change the reading, not the size of every control.">
+const AppearanceSection = ({ settings, onChange, saveState, lastReceipt, onUndo, onRetry, onOpenThemePicker, onOpenWall }) => (
+  <SettingsSection title="Appearance" lede="Your preferences follow you across devices." aria-label="Appearance preferences">
+    <Field id="theme" label="Theme and background" help="Pick a palette, then try a painting or a sky that changes with the hour.">
+      <div className="appearance-choices">
+        <button type="button" className="theme-picker-trigger" aria-haspopup="dialog" onClick={onOpenThemePicker}>
+          <ThemeSwatch id={settings.theme} />
+          <span className="theme-picker-trigger__label">
+            Theme
+            <small>{formatAppearanceValue('theme', settings.theme)}</small>
+          </span>
+          <span className="theme-picker-trigger__caret">Change</span>
+        </button>
+        <button type="button" className="theme-picker-trigger" aria-haspopup="dialog" onClick={onOpenWall}>
+          <WallSwatch backdrop={settings.backdrop} />
+          <span className="theme-picker-trigger__label">
+            Background
+            <small>{formatAppearanceValue('backdrop', settings.backdrop)}</small>
+          </span>
+          <span className="theme-picker-trigger__caret">Change</span>
+        </button>
+      </div>
+    </Field>
+
+    <Field id="reading-size" label="Reading size" help="Adjust the text size in your reading pane.">
       <Choice name="typographyScale" value={settings.typographyScale} options={TYPOGRAPHY_OPTIONS} onChange={onChange} />
     </Field>
 
     <Field id="list-spacing" label="List spacing" help="More breathing room, or more sources in view.">
       <Choice name="density" value={settings.density} options={DENSITY_OPTIONS} onChange={onChange} />
-    </Field>
-
-    <Field id="theme" label="Theme and wall" help="Follow this device, or choose a look to keep, and what hangs around the page.">
-      <button type="button" className="theme-picker-trigger" aria-haspopup="dialog" onClick={onOpenThemePicker}>
-        <ThemeSwatch id={settings.theme} />
-        <span className="theme-picker-trigger__label">
-          {formatAppearanceValue('theme', settings.theme)}
-          <small>{labelOf(settings.backdrop).title}</small>
-        </span>
-        <span className="theme-picker-trigger__caret">Change</span>
-      </button>
     </Field>
 
     <Field id="motion" label="Motion" help="The device’s Reduce Motion setting always wins.">

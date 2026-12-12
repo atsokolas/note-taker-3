@@ -21,8 +21,8 @@ const theme = (id, label, scheme, family, origin, [paper, accent, ink, danger, r
 });
 
 export const THEME_CATALOG = Object.freeze([
-  theme('light', 'Light', 'light', 'editorial', 'noeis', ['#fffdf8', '#8b5f1d', '#332f29', '#9b5a46', '#d1cdc4']),
-  theme('dark', 'Dark', 'dark', 'editorial', 'noeis', ['#211e17', '#e0b971', '#f1eadc', '#c78978', '#564f3f']),
+  theme('light', 'Light', 'light', 'editorial', 'noeis', ['#fffef9', '#194dae', '#182e49', '#9b5a46', '#d1cdc4']),
+  theme('dark', 'Dark', 'dark', 'editorial', 'noeis', ['#172941', '#9bc6ff', '#f7f2e4', '#c78978', '#564f3f']),
   theme('tokyo-midnight', 'Tokyo Midnight', 'dark', 'palette', 'noeis', ['#0e1829', '#e0b07a', '#f3e9ed', '#ff9b92', '#66758d']),
   theme('tokyo-night', 'Tokyo Night', 'dark', 'palette', 'community', ['#1a1b26', '#7aa2f7', '#c0caf5', '#f7768e', '#3b4261']),
   theme('catppuccin', 'Catppuccin', 'dark', 'palette', 'community', ['#1e1e2e', '#f5c2e7', '#cdd6f4', '#f38ba8', '#45475a']),

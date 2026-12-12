@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Card } from '../components/ui';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import legalContent from './legalContent.json';
 
@@ -26,15 +25,15 @@ const LegalDocument = ({ page }) => {
   return (
     <div className="legal-shell">
       <article aria-label={content.title}>
-        <Card className="legal-card">
+        <header>
           <h1>{content.title}</h1>
           <p className="muted">{content.updated}</p>
-        </Card>
+        </header>
         {content.sections.map(({ heading, paragraphs }) => (
-          <Card className="legal-card" key={heading}>
+          <section key={heading}>
             <h2>{heading}</h2>
             {paragraphs.map((text) => <Paragraph key={text} text={text} />)}
-          </Card>
+          </section>
         ))}
       </article>
       <nav className="legal-links" aria-label="Noeis information">

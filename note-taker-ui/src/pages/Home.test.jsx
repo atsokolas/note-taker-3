@@ -2,6 +2,9 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from './Home';
+import { getReadingContinuation } from '../api/readingRoom';
+
+jest.mock('../api/readingRoom', () => ({ getReadingContinuation: jest.fn() }));
 import { answerThread, keepPassage, readHome } from '../api/home';
 
 jest.mock('../api/home', () => ({ readHome: jest.fn(), keepPassage: jest.fn(), answerThread: jest.fn() }));
@@ -33,6 +36,21 @@ describe('Home', () => {
     localStorage.clear();
     readHome.mockReset().mockResolvedValue(shelf);
     keepPassage.mockReset().mockResolvedValue({});
+  });
+
+  it('shows the last reading position with a direct route back to that article', async () => {
+    localStorage.setItem('token', `test.${btoa(JSON.stringify({ id: 'reader' }))}.test`);
+    getReadingContinuation.mockResolvedValue({ articleId: 'harbor', title: 'The harbor', ratio: 0.317 });
+    renderHome();
+    expect(await screen.findByText('32% through')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Resume reading' })).toHaveAttribute('href', expect.stringContaining('harbor'));
+  });
+
+  it('offers capture without inventing progress for a new reader', async () => {
+    readHome.mockResolvedValue({ ...shelf, forNow: [] });
+    renderHome();
+    expect(await screen.findByRole('link', { name: 'Save a source' })).toHaveAttribute('href', '/library/save');
+    expect(screen.queryByText(/% through/)).toBeNull();
   });
 
   it('lays out Kept, For now and Underneath, with what came back', async () => {

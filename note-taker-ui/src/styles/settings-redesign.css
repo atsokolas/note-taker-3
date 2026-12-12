@@ -12,30 +12,30 @@ body.noeis-editorial .settings-redesign {
 
 .settings-redesign__shell {
   display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
+  grid-template-columns: minmax(11rem, 24%) minmax(0, 1fr);
   gap: 3rem;
   align-items: start;
 }
 
 .settings-redesign__sidebar {
   position: sticky;
-  top: 1.5rem;
+  top: calc(var(--noeis-topbar-height) + 1.5rem);
 }
 
 .settings-redesign__search {
   width: 100%;
   margin-top: 1.25rem;
-  padding: 0.5rem 0 0.5rem 0.75rem;
-  border: 0;
-  border-bottom: 1px solid var(--settings-rule);
-  border-radius: 0;
-  background: transparent;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--noeis-rule-strong);
+  border-radius: var(--noeis-radius-control);
+  background: var(--noeis-paper);
   color: inherit;
   font-size: 0.82rem;
   outline: none;
 }
 
-.settings-redesign__search:focus { border-bottom-color: currentColor; }
+.settings-redesign__search:focus { outline: 2px solid var(--noeis-action); }
 
 .settings-redesign__nav {
   display: grid;
@@ -63,7 +63,7 @@ body.noeis-editorial .settings-redesign {
 .settings-redesign__sidelinks {
   display: grid;
   gap: 0.25rem;
-  margin-top: 1.5rem;
+  margin-top: calc(var(--noeis-topbar-height) + 1.5rem);
   padding-top: 1rem;
   border-top: 1px solid var(--settings-rule);
 }
@@ -165,11 +165,11 @@ body.noeis-editorial .settings-field :is(input, select),
 body.noeis-editorial .settings-field :is(input, select):focus,
 .settings-field :is(input, select):focus { border-bottom-color: currentColor !important; }
 
-/* Choices are words; the chosen one is in ink with a rule under it. */
+/* Keep the selected choice distinct even without color. */
 .settings-redesign__segmented {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
+  gap: 4px;
 }
 
 .settings-redesign__segmented label { position: relative; }
@@ -183,21 +183,26 @@ body.noeis-editorial .settings-field :is(input, select):focus,
 }
 
 .settings-redesign__segmented span {
-  display: block;
-  padding: 0.4rem 0 0.3rem;
-  border-bottom: 1px solid transparent;
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--noeis-radius-control);
+  border: 1px solid var(--settings-rule);
   color: var(--settings-muted);
   font-size: 0.86rem;
   white-space: nowrap;
 }
 
 .settings-redesign__segmented input:checked + span {
-  border-bottom-color: currentColor;
-  color: var(--noeis-ink);
+  border-color: currentColor;
+  color: var(--noeis-action);
+  background: color-mix(in srgb, currentColor 8%, var(--noeis-paper));
+  font-weight: 600;
 }
 
 .settings-redesign__segmented input:focus-visible + span {
-  outline: 2px solid var(--settings-rule);
+  outline: 2px solid var(--noeis-action);
   outline-offset: 3px;
 }
 
@@ -268,18 +273,18 @@ body.noeis-editorial .settings-field :is(input, select):focus,
 
   /* On a phone the sections are a line of words that wraps rather than
      hides one, and the links elsewhere wait at the foot of the page. */
-  .settings-redesign__search { padding-left: 0; }
+  .settings-redesign__search { font-size: 1rem; }
 
   .settings-redesign__nav {
     display: flex;
     flex-wrap: wrap;
-    column-gap: 1.1rem;
+    gap: 4px;
     border-bottom: 1px solid var(--settings-rule);
   }
 
   .settings-redesign__nav button {
     flex: none;
-    padding: 0.6rem 0;
+    padding: 0.6rem;
     font-size: 0.82rem;
     border-left: 0;
     border-bottom: 1px solid transparent;

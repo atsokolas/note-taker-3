@@ -607,3 +607,14 @@
 .wiki-collection__threads a:hover, .wiki-collection__threads button:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .wiki-collection__threads small { color: var(--muted, #676e62); font-size: 12px; }
 .wiki-collection__could, .wiki-collection__could small { color: var(--ink-agent); font-style: italic; }
+
+.wiki-collection .wiki-collection__resume {
+  border: none;
+  border-left: 3px solid var(--noeis-thread);
+  padding: 16px 20px;
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--noeis-thread) 6%, var(--noeis-paper));
+}
+.wiki-collection .wiki-collection__resume h2 { font: 620 .75rem/1.5 var(--font-sans); letter-spacing: .09em; }
+.wiki-collection .wiki-collection__since-page { font-size: clamp(1.22rem, 2vw, 1.6rem); letter-spacing: -.02em; }
+.wiki-collection .wiki-collection__since li { padding-block: 16px; }

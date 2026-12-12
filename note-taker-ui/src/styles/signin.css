@@ -1,7 +1,10 @@
-/* Log in and Create account: one ruled column, the form first. The submit
-   is set in ink, as the front door's one wanted action is on the landing page. */
-
 .signin {
+  display: grid;
+  grid-template-columns: minmax(0, 550px) minmax(320px, 400px);
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  justify-content: center;
+  column-gap: 8vw;
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
@@ -15,13 +18,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 1080px;
-  margin: 0 auto;
+  grid-column: 1 / -1;
+  justify-self: start;
   color: inherit;
   font-family: var(--font-serif);
-  font-size: 1.45rem;
-  font-style: italic;
-  letter-spacing: -0.01em;
+  font-size: 2rem;
+  font-weight: 610;
+  letter-spacing: -.06em;
   text-decoration: none;
 }
 
@@ -30,7 +33,7 @@
   gap: 22px;
   width: min(100%, 400px);
   margin: 0 auto;
-  padding-top: clamp(40px, 14vh, 140px);
+  padding-block: 48px;
 }
 
 .signin h1 {
@@ -71,10 +74,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid var(--vellum-line, var(--noeis-rule));
+  border: 1px solid var(--noeis-rule-strong);
+  background: var(--noeis-paper);
+  padding-inline: 12px;
+  border-radius: 7px;
+  min-height: 46px;
 }
 
-.signin__input:focus-within { border-bottom-color: var(--vellum-ink, currentColor); }
+.signin__input:focus-within { outline: 2px solid var(--noeis-action); }
 .signin__field.has-error .signin__input { border-bottom-color: var(--vellum-error, #a33); }
 
 /* body.noeis-editorial paints every field with !important; this answers it. */
@@ -133,13 +140,13 @@ body.noeis-editorial .signin input,
 
 body.noeis-editorial .signin button.signin__submit,
 .signin button.signin__submit {
-  justify-self: start;
-  min-height: 0;
+  justify-self: stretch;
+  min-height: 46px;
   margin-top: 4px;
   padding: 0.7rem 1.4rem;
-  border: 1px solid var(--vellum-ink, currentColor) !important;
-  border-radius: 2px !important;
-  background: var(--vellum-ink, #222) !important;
+  border: none !important;
+  border-radius: 7px !important;
+  background: var(--noeis-action) !important;
   color: var(--vellum-bg, #fff) !important;
   font-family: var(--font-sans);
   font-size: 0.94rem;
@@ -178,7 +185,14 @@ body.noeis-editorial .signin button.signin__submit:focus-visible {
 /* Inside Work, the form stands alone under Work's own heading. */
 .signin-bare form { border-top: 0; padding-top: 0; }
 
+.signin__print { width: 100%; height: auto; }
+.signin__brand span { color: var(--noeis-thread); }
+@media (max-width: 780px) {
+  .signin { display: block; }
+  .signin__print { display: block; width: min(52%, 210px); margin: 22px auto 0; }
+  .signin .signin__column { padding-block: 28px; }
+}
 @media (max-width: 520px) {
   .signin { padding: 16px 20px 72px; }
-  .signin__column { padding-top: 44px; }
+
 }

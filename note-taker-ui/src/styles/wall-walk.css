@@ -1,7 +1,7 @@
 /*
  * Stepping back from the wall (components/settings/WallWalk.jsx). The page
  * shrinks to a miniature hung in front of the wall being tried, its margins
- * painted as they would be; the wall itself, blurred and dimmed, is the room
+ * painted as they would be; the wall itself, slightly dimmed, is the room
  * around it. Controls are museum labels: paper, ink, a hairline, no boxes.
  */
 #root {
@@ -27,11 +27,11 @@ html[data-walking] body #root {
   box-shadow: 0 40px 120px rgb(0 0 0 / 0.55), 0 0 0 1px var(--noeis-rule-strong);
 }
 
-/* The room: the whole wall, unmasked, blurred behind the miniature. */
+/* The room: the whole wall, unmasked behind the miniature. */
 html[data-walking][data-ui-wall]::before {
-  inset: -48px;
+  inset: 0;
   background: var(--noeis-wall) center / cover no-repeat;
-  filter: blur(28px) brightness(0.5);
+  filter: brightness(0.82);
   -webkit-mask-image: none;
   mask-image: none;
 }
@@ -168,13 +168,14 @@ html[data-walking][data-ui-wall]::before {
   flex-wrap: wrap;
 }
 
-/* The label in the left margin: what hangs, and the way into the walk. */
+/* A small sample sits in the margin. Its full credit unfolds on focus. */
 .wall-label {
   position: fixed;
-  right: 24px;
+  right: 6px;
   bottom: 20px;
   z-index: 20;
-  max-width: min(280px, calc((100vw - 54rem) / 2 - 48px));
+  max-width: 260px;
+  border-radius: 6px;
   padding: 8px 14px;
   border: 1px solid var(--noeis-rule);
   background: var(--noeis-paper);
@@ -183,6 +184,14 @@ html[data-walking][data-ui-wall]::before {
   cursor: pointer;
 }
 
+.wall-label:not(:hover, :focus-visible) {
+  width: 32px;
+  height: 42px;
+  padding: 0;
+  background: var(--noeis-wall) center / cover;
+  border: 2px solid var(--noeis-paper);
+}
+.wall-label:not(:hover, :focus-visible) > * { display: none; }
 .wall-label b {
   font-size: 1rem;
 }
@@ -198,7 +207,37 @@ html[data-walking][data-ui-wall]::before {
   outline-offset: 2px;
 }
 
-/* No margins, no wall, no label. */
+/* Put the actions below the caption so they never cover the collections. */
+@media (max-width: 760px) {
+  html[data-walking] body #root { transform: translateY(-6vh) scale(.52); }
+  .wall-walk__rooms { top: max(12px, env(safe-area-inset-top)); }
+  .wall-walk__actions {
+    inset: auto auto max(12px, env(safe-area-inset-bottom)) 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .wall-walk__plaque {
+    bottom: calc(54px + max(12px, env(safe-area-inset-bottom)));
+    width: calc(100% - 24px);
+    gap: 8px;
+  }
+  .wall-walk__plaque p { padding: 10px 12px; }
+  .wall-walk__plaque b { font-size: 1.05rem; }
+  .wall-walk button { min-height: 44px; }
+  .wall-walk__styles button { flex: 1; padding: 0 4px; font-size: clamp(.68rem, 3vw, .81rem); }
+}
+@media (max-height: 645px) and (max-width: 559px) {
+  html[data-walking] body #root { transform: translateY(-12vh) scale(.42); }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  .wall-walk__rooms { top: 10px; left: 12px; transform: none; }
+  .wall-walk__actions { inset: 10px 12px auto auto; transform: none; }
+  .wall-walk__plaque { bottom: 10px; gap: 6px; }
+  .wall-walk__plaque p { padding: 6px 12px; }
+  html[data-walking] body #root { transform: translateY(-5vh) scale(.45); }
+}
+
+/* On small screens, use Settings or the theme menu to open the preview. */
 @media (max-width: 1100px), print {
   .wall-label { display: none; }
 }

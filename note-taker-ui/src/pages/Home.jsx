@@ -39,25 +39,38 @@ export default function Home() {
   const answer = choice => answerThread(home.forming.threadId, choice).then(read);
   const reading = home.forNow.find(work => work.book);
   const place = resume?.account === account ? resume : null;
+  const progress = Number.isFinite(place?.ratio) && place.ratio > 0 && place.ratio < 1
+    ? Math.min(99, Math.max(1, Math.round(place.ratio * 100))) : null;
   return (
-    <main className="home on-wall">
+    <main className="home home--today">
       <header className="home__masthead">
         <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
         <p className="home__round" role="status">{cameRound ? 'You’ve come back to where you started.' : ''}</p>
       </header>
       <WritersToday />
-
-      <div className="home__depths on-wall" data-forming={Boolean(home.forming) || undefined}>
-        <section className="home__reading" aria-label="Continue reading">
+      <section className="home__reading" aria-label="Continue reading">
+        <div className="home__lead">
           {place ? <>
             <h2>Continue reading</h2>
             <p>{place.title || 'Your last source'}</p>
-          </> : reading ? <p>You’re reading <Link to={pathOf(reading)}>{reading.title}</Link></p> : null}
+            {progress !== null && (
+              <div className="home__place">
+                <span aria-hidden="true"><i style={{ width: `${progress}%` }} /></span>
+                {progress}% through
+              </div>
+            )}
+          </> : reading ? <p>You’re reading <Link to={pathOf(reading)}>{reading.title}</Link></p>
+            : <p>Your reading table</p>}
           <div className="home__reading-actions">
-            {place ? <Link className="home__resume" to={buildCanonicalArticlePath(place.articleId)} state={{ resumeReading: true }}>Resume reading <span aria-hidden="true">→</span></Link> : null}
+            {place ? <Link className="home__resume" to={buildCanonicalArticlePath(place.articleId)} state={{ resumeReading: true }}>Resume reading <span aria-hidden="true">→</span></Link>
+              : <Link className="home__resume" to="/library/save">Save a source <span aria-hidden="true">→</span></Link>}
             <Link to="/library">Browse Library <span aria-hidden="true">→</span></Link>
           </div>
-        </section>
+        </div>
+        <img className="home__print" src="/public-site/archipelago.svg" width="640" height="426" alt="" />
+      </section>
+
+      <div className="home__depths" data-forming={Boolean(home.forming) || undefined}>
         <section className="home__kept" aria-labelledby="home-kept">
           <div className="home__section-head">
             <h2 id="home-kept">Kept</h2>

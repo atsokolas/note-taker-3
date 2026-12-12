@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LANDSCAPES, PAINTINGS, SKY_STYLES, backdropById, skyId } from '../../settings/backdrops';
 import { applyUiSettingsToRoot } from '../../settings/uiPreferences';
@@ -51,10 +51,9 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyUiSettingsToRoot(document.documentElement, { ...settings, backdrop: trying });
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- only what is being tried changes the wall
-  }, [trying]);
+  }, [settings, trying]);
 
   const at = (stop, withStyle = style) => (stop.landscape ? skyId(stop.landscape, withStyle) : stop.id);
   const walk = (by) => setTrying(at(STOPS[(stopOf(trying) + by + STOPS.length) % STOPS.length]));

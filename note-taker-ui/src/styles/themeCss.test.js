@@ -24,13 +24,13 @@ describe('app theme design-system tokens', () => {
     expect(stillBlock).toMatch(/\.topbar \*,[\s\S]*?\.agent-rail,[\s\S]*?transition-duration: 1ms !important/);
   });
 
-  it('uses a warm near-black dark palette instead of the old cold blue shell', () => {
+  it('uses an ink blue night palette with distinct reading surfaces', () => {
     const css = fs.readFileSync(path.join(__dirname, 'semantic-theme.css'), 'utf8');
     const darkBlock = css.match(/html\[data-ui-theme='dark'\] \{[\s\S]*?\n\}/)?.[0] || '';
 
-    expect(darkBlock).toContain('--noeis-canvas: #16140f');
-    expect(darkBlock).toContain('--noeis-paper: #211e17');
-    expect(darkBlock).toContain('--noeis-paper-sunken: #100f0c');
+    expect(darkBlock).toContain('--noeis-canvas: #101e31');
+    expect(darkBlock).toContain('--noeis-paper: #172941');
+    expect(darkBlock).toContain('--noeis-paper-sunken: #0d1b2d');
     expect(darkBlock).not.toContain('#0a0e17');
     expect(darkBlock).not.toContain('#0b1220');
     expect(darkBlock).not.toContain('#111a2a');
@@ -38,7 +38,7 @@ describe('app theme design-system tokens', () => {
     expect(darkBlock).not.toContain('#0e1829');
   });
 
-  it('scopes Tokyo Midnight to its own palette and leaves the dark palette warm', () => {
+  it('scopes Tokyo Midnight to its own palette and keeps it distinct from house dark', () => {
     const css = fs.readFileSync(path.join(__dirname, 'semantic-theme.css'), 'utf8');
     const tokyoBlock = css.match(/html\[data-ui-theme='tokyo-midnight'\] \{[\s\S]*?\n\}/)?.[0] || '';
     const darkBlock = css.match(/html\[data-ui-theme='dark'\] \{[\s\S]*?\n\}/)?.[0] || '';
@@ -49,7 +49,7 @@ describe('app theme design-system tokens', () => {
     expect(tokyoBlock).toContain('--noeis-passage-rule: #f9776d');
     expect(tokyoBlock).toContain('--noeis-thread: #d9a46f');
     expect(tokyoBlock).toContain('color-scheme: dark');
-    expect(darkBlock).toContain('--noeis-canvas: #16140f');
+    expect(darkBlock).toContain('--noeis-canvas: #101e31');
     expect(darkBlock).not.toContain('#0e1829');
 
     const tokyoEditorial = css.match(/html\[data-ui-family='palette'\] body\.noeis-editorial \{[\s\S]*?\n\}/)?.[0] || '';
@@ -116,14 +116,14 @@ describe('app theme design-system tokens', () => {
     expect(editorialCss).not.toContain('--vellum-blue');
   });
 
-  it('keeps the dark surface on the warm editorial palette', () => {
+  it('keeps the dark surface on the house palette', () => {
     const editorialCss = fs.readFileSync(path.join(__dirname, 'theme.css'), 'utf8');
     const semanticCss = fs.readFileSync(path.join(__dirname, 'semantic-theme.css'), 'utf8');
 
     expect(semanticCss).not.toContain('#0d1422');
     expect(semanticCss).not.toContain('#9eb0cf');
     expect(semanticCss).not.toContain('rgba(96, 118, 153');
-    expect(semanticCss).toMatch(/html\[data-ui-theme='dark'\] \{[\s\S]*--noeis-canvas: #16140f;/);
+    expect(semanticCss).toMatch(/html\[data-ui-theme='dark'\] \{[\s\S]*--noeis-canvas: #101e31;/);
     expect(editorialCss).toMatch(/html\[data-ui-theme='dark'\] body\.noeis-editorial \{[\s\S]*background: var\(--vellum-bg\) !important;/);
   });
 

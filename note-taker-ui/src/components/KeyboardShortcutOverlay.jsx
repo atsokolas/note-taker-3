@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { NOEIS_GO_TO_SHORTCUTS, NOEIS_MOVES } from '../navigation/appNavigation';
 
 /**
@@ -74,9 +74,23 @@ export const SHORTCUT_SECTIONS = [
 const Key = ({ children }) => <kbd className="kbd-overlay__key">{children}</kbd>;
 
 const KeyboardShortcutOverlay = ({ open, onClose }) => {
+  const list = useRef(null);
+  const close = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.activeElement;
+    list.current?.focus({ preventScroll: true });
+    return () => previous?.focus({ preventScroll: true });
+  }, [open]);
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event) => {
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        const next = document.activeElement === list.current ? close : list;
+        next.current?.focus();
+      }
       if (event.key === 'Escape') {
         event.stopPropagation();
         onClose?.();
@@ -96,16 +110,16 @@ const KeyboardShortcutOverlay = ({ open, onClose }) => {
         if (event.target === event.currentTarget) onClose?.();
       }}
     >
-      <div className="modal-content modal-content--insert kbd-overlay__panel" role="dialog" aria-label="Keyboard shortcuts">
+      <div className="modal-content modal-content--insert kbd-overlay__panel" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
         <div className="modal-header">
           <div>
             <h3>Keyboard shortcuts</h3>
             <p className="muted small">Press <kbd className="kbd-overlay__key kbd-overlay__key--inline">?</kbd> anywhere to bring this back.</p>
           </div>
-          <button className="icon-button" onClick={onClose} aria-label="Close">×</button>
+          <button ref={close} className="icon-button" onClick={onClose} aria-label="Close">×</button>
         </div>
 
-        <div className="kbd-overlay__sections">
+        <div ref={list} className="kbd-overlay__sections" tabIndex={0} role="region" aria-label="Shortcut list">
           {SHORTCUT_SECTIONS.map((section) => (
             <section key={section.title} className="kbd-overlay__section">
               <h4 className="kbd-overlay__section-title">{section.title}</h4>

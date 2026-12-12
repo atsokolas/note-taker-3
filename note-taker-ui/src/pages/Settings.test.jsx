@@ -50,6 +50,16 @@ describe('Settings redesign', () => {
     }));
   });
 
+  it('opens each picker directly and names the saved background', () => {
+    const onOpenThemePicker = jest.fn();
+    const onOpenWall = jest.fn();
+    renderSettings({ onOpenThemePicker, onOpenWall, uiSettings: { theme: 'nord', backdrop: 'great-wave' } });
+    fireEvent.click(screen.getByRole('button', { name: /Theme Nord/ }));
+    expect(onOpenThemePicker).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /Background The Great Wave off Kanagawa/ }));
+    expect(onOpenWall).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a theme kept from the theme menu', () => {
     const base = { typographyScale: 'large', density: 'comfortable', theme: 'dark', motion: 'system' };
     const { rerender } = renderSettings({ uiSettings: base, onOpenThemePicker: jest.fn() });
@@ -59,6 +69,19 @@ describe('Settings redesign', () => {
       </MemoryRouter>
     );
     expect(screen.getByRole('button', { name: /Dracula/ })).toHaveAttribute('aria-haspopup', 'dialog');
+  });
+
+  it('includes the background in restore and undo', async () => {
+    const onAppearanceCommit = jest.fn().mockResolvedValue({ ok: true });
+    const onAppearanceUndo = jest.fn().mockResolvedValue({ ok: true });
+    renderSettings({ uiSettings: { backdrop: 'great-wave' }, onAppearanceCommit, onAppearanceUndo });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore the defaults' }));
+    expect(onAppearanceCommit).toHaveBeenCalledWith({ backdrop: '' }, expect.objectContaining({ backdrop: '' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(onAppearanceUndo).toHaveBeenCalledWith(expect.objectContaining({
+      before: expect.objectContaining({ backdrop: 'great-wave' }), keys: ['backdrop']
+    }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument());
   });
 
   it('applies an appearance choice at once and offers Undo', async () => {
@@ -100,6 +123,7 @@ describe('Settings redesign', () => {
     expect(screen.getByRole('radio', { name: 'Comfortable' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onAppearanceCommit).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('alert')).toHaveTextContent('That did not save');
   });
 
   it('sends the morning paper to the address typed, in one step', async () => {

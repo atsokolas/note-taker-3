@@ -98,7 +98,7 @@ const ThinkDesk = ({ working, ideas, closed, questions = [], onOpen, onView, onS
   };
 
   return (
-    <section className="think-desk on-wall" aria-labelledby="think-desk-title">
+    <section className="think-desk" aria-labelledby="think-desk-title">
       <header className="think-desk__head">
         <div><p className="think-desk__label">Your notebook</p><h1 id="think-desk-title">Think</h1></div>
         <form className="think-desk__start" onSubmit={start}>
@@ -107,11 +107,16 @@ const ThinkDesk = ({ working, ideas, closed, questions = [], onOpen, onView, onS
           <button type="submit" disabled={!thought.trim() || creating}>Keep</button>
         </form>
       </header>
-      <div className="think-desk__spread on-wall">
+      <div className="think-desk__spread">
         <section className="think-desk__lead" aria-label={lead ? 'Continue writing' : undefined}>
           {lead ? <WhereYouStopped lead={lead} onOpen={onOpen} /> : <>
             <h2>Nothing is underway.</h2>
             <p>Open an idea and choose Working to keep it on your desk.</p>
+            {ideas.length > 0 && (
+              <button type="button" className="think-desk__resume" onClick={() => onView('ideas')}>
+                Browse ideas <span aria-hidden="true">→</span>
+              </button>
+            )}
           </>}
         </section>
         {margin.length ? (
@@ -135,7 +140,7 @@ const ThinkDesk = ({ working, ideas, closed, questions = [], onOpen, onView, onS
         ) : null}
       </div>
       {children}
-      <div className="think-desk__overview on-wall">
+      <div className="think-desk__overview">
         <DeskList title="Working" items={otherWork} view="working" onOpen={onOpen} onView={onView} />
         <DeskList title="Open questions" items={questions} view="questions" onOpen={onOpen} onView={onView} />
         <DeskList title="Closed this month" items={closedLately} view="closed" onOpen={onOpen} onView={onView} detail={item => item.board?.became} />

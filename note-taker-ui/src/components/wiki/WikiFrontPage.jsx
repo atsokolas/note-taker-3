@@ -547,13 +547,13 @@ const WikiFrontPage = ({ initialKind = '' }) => {
   const renderCollection = (emptyComposer = false) => (
     <div className="wiki-collection__shell">
       <nav
-        className={`wiki-collection__nav wall-shelf${mobileNavOpen ? ' is-open' : ''}`}
+        className={`wiki-collection__nav${mobileNavOpen ? ' is-open' : ''}`}
         aria-label="Wiki navigation"
       >
         {nav}
       </nav>
 
-      <section className="wiki-collection__stage on-wall" aria-labelledby="wiki-collection-title">
+      <section className="wiki-collection__stage" aria-labelledby="wiki-collection-title">
         <PageHeader
           titleId="wiki-collection-title"
           title="Wiki"

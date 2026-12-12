@@ -541,11 +541,6 @@ body.noeis-editorial .work-notes .work-return textarea, body.noeis-editorial .wo
 .work-followups > details > summary { display: grid; grid-template-columns: var(--work-entry-toggle) auto; align-items: center; justify-items: start; width: fit-content; min-height: 44px; margin-left: calc(-1 * var(--work-entry-toggle)); padding: 8px 0; cursor: pointer; list-style: none; font-weight: 500; }
 .work-followups > details > summary::-webkit-details-marker { display: none; }
 .work-followups .work-followup-row, .work-followups .work-completed-row { font-family: var(--font-sans); }
-@media (min-width: 1241px) {
-  body.noeis-editorial:has(.work-notes) { --noeis-topbar-height: 64px; }
-  body.noeis-editorial:has(.work-notes) .topbar__content { min-height: 63px; padding-block: 0; }
-  body.noeis-editorial:has(.work-notes) .topbar__primary-link { font: 14px/1.5 var(--font-sans); }
-}
 @media (max-width: 900px) {
   .work-note-header { flex-wrap: wrap; gap: 4px 12px; padding-bottom: 12px; margin-bottom: 20px; }
   .work-note-heading { flex-basis: 100%; }
@@ -750,7 +745,7 @@ body.noeis-editorial .work-notes .work-inspector input:not([type=checkbox]), bod
 .work-notes .work-week-recap button, .work-notes .work-review-sort { padding-inline: 0; font-size: .85rem; }
 @media (max-width: 900px) {
   .work-mobile-views { display: block; margin-block: -12px 20px; }
-  .work-mobile-views .work-primary-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--noeis-rule); }
+  .work-mobile-views .work-primary-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--noeis-rule); }
   .work-mobile-views .work-primary-nav button { justify-content: center; gap: 5px; font-size: .83rem; }
   .work-mobile-views .work-primary-nav button > span { flex: 0 1 auto; }
   .work-mobile-views .work-primary-nav small { margin-left: 0; }
@@ -761,3 +756,14 @@ body.noeis-editorial .work-notes .work-inspector input:not([type=checkbox]), bod
   .work-calendar.is-day > .work-calendar-picker { margin-top: 20px; }
 }
 
+
+.work-actions-page .work-page-title, .work-review-page .work-page-title { font-size: clamp(2.2rem, 4vw, 3.3rem); letter-spacing: -.04em; font-weight: 470; }
+.work-notes .work-actions-toolbar .work-add-day-task { color: var(--noeis-action); font-weight: 600; }
+.work-actions-page .work-empty-line { padding-block: 24px; font: italic 1.2rem/1.4 var(--font-serif); }
+.work-actions-page .work-actions-toolbar nav { gap: 0 14px; }
+.work-dialog:not(.work-inspector) { border-radius: 12px; }
+.work-receipt { border-radius: 8px; border-inline-start: 3px solid var(--noeis-action); }
+@media (max-width: 560px) {
+  .work-notes .work-mobile-views .work-primary-nav button { padding-inline: 2px; font-size: .82rem; }
+  .work-actions-page .work-actions-toolbar nav { gap: 0 8px; }
+}

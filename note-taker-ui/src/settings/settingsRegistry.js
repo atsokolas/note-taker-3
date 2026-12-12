@@ -42,9 +42,9 @@ export const SETTINGS_REGISTRY = Object.freeze([
   {
     id: 'theme',
     section: 'appearance',
-    title: 'Theme and wall',
-    description: 'Follow your device, or choose a theme and a painting for the wall.',
-    keywords: 'theme light dark night bright auto system tokyo midnight omarchy wall painting',
+    title: 'Theme and background',
+    description: 'Choose a theme and preview skies and paintings behind your page.',
+    keywords: 'theme light dark night bright auto system tokyo midnight omarchy wall painting style background wallpaper sky skies landscape backdrop',
     focusId: 'theme'
   },
   {

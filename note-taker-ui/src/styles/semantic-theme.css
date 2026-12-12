@@ -9,19 +9,19 @@
 html[data-ui-theme='light'] {
   color-scheme: light;
 
-  --noeis-canvas: #f7f4ed;
-  --noeis-chrome: #fbf8f1;
-  --noeis-paper: #fffdf8;
-  --noeis-paper-muted: #f4eee2;
-  --noeis-paper-sunken: #eee7d9;
-  --noeis-floating: rgba(255, 253, 248, 0.94);
-  --noeis-ink: #332f29;
-  --noeis-ink-muted: #5f625f;
-  --noeis-ink-subtle: #6b665e;
-  --noeis-rule: rgba(91, 80, 63, 0.16);
-  --noeis-rule-strong: rgba(91, 80, 63, 0.28);
-  --noeis-thread: #b1862e;
-  --noeis-thread-strong: #8b5f1d;
+  --noeis-canvas: #faf8f1;
+  --noeis-chrome: #faf8f1;
+  --noeis-paper: #fffef9;
+  --noeis-paper-muted: #eeefe9;
+  --noeis-paper-sunken: #e4e7e5;
+  --noeis-floating: rgba(255, 254, 249, 0.94);
+  --noeis-ink: #182e49;
+  --noeis-ink-muted: #43566b;
+  --noeis-ink-subtle: #586a78;
+  --noeis-rule: rgba(24, 46, 73, 0.16);
+  --noeis-rule-strong: rgba(24, 46, 73, 0.28);
+  --noeis-thread: #e6512d;
+  --noeis-thread-strong: #b0381a;
   --noeis-success: #6f7340;
   --noeis-living: var(--noeis-success);
   --noeis-living-seed: color-mix(in srgb, var(--noeis-living) 62%, var(--noeis-paper));
@@ -29,13 +29,13 @@ html[data-ui-theme='light'] {
   --noeis-warning: #9a6a2d;
   --noeis-danger: #9b5a46;
   --noeis-danger-soft: color-mix(in srgb, var(--noeis-danger) 12%, var(--noeis-paper));
-  --noeis-action: var(--noeis-thread-strong);
+  --noeis-action: #194dae;
   --noeis-action-strong: color-mix(in srgb, var(--noeis-action) 78%, black);
   --noeis-action-soft: color-mix(in srgb, var(--noeis-thread) 18%, transparent);
   --noeis-active: color-mix(in srgb, var(--noeis-ink) 5%, var(--noeis-paper));
   --noeis-focus: color-mix(in srgb, var(--noeis-action) 38%, transparent);
-  --noeis-shadow-soft: 0 10px 26px rgba(55, 43, 26, 0.08);
-  --noeis-shadow-float: 0 20px 48px rgba(55, 43, 26, 0.14);
+  --noeis-shadow-soft: 0 10px 26px rgba(24, 46, 73, 0.08);
+  --noeis-shadow-float: 0 20px 48px rgba(24, 46, 73, 0.14);
   --noeis-mix-lift: #ffffff;
 
   --noeis-font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -43,11 +43,11 @@ html[data-ui-theme='light'] {
   --noeis-font-mono: "SFMono-Regular", Menlo, Consolas, monospace;
   /* One display face (the reader's serif) at three title sizes: a room, an
      object, a section. Nothing else declares a serif family. */
-  --noeis-type-display: clamp(1.85rem, 1.35rem + 1.45vw, 2.7rem);
+  --noeis-type-display: clamp(2.15rem, 1.35rem + 2.5vw, 3.7rem);
   --noeis-type-title: clamp(1.42rem, 1.16rem + 0.75vw, 2rem);
   --noeis-type-heading: clamp(1.03rem, 0.96rem + 0.32vw, 1.24rem);
   --noeis-type-body: var(--ui-font-size-base, 16px);
-  --noeis-type-meta: 0.72rem;
+  --noeis-type-meta: 0.79rem;
   --noeis-line-reading: 1.68;
   --noeis-line-ui: 1.5;
 
@@ -63,9 +63,9 @@ html[data-ui-theme='light'] {
   --noeis-space-6: calc(32px * var(--noeis-density-scale));
   --noeis-space-7: calc(40px * var(--noeis-density-scale));
   --noeis-space-8: calc(48px * var(--noeis-density-scale));
-  --noeis-radius-control: 10px;
+  --noeis-radius-control: 7px;
   --noeis-radius-sm: 6px;
-  --noeis-radius-panel: 16px;
+  --noeis-radius-panel: 10px;
   --noeis-radius-pill: 999px;
   --noeis-control-height: 44px;
 
@@ -142,7 +142,7 @@ html[data-ui-theme='light'] {
   --motion-base: var(--noeis-motion-base);
   --ease-standard: var(--noeis-ease-standard);
   --theme-transition: background-color var(--noeis-motion-base) var(--noeis-ease-standard), color var(--noeis-motion-base) var(--noeis-ease-standard), border-color var(--noeis-motion-base) var(--noeis-ease-standard);
-  --wiki-warm-accent: var(--noeis-thread);
+  --wiki-warm-accent: var(--noeis-thread-strong);
   --wiki-warm-accent-strong: var(--noeis-thread-strong);
   --wiki-neutral-accent: var(--noeis-ink-subtle);
   --wiki-quiet-danger: var(--noeis-danger);
@@ -150,25 +150,26 @@ html[data-ui-theme='light'] {
 
 html[data-ui-theme='dark'] {
   color-scheme: dark;
-  --noeis-canvas: #16140f;
-  --noeis-chrome: #1a1712;
-  --noeis-paper: #211e17;
-  --noeis-paper-muted: #1c1813;
-  --noeis-paper-sunken: #100f0c;
-  --noeis-floating: rgba(33, 30, 23, 0.94);
-  --noeis-ink: #f1eadc;
-  --noeis-ink-muted: #c5bda9;
-  --noeis-ink-subtle: #948b7d;
+  --noeis-canvas: #101e31;
+  --noeis-chrome: #112136;
+  --noeis-paper: #172941;
+  --noeis-paper-muted: #1c324e;
+  --noeis-paper-sunken: #0d1b2d;
+  --noeis-floating: rgba(23, 41, 65, 0.94);
+  --noeis-ink: #f7f2e4;
+  --noeis-ink-muted: #c7d4df;
+  --noeis-ink-subtle: #a3b5c7;
   --noeis-rule: rgba(223, 206, 166, 0.16);
   --noeis-rule-strong: rgba(223, 206, 166, 0.28);
-  --noeis-thread: #d6ad63;
-  --noeis-thread-strong: #e0b971;
+  --noeis-action: #9bc6ff;
+  --noeis-thread: #ff805a;
+  --noeis-thread-strong: #ff9776;
   --noeis-danger: #c78978;
   --noeis-focus: color-mix(in srgb, var(--noeis-action) 46%, transparent);
   --noeis-shadow-soft: 0 10px 26px rgba(0, 0, 0, 0.36);
   --noeis-shadow-float: 0 22px 52px rgba(0, 0, 0, 0.52);
-  --noeis-mix-lift: #332812;
-  --text-on-accent: #100f0c;
+  --noeis-mix-lift: #233e5d;
+  --text-on-accent: #0d1b2d;
 }
 
 /* Named palettes: Tokyo Midnight and the community themes. Each one names
@@ -211,6 +212,7 @@ html[data-ui-theme='tokyo-midnight'] {
   --noeis-rule-strong: #66758d;
   --noeis-thread: #d9a46f;
   --noeis-thread-strong: #e0b07a;
+  --noeis-action: var(--noeis-thread-strong);
   --noeis-success: #8ccba7;
   --noeis-warning: #e7b879;
   --noeis-danger: #ff9b92;

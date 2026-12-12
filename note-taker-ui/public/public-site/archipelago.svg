@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 852" fill="#142d54">
+  <title>Islands rising from the pages of an open book</title>
+  <defs>
+    <pattern id="cut" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(31)">
+      <rect width="1.4" height="6" fill="#fdf7e6"/>
+    </pattern>
+    <pattern id="tide" width="76" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 2h12l5-1 34 1-26 1H0m76-1H62l14 1M9 9l24-1 8-1 27 2-23-1-9 2z" fill="#fff6e1"/>
+    </pattern>
+    <pattern id="stipple" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".85"/><circle cx="3.5" cy="3.5" r=".7"/>
+    </pattern>
+    <g id="pine">
+      <path d="M0 0q-15-9-3-64Q11-21 3-4L1 0v8h-2z"/>
+      <path d="M-4-3q-8-11 1-55L0-9z" fill="url(#cut)" opacity=".7"/>
+    </g>
+    <path id="bird" d="M0 0q11-5 19 2 6-12 22-11Q25-6 20 8 12 0 0 0"/>
+    <path id="sea" d="M64 207q154-35 256 14 108-50 253-12l37 112q-178-21-290 41-117-55-289-27z"/>
+    <g id="book">
+      <path fill="#729ab6" d="m117 193 29-22 27-3 46-18 32 6 24 11 24 2 32 15 42-8 7-5 45-10 102 34-182 49z"/>
+      <path fill="url(#cut)" d="m117 193 29-22 27-3 46-18 32 6 24 11 24 2 32 15 42-8 7-5 45-10 102 34-182 49z"/>
+      <!-- Boards, signatures and a ribbon -->
+      <path d="M55 226Q188 202 316 251q135-51 270-28l45 133q-148-3-280 41-21 24-55 5Q145 365 7 375Z"/>
+      <path fill="#fffbeb" stroke="#142d54" stroke-width="3" d="M63 210q150-29 257 18 104-54 254-20l43 137q-142-8-274 47-15 14-45 3-102-43-278-30Z"/>
+      <path fill="none" stroke="#244b8b" stroke-width="2" d="M32 340q165-17 288 31 127-61 286-45M26 346q165-19 291 34M46 350q152-11 243 26m57 3q132-58 265-45M24 358q141-18 286 31m46-5q133-58 252-43"/>
+      <path fill="#ee4c26" d="m148 349 35 4-29 59-12-19-25 12Z"/>
+      <use xlink:href="#sea" fill="currentColor"/>
+      <use xlink:href="#sea" fill="url(#tide)" opacity=".86"/>
+      <path fill="#ffb65d" d="m339 216 27-9 54-6-25 5 12 1-29 3 18 2-41 4 37 3-68 3 34-3zm-11 16 47-3-16 3 25 1-62 2z"/>
+      <!-- Far shore -->
+      <path fill="#367275" d="M65 208q46-26 93-17l28-5 57 13 10 7 45 6-51 5-19 10-89 4-62 14-21-5Z"/>
+      <path fill="url(#stipple)" d="m65 207 93-16 28-5 57 13 13 10-100 9-100 19z"/>
+      <path d="m53 251 105-13 12-8 53-2-17-5-25-4 54-6-88-5-39-12-36 9z"/>
+      <use xlink:href="#pine" transform="translate(104 206) scale(1.7)"/>
+      <use xlink:href="#pine" transform="translate(124 211) scale(1.15)"/>
+      <use xlink:href="#pine" transform="translate(87 208) scale(.8)"/>
+      <path fill="#fff8da" d="M145 210v-19l16-12 12 13v16zm32 2v-13l9-10h16l10 12v11z"/>
+      <path fill="#fa542d" d="m142 193 15-16 8 1 11 16-18-10zm39 6 9-12h15l10 14z"/>
+      <path d="M154 210v-11h6v11zm11-14h4v6h-4zm32 8h5v6h-5z"/>
+      <!-- The light -->
+      <path fill="#173664" d="m388 236 26-10 10-15 18-1 7-21 23-10 15-20 24 2 14 14 25 8 6 12 17 13 23 71-69-16-17-13-68-8Z"/>
+      <path fill="url(#cut)" d="m407 230 17-19 18-1 7-21 23-10 15-20 24 2 14 14-34 8-26 39 47-22-11 17-32 16 66 8z"/>
+      <path fill="#367275" d="m425 207 19-27 29-8 7-17 29-2 20 19 22 6 24 33-31-10-3-8-24-4-9-15-34 7z"/>
+      <path fill="#fffbeb" stroke="#142d54" stroke-width="3" d="m466 171 12-77h22l5 64-26 2z"/>
+      <path fill="#ed4a24" d="m473 132 3-21 23-7 2 20zm-4 26 2-12 30-10 2 17z"/>
+      <path d="M471 95v-6h6V72h-6l16-14 1-16 2 16 16 14h-6v17h6v6Z"/>
+      <path fill="#ffdc7c" d="M481 76h5v13h-5zm9 0h6v13h-6z"/>
+      <use xlink:href="#pine" transform="translate(537 180) scale(1.07)"/>
+      <use xlink:href="#pine" transform="translate(551 189) scale(.64)"/>
+      <path fill="#fffbeb" d="m246 278 40-54-3 54zm44 0 1-47 21 47z"/>
+      <path d="M239 282h78l-14 10h-52z"/>
+      <path fill="#f9522d" d="m289 222-23-2 22-6z"/>
+      <path d="m321 221-12 103 11 38 8-55z" opacity=".52"/>
+      <path fill="#fff8da" d="m29 333 41-6 82-3-57-6-43 3 128-9-38 8 68 4-52 4 99 16-98-11zm316 11 66-25 54-4 37-11 89 5-112 2 37 5-60 5z"/>
+    </g>
+  </defs>
+  <!-- The sky changes. Both impressions use the very same book and coast. -->
+  <!-- Daybreak -->
+  <path fill="#b5d7db" d="M105 208a220 178 0 0 1 440 0Z"/>
+  <path fill="url(#stipple)" opacity=".36" d="M105 208a220 178 0 0 1 440 0Z"/>
+  <circle cx="361" cy="115" r="68" fill="#fa542d"/>
+  <path fill="#fff9e9" d="m69 142 186-5-84-4 188-1-61 3 8 5zm165-40 142-5-95-3 45-2-137 1 64 4zm205-23 137-4-41-3-55 2 16 2zM34 169l113-3 27 4z"/>
+  <use xlink:href="#bird" transform="translate(191 75) rotate(-6)"/>
+  <use xlink:href="#bird" transform="translate(235 49) scale(.54)"/>
+  <use xlink:href="#bird" transform="translate(237 91) scale(.72) rotate(17)"/>
+  <use xlink:href="#book" color="#2252ae"/>
+  <g transform="translate(0 426)">
+    <path fill="#224985" d="M105 208a220 178 0 0 1 440 0Z"/>
+    <path fill="url(#stipple)" d="M105 208a220 178 0 0 1 440 0Z"/>
+    <path fill="#ffedaf" d="M380 58a48 48 0 1 0 46 64 48 48 0 0 1-46-64"/>
+    <path fill="#fff5cd" d="m275 50 2 8 8 2-8 2-2 8-2-8-8-2 8-2zm-100 51 2 6 6 2-6 2-2 6-2-6-6-2 6-2zm136-21 2 3 4 2-4 1-2 4-1-4-4-1 4-2zm91-14 2 4 4 1-4 2-2 4-1-4-4-2 4-1z"/>
+    <path fill="#ffe797" opacity=".54" d="M482 79 136 132l-21 31 6 20L482 85Z"/>
+    <path fill="#fff7d9" d="M482 82 130 155l207-37Z"/>
+    <use xlink:href="#book" color="#173b74"/>
+  </g>
+</svg>

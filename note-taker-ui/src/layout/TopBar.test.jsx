@@ -43,6 +43,24 @@ describe('TopBar help menu', () => {
     expect(onSearchOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('dismisses the room switcher on Escape, outside clicks and navigation', () => {
+    render(<MemoryRouter><TopBar primaryNav={[{ label: 'Library', to: '/library' }]} /></MemoryRouter>);
+    const trigger = screen.getByRole('button', { name: 'Rooms' });
+    const link = screen.getByRole('link', { name: 'Library' });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    link.focus();
+    fireEvent.keyDown(link, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(document.body);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    fireEvent.click(link);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('links the brand home', () => {
     render(
       <MemoryRouter>

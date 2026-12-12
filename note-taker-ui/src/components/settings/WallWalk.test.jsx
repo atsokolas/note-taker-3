@@ -31,6 +31,18 @@ describe('WallWalk', () => {
     expect(root.hasAttribute('data-walking')).toBe(false);
   });
 
+  it('keeps the preview while an earlier theme save settles, then cancels to the latest settings', () => {
+    const { rerender, onCancel, onHang } = walk();
+    fireEvent.click(screen.getByRole('button', { name: 'Skies' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Woodblock' }));
+    rerender(<WallWalk settings={{ theme: 'light', backdrop: 'great-wave' }} onCancel={onCancel} onHang={onHang} />);
+    expect(root.dataset.uiTheme).toBe('light');
+    expect(root.style.getPropertyValue('--wall-day')).toBe('url("/skies/coast/woodblock-day.webp")');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(root.style.getPropertyValue('--wall-day')).toBe('url("/walls/great-wave.webp")');
+    expect(onHang).not.toHaveBeenCalled();
+  });
+
   it('hangs the one you stop at', () => {
     const { onHang } = walk('great-wave');
     expect(screen.getByRole('button', { name: 'Paintings' })).toHaveAttribute('aria-pressed', 'true');

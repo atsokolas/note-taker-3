@@ -86,7 +86,7 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
   ].filter(([, value]) => (Array.isArray(value) ? value.length : value));
 
   return (
-    <div className="museum on-wall">
+    <div className="museum">
       <header className="museum__head">
         <h1>{wallTitle(name)}</h1>
         <div className="museum__about">
@@ -97,7 +97,7 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
       </header>
       {retired.includes(open) ? <p className="museum__retired" role="status">This piece was taken down from the wall.</p> : null}
       {pieces.length ? (
-        <div className={`museum__wall stands-on-wall${active ? ' is-tracing' : ''}`} ref={wall} onKeyDown={key} onPointerLeave={() => setTouched('')}>
+        <div className={`museum__wall${active ? ' is-tracing' : ''}`} ref={wall} onKeyDown={key} onPointerLeave={() => setTouched('')}>
           <MuseumTree pieces={pieces} lanes={lanes} lineage={lineage} active={active} {...layout} />
           <ol className="museum__plates" aria-label={wallTitle(name)}>
             {pieces.map((piece, index) => {

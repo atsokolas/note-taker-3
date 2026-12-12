@@ -116,8 +116,8 @@
 .museum-kept li { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 16px; border: 1px solid var(--noeis-rule); border-radius: 4px; }
 .museum-kept__title { font: italic 18px/1.3 var(--font-serif); }
 .museum-kept__title q { display: block; margin-top: 6px; color: var(--noeis-ink-subtle); font: italic 15px/1.45 var(--font-serif); quotes: "“" "”"; }
-.museum-kept .add-to-project-trigger { align-self: flex-start; color: var(--noeis-thread); font-size: 14px; }
-.museum-kept .add-to-project-status a { color: var(--noeis-thread); }
+.museum-kept .add-to-project-trigger { align-self: flex-start; color: var(--noeis-thread-strong); font-size: 14px; }
+.museum-kept .add-to-project-status a { color: var(--noeis-thread-strong); }
 
 /* The label, written when a piece is hung and whenever you have more to say. */
 .museum-sheet-backdrop { position: fixed; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--noeis-ink) 28%, transparent); }
@@ -129,7 +129,7 @@
 .museum-sheet legend { margin-bottom: 6px; padding: 0; font-size: 13px; color: var(--noeis-ink-subtle); }
 .museum-sheet__passages { display: grid; gap: 6px; max-height: 210px; overflow-y: auto; }
 .museum-sheet .museum-sheet__passages button { padding: 8px 12px; border: 1px solid var(--noeis-rule); border-radius: 6px; background: transparent; color: var(--noeis-ink); font: 15px/1.35 var(--font-serif); text-align: left; cursor: pointer; }
-.museum-sheet .museum-sheet__passages button[aria-pressed='true'] { border-color: var(--noeis-thread); background: color-mix(in srgb, var(--noeis-thread) 10%, transparent); }
+.museum-sheet .museum-sheet__passages button[aria-pressed='true'] { border-color: var(--noeis-thread-strong); background: color-mix(in srgb, var(--noeis-thread) 10%, transparent); }
 .museum-sheet__field { display: grid; gap: 5px; min-width: 0; font-size: 13px; color: var(--noeis-ink-subtle); }
 .museum-sheet__field :is(input, textarea) { width: 100%; padding: 9px 12px; border: 1px solid var(--noeis-rule-strong); border-radius: 6px; background: var(--noeis-paper); color: var(--noeis-ink); font: 16px/1.4 var(--font-serif); resize: vertical; }
 .museum-sheet__field small { font-size: 12px; font-style: italic; }
@@ -138,7 +138,7 @@
 .museum-sheet__preview :is(.museum-passage, .museum-maxim) { font-size: calc(var(--size) * 0.62); }
 .museum-sheet__row { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 16px; }
 .museum-sheet__check { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
-.museum-sheet__check input { width: 18px; height: 18px; accent-color: var(--noeis-thread); }
+.museum-sheet__check input { width: 18px; height: 18px; accent-color: var(--noeis-thread-strong); }
 .museum-sheet__more { display: grid; gap: 12px; }
 .museum-sheet__more summary { cursor: pointer; font-size: 14px; color: var(--noeis-ink-muted); }
 .museum-sheet__more[open] summary { margin-bottom: 4px; }
@@ -184,14 +184,4 @@
 @media (prefers-reduced-motion: reduce) {
   .museum-tree__branch.is-inked { animation: none; stroke-dashoffset: 0; }
   .museum-plate { transition: none; }
-}
-
-/* On the wall the catalogue's margin (years and tree) is one paper column, and each plate hangs beside it as its own sheet. */
-html[data-ui-wall] .museum__wall { border-top: 0; padding-top: 0; }
-html[data-ui-wall] .museum__wall::before { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--museum-year) + var(--museum-tree)); background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
-html[data-ui-wall] .museum__plates { position: relative; }
-html[data-ui-wall] .museum-plate { border-bottom: 0; margin-bottom: calc(var(--wall-sheet) * 3); }
-html[data-ui-wall] :is(.museum-plate__open, .museum-spread) { width: auto; margin-left: calc(var(--wall-sheet) * 3); background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
-@media (max-width: 900px) {
-  html[data-ui-wall] .museum-plate__year { margin: 0 0 var(--wall-sheet) calc(var(--wall-sheet) * 3); background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
 }

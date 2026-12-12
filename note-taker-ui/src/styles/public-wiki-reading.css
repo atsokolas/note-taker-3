@@ -1,5 +1,5 @@
 .shared-wiki-page {
-  --public-wiki-accent: var(--noeis-living-sap, var(--text-primary));
+  --public-wiki-accent: var(--noeis-action);
   --public-wiki-evidence: color-mix(in srgb, var(--public-wiki-accent) 8%, var(--surface));
   --public-wiki-mark: color-mix(in srgb, var(--wiki-warm-accent, #ad792a) 23%, var(--surface));
 }
@@ -19,7 +19,7 @@
 .shared-wiki-page .public-wiki-masthead .shared-wiki-page__brand {
   align-self: center;
   border-bottom: 0;
-  font: italic 550 1.85rem/1 var(--font-serif);
+  font: 620 2rem/1 var(--font-serif);
   letter-spacing: -.045em;
 }
 
