@@ -20,19 +20,43 @@ const fingerprint = (value) => {
 // The cache needs to notice an account switch, not retain the credential that
 // proves the account. A short-lived dual fingerprint gives it that boundary
 // without copying the bearer token into another long-lived module variable.
-export const getStoredAuthScope = () => fingerprint(
-  typeof window === 'undefined' ? '' : window.localStorage?.getItem('token')
-);
+let session = 0;
+let libraryRevision = 0;
+let readingRevision = 0;
+
+export const endSession = () => { session += 1; };
+export const getStoredAuthScope = () => {
+  const token = typeof window === 'undefined' ? '' : window.localStorage?.getItem('token');
+  return `${session}:${fingerprint(token)}`;
+};
+
+export const getLibraryScope = () => `${getStoredAuthScope()}:${libraryRevision}`;
+
+// Reading further changes Resume and today's shelf, without discarding the catalogue.
+export const recordReadingProgress = () => { readingRevision += 1; };
+const getReadingScope = () => [getLibraryScope(), readingRevision, new Date().toDateString()].join(':');
+
+// The collection can change outside Library, including from an import or an issue.
+export const recordLibraryWrite = ({ method, url = '' } = {}) => {
+  if (!/^(post|patch|put|delete)$/i.test(method)) return;
+  if (/^\/(?:api\/)?articles\/[^/]+\/(?:reading-state|highlights\/[^/]+\/opened)(?:\?|$)/.test(url)) return;
+  if (/^\/(?:api\/)?(?:articles?|library|folders|import|kept|threads|books|highlights|ink|strike)(?:[/?]|$)/.test(url)
+    || /^\/api\/editions\/[^/]+\/items\/[^/]+\/(?:save|later)$/.test(url)) libraryRevision += 1;
+};
 
 export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value => value, getScope = getStoredAuthScope }) => {
   let snapshot = emptySnapshot();
 
-  const read = async ({ force = false } = {}) => {
+  const peek = () => {
     const scope = getScope();
     if (snapshot.scope !== scope) snapshot = emptySnapshot(scope);
+    return Date.now() - snapshot.cachedAt < ttlMs ? snapshot.value : undefined;
+  };
+
+  const read = async ({ force = false } = {}) => {
+    const current = peek();
+    if (!force && current !== undefined) return current;
     const scopedSnapshot = snapshot;
-    const fresh = scopedSnapshot.value !== undefined && (Date.now() - scopedSnapshot.cachedAt) < ttlMs;
-    if (!force && fresh) return scopedSnapshot.value;
     if (scopedSnapshot.pending) return scopedSnapshot.pending;
 
     scopedSnapshot.pending = Promise.resolve()
@@ -51,6 +75,11 @@ export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value =
 
   return Object.freeze({
     read,
+    peek,
     reset: () => { snapshot = emptySnapshot(); }
   });
 };
+
+export const createReadingSnapshot = load => createAuthScopedSnapshotCache({
+  ttlMs: 60_000, getScope: getReadingScope, load
+});

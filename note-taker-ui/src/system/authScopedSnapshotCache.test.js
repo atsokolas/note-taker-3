@@ -1,6 +1,35 @@
-import { createAuthScopedSnapshotCache, getStoredAuthScope } from './authScopedSnapshotCache';
+import { createAuthScopedSnapshotCache, getStoredAuthScope, endSession, getLibraryScope, recordLibraryWrite } from './authScopedSnapshotCache';
 
 describe('authScopedSnapshotCache', () => {
+  it('can display a fresh shelf during refresh but never after expiry, writes or logout', async () => {
+    const load = jest.fn().mockResolvedValue(['first']);
+    const cache = createAuthScopedSnapshotCache({ load, ttlMs: 1000, getScope: getLibraryScope });
+    localStorage.setItem('token', 'reader');
+    await cache.read();
+    load.mockResolvedValue(['next']);
+    const refresh = cache.read({ force: true });
+    expect(cache.peek()).toEqual(['first']);
+    await refresh;
+    recordLibraryWrite({ method: 'get', url: '/articles/123' });
+    recordLibraryWrite({ method: 'patch', url: '/api/articles/123/reading-state' });
+    recordLibraryWrite({ method: 'post', url: '/api/articles/123/highlights/456/opened' });
+    expect(cache.peek()).toEqual(['next']);
+    recordLibraryWrite({ method: 'post', url: '/api/editions/1/items/2/save' });
+    expect(cache.peek()).toBeUndefined();
+    await cache.read();
+    endSession();
+    expect(cache.peek()).toBeUndefined();
+    jest.useFakeTimers();
+    try {
+      await cache.read();
+      jest.advanceTimersByTime(1000);
+      expect(cache.peek()).toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+      localStorage.clear();
+    }
+  });
+
   it('uses an opaque account scope instead of retaining the bearer token', () => {
     localStorage.setItem('token', 'private-bearer-token');
     expect(getStoredAuthScope()).not.toContain('private-bearer-token');

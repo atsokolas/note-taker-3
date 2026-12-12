@@ -53,9 +53,9 @@ export const fetchWithCache = async (key, fetcher, { force = false, ttlMs = 0 } 
   }
   const request = Promise.resolve()
     .then(fetcher)
-    .then((data) => setCached(key, data, { ttlMs }))
+    .then(data => pendingStore.get(key) === request ? setCached(key, data, { ttlMs }) : data)
     .finally(() => {
-      pendingStore.delete(key);
+      if (pendingStore.get(key) === request) pendingStore.delete(key);
     });
   pendingStore.set(key, request);
   return request;
