@@ -619,12 +619,9 @@ const readerStateOf = (item) => {
 };
 
 const itemIsNew = (item = {}) => !READER_STATUSES.includes(item?.readerState?.status);
-const itemIsReady = (item = {}) => Boolean(
-  publicText(item.title, 400)
-  && publicText(item.finding, 2000)
-  && publicText(item.boundary, 2000)
-  && publicHttpUrl(item.url)
-);
+const ARRIVAL_TEXT = Object.freeze(['title', 'finding', 'boundary']);
+const itemIsReady = (item = {}) => ARRIVAL_TEXT.every(key => String(item[key] ?? '').trim())
+  && Boolean(publicHttpUrl(item.url));
 
 /**
  * Keep the reader's work when an agent rewrites the week.
@@ -784,6 +781,7 @@ module.exports = {
   publicHands,
   publicHttpUrl,
   READER_STATUSES,
+  ARRIVAL_TEXT,
   readerLayerOf,
   readingsOf,
   resolveEditionProfile,

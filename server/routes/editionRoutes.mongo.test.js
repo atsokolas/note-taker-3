@@ -125,6 +125,80 @@ test('the stand batches each reader’s first receipts across papers, and a read
     assert.equal((await get(`/${foreign._id}/items/first/read`)).status, 404);
     assert.equal((await Article.findById(saved._id)).lastOpenedAt, null);
     assert.equal(await Article.countDocuments({ userId }), 1);
+
+    // Equal starts, overlapping windows, tied dates across papers and a
+    // narrower limit must all agree with the full run. Use raw inserts to
+    // include older records that could not pass today's filing rules.
+    const at = day => new Date(Date.UTC(2026, 0, day));
+    const raw = (profile, day, end, fields) => ({
+      ...issue(profile, day), windowStart: at(day), windowEnd: at(end), createdAt: at(end), ...fields
+    });
+    const legacy = [
+      item('complete'),
+      { ...item('numeric'), title: 42 },
+      { ...item('unsupported'), url: 'javascript:void(0)' },
+      { ...item('bad'), url: 'https://[not-a-domain/' },
+      { ...item('no-title'), title: '\ufeff' },
+      { ...item('no-text'), finding: '\t\n\u2003' },
+      { ...item('no-boundary'), boundary: '' },
+      { ...item('old'), readerState: { status: 'opened' } },
+      { ...item('kept'), readerState: { status: 'later' } },
+      { ...item('legacy'), readerState: { status: 'unknown' }, url: ' HTTP://example.org/path ' }
+    ];
+    await Edition.collection.insertMany([
+      raw('daily', 6, 13, { headline: 'Overlapping', items: [item('back')] }),
+      raw('daily', 8, 12, { headline: 'Other window' }),
+      raw('daily', 8, 10, { standfirst: 'Latest', items: legacy }),
+      raw('weekly', 6, 13, { _id: new mongoose.Types.ObjectId('000000000000000000000001'), headline: 'Tied back issue' }),
+      raw('weekly', 9, 10, { items: [] }),
+      raw('noeis_acceptance_20261212', 11, 14, { headline: 'Test data' }),
+      raw('daily', 12, 15, { userId: other, headline: 'Someone else' })
+    ]);
+    const full = await list('newest');
+    const ranked = await list('covers&backIssues=2');
+    // Insertion order is the reverse of id order at the first limit.
+    assert.equal(full[0].profile, 'weekly');
+    for (const open of ['newest', 'directory', 'covers']) {
+      const first = await (await get('?open=' + open + '&limit=1')).json();
+      assert.deepEqual(order(first.editions), order(full.slice(0, 1)));
+    }
+    assert.deepEqual(order(ranked), order(full));
+    assert.deepEqual(order(await list('directory')), order(full));
+    assert.equal(ranked.length, 122);
+    assert.deepEqual(ranked.filter(row => row.cover).map(row => row._id), full.filter(row => row.items).map(row => row._id));
+    const tip = ranked.find(row => row.headline === 'Latest');
+    assert.equal(tip.newCount, 3);
+    assert.equal(tip.cover.length, legacy.length);
+    assert.deepEqual(ranked.find(row => row.profile === 'weekly' && row.cover).cover, []);
+    assert.ok(ranked.some(row => row.headline === 'Tied back issue'));
+    assert.ok(ranked.some(row => row.headline === 'Overlapping'));
+    const limited = (await (await get('?open=covers&profile=daily&limit=1')).json()).editions;
+    assert.equal(limited[0].headline, 'Overlapping');
+    assert.equal(limited[0].cover.length, 1);
+    await Edition.updateOne({ _id: tip._id, userId }, { $set: { 'items.0.readerState.status': 'opened' } });
+    assert.equal((await list('covers')).find(row => row._id === tip._id).newCount, 2);
+
+    // Inspect the actual database reply, not just what Express serializes.
+    await Edition.collection.insertMany(Array.from({ length: 378 }, (_, i) => issue('monthly', -i - 2)));
+    const batches = [];
+    const captureIndex = ({ commandName, reply }) => {
+      if (commandName === 'aggregate' || commandName === 'getMore') {
+        batches.push(reply.cursor.firstBatch || reply.cursor.nextBatch);
+      }
+    };
+    client.on('commandSucceeded', captureIndex);
+    const large = await list('covers&backIssues=30');
+    client.off('commandSucceeded', captureIndex);
+    assert.equal(large.length, 500);
+    assert.equal(batches.length, 1);
+    const [batch] = batches;
+    assert.equal(batch.length, 500);
+    assert.equal(batch.filter(row => row.cover).length, papers.length);
+    assert.ok(batch.filter(row => row.headline !== undefined).length <= papers.length + 30);
+    assert.ok(!JSON.stringify(batch).includes('Old story'));
+    assert.ok(batch.every(row => !row.items));
+    assert.ok(!JSON.stringify(batch).includes('An observation.'));
+    assert.ok(!JSON.stringify(batch).includes('In a few words.'));
   } finally {
     server?.close();
     await mongoose.disconnect();

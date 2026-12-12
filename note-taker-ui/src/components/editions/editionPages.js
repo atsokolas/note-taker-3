@@ -3,7 +3,12 @@ import { getEditionScope } from '../../system/authScopedSnapshotCache';
 import { prepareRequest, takePrepared } from '../../utils/cache';
 import { readEdition } from './editionReadingState';
 
-export const BACK_ISSUES = 30;
+const BACK_ISSUES = 30;
+
+export const backIssuesOf = papers => papers
+  .flatMap(paper => paper.issues.slice(0, -1).map(issue => ({ paper, issue })))
+  .sort((left, right) => Date.parse(right.issue.windowStart) - Date.parse(left.issue.windowStart))
+  .slice(0, BACK_ISSUES);
 
 export const standPage = (params, view) => {
   if (params.get('power') === '1' || params.get('paper')) return 'newest';

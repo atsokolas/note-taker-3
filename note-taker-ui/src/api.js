@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { endSession, recordLibraryWrite } from './system/authScopedSnapshotCache';
+import { endSession, getStoredAuthScope, recordLibraryWrite } from './system/authScopedSnapshotCache';
 import { clearCached } from './utils/cache';
 import { createBackendRecovery, shouldRecoverBackend } from './apiRecovery';
 
@@ -89,8 +89,10 @@ const recoverBackend = createBackendRecovery({
   })
 });
 
+// Capture the session in the same turn as the caller's authorization header.
 api.interceptors.request.use((config) => {
   if (isPublicAuthRequest(config)) return config;
+  config.__noeisSession = getStoredAuthScope();
   const token = localStorage.getItem('token');
   if (!token) return config;
 
@@ -100,7 +102,7 @@ api.interceptors.request.use((config) => {
     redirectToLogin('expired');
     const error = new Error('AUTH_EXPIRED');
     error.code = 'AUTH_EXPIRED_LOCAL';
-    return Promise.reject(error);
+    throw error;
   }
 
   if (!config.headers) config.headers = {};
@@ -108,7 +110,7 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
-});
+}, undefined, { synchronous: true });
 
 api.interceptors.response.use(
   response => {
@@ -116,7 +118,10 @@ api.interceptors.response.use(
     return response;
   },
   async (error) => {
-    if (isPublicAuthRequest(error.config)) {
+    // A cancelled read from a past session must not wake the server,
+    // replay with old credentials or sign the current reader out.
+    const stale = () => error.config?.__noeisSession && error.config.__noeisSession !== getStoredAuthScope();
+    if (isPublicAuthRequest(error.config) || stale()) {
       return Promise.reject(error);
     }
     // Check if the error is a 401 (Unauthorized) or 403 (Forbidden)
@@ -129,6 +134,7 @@ api.interceptors.response.use(
     if (shouldRecoverBackend(error)) {
       try {
         await recoverBackend();
+        if (stale()) return Promise.reject(error);
         return api.request({
           ...error.config,
           __noeisWakeRetry: true

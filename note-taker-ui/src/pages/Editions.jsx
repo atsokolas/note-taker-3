@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useEdition } from '../components/editions/editionReadingState';
 import { readEditions, standPage } from '../components/editions/editionPages';
-import { getEditionScope, getStoredAuthScope } from '../system/authScopedSnapshotCache';
+import { endSession, forgetCovers, getEditionScope, getStoredAuthScope } from '../system/authScopedSnapshotCache';
 import { getCached, setCached } from '../utils/cache';
 import { roomModules } from '../navigation/roomModules';
 import RouteLoadingFallback from '../layout/RouteLoadingFallback';
@@ -27,7 +27,7 @@ const useStand = (reading, page) => {
   const usable = stand?.scope === scope && (reading || onRack || stand.open === open);
   const editions = usable ? stand.rows
     : reading && stand?.account === account ? stand.rows.map(row => ({ ...row, items: undefined })) : null;
-  const [error, setError] = useState('');
+  const [failed, setFailed] = useState('');
   const loadOnEntry = !reading || !stand;
 
   useEffect(() => {
@@ -41,13 +41,15 @@ const useStand = (reading, page) => {
         if (!active || account !== getStoredAuthScope()) return;
         // A write during this read changes scope. Rendering the tagged
         // response then starts a fresh read without showing stale results.
-        const next = { account, scope, open, rows };
-        if (!reading && scope === getEditionScope()) setCached(LAST_STAND, next, { ttlMs: REFRESH_MS });
+        const next = { account, scope, open, rows, expiresAt: Date.now() + REFRESH_MS };
+        if (!reading && scope === getEditionScope()) {
+          setCached(LAST_STAND, next, { ttlMs: REFRESH_MS });
+          forgetCovers();
+        }
         setStand(next);
-        setError('');
+        setFailed('');
       } catch (_error) {
-        /* A failed refresh keeps the paper readable; only a first load says so. */
-        if (active && first && account === getStoredAuthScope()) setError('Your papers did not open. Please try again.');
+        if (active && account === getStoredAuthScope()) setFailed(open);
       } finally {
         loading = false;
       }
@@ -62,11 +64,13 @@ const useStand = (reading, page) => {
     };
   }, [account, scope, loadOnEntry, open, reading]);
 
-  return { editions, error: open === stand?.open && usable ? '' : error, onRack };
+  const error = failed === open && (!usable || stand.open !== open || page === 'covers')
+    ? 'Your papers did not open. Please try again.' : '';
+  return { editions, error, onRack, revision: scope, expiresAt: usable ? stand.expiresAt : 0 };
 };
 
 // Start the index alongside the layout download. An issue never waits on the index.
-export default function Editions({ View = LazyEditionsView }) {
+function EditionRoute({ View }) {
   const { id } = useParams();
   const [params] = useSearchParams();
   const [view, setView] = useEdition('stand', 'view');
@@ -77,4 +81,24 @@ export default function Editions({ View = LazyEditionsView }) {
       <View key={id} id={id} {...stand} view={onRack ? 'stand' : view} setView={setView} />
     </Suspense>
   );
+}
+
+// A sign-out or account switch in another tab also retires the mounted reader.
+export default function Editions({ View = LazyEditionsView }) {
+  const [account, setAccount] = useState(getStoredAuthScope);
+  useEffect(() => {
+    const changed = ({ key }) => {
+      if (key !== 'token' && key !== null) return;
+      endSession();
+      if (!localStorage.getItem('token')) {
+        setAccount(null);
+        window.location.replace('/login');
+        return;
+      }
+      setAccount(getStoredAuthScope());
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, []);
+  return account ? <EditionRoute key={account} View={View} /> : null;
 }

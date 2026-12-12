@@ -5,7 +5,7 @@ import Editions from './Editions';
 import EditionsView from './EditionsView';
 import { prepareEditions } from '../components/editions/editionPages';
 import { clearCached } from '../utils/cache';
-import { endSession, recordLibraryWrite } from '../system/authScopedSnapshotCache';
+import { COVER_SNAPSHOT, endSession, recordLibraryWrite } from '../system/authScopedSnapshotCache';
 import * as api from '../api/editions';
 import { createNotebookEntry } from '../api/notebook';
 import backendApi from '../api';
@@ -27,7 +27,7 @@ jest.mock('../api/editions');
 jest.mock('../api/notebook', () => ({ createNotebookEntry: jest.fn() }));
 jest.mock('../api/home', () => ({ readUnderneathMonths: jest.fn(), keepFrom: jest.fn() }));
 const { keepFrom, readUnderneathMonths } = require('../api/home');
-jest.mock('../api', () => ({ get: jest.fn() }));
+jest.mock('../api', () => ({ get: jest.fn(), hasUsableStoredToken: jest.requireActual('../api').hasUsableStoredToken }));
 jest.mock('../components/editions/editionReadingState', () => ({
   ...jest.requireActual('../components/editions/editionReadingState'),
   useEdition: jest.fn()
@@ -1077,4 +1077,149 @@ it('preserves a draft brief while switching from the rack to a slow front page',
   await act(async () => { finish([edition, ai]); });
   expect(await screen.findByRole('heading', { name: 'The Noeis Edition' })).toBeVisible();
   expect(screen.getByLabelText(topic)).toHaveValue('Transit');
+});
+
+describe('the last closed Newsstand in this tab', () => {
+  const token = id => `header.${btoa(JSON.stringify({ id, exp: 4102444800 }))}.signature`;
+  const cover = { name: /This Week in AI.*46.7%/ };
+  const mount = () => render(<Editions View={EditionsView} />);
+  let rows;
+  beforeEach(() => {
+    const ai = twoPapers();
+    localStorage.setItem('token', token('reader'));
+    localStorage.setItem('noeis:kept:reader:edition.stand.view', '"stand"');
+    readingState.useEdition.mockImplementation(id => [id === 'stand' ? 'stand' : null, jest.fn()]);
+    rows = [
+      { ...edition, items: undefined, cover: [] },
+      { ...ai, items: undefined, cover: [{ ...ai.items[0], readings: [{ filedAt: '2026-10-08T09:00:00Z', note: 'private note' }] }] },
+      { ...edition, items: undefined, _id: 'older', windowStart: '2025-01-01', newCount: 1, headline: 'Last year' }
+    ];
+    api.listEditions.mockResolvedValue(rows);
+  });
+  afterEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+  const returnToRack = async () => {
+    const first = mount();
+    await screen.findByRole('link', cover);
+    first.unmount();
+    clearCached(); // A hard reload drops the in-memory stand.
+    api.listEditions.mockClear();
+  };
+
+  it('paints only the printed fields while the prepared request brings a new issue', async () => {
+    await returnToRack();
+    const saved = sessionStorage.getItem(COVER_SNAPSHOT);
+    for (const text of [token('reader'), item.url, item.finding, 'private note', 'items', 'passage', 'Codex job']) {
+      expect(saved).not.toContain(text);
+    }
+    let finish;
+    api.listEditions.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    prepareEditions();
+    mount();
+    expect(screen.getByRole('link', cover)).toHaveTextContent(/Updated Thu, Oct 8/);
+    expect(screen.getByRole('link', { name: /New.*Weekend Readings/ })).toBeVisible();
+    expect(screen.getByRole('link', { name: /Last year/ })).toHaveAttribute('href', '/editions/older');
+    expect(api.listEditions).toHaveBeenCalledTimes(1);
+    expect(api.listEditions).toHaveBeenCalledWith({ limit: 500, open: 'covers', backIssues: 30 });
+    expect(api.getEdition).not.toHaveBeenCalled();
+    expect(api.readEditionItem).not.toHaveBeenCalled();
+    await act(async () => finish([rows[0], { ...rows[1], headline: 'A new issue' }]));
+    expect(screen.getByText('A new issue')).toBeVisible();
+    expect(screen.queryByText('Last year')).toBeNull();
+  });
+
+  it.each([
+    ['sign out', endSession],
+    ['another token', () => localStorage.setItem('token', token('other'))],
+    ['a reader mark', () => recordLibraryWrite({ method: 'post', url: '/api/editions/e1/items/one/state' })],
+    ['a save', () => recordLibraryWrite({ method: 'post', url: '/api/editions/e1/items/one/save' })],
+    ['damage', () => sessionStorage.setItem(COVER_SNAPSHOT, '{')],
+    ['expiry', () => jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 60000)]
+  ])('shows no stale rack after %s', async (_, change) => {
+    await returnToRack();
+    change();
+    api.listEditions.mockReturnValueOnce(new Promise(() => {}));
+    try {
+      mount();
+      expect(screen.getByText('Opening your papers…')).toBeVisible();
+      expect(sessionStorage.getItem(COVER_SNAPSHOT)).toBeNull();
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it('keeps only cover fields when switching from a full front page to the rack', async () => {
+    const ai = twoPapers();
+    readingState.useEdition.mockImplementation(function useView(id) {
+      return React.useState(id === 'stand' ? 'front' : null);
+    });
+    const backIssues = Array.from({ length: 31 }, (_, index) => ({
+      ...edition, _id: 'back' + index, items: undefined, headline: 'Past paper ' + index,
+      windowStart: new Date(Date.UTC(2025, 0, 31 - index)).toISOString()
+    }));
+    api.listEditions.mockResolvedValue([edition, ai, ...backIssues]);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Newsstand' }));
+    const saved = sessionStorage.getItem(COVER_SNAPSHOT);
+    expect(saved).toContain('46.7%');
+    expect(saved).toContain('Past paper 29');
+    expect(saved).not.toContain('Past paper 30');
+    expect(saved).not.toContain(item.finding);
+    expect(saved).not.toContain(item.url);
+    expect(api.listEditions).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot revive a replaced preview while returning from a paper', async () => {
+    await returnToRack();
+    api.listEditions.mockResolvedValueOnce([rows[0], { ...rows[1], headline: 'Current issue' }])
+      .mockResolvedValueOnce([edition])
+      .mockReturnValueOnce(new Promise(() => {}));
+    const page = mount();
+    await screen.findByText('Current issue');
+    mockSearch = 'paper=weekend';
+    page.rerender(<Editions View={EditionsView} />);
+    await screen.findByRole('heading', { name: 'Weekend Readings' });
+    mockSearch = '';
+    page.rerender(<Editions View={EditionsView} />);
+    expect(screen.queryByText('Competence is not recovery')).toBeNull();
+    expect(screen.getByText('Opening your papers…')).toBeVisible();
+  });
+
+  it('warns about a failed refresh, then replaces the rack with a single full run', async () => {
+    await returnToRack();
+    api.listEditions.mockRejectedValueOnce(new Error('offline'));
+    mount();
+    expect(await screen.findByRole('alert')).toHaveTextContent('out of date');
+    expect(screen.getByRole('link', cover)).toBeVisible();
+    api.listEditions.mockResolvedValueOnce([rows[0]]).mockResolvedValueOnce([edition]);
+    fireEvent(document, new Event('visibilitychange'));
+    expect(await screen.findByRole('heading', { name: 'Weekend Readings' })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(sessionStorage.getItem(COVER_SNAPSHOT)).toBeNull();
+  });
+
+  it('drops mounted covers and ignores the late refresh after another tab changes accounts', async () => {
+    await returnToRack();
+    let finish;
+    api.listEditions.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+      .mockReturnValueOnce(new Promise(() => {}));
+    mount();
+    expect(screen.getByRole('link', cover)).toBeVisible();
+    localStorage.setItem('token', token('other'));
+    fireEvent(window, new StorageEvent('storage', { key: 'token' }));
+    await act(async () => finish(rows));
+    expect(screen.getByText('Opening your papers…')).toBeVisible();
+    expect(sessionStorage.getItem(COVER_SNAPSHOT)).toBeNull();
+  });
+
+  it('waits for the current issue before opening a selected magazine', async () => {
+    await returnToRack();
+    mockSearch = 'open=ai';
+    api.listEditions.mockReturnValueOnce(new Promise(() => {}));
+    mount();
+    expect(screen.getByText('Opening your papers…')).toBeVisible();
+    expect(api.getEdition).not.toHaveBeenCalled();
+  });
 });
