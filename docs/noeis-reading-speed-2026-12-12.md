@@ -48,3 +48,13 @@ Compare against `633198fb`. Alternate the two optimized builds in fresh contexts
 - In `libraryRoomProjectionService.test.js`, use real MongoDB with a string account ID. Navigation reads the folder tree, folder totals and the Unfiled count in parallel. A screened folder adds one arrival query. Authentication is counted separately. Verify ownership, suppression, parked sources, missing folder values, ordering and the complete room and shelves responses for existing clients.
 - Open Peek, send a source to Nightstand, undo and reload. File an unfiled source into a screened folder, then unfile it. Check the count and the shortcut after each successful change. A failed move keeps the old data. Check the picker and drag gesture.
 - Inspect the optimized entry script for guide copy. Open a guide through the app and check author, first publication and modification dates against the publishing registry. Check the static guide separately.
+
+## Editions first page
+
+Use the compressed build from `12c68642` as the baseline. With three fictional papers and ten issues, run three cold navigations per device and destination under the browser conditions above. Stop at the lead headline, the requested issue title or the first source paragraph. Check the actual text on screen as well as request timing.
+
+- A stand load makes one list request. A direct issue starts its own request during startup and can render before the list. Neither path contacts the publisher. Only entering the reader requests the source. Closing it makes no Keep or Later request. Check the agent note in both formats.
+- Reopen the stand within a minute while holding its refresh pending. Expect the last successful stand immediately and one refresh. Cross an account change before consuming the prepared request and again before its response arrives. Neither may show the previous reader’s data.
+- Mark a finding Seen in Power through and go back. Check that a new stand arrives immediately, including when a reader action overtakes the list. Open a dismissed item after navigating elsewhere and verify it stays dismissed. Reading alone leaves the Library catalogue warm.
+- Run `editionRoutes.mongo.test` against real MongoDB. Include a second reader, a receipt outside the returned window, a filtered view and an absent item. Verify one receipt lookup across papers and one matching item on a read. Keep authentication and write checks separate.
+- Repeat in signed-in Chrome on production with reloads of the stand and the issue overview only. Keep service duration, time to visible content and local browser measurements separate. Do not include reading history in timing reports.

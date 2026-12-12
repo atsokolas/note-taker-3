@@ -22,6 +22,7 @@ const fingerprint = (value) => {
 // without copying the bearer token into another long-lived module variable.
 let session = 0;
 let libraryRevision = 0;
+let editionRevision = 0;
 let readingRevision = 0;
 
 export const endSession = () => { session += 1; };
@@ -32,6 +33,8 @@ export const getStoredAuthScope = () => {
 
 export const getLibraryScope = () => `${getStoredAuthScope()}:${libraryRevision}`;
 
+export const getEditionScope = () => `${getLibraryScope()}:${editionRevision}`;
+
 // Reading further changes Resume and today's shelf, without discarding the catalogue.
 export const recordReadingProgress = () => { readingRevision += 1; };
 const getReadingScope = () => [getLibraryScope(), readingRevision, new Date().toDateString()].join(':');
@@ -39,6 +42,8 @@ const getReadingScope = () => [getLibraryScope(), readingRevision, new Date().to
 // The collection can change outside Library, including from an import or an issue.
 export const recordLibraryWrite = ({ method, url = '' } = {}) => {
   if (!/^(post|patch|put|delete)$/i.test(method)) return;
+  // Opening or dismissing a finding only changes the paper. Keep and Later change both.
+  if (/^\/api\/editions\/[^/]+\/items\/[^/]+\/state$/.test(url)) editionRevision += 1;
   if (/^\/(?:api\/)?articles\/[^/]+\/(?:reading-state|highlights\/[^/]+\/opened)(?:\?|$)/.test(url)) return;
   if (/^\/(?:api\/)?(?:articles?|library|folders|import|kept|threads|books|highlights|ink|strike)(?:[/?]|$)/.test(url)
     || /^\/api\/editions\/[^/]+\/items\/[^/]+\/(?:save|later)$/.test(url)) libraryRevision += 1;

@@ -87,6 +87,10 @@ const editionRecency = (edition = {}) => [
   edition.windowStart
 ].map(timestampOf).find(Boolean) || 0;
 
+const filingDate = { weekday: 'short', month: 'short', day: 'numeric' };
+const thisYear = new Intl.DateTimeFormat('en-US', filingDate);
+const otherYear = new Intl.DateTimeFormat('en-US', { ...filingDate, year: 'numeric' });
+
 /* The day an agent last filed into an issue, which is the day the paper was
    last updated; the week it covers is a different fact. A reader's own
    marks do not count. */
@@ -94,8 +98,8 @@ export const updatedLine = (edition = {}, now = new Date()) => {
   const filed = newestFilingAt(edition);
   if (!filed) return '';
   const date = new Date(filed);
-  const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric';
-  return `Updated ${date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year })}`;
+  const format = date.getFullYear() === now.getFullYear() ? thisYear : otherYear;
+  return `Updated ${format.format(date)}`;
 };
 
 /**

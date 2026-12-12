@@ -13,6 +13,7 @@ describe('authScopedSnapshotCache', () => {
     recordLibraryWrite({ method: 'get', url: '/articles/123' });
     recordLibraryWrite({ method: 'patch', url: '/api/articles/123/reading-state' });
     recordLibraryWrite({ method: 'post', url: '/api/articles/123/highlights/456/opened' });
+    recordLibraryWrite({ method: 'post', url: '/api/editions/1/items/2/state' });
     expect(cache.peek()).toEqual(['next']);
     recordLibraryWrite({ method: 'post', url: '/api/editions/1/items/2/save' });
     expect(cache.peek()).toBeUndefined();

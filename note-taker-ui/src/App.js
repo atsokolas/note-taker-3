@@ -21,7 +21,7 @@ import {
 import { formatAppearanceValue } from './settings/appearanceFieldModel';
 import { useRoomHours } from './settings/roomHours';
 import { Page } from './components/ui';
-import { roomModules, prepareRoom } from './navigation/roomModules';
+import { EDITIONS_ROUTE, roomModules, prepareRoom } from './navigation/roomModules';
 import RouteLoadingFallback from './layout/RouteLoadingFallback';
 import AppShell from './layout/AppShell';
 import TopBar from './layout/TopBar';
@@ -429,7 +429,7 @@ const AppRouterContent = ({
   );
 };
 
-function App({ isAuthenticated, onLogout, Library = LazyLibrary }) {
+function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView }) {
   useRoomHours();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteReturnFocusRef = useRef(null);
@@ -724,9 +724,8 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary }) {
             {/* Papers an agent maintains. Not a fifth room in the nav — the
                 four rooms are what you did, and an edition is something that
                 arrived. The Paper carries the door to it. */}
-            <Route path="/editions" element={<Editions />} />
+            <Route path={EDITIONS_ROUTE} element={<Editions View={EditionsView} />} />
             <Route path="/editions/underneath/:month" element={<Underneath />} />
-            <Route path="/editions/:id" element={<Editions />} />
             {/* Think opens the note you were last in. The legacy postures stay
                 addressable: a URL that names a concept, question, thread or
                 entry still opens that object in the older workspace. */}

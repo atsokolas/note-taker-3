@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getEdition, saveEditionItem, saveEditionItemLater, setEditionItemState } from '../../api/editions';
+import { getStoredAuthScope } from '../../system/authScopedSnapshotCache';
+import { readEditions } from './editionPages';
+import { saveEditionItem, saveEditionItemLater, setEditionItemState } from '../../api/editions';
 import { stateOf } from '../../pages/editionModel';
 
 export default function useEditionIssue(id, listed, itemId) {
@@ -20,6 +22,7 @@ export default function useEditionIssue(id, listed, itemId) {
   useEffect(() => {
     if (!id) return undefined;
     active.current = true;
+    const account = getStoredAuthScope();
     let fetching = false;
     const refresh = async () => {
       /* A first load never waits on visibility: a tab opened in the background
@@ -27,7 +30,8 @@ export default function useEditionIssue(id, listed, itemId) {
       if (fetching || (held.current && document.visibilityState === 'hidden')) return;
       fetching = true;
       try {
-        const response = await getEdition(id);
+        const response = await readEditions(id);
+        if (!active.current || account !== getStoredAuthScope()) return;
         const found = {
           ...response,
           items: response.items.map((item) => ({
@@ -35,14 +39,13 @@ export default function useEditionIssue(id, listed, itemId) {
             ...readerPatches.current.get(item.itemId)
           }))
         };
-        if (!active.current) return;
         if (!held.current) {
           held.current = found;
           setEdition(found);
         } else if (JSON.stringify(found) !== JSON.stringify(held.current)) setPending(found);
         setError('');
       } catch (_) {
-        if (active.current) setError('This issue could not refresh. Your reading stays here.');
+        if (active.current && account === getStoredAuthScope()) setError('This issue could not refresh. Your reading stays here.');
       } finally {
         fetching = false;
       }

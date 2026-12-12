@@ -2,6 +2,9 @@ import React from 'react';
 import { webcrypto } from 'crypto';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Editions from './Editions';
+import { prepareEditions } from '../components/editions/editionPages';
+import { clearCached } from '../utils/cache';
+import { endSession, recordLibraryWrite } from '../system/authScopedSnapshotCache';
 import * as api from '../api/editions';
 import { createNotebookEntry } from '../api/notebook';
 import backendApi from '../api';
@@ -32,6 +35,7 @@ const readingState = require('../components/editions/editionReadingState');
 const item = { itemId: 'one', title: 'A useful distinction', finding: 'Being informed is different from being able to use information.', boundary: 'One study cannot establish a universal rule.', sourceLabel: 'Research', url: 'https://example.com/source', section: 'ideas', filedBy: 'Jarvis' };
 const edition = { _id: 'e1', profile: 'weekend', profileLabel: 'Weekend Readings', title: 'Weekend Readings', number: 2, windowStart: '2026-09-01', windowEnd: '2099-09-07', sections: [{ key: 'ideas', label: 'Ideas' }, { key: 'limits', label: 'Counterevidence' }], items: [item] };
 beforeEach(() => {
+  clearCached();
   jest.clearAllMocks(); mockId = 'e1'; mockSearch = ''; mockHash = '';
   readingState.useEdition.mockImplementation((issueId, kind) => (issueId === 'last' ? [null, jest.fn()] : jest.requireActual('../components/editions/editionReadingState').useEdition(issueId, kind)));
   api.listEditions.mockResolvedValue([edition]); api.getEdition.mockResolvedValue(edition);
@@ -925,4 +929,97 @@ it('does not fetch the publisher on a thought or while browsing a list', async (
   expect(api.readEditionItem).not.toHaveBeenCalled();
   fireEvent.click(reader.getByRole('tab', { name: 'Source' }));
   await waitFor(() => expect(api.readEditionItem).toHaveBeenCalledTimes(1));
+});
+
+it('takes a direct issue request once, without preparing a publisher read or another account’s issue', async () => {
+  prepareEditions('e1');
+  expect(api.getEdition).toHaveBeenCalledWith('e1');
+  expect(api.readEditionItem).not.toHaveBeenCalled();
+  const first = render(<Editions />);
+  expect(await screen.findByText(item.finding)).toBeVisible();
+  expect(api.getEdition).toHaveBeenCalledTimes(1);
+  first.unmount();
+
+  prepareEditions('e1');
+  endSession();
+  api.getEdition.mockResolvedValue({ ...edition, items: [{ ...item, finding: 'A different account.' }] });
+  render(<Editions />);
+  expect(await screen.findByText('A different account.')).toBeVisible();
+  expect(screen.queryByText(item.finding)).toBeNull();
+  expect(api.getEdition).toHaveBeenCalledTimes(3);
+});
+
+it('reopens the last stand while it refreshes, without sharing it across sessions', async () => {
+  mockId = undefined;
+  const heading = { name: 'Weekend Readings' };
+  prepareEditions();
+  expect(api.listEditions).toHaveBeenCalledTimes(1);
+  const first = render(<Editions />);
+  expect(await screen.findByRole('heading', heading)).toBeVisible();
+  expect(api.listEditions).toHaveBeenCalledTimes(1);
+  first.unmount();
+
+  let finish;
+  api.listEditions.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const second = render(<Editions />);
+  expect(screen.getByRole('heading', heading)).toBeVisible();
+  await act(async () => finish([{ ...edition, headline: 'A new filing' }]));
+  expect(screen.getByRole('heading', { name: 'A new filing' })).toBeVisible();
+  second.unmount();
+
+  endSession();
+  api.listEditions.mockReturnValueOnce(new Promise(() => {}));
+  render(<Editions />);
+  expect(screen.queryByText('A new filing')).toBeNull();
+  expect(screen.getByText('Opening your papers…')).toBeVisible();
+});
+
+it('discards a direct issue that finishes after the reader signs out', async () => {
+  let finish;
+  api.getEdition.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  prepareEditions('e1');
+  render(<Editions />);
+  await waitFor(() => expect(screen.getByTestId('editions-stand')).toBeVisible());
+  endSession();
+  await act(async () => finish(edition));
+  expect(screen.queryByText(item.finding)).toBeNull();
+  expect(api.getEdition).toHaveBeenCalledTimes(1);
+});
+
+it('refreshes a stand overtaken by a reader action and never reopens it after another', async () => {
+  mockId = undefined;
+  const mark = () => recordLibraryWrite({ method: 'post', url: '/api/editions/e1/items/one/state' });
+  let finish;
+  api.listEditions.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const first = render(<Editions />);
+  mark();
+  await act(async () => finish([{ ...edition, headline: 'Stale paper' }]));
+  expect(await screen.findByRole('heading', { name: 'Weekend Readings' })).toBeVisible();
+  expect(api.listEditions).toHaveBeenCalledTimes(2);
+  first.unmount();
+
+  mark();
+  api.listEditions.mockReturnValueOnce(new Promise(() => {}));
+  render(<Editions />);
+  expect(screen.getByText('Opening your papers…')).toBeVisible();
+});
+
+it('rechecks the stand immediately when leaving Power through after marking an item', async () => {
+  mockId = undefined;
+  mockSearch = 'power=1';
+  api.getEditionInbox.mockResolvedValueOnce({ items: [{ ...item, editionId: 'e1' }], remaining: 0 });
+  api.setEditionItemState.mockImplementationOnce(async () => {
+    recordLibraryWrite({ method: 'post', url: '/api/editions/e1/items/one/state' });
+    return {};
+  });
+  const view = render(<Editions />);
+  await screen.findByRole('heading', { name: item.title });
+  fireEvent.keyDown(document, { key: 'e' });
+  await screen.findByRole('heading', { name: 'All caught up.' });
+  expect(api.listEditions).toHaveBeenCalledTimes(1);
+  mockSearch = '';
+  api.listEditions.mockResolvedValueOnce([{ ...edition, headline: 'Current paper' }]);
+  view.rerender(<Editions />);
+  expect(await screen.findByRole('heading', { name: 'Current paper' })).toBeVisible();
+  expect(api.listEditions).toHaveBeenCalledTimes(2);
 });

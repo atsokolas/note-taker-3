@@ -34,7 +34,7 @@ const Story = ({ story }) => (
  */
 export default function EditionFrontPage({ papers, opened, news }) {
   const { lead, alsoIn, columns, watching } = frontPage(papers, opened);
-  const updated = updatedLine({ items: [lead, ...alsoIn, ...columns].flatMap(row => row?.issue.items || []) });
+  const updated = updatedLine({ items: [lead, ...columns].flatMap(row => row?.issue.items || []) });
   return (
     <section className="front" aria-label="Front page">
       <header className="front__nameplate">

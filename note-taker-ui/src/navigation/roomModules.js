@@ -1,3 +1,5 @@
+export const EDITIONS_ROUTE = '/editions/:id?';
+
 export const roomModules = {
   '/judgment': () => import('../pages/Judgment'),
   '/library': () => import('../pages/Library'),

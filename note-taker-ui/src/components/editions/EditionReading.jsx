@@ -258,7 +258,6 @@ export default function EditionReading({
   const place = run.findIndex(other => other._id === issue._id);
   const before = place > 0 ? run[place - 1] : null;
   const after = place >= 0 ? run[place + 1] : null;
-  const letter = useLetter(before?._id);
   const closed = stateOf(row) === 'closed';
   /* The receipt speaks for the whole issue, whoever's hand you are reading. */
   const kept = all.filter(({ item }) => item.savedArticleId).length;
@@ -276,6 +275,7 @@ export default function EditionReading({
     focusId: findingSourceAnchor(sideItem.itemId)
   } : null;
   const focused = focusItem ? shown.findIndex(({ item }) => item.itemId === focusItem) : -1;
+  const letter = useLetter(edition && focused < 0 ? before?._id : null);
 
   const finding = ({ item, section }, index) => (
     <EditionFinding
