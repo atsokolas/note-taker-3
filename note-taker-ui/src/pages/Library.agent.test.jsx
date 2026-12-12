@@ -232,6 +232,17 @@ describe('Library agent rail', () => {
     expect(screen.getByRole('button', { name: 'Review filing' })).toBeInTheDocument();
   });
 
+  it('reads the return queue only for the view that shows its piles', async () => {
+    listReturnQueue.mockClear();
+    const { unmount } = renderLibrary();
+    await screen.findByRole('button', { name: 'Open article' });
+    expect(listReturnQueue).not.toHaveBeenCalled();
+    unmount();
+    jest.spyOn(router, 'useSearchParams').mockReturnValue([new URLSearchParams('sourceView=active'), jest.fn()]);
+    renderLibrary('/library?sourceView=active');
+    await waitFor(() => expect(listReturnQueue).toHaveBeenCalledTimes(1));
+  });
+
   it('offers Later, desk, and Kept once in the quiet left navigation', () => {
     renderLibrary();
     const shelves = screen.getByRole('navigation', { name: 'Shelves' });

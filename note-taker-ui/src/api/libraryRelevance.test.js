@@ -1,4 +1,5 @@
 import api from '../api';
+import { getLibraryCollection } from './libraryCollection';
 import { clearCachedPrefix } from '../utils/cache';
 import {
   getLibraryRoom,
@@ -105,6 +106,19 @@ describe('Library relevance API', () => {
     await expect(getLibraryShelves()).resolves.toBe(payload);
     expect(api.get).toHaveBeenCalledWith(
       '/api/library/shelves',
+      { headers: { Authorization: 'Bearer test-only' } }
+    );
+  });
+
+  it.each([
+    ['all', '', 'scope=all&limit=40&includeTotal=0'],
+    ['later', '', 'scope=later&limit=40'],
+    ['all', 'essay', 'scope=all&query=essay&limit=40']
+  ])('skips browse counts without changing offline or search URLs (%s, %s)', async (scope, query, params) => {
+    api.get.mockResolvedValue({ data: { items: [] } });
+    await getLibraryCollection({ scope, query, limit: 40 });
+    expect(api.get).toHaveBeenCalledWith(
+      `/api/library/collection?${params}`,
       { headers: { Authorization: 'Bearer test-only' } }
     );
   });

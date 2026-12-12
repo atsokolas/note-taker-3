@@ -29,3 +29,13 @@ npm run test:server -- editionRoutes.test nightstand.mongo.test readableArticle.
 npm run typecheck
 (cd note-taker-ui && CI=true npm run build)
 ```
+
+## Cold Library follow-up
+
+Check a foreground signed-in Chrome tab on `/library`. Time from the reload shortcut until the previous rows have disappeared and the first visible `button.library-source-title` returns. Verify its text and the 40 loaded rows on every pass without opening a source. Run seven hard reloads followed by five ordinary reloads. Both discard the in-memory page. A hard reload also bypasses cached assets, but DNS, connections and the application server may be warm. Record durations only. Compare the collection and shelves server timings for the same window separately.
+
+The controlled comparison uses 40 fictional rows, a valid shelf response and 300 ms fixture latency. Use the same mobile conditions as above and fresh browser contexts. In three trials per optimized build the median visible title moved from 1,955 to 1,527 ms on the phone profile and 969 to 380 ms on unthrottled desktop. Local HTTP connection limits affect request ordering. These results isolate the browser change and exclude any database improvement.
+
+- Expect one collection request for the current scope, order, visibility and restored page size. No full-article reads or return queue on the default catalogue. Check 70 saved rows, changing accounts, a write while loading, failed preparation and the next ordinary refresh.
+- Browse pages request one extra row to decide whether to offer more. Keep exact totals on searches and the existing Nightstand URL for offline readers. Verify timestamp ties, full final pages, foreign folders and places, suppression and no visit updates with `nightstand.mongo.test`.
+- Run the focused client suites for LibraryCollection, Library.agent, App, libraryRelevance, useLibraryRoom and authScopedSnapshotCache. Check the mixed view still shows its piles. Test a direct article link without loading a default collection and a return to the same position.

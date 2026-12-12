@@ -118,12 +118,12 @@ const buildAuthenticateAgentToken = ({
   AgentToken,
   isAccountActive,
   now = () => new Date(),
-  requiredScope: configuredScope,
+  requiredScope: configuredScope = null,
   consume = true,
   OAuthGrant = null,
   oauthResource = null,
   resourceMetadataUrl = null
-} = {}) => {
+}) => {
   if (!AgentToken) {
     throw new Error('AgentToken model is required.');
   }

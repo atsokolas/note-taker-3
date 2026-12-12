@@ -6,10 +6,11 @@ import React, {
   useState
 } from 'react';
 import { Link } from 'react-router-dom';
+import { getLibraryCollectionTraces } from '../../api/libraryCollection';
 import {
-  getLibraryCollection,
-  getLibraryCollectionTraces
-} from '../../api/libraryCollection';
+  collectionFilters, getSaved, MAX_RESTORED_ROWS, PAGE_LIMIT, PAGE_SIZE,
+  readCollectionPage, restoredCount, returnKey
+} from './collectionPage';
 import LibrarySourcePeek, { sourceDestination } from './LibrarySourcePeek';
 import { LibraryMenu } from './LibraryActions';
 import { EmptyState, PageHeader } from '../ui';
@@ -21,7 +22,6 @@ import {
 } from '../../pages/evergreenModel';
 import { getCached, setCached } from '../../utils/cache';
 import { getLibraryScope, getStoredAuthScope } from '../../system/authScopedSnapshotCache';
-import { scopedKey, currentAccountId } from '../../utils/browserScope';
 import { beginArticleDrag } from '../../pages/dragGrammar';
 import { sourceTitle } from '../../utils/sourceDisplayText';
 import { hasWaitedLong, tonightFrom, waitingSince } from './nightstand';
@@ -68,20 +68,10 @@ const scrollerFor = (node) => {
   return parent || window;
 };
 const LAST_COLLECTION = 'library:last';
-const PAGE_LIMIT = 100;
-const MAX_RESTORED_ROWS = 1000;
 const scrollTopFor = node => {
   const scroller = scrollerFor(node);
   return scroller === window ? window.scrollY : scroller.scrollTop;
 };
-const getSaved = (key) => {
-  try {
-    return JSON.parse(sessionStorage.getItem(key)) || {};
-  } catch (_) {
-    return {};
-  }
-};
-
 export default function LibraryCollection({
   scope,
   revision = 0,
@@ -107,16 +97,8 @@ export default function LibraryCollection({
   const root = useRef(null),
     request = useRef(0),
     search = useRef(null);
-  const filters = JSON.stringify({
-    scope,
-    folderId,
-    query,
-    sort,
-    showSuppressed
-  });
-  const storageKey = currentAccountId()
-    ? scopedKey(`library.return:${filters}`)
-    : '';
+  const filters = collectionFilters(scope, folderId, query, sort, showSuppressed);
+  const storageKey = returnKey(filters);
   const identity = `${getStoredAuthScope()}:${filters}`;
   const [initial] = useState(() => {
     const last = storageKey && getCached(LAST_COLLECTION);
@@ -138,7 +120,7 @@ export default function LibraryCollection({
   const lastPage = useRef(null);
   const restore = useRef(Boolean(initial.place.focusId || initial.place.top));
   const fetchPage = useCallback(
-    async function readPage(offset = 0, refreshCount = 40) {
+    async function readPage(offset = 0, refreshCount = PAGE_SIZE) {
       const generation = ++request.current;
       const libraryScope = getLibraryScope();
       const stillCurrent = () => request.current === generation && libraryScope === getLibraryScope();
@@ -148,12 +130,7 @@ export default function LibraryCollection({
           payload,
           next = offset;
         do {
-          payload = await getLibraryCollection({
-            ...JSON.parse(filters),
-            showSuppressed: showSuppressed ? '1' : '0',
-            offset: next,
-            limit: Math.min(PAGE_LIMIT, refreshCount - items.length)
-          });
+          payload = await readCollectionPage(filters, next, Math.min(PAGE_LIMIT, refreshCount - items.length));
           if (!stillCurrent()) return;
           items.push(...payload.items);
           next = payload.nextOffset;
@@ -195,13 +172,13 @@ export default function LibraryCollection({
         }
       }
     },
-    [identity, filters, showSuppressed]
+    [identity, filters]
   );
   useEffect(() => {
     const saved = initial.state?.identity === identity ? initial.place : getSaved(storageKey);
     placeRef.current = saved;
     setPeekId(saved.peekId ?? null);
-    const count = Math.max(40, Math.min(saved.loaded || 40, MAX_RESTORED_ROWS));
+    const count = restoredCount(saved);
     const timer = window.setTimeout(() => fetchPage(0, count), query ? 250 : 0);
     return () => {
       window.clearTimeout(timer);
@@ -235,7 +212,7 @@ export default function LibraryCollection({
   useEffect(() => {
     if (lastRevision.current === revision) return;
     lastRevision.current = revision;
-    fetchPage(0, Math.max(40, state.items.length));
+    fetchPage(0, Math.max(PAGE_SIZE, state.items.length));
   }, [revision, fetchPage, state.items.length]);
   useLayoutEffect(() => {
     if (state.loading || state.error || state.identity !== identity || !restore.current) return;
