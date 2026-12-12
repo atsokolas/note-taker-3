@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
+const { Types } = require('mongoose');
+const userId = new Types.ObjectId();
 
 const registerChangeRoutes = require('./changeRoutes');
 
@@ -18,7 +20,7 @@ const query = (rows, seen = {}) => {
 
 const page = {
   _id: 'page-1',
-  userId: 'reader-1',
+  userId,
   slug: 'Costco / Q3: the "moat"?',
   title: 'Costco',
   body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Members renew at 90%.' }] }] },
@@ -28,13 +30,18 @@ const page = {
 };
 
 const start = async ({ pages = [page], revisions = [], owned = page, Article = null } = {}) => {
-  const seen = { pageFilters: [], revisionFilters: [] };
+  const seen = {};
   const WikiPage = {
     countDocuments: async (filter) => { seen.countFilter = filter; return pages.length; },
-    find: (filter) => { seen.pageFilters.push(filter); return query(pages, seen); }
+    find: () => query(pages, seen),
+    aggregate: async ([{ $match }]) => {
+      seen.pageFilter = $match;
+      return pages.map(page => ({ ...page, revisions: revisions.filter(r => r.pageId === page._id) }));
+    }
   };
   const WikiRevision = {
-    find: (filter) => { seen.revisionFilters.push(filter); return query(revisions.filter(r => r.pageId === filter.pageId)); }
+    collection: { name: 'wikirevisions' },
+    find: filter => query(revisions.filter(row => filter._id.$in.includes(row._id)))
   };
   const router = express.Router();
   registerChangeRoutes(router, {
@@ -44,7 +51,7 @@ const start = async ({ pages = [page], revisions = [], owned = page, Article = n
     WikiRevision,
     changeSourcesFor: async () => new Map(),
     findOwnedPage: () => query(owned),
-    wikiAuth: (req, _res, next) => { req.user = { id: 'reader-1' }; next(); }
+    wikiAuth: (req, _res, next) => { req.user = { id: String(userId) }; next(); }
   });
   const app = express().use(router);
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
@@ -71,8 +78,8 @@ test('changes list only what was really promoted, and say whose hand it was', as
     assert.equal(body.changes.length, 1);
     assert.equal(body.changes[0].pageId, 'page-1');
     assert.equal(body.changes[0].by, 'you');
-    assert.deepEqual(app.seen.countFilter, { userId: 'reader-1', status: { $ne: 'archived' } }, 'archived pages are not counted');
-    assert.deepEqual(app.seen.pageFilters[0].updatedAt, { $gt: new Date('2026-11-19') });
+    assert.deepEqual(app.seen.countFilter, { userId, status: { $ne: 'archived' } }, 'archived pages are not counted');
+    assert.deepEqual(app.seen.pageFilter.updatedAt, { $gt: new Date('2026-11-19') });
   } finally { await app.close(); }
 });
 

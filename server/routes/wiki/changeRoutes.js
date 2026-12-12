@@ -1,4 +1,5 @@
 // What changed in the wiki, where it contradicts itself, a page as Markdown, and the Library's evidence for a page.
+const { Types } = require('mongoose');
 const { isPromoted, describeSince, describeHistory } = require('../../services/wikiChangeStory');
 const { collectContradictions, contradictionsTouching } = require('../../services/wikiContradictionService');
 const { sanitizeFilename, renderWikiPageMarkdown } = require('../../services/wikiMarkdownExportService');
@@ -21,35 +22,54 @@ module.exports = (router, {
     try {
       const sinceTime = new Date(req.query.since || 0);
       const since = Number.isFinite(sinceTime.getTime()) ? sinceTime : new Date(0);
-      const live = { userId: req.user.id, status: { $ne: 'archived' } };
+      const userId = new Types.ObjectId(req.user.id);
+      const live = { userId, status: { $ne: 'archived' } };
       const [pageCount, pages] = await Promise.all([
         WikiPage.countDocuments(live),
-        WikiPage.find({ ...live, updatedAt: { $gt: since } })
-          .select('title body sourceRefs.title sourceRefs.url sourceRefs.objectId updatedAt')
-          .sort({ updatedAt: -1 })
-          .limit(12)
-          .lean()
+        WikiRevision?.find ? WikiPage.aggregate([
+          { $match: { ...live, updatedAt: { $gt: since } } },
+          { $sort: { updatedAt: -1 } },
+          { $limit: 12 },
+          { $project: { title: 1, body: 1, 'sourceRefs.title': 1, 'sourceRefs.url': 1, 'sourceRefs.objectId': 1 } },
+          { $lookup: {
+            from: WikiRevision.collection.name, localField: '_id', foreignField: 'pageId', as: 'revisions',
+            pipeline: [
+              { $match: { userId, createdAt: { $gt: since } } },
+              { $sort: { createdAt: -1 } },
+              { $limit: 20 },
+              { $project: { promotionStatus: 1, snapshotUnchanged: 1, sourceEventId: 1, maintenanceRunId: 1 } }
+            ]
+          } }
+        ]) : []
       ]);
-      if (!WikiRevision?.find || !pages.length) return res.status(200).json({ since, pageCount, changes: [] });
-      const changes = (await Promise.all(pages.map(async (page) => {
-        const revisions = (await WikiRevision.find({ userId: req.user.id, pageId: page._id, createdAt: { $gt: since } })
-          .select('reason actorType sourceEventId maintenanceRunId promotionStatus snapshotUnchanged summary before.body before.sourceRefs createdAt')
-          .sort({ createdAt: -1 })
-          .limit(20)
-          .lean()).filter(revision => isPromoted(revision) && !revision.snapshotUnchanged);
-        if (!revisions.length) return null;
-        const oldest = revisions[revisions.length - 1];
-        const sentence = describeSince(oldest, page) || describeHistory([revisions[0]], page)[0];
-        const sources = await changeSourcesFor(req.user.id, [revisions[0]]);
+      const changed = pages.map(page => {
+        const revisions = page.revisions.filter(revision => isPromoted(revision) && !revision.snapshotUnchanged);
+        return { page, newest: revisions[0], oldest: revisions.at(-1) };
+      }).filter(entry => entry.newest);
+      if (!changed.length) return res.status(200).json({ since, pageCount, changes: [] });
+
+      // Only the two ends of each change need a snapshot. The revision model
+      // restores compressed snapshots on find, which a raw lookup would miss.
+      const ids = changed.flatMap(({ newest, oldest }) => [newest._id, oldest._id]);
+      const [snapshots, sources] = await Promise.all([
+        WikiRevision.find({ userId, _id: { $in: ids } })
+          .select('reason actorType summary before.body before.sourceRefs createdAt')
+          .lean(),
+        changeSourcesFor(userId, changed.map(entry => entry.newest))
+      ]);
+      const byId = new Map(snapshots.map(row => [String(row._id), row]));
+      const changes = changed.map(({ page, newest, oldest }) => {
+        const latest = byId.get(String(newest._id));
+        if (!latest) return null;
         return {
           pageId: String(page._id),
           title: page.title,
-          at: revisions[0].createdAt,
-          by: revisions[0].actorType === 'user' ? 'you' : 'partner',
-          sentence,
-          changeSource: sources.get(String(revisions[0]._id)) || null
+          at: latest.createdAt,
+          by: latest.actorType === 'user' ? 'you' : 'partner',
+          sentence: describeSince(byId.get(String(oldest._id)), page) || describeHistory([latest], page)[0],
+          changeSource: sources.get(String(latest._id)) || null
         };
-      }))).filter(Boolean);
+      }).filter(Boolean);
       return res.status(200).json({ since, pageCount, changes });
     } catch (error) {
       console.error('Error reading wiki changes:', error);
