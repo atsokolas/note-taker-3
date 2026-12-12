@@ -1,12 +1,8 @@
 import HOME from './homeCopy.json';
-import publishingContent from './publishingContent.json';
-
-const { site } = publishingContent;
 
 export const SITE_NAME = 'Noeis';
 export const PRODUCT_NAME = 'Noeis';
 export const CANONICAL_HOST = 'https://www.noeis.io';
-export const DEFAULT_AUTHOR_NAME = 'Athan Tsokolas';
 export const LOGO_PATH = '/logo512.png';
 export const DEFAULT_SOCIAL_IMAGE_PATH = '/og-image.png';
 export const DEFAULT_DESCRIPTION = HOME.description;
@@ -61,9 +57,9 @@ export const buildArticleSchema = ({
   headline,
   description,
   path,
-  dateModified = site.lastUpdated,
-  datePublished = site.firstPublished,
-  authorName = DEFAULT_AUTHOR_NAME
+  dateModified,
+  datePublished,
+  authorName
 }) => ({
   '@context': 'https://schema.org',
   '@type': 'Article',
