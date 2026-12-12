@@ -68,7 +68,7 @@ jest.mock('../components/library/LibraryMain', () => ({
 }));
 jest.mock('../components/library/LibraryContext', () => ({
   __esModule: true,
-  default: () => <div>Library context details</div>
+  default: ({ activeHighlightId }) => <div data-highlight={activeHighlightId}>Library context details</div>
 }));
 jest.mock('../components/library/MoveToFolderModal', () => () => null);
 jest.mock('../components/library/LibraryConceptModal', () => () => null);
@@ -326,6 +326,11 @@ describe('Library agent rail', () => {
     expect(screen.queryByRole('button', { name: 'Librarian' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('library-left')).not.toBeInTheDocument();
     expect(screen.getByTestId('library-reading-secondary-rail')).not.toHaveAttribute('open');
+    expect(screen.queryByText('Pull references for article-1')).not.toBeInTheDocument();
+    expect(screen.queryByText('Library context details')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Continue with this source'));
+    expect(await screen.findByText('Pull references for article-1')).toBeVisible();
+    expect(screen.getByText('Library context details')).toBeVisible();
     expect(mockDeclareSurface).toHaveBeenLastCalledWith(expect.objectContaining({
       room: 'library',
       objectType: 'article',
@@ -353,20 +358,32 @@ describe('Library agent rail', () => {
     expect(setSearchParams).not.toHaveBeenCalled();
   });
 
-  it('opens source context when navigation targets an exact highlight', async () => {
-    /* setupTests mocks useSearchParams to empty for the whole suite, so a deep
-       link cannot be expressed through the URL here — it has to be handed in.
-       This is the contract: arriving with a highlight named opens the source
-       and the context that shows it, rather than opening the source and hiding
-       the thing the link pointed at. */
-    const params = new URLSearchParams('scope=all&articleId=article-1&highlightId=highlight-1');
+  it.each([['highlightId=highlight-1', 'highlight-1'], ['pull=1', '']])('opens %s only for the requested source', async (handoff, highlight) => {
+    const params = new URLSearchParams('articleId=article-1&' + handoff);
     jest.spyOn(router, 'useSearchParams').mockReturnValue([params, jest.fn()]);
+    const { rerender } = renderLibrary();
 
-    renderLibrary();
+    expect(await screen.findByText('Library context details')).toBeVisible();
+    expect(screen.getByText('Library context details')).toHaveAttribute('data-highlight', highlight);
+    expect(screen.getByTestId('library-reading-secondary-rail')).toHaveAttribute('open');
 
-    await waitFor(() => {
-      expect(screen.getByTestId('library-reading-secondary-rail')).toHaveAttribute('open');
-    });
+    params.delete('pull');
+    params.delete('highlightId');
+    params.set('articleId', 'article-2');
+    rerender(<MemoryRouter><Library /></MemoryRouter>);
+    expect(await screen.findByTestId('library-reading-secondary-rail')).not.toHaveAttribute('open');
+    expect(screen.queryByText('Pull references for article-2')).not.toBeInTheDocument();
   });
 
+  it('keeps the references open after consuming a pull-in link', async () => {
+    const params = new URLSearchParams('articleId=article-1&pull=1');
+    const replace = jest.fn();
+    jest.spyOn(router, 'useSearchParams').mockReturnValue([params, replace]);
+    const { rerender } = renderLibrary();
+    expect(await screen.findByText('Pull references for article-1')).toBeVisible();
+    expect(replace).toHaveBeenCalledWith(new URLSearchParams('articleId=article-1'), { replace: true });
+    params.delete('pull');
+    rerender(<MemoryRouter><Library /></MemoryRouter>);
+    expect(screen.getByText('Pull references for article-1')).toBeVisible();
+  });
 });
