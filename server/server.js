@@ -82,7 +82,7 @@ app.get('/api/version', (_req, res) => {
   });
 });
 
-mongoose.connect(process.env.MONGODB_URI) // useNewUrlParser and useUnifiedTopology are deprecated in recent Mongoose versions
+mongoose.connect(process.env.MONGODB_URI, { compressors: ['zlib'] })
   .then(() => console.log("✅ MongoDB connected successfully."))
   // Connect sessions once kept the agent's secret in plain text. None may now.
   .then(() => AgentConnectSession.collection.updateMany({ tokenSecret: { $exists: true } }, { $unset: { tokenSecret: '' } }))
