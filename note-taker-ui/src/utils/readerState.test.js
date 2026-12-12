@@ -33,6 +33,17 @@ test('what a browser kept for itself goes up once, then leaves that browser; wor
   expect(readKept('wiki.private.p')).toBe('from the iPad / from the laptop');
   expect(localStorage.getItem('old.panes')).toBeNull();
   expect(localStorage.getItem('old.note')).toBeNull();
+  await settle('wiki.private.p');
+  expect(readKept('wiki.private.p')).toBe('from the iPad / from the laptop');
+});
+
+test('a change still waiting to be sent is dropped if another account signs in first', async () => {
+  serverHas({});
+  const { result } = renderHook(() => useReaderState('edition.e.draft:i', null));
+  act(() => result.current[1]({ content: 'mine' }));
+  localStorage.setItem('token', token('someone else'));
+  await new Promise(resolve => setTimeout(resolve, 600));
+  expect(api.put).not.toHaveBeenCalled();
 });
 
 /* Nothing you set or write may live only in the browser you made it in: it goes through readerState

@@ -22,6 +22,8 @@ const read = () => {
   }
   return server;
 };
+// What this tab last heard from the server, kept in step with what it has since sent.
+const known = (key, value) => { if (server) server = server.then(saved => saved && { ...saved, [key]: value }); };
 const announce = (key, value) => (listeners.get(key) || new Set()).forEach(listener => listener(value));
 const send = (key, value) => Promise.resolve().then(() => saveReaderState(key, value)).catch(() => { /* Kept here; the next change sends it again. */ });
 
@@ -33,10 +35,12 @@ export function readKept(key, fallback, legacy) {
 export function keep(key, value) {
   if (JSON.stringify(value) === JSON.stringify(local(copyKey(key)))) return;
   remember(key, value); announce(key, value);
-  if (!currentAccountId()) return;
-  if (server) server = server.then(saved => saved && { ...saved, [key]: value });
+  const owner = currentAccountId();
+  if (!owner) return;
+  known(key, value);
   window.clearTimeout(timers.get(key));
-  timers.set(key, window.setTimeout(() => { timers.delete(key); send(key, value); }, 500));
+  // Sent for the account that made the change, never for whoever signed in meanwhile.
+  timers.set(key, window.setTimeout(() => { timers.delete(key); if (currentAccountId() === owner) send(key, value); }, 500));
 }
 
 // Bring the copy here up to date, or send up what only this browser had. Words a browser kept under the
@@ -49,7 +53,7 @@ export async function settle(key, legacy, join) {
   const mine = local(copyKey(key)) ?? older;
   const value = !(key in saved) ? mine : older !== undefined && join ? join(saved[key], older) : saved[key];
   if (value !== undefined) { remember(key, value); announce(key, value); }
-  if (value !== undefined && JSON.stringify(value) !== JSON.stringify(saved[key])) await send(key, value);
+  if (value !== undefined && JSON.stringify(value) !== JSON.stringify(saved[key])) { known(key, value); await send(key, value); }
   if (legacy) try { localStorage.removeItem(legacy); } catch (_) { /* Harmless: the server answer wins next time. */ }
 }
 
