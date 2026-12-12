@@ -22,6 +22,12 @@ const openArrange = (name = /Arrange this passage/) => {
 };
 
 describe('NotebookArrangementRail', () => {
+  it('does not measure a disposed editor during navigation', () => {
+    const forEach = jest.fn();
+    renderRail({ editor: { isDestroyed: true, state: { doc: { forEach } } } });
+    expect(forEach).not.toHaveBeenCalled();
+  });
+
   it('stays a small mark until it is opened, with no persistent bar or piece list', () => {
     const { rerender } = render(
       <NotebookArrangementRail

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { adoptPublicWikiCollection, getPublicWikiCollection } from '../api/wiki';
 import renderTiptapDoc, { firstParagraphText, omitRepeatedWikiTitle } from '../components/wiki/renderTiptapDoc';
 import PublicWikiReferences, { usePublicCitationReturn } from '../components/wiki/PublicWikiReferences';
-import { PublicWikiMasthead, PublicWikiUnavailable } from '../components/wiki/PublicWikiChrome';
+import { PublicWikiMasthead, PublicWikiUnavailable, usePublicShareScrollSurface } from '../components/wiki/PublicWikiChrome';
 import { countWikiClaims, countWikiPageWords, countWikiSources } from '../components/wiki/wikiPageMetrics';
 import { wikiPagePath } from '../utils/wikiFeatureFlags';
 import useSeoMetadata from '../hooks/useSeoMetadata';
@@ -14,17 +14,6 @@ import { tookPath } from './welcomeModel';
 const hasAuthToken = () => {
   if (typeof window === 'undefined') return false;
   return Boolean(localStorage.getItem('token') || localStorage.getItem('authToken'));
-};
-
-const usePublicShareScrollSurface = () => {
-  useEffect(() => {
-    document.documentElement.classList.add('noeis-public-share');
-    document.body.classList.add('noeis-public-share');
-    return () => {
-      document.body.classList.remove('noeis-public-share');
-      document.documentElement.classList.remove('noeis-public-share');
-    };
-  }, []);
 };
 
 const pageIdFor = (page = {}) => page?._id || page?.id || '';

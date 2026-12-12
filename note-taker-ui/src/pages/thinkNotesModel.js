@@ -79,7 +79,8 @@ export const THINK_VIEWS = [
   { key: 'closed', label: 'Closed', mark: 'done', holds: item => item.kind === 'note' && item.stage === 'done' },
   { key: 'concepts', label: 'Concepts', mark: 'concept', holds: item => item.kind === 'concept' },
   { key: 'questions', label: 'Questions', mark: 'question', holds: item => item.kind === 'question' },
-  { key: 'cuttings', label: 'Cuttings', mark: 'cuttings' }
+  { key: 'cuttings', label: 'Cuttings', mark: 'cuttings' },
+  { key: 'trash', label: 'Trash', mark: 'trash' }
 ];
 
 export const thinkView = (key) => THINK_VIEWS.find(view => view.key === key) || null;

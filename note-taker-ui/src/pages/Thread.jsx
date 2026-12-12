@@ -1,3 +1,4 @@
+import RouteLoadingFallback from '../layout/RouteLoadingFallback';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { answerThread, growThread, readThread } from '../api/home';
@@ -30,7 +31,7 @@ export default function Thread() {
   const makePage = async () => navigate(wikiPagePath((await createKeptPage(buildThreadPagePayload(thread)))._id));
 
   if (!thread) {
-    return <main className="home home--thread"><p className="home__quiet" role={problem ? 'alert' : 'status'}>{problem || 'Opening…'}</p></main>;
+    return <main className="home home--thread">{problem ? <p className="home__quiet" role="alert">{problem}</p> : <RouteLoadingFallback label="Loading thread" />}</main>;
   }
   return (
     <main className="home home--thread">

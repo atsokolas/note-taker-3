@@ -5,7 +5,7 @@ import { endPerfTimer, logPerf, startPerfTimer } from '../utils/perf';
 const useHighlightsQuery = (filters = {}, options = {}) => {
   const { enabled = true, debounceMs = 0 } = options;
   const [highlights, setHighlights] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState('');
   const requestVersionRef = useRef(0);
 
@@ -42,14 +42,15 @@ const useHighlightsQuery = (filters = {}, options = {}) => {
 
   useEffect(() => {
     if (!enabled) return undefined;
-    if (!debounceMs) {
-      fetchHighlights();
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      fetchHighlights();
-    }, debounceMs);
-    return () => clearTimeout(timer);
+    setHighlights([]);
+    setError('');
+    setLoading(true);
+    const timer = debounceMs ? setTimeout(fetchHighlights, debounceMs) : null;
+    if (!debounceMs) fetchHighlights();
+    return () => {
+      clearTimeout(timer);
+      requestVersionRef.current += 1;
+    };
   }, [debounceMs, enabled, fetchHighlights, serializedFilters]);
 
   return { highlights, loading, error, refresh: fetchHighlights, setHighlights };

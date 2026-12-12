@@ -1,7 +1,8 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { SINKS_AFTER_DAYS, home, readKept } = require('../services/home');
-const { echoToday } = require('../services/bookShelf');
+const { echoToday, setDownThisMorning } = require('../services/bookShelf');
+const { BOOK_URL } = require('../services/import/exportFiles');
 const { calendarDay } = require('../services/closedBooks');
 const { THREAD_ANSWERS, joining, refused, threadAsItIs, threadFrom, timeToLook, waiting } = require('../services/threads');
 const { applyDefaultArticleVisibility } = require('../utils/articleVisibility');
@@ -9,7 +10,7 @@ const { readBookComingBack, readUnderneath, underneathMonths } = require('../ser
 const { ARGUES_ABOUT, keptArgues } = require('../services/keptArgues');
 const { relations } = require('../services/disagreements');
 
-const HOME_FIELDS = 'title url author createdAt evergreen evergreenAt highlights._id highlights.text highlights.note highlights.page highlights.createdAt highlights.opens highlights.keptAt';
+const HOME_FIELDS = 'title url author finishedOn createdAt evergreen evergreenAt highlights._id highlights.text highlights.note highlights.page highlights.createdAt highlights.opens highlights.keptAt';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REMEMBERED = 500;
 // A kept passage is a passage, not a page.
@@ -38,7 +39,7 @@ const remember = (memory, key, value) => {
 /* Home: what you keep, what you are reading for now, and what lies
    underneath, with the one old mark that came back up today beside a new
    one, and, rarely, a thread forming. Only the reader keeps or answers. */
-const buildHomeRouter = ({ authenticateToken, Article, ArticleReadingState, Thread, ConnectionJudgment, WikiPage, Verdict, echoOf, formingAround, searchWorld, judge = relations, now = () => Date.now() }) => {
+const buildHomeRouter = ({ authenticateToken, Article, ArticleReadingState, Thread, ConnectionJudgment, WikiPage, Handoff, Verdict, echoOf, formingAround, searchWorld, judge = relations, now = () => Date.now() }) => {
   const router = express.Router();
   // What came back holds all day, and is looked for again when a new mark arrives.
   const cameBack = new Map();
@@ -71,22 +72,54 @@ const buildHomeRouter = ({ authenticateToken, Article, ArticleReadingState, Thre
     return null;
   };
 
+  // One decision the reader can open directly. Only a currently pending,
+  // dated revision qualifies. Read just the dates and title, never the draft.
+  const waitingRevision = async (userId, at) => {
+    if (!WikiPage?.find) return null;
+    const rows = await WikiPage.find({
+      userId, status: { $ne: 'archived' },
+      'aiState.candidateStatus': { $in: ['awaiting_first_head_acceptance', 'awaiting_maintenance_acceptance'] }
+    }).select('title aiState.candidateStatus aiState.firstHeadCandidateAt aiState.maintenanceCandidateAt')
+      .sort({ updatedAt: 1 }).limit(50).maxTimeMS(350).lean();
+    return rows.reduce((oldest, page) => {
+      const state = page.aiState;
+      const since = state.candidateStatus === 'awaiting_first_head_acceptance'
+        ? state.firstHeadCandidateAt : state.maintenanceCandidateAt;
+      const days = Math.floor((at - new Date(since).getTime()) / DAY_MS);
+      if (!since || !page.title?.trim() || !(days >= 1) || days <= (oldest?.days || 0)) return oldest;
+      return { id: page._id, title: page.title, days };
+    }, null);
+  };
+
   router.get('/api/home', authenticateToken, async (req, res) => {
     const userId = req.user.id;
     try {
       const at = now();
       const today = calendarDay(req.query.today);
-      const [articles, readings, threads] = await Promise.all([
+      const sunday = new Date(today).getUTCDay() === 0;
+      const [articles, readings, threads, proposal, finished] = await Promise.all([
         Article.find(applyDefaultArticleVisibility({ userId })).select(HOME_FIELDS).lean(),
         ArticleReadingState.find({ userId, visitedAt: { $gte: new Date(at - SINKS_AFTER_DAYS * DAY_MS) } }).select('articleId visitedAt').lean(),
-        Thread.find({ userId }).sort({ createdAt: 1 }).lean()
+        Thread.find({ userId }).sort({ createdAt: 1 }).lean(),
+        waitingRevision(userId, at).catch(() => null),
+        sunday && Handoff ? Handoff.countDocuments({
+          userId, cancelledAt: null, finishedAt: { $gte: new Date(at - 7 * DAY_MS), $lte: new Date(at) },
+          'context.kind': { $nin: ['work_note', 'work_task'] }
+        }).maxTimeMS(350).catch(() => 0) : 0
       ]);
       const kept = threads.filter(thread => thread.answer === 'kept').map(thread => threadAsItIs(thread, articles)).filter(Boolean);
       const { recent, ...shelf } = home({ articles, readings, threads: kept, now: at });
       const key = `${userId}:${today}:${recent.reduce((sum, work) => sum + work.highlights.length, 0)}`;
-      if (!cameBack.has(key)) remember(cameBack, key, await echoToday({ books: recent, today, echoOf: mark => echoOf({ userId, mark }) }).catch(() => null));
-      const thread = await forming({ userId, today, recent, threads, at }).catch(() => null);
-      return res.json({ ...shelf, cameBack: asItIs(cameBack.get(key), articles), forming: thread && threadAsItIs(thread, articles) });
+      const [echo, thread] = await Promise.all([
+        cameBack.has(key) ? cameBack.get(key) : echoToday({ books: recent, today, echoOf: mark => echoOf({ userId, mark }) }).catch(() => null),
+        forming({ userId, today, recent, threads, at }).catch(() => null)
+      ]);
+      if (!cameBack.has(key)) remember(cameBack, key, echo);
+      const book = setDownThisMorning(articles.filter(row => row.title && BOOK_URL.test(row.url)), at);
+      const review = proposal || book || finished ? {
+        proposal, book: book ? { id: book._id, title: book.title } : null, finished, sunday
+      } : null;
+      return res.json({ ...shelf, review, cameBack: asItIs(echo, articles), forming: thread && threadAsItIs(thread, articles) });
     } catch (error) {
       console.error('Error reading home:', error);
       return res.status(500).json({ error: 'Home could not be read.' });

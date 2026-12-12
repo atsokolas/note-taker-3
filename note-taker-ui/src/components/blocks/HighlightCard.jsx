@@ -43,6 +43,7 @@ const formatDateLabel = (value) => {
 
 const HighlightCard = ({
   highlight,
+  wikiPages,
   compact = false,
   onAddNotebook,
   onAddConcept,
@@ -205,6 +206,7 @@ const HighlightCard = ({
             {summarize(highlight?.text)}
           </div>
           <PassageDoor
+            pages={wikiPages}
             highlightId={highlightId}
             articleId={highlight?.articleId}
             text={highlight?.text}

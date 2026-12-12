@@ -85,12 +85,13 @@ const NotebookArrangementRail = ({
   const showMark = pieces.length > 0 || asidePieces.length > 0 || Boolean(receipt);
 
   useLayoutEffect(() => {
-    if (!showMark) {
+    if (!showMark || editor?.isDestroyed) {
       setBounds({ top: 0, height: MARK_SIZE_PX });
       setTrackedIndex(null);
       return undefined;
     }
     const sync = () => {
+      if (editor?.isDestroyed) return;
       const shell = editorShell(editor);
       const positions = measurePassages(editor, pieces);
       const offsets = positions.map(position => position.top);

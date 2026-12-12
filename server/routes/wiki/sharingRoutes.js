@@ -19,7 +19,7 @@ const {
 } = require('../../services/publicProofService');
 const mongoose = require('mongoose');
 const { folioHash, originSnapshot, followCasebook, unfollowCasebook } = require('../../services/casebookLineageService');
-const { signCasebook, verifyCasebook } = require('../../services/judgmentPublicProjection');
+const { serializePublicCasebook, signCasebook, verifyCasebook } = require('../../services/judgmentPublicProjection');
 const { normalizePageType } = require('../../services/wikiPageStructureService');
 const { createWikiRevision } = require('../../services/wikiRevisionService');
 const { STARTER_PACKS, starterPackSummary, findStarterPack, serializeStarterPackAsPublicCollection } = require('../../services/wikiStarterPacks');
@@ -51,6 +51,22 @@ module.exports = (router, {
     try {
       const idOrSlug = String(req.params.idOrSlug || '').trim();
       if (!idOrSlug) return res.status(400).json({ error: 'Wiki page id or slug is required.' });
+      // A ledger is a list of references. Check the current grant on every read,
+      // even when the full public page was previously cached under the same id.
+      if (req.query.ledger === '1') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        const page = await loadSharedWikiPage(idOrSlug);
+        const book = page && !isResearchEditionPage(page) && serializePublicWikiPage(page)
+          ? serializePublicCasebook({ page }) : null;
+        if (!book?.claim?.bornAt || !book.criterion) {
+          return res.status(404).json({ error: 'Shared wiki page not found.' });
+        }
+        return res.json({ casebook: {
+          claim: { text: book.claim.text, bornAt: book.claim.bornAt },
+          criterion: book.criterion,
+          verdicts: book.verdicts.map(({ label, recordedAt }) => ({ label, recordedAt }))
+        } });
+      }
       res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
       const cachedPayload = publicPageCache.get(idOrSlug);
       if (cachedPayload) {

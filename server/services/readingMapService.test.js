@@ -90,6 +90,20 @@ test('a model name is used only when it answers the whole brief', async () => {
   assert.deepEqual(failing.clusters.map(c => c.namedBy), ['words', 'words', 'words']);
 });
 
+test('a stalled naming service cannot prevent the local map from opening', { timeout: 2000 }, async () => {
+  let signal;
+  const map = await composeReadingMap({
+    sources: eligibleSources(library()),
+    client: {
+      isTextGenerationConfigured: () => true,
+      chatComplete: input => { signal = input.signal; return new Promise(() => {}); }
+    }
+  });
+  assert.equal(signal.aborted, true);
+  assert.equal(map.status, 'ready');
+  assert.deepEqual(map.clusters.map(c => c.name).sort(), ['Chess', 'Inflation', 'Proteins']);
+});
+
 test('a cluster with nothing distinctive is named after its most marked source', () => {
   const sources = eligibleSources(library()).map(s => ({ ...s, tags: [], text: 'same words everywhere' }));
   const terms = termModel(sources);

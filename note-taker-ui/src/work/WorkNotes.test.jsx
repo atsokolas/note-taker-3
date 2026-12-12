@@ -26,7 +26,16 @@ jest.mock('./WorkNoteEditor', () => ({ note, onChange, fresh, heading, returnLin
 const deviceWords = () => JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith(draftKey('owner'))));
 const source = { _id: 'a', title: 'Charging windows', content: 'Original account', folder: 'f', revision: 2, occurredOn: '2026-10-26', withText: 'Mira', workingState: { revision: 2, nextTimeLine: { text: '  Check the window.\n', target: null } } };
 const older = { ...source, _id: 'b', title: 'Smaller depot', occurredOn: '2026-10-12', workingState: { revision: 1, nextTimeLine: { text: '' } } };
-const open = async () => { render(<WorkNotes />); const rail = screen.getByRole('complementary', { name: 'Work notes' }); fireEvent.click(await within(rail).findByRole('button', { name: 'Pilot' })); fireEvent.click(within(rail).getByRole('button', { name: /Charging windows/ })); fireEvent.click(screen.getByLabelText('Note information')); fireEvent.click(screen.getByRole('region', { name: 'Open' }).querySelector('summary')); };
+// Opening a note refreshes the session even when its current text is already visible.
+const openFrom = trigger => act(async () => { fireEvent.click(trigger); });
+const open = async () => {
+  render(<WorkNotes />);
+  const rail = within(screen.getByRole('complementary', { name: 'Work notes' }));
+  fireEvent.click(await rail.findByRole('button', { name: 'Pilot' }));
+  await openFrom(rail.getByRole('button', { name: /Charging windows/ }));
+  fireEvent.click(screen.getByLabelText('Note information'));
+  fireEvent.click(screen.getByRole('region', { name: 'Open' }).querySelector('summary'));
+};
 beforeEach(() => {
   forgetWorkSession('owner'); forgetWorkSession('other'); jest.clearAllMocks(); window.history.replaceState({}, '', '/think?context=work&date=2026-10-26'); localStorage.clear(); localStorage.setItem('token', `x.${btoa(JSON.stringify({ id: 'owner' }))}.x`);
   api.get.mockResolvedValue({ data: { entries: [source, older], items: [], folders: [{ _id: 'f', name: 'Pilot' }] } });
@@ -94,7 +103,7 @@ test('confirm creates one fresh page with immutable line outside editable prose 
   await screen.findByText(/you left yourself/); expect(api.post).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('textbox', { name: 'Work note writing' })).toHaveValue('');
   expect(screen.getByText('Check the window.')).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole('complementary', { name: 'Work notes' })).getByRole('button', { name: /Charging windows.*26 Oct/ }));
+  await openFrom(within(screen.getByRole('complementary', { name: 'Work notes' })).getByRole('button', { name: /Charging windows.*26 Oct/ }));
   expect(screen.getByRole('textbox', { name: 'Work note writing' })).toHaveValue('Original account');
 });
 test('changed source asks for re-review and a new explicit confirmation', async () => {
@@ -125,7 +134,7 @@ test('storage failure keeps page open with copy and recovery choices', async () 
 
 test('development StrictMode remount still loads and edits Work notes', async () => {
   render(<React.StrictMode><WorkNotes /></React.StrictMode>);
-  fireEvent.click(await screen.findByRole('button', { name: /Charging windows/ }));
+  await openFrom(await screen.findByRole('button', { name: /Charging windows/ }));
   expect(screen.getByRole('textbox', { name: 'Work note writing' })).toHaveValue('Original account');
 });
 test('cancelling changed-source review does not rebase an unseen body onto a newer revision', async () => {
@@ -313,6 +322,22 @@ test.each(['task', 'question'])('inline Open %s keeps the note visible and uses 
   expect(screen.getByRole('textbox', { name: 'Work note writing' })).toBe(writing);
   expect(writing).toHaveValue(source.content); expect(api.put.mock.calls.every(([path]) => path !== '/api/work-notes/a')).toBe(true);
 });
+test('a linked task can be deleted from the inspector without writing to the note', async () => {
+  const task = { _id: 'task', revision: 1, title: 'Check dates', workItem: { kind: 'task', noteId: 'a' } };
+  window.history.replaceState({}, '', '/work?note=a');
+  api.get.mockResolvedValue({ data: { entries: [source], items: [task], folders: [] } });
+  api.put.mockImplementation(async (_, body) => ({ data: { ...task, ...body, revision: 2 } }));
+  render(<WorkNotes />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Check dates' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit to-do' })).getByRole('button', { name: 'Delete task' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete task?' })).getByRole('button', { name: 'Delete task' }));
+  await screen.findByText('“Check dates” moved to Deleted.');
+  expect(screen.queryByRole('button', { name: 'Edit Check dates' })).toBeNull();
+  expect(screen.getByLabelText('Work note writing')).toHaveValue(source.content);
+  expect(api.put).toHaveBeenCalledTimes(1);
+  expect(api.put).toHaveBeenCalledWith('/api/work-notes/task', { expectedRevision: 1, trashedAt: expect.any(String) }, expect.anything());
+});
+
 test('inline draft survives Escape, note switching and remount; explicit Cancel discards it without saving', async () => {
   const mounted = render(<WorkNotes />); fireEvent.click(await screen.findByRole('button', { name: /Charging windows/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a to-do' }));
@@ -365,7 +390,7 @@ test('recovery Copy includes unsafe Open writing and Discard and leave actually 
   const writeText = jest.fn().mockResolvedValue(); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   fireEvent.click(screen.getByRole('button', { name: 'Copy writing' }));
   await screen.findByText('Writing copied.'); expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Recover this question'));
-  set.mockRestore(); fireEvent.click(screen.getByRole('button', { name: 'Discard and leave' }));
+  set.mockRestore(); await openFrom(screen.getByRole('button', { name: 'Discard and leave' }));
   expect(screen.queryByRole('dialog')).toBeNull(); expect(screen.getByLabelText('Note title')).toHaveValue('Smaller depot');
 });
 
@@ -455,7 +480,7 @@ test('opening a note from Trash returns to writing', async () => {
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete note?' })).getByRole('button', { name: 'Delete note' }));
   await screen.findByText(/moved to Deleted/);
   fireEvent.click(screen.getByRole('button', { name: 'Deleted (1)' }));
-  fireEvent.click(within(screen.getByRole('complementary', { name: 'Work notes' })).getByRole('button', { name: /Smaller depot/ }));
+  await openFrom(within(screen.getByRole('complementary', { name: 'Work notes' })).getByRole('button', { name: /Smaller depot/ }));
   expect(screen.getByRole('textbox', { name: 'Work note writing' })).toHaveValue('Original account');
   expect(screen.queryByRole('region', { name: 'Deleted' })).not.toBeInTheDocument();
 });
@@ -533,7 +558,7 @@ test('a note opened from its project keeps the expanded week planner reachable',
   api.get.mockResolvedValue({ data: { entries: [{ ...source, project: 'p' }], items: [], folders: [project, { _id: 'f', name: 'Pilot' }] } });
   render(<WorkNotes />);
   fireEvent.click(await within(screen.getByRole('complementary', { name: 'Work notes' })).findByRole('button', { name: 'Launch', exact: true }));
-  fireEvent.click(within(screen.getByRole('region', { name: 'Log' })).getByRole('button', { name: /Charging windows/ }));
+  await openFrom(within(screen.getByRole('region', { name: 'Log' })).getByRole('button', { name: /Charging windows/ }));
   expect(screen.getByLabelText('Work note writing')).toHaveValue(source.content);
   fireEvent.click(screen.getByLabelText('Note information'));
   fireEvent.click(screen.getByText('Choose a day').closest('summary'));

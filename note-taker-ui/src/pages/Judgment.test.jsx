@@ -288,6 +288,32 @@ describe('the view', () => {
     expect(screen.queryByText('Verdict recorded: broke')).not.toBeInTheDocument();
   });
 
+  it('allows sharing an unrevised view with a test only on explicit action', async () => {
+    getWikiPage.mockResolvedValue(viewPage({ resolutionCriteria: 'Membership falls.' }));
+    openView();
+    const button = await screen.findByRole('button', { name: 'Share this view' });
+    expect(button).toHaveAccessibleDescription(/anyone with the link/);
+    expect(updateWikiPage).not.toHaveBeenCalled();
+    updateWikiPage.mockResolvedValueOnce({ visibility: 'shared' });
+    fireEvent.click(button);
+    expect(await screen.findByText('Shared by link')).toBeInTheDocument();
+  });
+
+  it('builds a ledger only from selected already-shared views with tests', async () => {
+    const ready = { ...viewPage({ resolutionCriteria: 'Membership falls.' }), _id: '643100000000000000000001', visibility: 'shared' };
+    listWikiPages.mockResolvedValue([ready,
+      { ...viewPage({ currentJudgment: 'Private.', resolutionCriteria: 'A test.' }), _id: 'private' },
+      { ...viewPage({ currentJudgment: 'No criterion.' }), visibility: 'shared', _id: 'untested' }
+    ]);
+    openIndex();
+    fireEvent.click(await screen.findByText('Public judgment ledger'));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.queryByText(/Open ledger/)).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByText(/Open ledger/)).toHaveAttribute('href', '/share/judgments#' + ready._id);
+    expect(updateWikiPage).not.toHaveBeenCalled();
+  });
+
   it('shares a changed mind on the public page, and takes it back', async () => {
     getWikiPage.mockResolvedValue(viewPage({ heldHistory: [{ text: 'Costco is recession-proof.', until: '2026-10-12T12:00:00.000Z' }] }));
     updateWikiPage.mockResolvedValueOnce({ visibility: 'shared' }).mockResolvedValueOnce({ visibility: 'private' });

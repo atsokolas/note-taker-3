@@ -6,7 +6,7 @@ import authoredExplorations from '../api/authoredExplorations';
 import api from '../api';
 
 jest.mock('../api/authoredExplorations', () => ({ __esModule: true, default: { list: jest.fn(), search: jest.fn() } }));
-import { getNotebookCuttings, getNotebookShelf, peekNotebookShelf } from '../api/notebook';
+import { getNotebookCuttings, getNotebookShelf, peekNotebookShelf, getNotebookTrash, setNotebookTrashed } from '../api/notebook';
 import { getConcepts, updateConcept } from '../api/concepts';
 import { createQuestion, getQuestions } from '../api/questions';
 import { getAgentThread } from '../api/agent';
@@ -16,6 +16,8 @@ jest.mock('../api/notebook', () => ({
   clearNotebookCache: jest.fn(),
   getNotebookCuttings: jest.fn(),
   getNotebookShelf: jest.fn(),
+  getNotebookTrash: jest.fn(),
+  setNotebookTrashed: jest.fn(),
   peekNotebookShelf: jest.fn(),
   quoteIntoNote: (...args) => jest.requireActual('../api/notebook').quoteIntoNote(...args)
 }));
@@ -27,10 +29,11 @@ jest.mock('../api', () => ({
 
 const mockFlush = jest.fn();
 const mockNavigate = jest.fn();
-jest.mock('../components/think/notebook/NotebookEditor', () => ({ entry, onSave, onRegisterSave, startWriting, onInvokeAgentSkill }) => {
+jest.mock('../components/think/notebook/NotebookEditor', () => ({ entry, onSave, onDelete, onRegisterSave, startWriting, onInvokeAgentSkill }) => {
   const React = require('react');
   React.useEffect(() => { onRegisterSave(mockFlush); return () => onRegisterSave(null); }, [onRegisterSave]);
   return <div><span>Editor</span><output data-testid="open-note" data-writing={String(startWriting)}>{entry._id}</output>
+    <button onClick={onDelete}>Delete idea</button>
     <button onClick={() => onSave({id:entry._id, title:'A note of my own', content:'My words', blocks:[]})}>Save test words</button>
     <button onClick={() => onInvokeAgentSkill({ id: 'ask-1', mode: 'draft', prompt: 'Sharpen this.', contextType: 'notebook', contextId: entry._id, contextTitle: entry.title })}>Ask about the note</button></div>;
 });
@@ -91,6 +94,10 @@ describe('ThinkNotes first paint', () => {
     authoredExplorations.search.mockResolvedValue({ results: [], limited: false });
     getNotebookShelf.mockResolvedValue([]);
     getNotebookCuttings.mockResolvedValue([]);
+    getNotebookTrash.mockResolvedValue([]);
+    setNotebookTrashed.mockImplementation(async (id, trashed) => ({
+      _id: id, title: 'A real note', trashedAt: trashed ? '2026-12-12T12:00:00Z' : null
+    }));
     getConcepts.mockResolvedValue([]);
     getQuestions.mockResolvedValue([]);
     getHighlights.mockResolvedValue([]);
@@ -127,6 +134,9 @@ describe('ThinkNotes first paint', () => {
     render(<MemoryRouter><ThinkNotes /></MemoryRouter>);
 
     expect(screen.queryByText('Nothing is underway.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ideas' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ideas 0' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Questions 0' })).toBeNull();
     expect(screen.getByRole('button', { name: /New idea/ })).toBeDisabled();
 
     await act(async () => {
@@ -134,6 +144,111 @@ describe('ThinkNotes first paint', () => {
     });
 
     expect(await screen.findByRole('button', { name: /A real note/ })).toBeInTheDocument();
+  });
+
+  it('shows an accurate total for a large shelf and renders its ideas in batches', async () => {
+    window.history.replaceState({}, '', '/think?view=ideas');
+    getNotebookShelf.mockResolvedValue(Array.from({ length: 537 }, (_, i) => ({ _id: String(i + 1), title: 'Line ' + (i + 1) })));
+    render(<ThinkNotes />);
+    const list = await screen.findByRole('region', { name: 'Ideas 537' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(50);
+    expect(screen.getByRole('button', { name: 'Ideas 537' })).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: 'Show 50 more' }));
+    expect(within(list).getByText('Line 100')).toBeInTheDocument();
+    expect(getNotebookShelf).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens questions independently and never calls a failed shelf empty', async () => {
+    getNotebookShelf.mockRejectedValue(new Error('offline'));
+    getQuestions.mockResolvedValue([{ _id: 'q1', text: 'A separate question' }]);
+    render(<ThinkNotes />);
+    await screen.findByText('Could not open your notes.');
+    expect(screen.queryByRole('button', { name: 'Ideas 0' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Questions 1' }));
+    expect(await screen.findByText('A separate question')).toBeInTheDocument();
+    expect(getHighlights).not.toHaveBeenCalled();
+  });
+
+  it('flushes edits, moves an idea to Trash and reopens the same saved idea on Undo', async () => {
+    window.history.replaceState({}, '', '/think?entryId=n1');
+    const note = { _id: 'n1', title: 'A real note' };
+    getNotebookShelf.mockResolvedValueOnce([note]).mockResolvedValueOnce([]).mockResolvedValue([note]);
+    render(<ThinkNotes />);
+    const remove = await screen.findByRole('button', { name: 'Delete idea' });
+    expect(getNotebookTrash).not.toHaveBeenCalled();
+    mockFlush.mockResolvedValueOnce(false);
+    fireEvent.click(remove);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save your changes');
+    expect(setNotebookTrashed).not.toHaveBeenCalled();
+    fireEvent.click(remove);
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    expect(setNotebookTrashed).toHaveBeenCalledWith('n1', true);
+    expect(screen.getByRole('button', { name: 'Ideas 0' })).toBeInTheDocument();
+    expect(window.location.search).toBe('?view=ideas');
+    expect(screen.queryByTestId('open-note')).toBeNull();
+    fireEvent.click(undo);
+    expect(await screen.findByTestId('open-note')).toHaveTextContent('n1');
+    expect(setNotebookTrashed).toHaveBeenLastCalledWith('n1', false, '2026-12-12T12:00:00Z');
+    expect(screen.getByRole('button', { name: 'Ideas 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('a response from before deletion cannot put the note back', async () => {
+    window.history.replaceState({}, '', '/think?entryId=n1');
+    let reply;
+    getNotebookShelf.mockReturnValueOnce(new Promise(resolve => { reply = resolve; })).mockResolvedValue([]);
+    render(<ThinkNotes />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete idea' }));
+    await screen.findByRole('button', { name: 'Ideas 0' });
+    await act(async () => reply([{ _id: 'n1', title: 'A real note' }]));
+    expect(screen.getByRole('button', { name: 'Ideas 0' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'A real note' })).toBeNull();
+  });
+
+  it('restores a saved note from Trash after a fresh visit, retaining the row if restore fails', async () => {
+    window.history.replaceState({}, '', '/think?view=trash');
+    getNotebookTrash.mockResolvedValue([{ _id: 'n2', title: 'Letter from last year', trashedAt: '2026-12-01T12:00:00Z' }]);
+    setNotebookTrashed.mockRejectedValueOnce(new Error('offline'));
+    render(<ThinkNotes />);
+    const restore = await screen.findByRole('button', { name: 'Letter from last year Restore' });
+    fireEvent.click(restore);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm the restore');
+    fireEvent.click(restore);
+    expect(await screen.findByTestId('open-note')).toHaveTextContent('n2');
+    expect(setNotebookTrashed).toHaveBeenCalledWith('n2', false, '2026-12-01T12:00:00Z');
+  });
+
+  it('recovers a lost delete reply from Trash before offering Undo', async () => {
+    window.history.replaceState({}, '', '/think?entryId=n1');
+    setNotebookTrashed.mockRejectedValueOnce(new Error('reply lost'));
+    getNotebookTrash.mockResolvedValueOnce([{ _id: 'n1', title: 'A real note', trashedAt: '2026-12-01T12:00:00Z' }]);
+    render(<ThinkNotes />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete idea' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByTestId('open-note')).toHaveTextContent('n1');
+    expect(setNotebookTrashed).toHaveBeenLastCalledWith('n1', false, '2026-12-01T12:00:00Z');
+  });
+
+  it('closes the editor while both the deletion and the Trash read are unconfirmed', async () => {
+    window.history.replaceState({}, '', '/think?entryId=n1');
+    setNotebookTrashed.mockRejectedValueOnce(new Error('reply lost'));
+    getNotebookTrash.mockRejectedValueOnce(new Error('offline'));
+    render(<ThinkNotes />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete idea' }));
+    await screen.findByText('Reload the note to check its current state.');
+    expect(screen.queryByTestId('open-note')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('keeps the editor open if the server cannot confirm deletion', async () => {
+    window.history.replaceState({}, '', '/think?entryId=n1');
+    setNotebookTrashed.mockRejectedValueOnce(new Error('offline'));
+    render(<ThinkNotes />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete idea' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm deletion');
+    expect(screen.getByTestId('open-note')).toHaveTextContent('n1');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('opens on the desk: the pieces underway with their next sentence, then ideas and what closed', async () => {

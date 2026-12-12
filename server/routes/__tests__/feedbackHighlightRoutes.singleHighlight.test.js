@@ -40,6 +40,18 @@ describe('one highlight by its own id', () => {
     }
   };
 
+  test('Passages drops source bodies before unwinding and keeps search and ownership', async () => {
+    let stages;
+    const result = await request('/api/highlights?q=C%2B%2B&tag=Ideas', { onPipeline: pipeline => { stages = pipeline; } });
+    expect(result.status).toBe(200);
+    expect(String(stages[0].$match.userId)).toBe('64f1000000000000000000ff');
+    expect(stages[1].$project).toMatchObject({ title: 1, 'highlights.text': 1, 'highlights.tags': 1, 'highlights.createdAt': 1 });
+    expect(stages[1].$project.content).toBeUndefined();
+    expect(stages[2].$unwind).toBe('$highlights');
+    expect(stages[3].$match['highlights.tags']).toBe('Ideas');
+    expect(stages[3].$match.$or[0]['highlights.text'].test('C++')).toBe(true);
+  });
+
   test('returns the highlight and the article holding it', async () => {
     let seen = null;
     const result = await request(`/api/highlights/${VALID}`, {

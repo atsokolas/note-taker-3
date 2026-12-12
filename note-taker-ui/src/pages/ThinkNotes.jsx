@@ -1,21 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import authoredExplorations from '../api/authoredExplorations';
 import { getAuthHeaders } from '../hooks/useAuthHeaders';
-import { clearNotebookCache, getNotebookShelf, peekNotebookShelf, moveNotebookEntry, quoteIntoNote } from '../api/notebook';
+import { clearNotebookCache, getNotebookShelf, peekNotebookShelf, getNotebookTrash, setNotebookTrashed, moveNotebookEntry, quoteIntoNote } from '../api/notebook';
 import { getConcepts, updateConcept } from '../api/concepts';
 import { createQuestion, getQuestions } from '../api/questions';
 import { getAgentThread } from '../api/agent';
 import { getHighlights } from '../api/highlights';
-import NotebookEditor from '../components/think/notebook/NotebookEditor';
 import NotebookCuttings from '../components/think/notebook/NotebookCuttings';
 import NoteStage from '../components/think/notebook/NoteStage';
 import Pencil from '../components/pencil/Pencil';
 import UsedIn from '../components/pencil/UsedIn';
 import { inkPencil } from '../api/pencil';
 import { movedBoard, stageChange, stageOf } from '../components/think/notebook/notebookStages';
-import ThinkEntryEditor from '../components/think/ThinkEntryEditor';
 import ThinkBar from '../components/think/ThinkBar';
 import ThinkDesk from '../components/think/ThinkDesk';
 import ThinkIndex from '../components/think/ThinkIndex';
@@ -32,6 +30,7 @@ import {
   buildThinkEntries,
   buildWritingResults,
   isTarget,
+  noteTitle,
   readThinkTarget,
   readThinkView,
   targetParams,
@@ -49,6 +48,31 @@ import { Button } from '../components/ui';
 // one page. The Partner (⌘J) reads beside the page; the page only changes
 // when the reader keeps what came back.
 
+// The desk and its lists don't need the rich text editors. A direct note
+// link starts loading the editor alongside its document request.
+const loadNotebookEditor = () => import('../components/think/notebook/NotebookEditor');
+const NotebookEditor = lazy(loadNotebookEditor);
+const ThinkEntryEditor = lazy(() => import('../components/think/ThinkEntryEditor'));
+
+const useThinkCollection = (load, active = true) => {
+  const [rows, setRows] = useState([]);
+  const [state, setState] = useState('loading');
+  useEffect(() => {
+    if (!active) {
+      setState('loading');
+      return undefined;
+    }
+    let live = true;
+    load().then(result => {
+      if (!live) return;
+      setRows(Array.isArray(result) ? result : []);
+      setState('ready');
+    }).catch(() => { if (live) setState('error'); });
+    return () => { live = false; };
+  }, [active, load]);
+  return [rows, setRows, state];
+};
+
 const WritingMatch = ({ item }) => {
   const text = item.excerpt || '';
   const start = Math.max(0, Math.min(text.length, item.matchStart || 0));
@@ -61,18 +85,33 @@ const ThinkNotes = () => {
   const target = readThinkTarget(searchParams);
   const view = readThinkView(searchParams);
   const [notes, setNotes] = useState(() => peekNotebookShelf() || []);
-  const [concepts, setConcepts] = useState([]);
-  const [questions, setQuestions] = useState([]);
+  const [loading, setLoading] = useState(() => !notes.length);
+  const [shelfError, setShelfError] = useState('');
+  const [shelfVersion, setShelfVersion] = useState(0);
+  const [concepts, setConcepts, conceptState] = useThinkCollection(getConcepts);
+  const [questions, setQuestions, questionState] = useThinkCollection(getQuestions);
+  const [trash, , trashState] = useThinkCollection(getNotebookTrash, view === 'trash');
+  const [deleted, setDeleted] = useState(null);
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState('');
+  const noteState = loading ? 'loading' : shelfError && !notes.length ? 'error' : 'ready';
+  const states = { concepts: conceptState, questions: questionState, trash: trashState, cuttings: 'ready' };
+  const viewState = states[view] || noteState;
   const [openRecord, setOpenRecord] = useState(null);
   const threadId = searchParams.get('threadId') || '';
   const pulling = searchParams.get('pull') === '1';
   const entries = useMemo(() => buildThinkEntries({ notes, concepts, questions }), [notes, concepts, questions]);
-  const piecesIn = key => entries.filter(thinkView(key).holds);
-  const working = piecesIn('working');
-  const views = THINK_VIEWS.map(item => ({ ...item, count: item.holds ? piecesIn(item.key).length : null }));
+  const pieces = useMemo(() => Object.fromEntries(
+    THINK_VIEWS.filter(item => item.holds).map(item => [item.key, entries.filter(item.holds)])
+  ), [entries]);
+  const working = pieces.working;
+  const views = THINK_VIEWS.map(item => ({
+    ...item, count: (states[item.key] || noteState) === 'ready' ? pieces[item.key]?.length : null
+  }));
   /* Asked for on their own, concepts include every tag you have used, not only named ones. */
   const viewEntries = view === 'concepts' ? buildThinkEntries({ concepts, filter: 'concept' })
-    : thinkView(view)?.holds ? piecesIn(view) : [];
+    : view === 'trash' ? trash.map(row => ({ id: String(row._id), kind: 'trash', title: noteTitle(row), trashedAt: row.trashedAt }))
+    : pieces[view] || [];
   /* Which entry is open: the one the URL names, and nothing otherwise. */
   const targetKey = target ? `${target.kind}:${target.id}` : '';
   const openTarget = useMemo(() => (
@@ -91,7 +130,6 @@ const ThinkNotes = () => {
   const [freshId, setFreshId] = useState('');
   const previousOpenId = useRef(openId);
   const [entry, setEntry] = useState(null);
-  const [loading, setLoading] = useState(() => !notes.length);
   const [loadingEntry, setLoadingEntry] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -120,8 +158,8 @@ const ThinkNotes = () => {
   const [lastMark, setLastMark] = useState(null);
   const arriving = useMemo(() => takeFirstPaint('think-notes'), []);
   const openKey = openTarget ? `${openTarget.kind}:${openTarget.id}` : '';
-  const openKeyRef = useRef(openKey);
-  openKeyRef.current = openKey;
+  const currentPage = useRef('');
+  currentPage.current = openKey || view;
   const activeContext = contextByNote[openKey] || null;
   const { ask, adoptThread } = useAgentRail();
   const openContext = useCallback((mode) => {
@@ -189,36 +227,31 @@ const ThinkNotes = () => {
       try {
         const summaries = await getNotebookShelf({ force: true });
         // A local edit or new note takes precedence over a late shelf response.
-        if (!cancelled) setNotes(current => current === notes ? summaries : current);
+        if (!cancelled) {
+          setNotes(current => current === notes ? summaries : current);
+          setShelfError('');
+        }
       } catch (loadError) {
-        if (!cancelled) setError(loadError?.response?.data?.error || 'Could not open your notes.');
+        if (!cancelled) setShelfError(loadError?.response?.data?.error || 'Could not open your notes.');
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-    // The shelf is read once; opening a note is handled below without refetching it.
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    // Trash changes invalidate an older response. Opening a note never reloads the shelf.
+  }, [shelfVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* An empty notebook opens on the reader's last mark, if there is one: the
      passage they just highlighted, and the thought they left on it. With no
      mark there is nothing to show and the page stays quiet. */
   useEffect(() => {
-    if (loading || notes.length) return undefined;
+    if (noteState !== 'ready' || notes.length) return undefined;
     let cancelled = false;
     getHighlights({ limit: 1 })
       .then(([mark]) => { if (!cancelled && mark?.text) setLastMark(mark); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [loading, notes.length]);
-
-  // Concepts and questions join the list when they arrive; a note never waits for them.
-  useEffect(() => {
-    let cancelled = false;
-    getConcepts().then(rows => { if (!cancelled) setConcepts(Array.isArray(rows) ? rows : []); }).catch(() => {});
-    getQuestions().then(rows => { if (!cancelled) setQuestions(Array.isArray(rows) ? rows : []); }).catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
+  }, [noteState, notes.length]);
 
   /* A conversation with the Partner opens beside the page it belongs with. */
   useEffect(() => {
@@ -247,6 +280,7 @@ const ThinkNotes = () => {
   useEffect(() => {
     if (!openId || String(entry?._id || '') === openId) return undefined;
     let cancelled = false;
+    loadNotebookEditor().catch(() => {});
     setLoadingEntry(true);
     setError('');
     (async () => {
@@ -336,6 +370,7 @@ const ThinkNotes = () => {
 
   const openEntry = async (item, { write = false } = {}) => {
     if (await saveCurrent.current?.() === false) return;
+    setDeleted(null);
     setSearchOpen(false);
     setSearchParams({ ...targetParams(item), ...(write && item.kind === 'note' ? { write: '1' } : {}) });
   };
@@ -344,8 +379,61 @@ const ThinkNotes = () => {
     if (await saveCurrent.current?.() === false) return;
     setSearchOpen(false);
     setMobileShelf(false);
+    setDeleted(null);
     setError('');
     setSearchParams(key === 'home' ? {} : { view: key });
+  };
+
+  useEffect(() => { setMoveError(''); }, [view, openKey]);
+
+  const changeTrash = async (id, trashed, expectedTrashedAt) => {
+    if (moving) return;
+    const page = currentPage.current;
+    setMoving(true);
+    setMoveError('');
+    try {
+      if (trashed && await saveCurrent.current?.() === false) {
+        setMoveError('Save your changes before moving this note to Trash.');
+        return;
+      }
+      if (currentPage.current !== page) return;
+      let row;
+      if (trashed) {
+        try {
+          row = await setNotebookTrashed(id, true);
+        } catch (error) {
+          // A lost reply can mean the server moved the note. Never keep an
+          // editable copy open unless the owner can confirm it is still active.
+          const rows = await getNotebookTrash().catch(() => null);
+          if (!rows && currentPage.current === page) {
+            setEntry(null);
+            setError('Reload the note to check its current state.');
+          }
+          row = rows?.find(item => String(item._id) === id);
+          if (!row) throw error;
+        }
+      } else {
+        row = await setNotebookTrashed(id, false, expectedTrashedAt);
+      }
+      setNotes(current => {
+        const rest = current.filter(item => String(item._id) !== id);
+        return trashed ? rest : [row, ...rest];
+      });
+      setShelfVersion(version => version + 1);
+      setDeleted(trashed ? { ...row, snippet: noteTitle(entry) } : null);
+      if (currentPage.current !== page) return;
+      setEntry(null);
+      setError('');
+      setSearchOpen(false);
+      const list = { idea: 'ideas', in_progress: 'working', done: 'closed' }[stageOf(row.board)];
+      setSearchParams(trashed ? { view: list } : targetParams({ kind: 'note', id }), { replace: true });
+    } catch (error) {
+      if (currentPage.current === page) setMoveError(trashed
+        ? 'Could not confirm deletion. Check Trash before trying again.'
+        : error?.response?.data?.error || 'Could not confirm the restore. Check Trash before trying again.');
+    } finally {
+      setMoving(false);
+    }
   };
 
   const showSearch = (open) => {
@@ -414,7 +502,7 @@ const ThinkNotes = () => {
     const stamp = { updatedAt: record.updatedAt || new Date().toISOString() };
     if (kind === 'question') setQuestions(current => current.map(row => String(row._id) === String(record._id) ? { ...row, ...record, ...stamp } : row));
     else setConcepts(current => current.map(row => row.name?.toLowerCase() === String(record.name || '').toLowerCase() ? { ...row, _id: String(record._id || row._id), ...stamp } : row));
-  }, []);
+  }, [setConcepts, setQuestions]);
 
   /* A renamed concept is the same open page under its new name: the editor
      keeps the key it was opened with, and the URL and list follow the name. */
@@ -430,7 +518,7 @@ const ThinkNotes = () => {
       params.set('concept', name);
       return params;
     }, { replace: true });
-  }, [setSearchParams]);
+  }, [setConcepts, setSearchParams]);
 
   const startNote = ({ mark = null, title = '' } = {}) => createOnce(async () => {
     setCreationError('');
@@ -538,7 +626,7 @@ const ThinkNotes = () => {
   const step = (n) => (arriving ? `wfp-anim wfp-anim--${n}` : 'think-notes__return');
 
   return (
-    <div ref={room} className={`think-notes${activeContext ? ' has-context' : ''}${alternativesOpen ? ' has-alternatives' : ''}${shelfHidden ? ' notes-collapsed' : ''}`}>
+    <div ref={room} aria-busy={moving || undefined} className={`think-notes${activeContext ? ' has-context' : ''}${alternativesOpen ? ' has-alternatives' : ''}${shelfHidden ? ' notes-collapsed' : ''}`}>
       <div className="think-notes__toggles">
         <button type="button" className="think-notes__shelf-toggle" aria-expanded={!shelfHidden} aria-controls="think-notes-shelf" onClick={() => compactContext ? setMobileShelf(open => !open) : setNotesCollapsed(value => !value)}>{shelfHidden ? 'Show sidebar' : 'Hide sidebar'}</button>
       </div>
@@ -591,6 +679,15 @@ const ThinkNotes = () => {
         inert={contextTakesFocus ? '' : undefined}
         aria-hidden={contextTakesFocus || undefined}
       >
+        {moving ? <p className="think-notes__quiet" role="status">{openId ? 'Moving to Trash…' : 'Restoring…'}</p> : null}
+        {moveError ? <p className="think-notes__quiet" role="alert">{moveError}</p> : null}
+        {deleted && !openTarget && view !== 'trash' && !moving ? (
+          <div className="think-notes__quiet" role="status">
+            “{noteTitle(deleted)}” moved to Trash.{' '}
+            <Button variant="quiet" onClick={() => changeTrash(String(deleted._id), false, deleted.trashedAt)}>Undo</Button>
+          </div>
+        ) : null}
+        <Suspense fallback={<p className="think-notes__quiet" role="status">Opening the editor…</p>}>
         {openTarget && openTarget.kind !== 'note' ? (
           <div className={step(2)}>
             <ThinkEntryEditor
@@ -605,7 +702,7 @@ const ThinkNotes = () => {
             />
           </div>
         ) : entryMatchesRoute ? (
-          <div className={step(2)}>
+          <div className={step(2)} inert={moving || undefined}>
             <NotebookEditor
               entry={entry}
               stage={stageOf(entry.board)}
@@ -619,6 +716,7 @@ const ThinkNotes = () => {
               saving={saving}
               error={error}
               onSave={saveEntry}
+              onDelete={() => changeTrash(openId, true)}
               onRegisterSave={registerSave}
               startWriting={searchParams.get('write') === '1' ? 'next' : freshId === openId}
               onInvokeAgentSkill={queuePartner}
@@ -646,19 +744,26 @@ const ThinkNotes = () => {
           </div>
         ) : openTarget ? (
           <p className="think-notes__quiet" role="status">{error || 'Opening the note…'}</p>
-        ) : loading || error ? (
-          <p className="think-notes__quiet" role="status">{error || 'Opening Think…'}</p>
+        ) : viewState !== 'ready' ? (
+          <p className="think-notes__quiet" role="status">
+            {viewState === 'loading' ? 'Opening Think…' : states[view]
+              ? `Could not open ${thinkView(view).label}. Reload to try again.` : shelfError}
+          </p>
         ) : view === 'cuttings' ? (
           <div className={step(2)}><NotebookCuttings onOpen={id => openEntry({ kind: 'note', id })} /></div>
         ) : view !== 'home' ? (
-          <div className={step(2)}><ThinkIndex key={view} view={thinkView(view)} items={viewEntries} onOpen={openEntry} onName={nameEntry} creating={creating} /></div>
+          <div className={step(2)}>
+            <ThinkIndex key={view} view={thinkView(view)} items={viewEntries}
+              onOpen={view === 'trash' ? item => changeTrash(item.id, false, item.trashedAt) : openEntry}
+              onName={nameEntry} creating={creating} restoring={moving} />
+          </div>
         ) : (
           <div className={step(2)}>
             <ThinkDesk
               working={working}
-              ideas={piecesIn('ideas')}
-              closed={piecesIn('closed')}
-              questions={piecesIn('questions').filter(item => !item.settled)}
+              ideas={pieces.ideas}
+              closed={pieces.closed}
+              questions={pieces.questions.filter(item => !item.settled)}
               onOpen={openEntry}
               onView={openView}
               onStart={title => startNote({ title })}
@@ -675,6 +780,7 @@ const ThinkNotes = () => {
             </ThinkDesk>
           </div>
         )}
+        </Suspense>
       </main>
 
       <aside

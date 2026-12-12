@@ -87,7 +87,7 @@ const ensureNotebookBlocks = (entry, createId) => {
   return entry;
 };
 
-const buildNotebookBlocksFromEdges = async ({ userId, edges }) => {
+const buildNotebookBlocksFromEdges = async ({ userId, edges, deduplicate = true }) => {
   if (!edges || edges.length === 0) return [];
   const entryIds = Array.from(new Set(edges.map(edge => String(edge.sourceId))));
   const entries = await NotebookEntry.find({ userId, _id: { $in: entryIds } })
@@ -98,9 +98,11 @@ const buildNotebookBlocksFromEdges = async ({ userId, edges }) => {
   const seen = new Set();
   return edges.reduce((acc, edge) => {
     const key = `${edge.sourceId}:${edge.sourceBlockId || ''}`;
-    if (seen.has(key)) return acc;
-    seen.add(key);
+    // Edges survive a move to Trash so restoration can reconnect them.
+    // Never show the stored excerpt without its active, owned source.
     const entry = entryMap.get(String(edge.sourceId));
+    if (!entry || (deduplicate && seen.has(key))) return acc;
+    if (deduplicate) seen.add(key);
     acc.push({
       notebookEntryId: edge.sourceId,
       notebookTitle: entry?.title || 'Untitled',

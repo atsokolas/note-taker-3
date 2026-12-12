@@ -25,6 +25,18 @@ test('server-blocked erasure displays a recovery action rather than a deadline p
   expect(screen.queryByText(/Permanently erased on or after/)).not.toBeInTheDocument();
 });
 
+test('a previously deleted task waits for its source project unless it belongs to another project', () => {
+  const restore = jest.fn();
+  const task = { clientId: 'task', title: 'Confirm dates', trashedAt: '2026-11-15', workItem: { kind: 'task', noteId: 'n' } };
+  const data = { ...session, entry: () => ({ project: project._id }) };
+  const { rerender } = render(<WorkTrash projects={[project]} notes={[]} tasks={[task]} session={data} onRestoreTask={restore} />);
+  expect(screen.getByText('Restore Launch first, then restore this task.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Restore Confirm dates' })).toBeDisabled();
+  rerender(<WorkTrash projects={[project]} notes={[]} tasks={[{ ...task, project: 'other' }]} session={data} onRestoreTask={restore} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Restore Confirm dates' }));
+  expect(restore).toHaveBeenCalledWith('task');
+});
+
 test('each deleted note says its own rule, and an empty page says nothing is deleted', () => {
   const note = { clientId: 'n', title: 'Pilot call', trashedAt: '2026-11-16T12:00:00Z', body: '' };
   const { rerender } = render(<WorkTrash projects={[]} notes={[note]} session={session} />);

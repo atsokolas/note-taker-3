@@ -82,6 +82,30 @@ const HoldForm = ({ alone, onClose, initial = '' }) => {
   );
 };
 
+// A ledger link contains only public pages the owner picked. No private
+// title, page or draft leaves this room when the disclosure opens.
+const LedgerPicker = ({ items }) => {
+  const [selection, setSelection] = useState([]);
+  const eligible = items.filter(item => item.ledgerReady);
+  const ids = eligible.map(item => item.id).filter(id => selection.includes(id));
+  return (
+    <details className="judgment-ledger-picker">
+      <summary>Public judgment ledger</summary>
+      <p>{eligible.length
+        ? 'Choose up to five shared views. The link follows their verdicts as you record them.'
+        : 'Open a view, write what would change your mind, then share it by link. Private views stay off the ledger.'}</p>
+      {eligible.map(item => (
+        <label key={item.id}>
+          <input type="checkbox" checked={ids.includes(item.id)} disabled={ids.length >= 5 && !ids.includes(item.id)}
+            onChange={event => setSelection(event.target.checked ? [...ids, item.id] : ids.filter(id => id !== item.id))} />
+          {item.sentence}
+        </label>
+      ))}
+      {ids.length > 0 && <a href={`/share/judgments#${ids.join(',')}`} rel="noopener noreferrer" target="_blank">Open ledger in a new tab →</a>}
+    </details>
+  );
+};
+
 const JudgmentIndex = ({ items, loading, error, setAsideView, initialHold = '' }) => {
   const [holding, setHolding] = useState(Boolean(initialHold));
   const shown = items.filter(item => (setAsideView ? item.state === 'parked' : item.state !== 'parked'));
@@ -112,6 +136,7 @@ const JudgmentIndex = ({ items, loading, error, setAsideView, initialHold = '' }
           ))}
         </ul>
       ) : null}
+      {!setAsideView && items.length > 0 && <LedgerPicker items={items} />}
       {!setAsideView && shown.length ? <KeptArgues /> : null}
       {setAsideView && !loading && !shown.length ? <EmptyState title="Nothing set aside." /> : null}
       {error ? <p className="judgment-error" role="alert">{error}</p> : null}

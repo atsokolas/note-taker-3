@@ -298,8 +298,8 @@ const buildConceptService = ({ Article, TagMeta, NotebookEntry, ReferenceEdge, m
     const entries = await NotebookEntry.find({ userId: userObjectId, _id: { $in: entryIds } })
       .select('title updatedAt');
     const entryMap = new Map(entries.map(entry => [entry._id.toString(), entry]));
-    const notes = edges.map(edge => {
-      const entry = entryMap.get(edge.sourceId.toString());
+    const notes = edges.filter(edge => entryMap.has(String(edge.sourceId))).map(edge => {
+      const entry = entryMap.get(String(edge.sourceId));
       return {
         notebookEntryId: edge.sourceId,
         notebookTitle: entry?.title || 'Untitled note',

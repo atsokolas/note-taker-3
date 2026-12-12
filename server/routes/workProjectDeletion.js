@@ -26,7 +26,12 @@ function workProjectDeletion({ NotebookEntry, NotebookFolder }) {
       if (entry.workItem?.noteId) {
         const note = await inWork(NotebookEntry.findOne({ _id: entry.workItem.noteId, userId, workItem: { $exists: false } })).session(session);
         if (!note) throw fail(400, 'Link one of your Work notes.');
-        if (note.erasedAt && !(entries.length > 1 && entries[0]._id && String(entries[0].workItem?.noteId) === String(note._id) && entry.project && String(entry.project) !== String(note.project))) throw fail(409, 'This source note was erased.');
+        // Pre-existing Deleted tasks survive erasure of their source project. Keep that
+        // original link usable without allowing any new link to an erased source.
+        if (note.erasedAt) {
+          if (entries.length < 2 || !entries[0]._id || String(entries[0].workItem?.noteId) !== String(note._id) || String(entry.project) === String(note.project)) throw fail(409, 'This source note was erased.');
+          continue;
+        }
         if (note.project) { const id = String(note.project); const excluded = Boolean(entry._id && entry.project && String(entry.project) !== id); ids.set(id, ids.has(id) ? ids.get(id) && excluded : excluded); }
       }
     }

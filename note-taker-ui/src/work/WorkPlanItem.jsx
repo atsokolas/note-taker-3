@@ -75,6 +75,7 @@ export function WorkTaskRow({ item, today, folders = [], notes = [], onOpen, onA
       {cards ? <WorkTaskPlace item={item} today={today} notes={notes} /> : null}
       {assignment ? <label className="work-weekly-assignment">Priority<select aria-label={`Priority for ${item.title}`} value={priority?.id || ''} disabled={assignment.disabled || !item._id} onChange={event => assignment.link(item._id, event.target.value)}><option value="">{item._id ? 'No priority' : 'Save task to link it'}</option>{assignment.priorities.map(priority => <option key={priority.id} value={priority.id}>{priority.title}</option>)}</select></label> : null}
       {actions}
+      {cards?.trash && !item.conflicted ? <><hr /><DeleteTask item={item} /></> : null}
     </WorkMenu>
   </div>{opened ? <WorkTaskCard item={item} today={today} inRow /> : null}</div>;
 }
@@ -108,6 +109,11 @@ function WorkTaskPlace({ item, today, notes }) {
   </>;
 }
 
+function DeleteTask({ item }) {
+  const { trash } = useContext(WorkTaskCards);
+  return trash && !item.conflicted ? <button type="button" className="work-destructive" onClick={() => trash(item.clientId)}><WorkIcon name="trash" />Delete task</button> : null;
+}
+
 // Words, steps, days and place, each saved as it changes. Nothing to press Save on.
 export function WorkTaskCard({ item, today, inRow = false }) {
   const { patch, plan, review, folders, projects, notes, taken } = useContext(WorkTaskCards);
@@ -139,6 +145,7 @@ export function WorkTaskCard({ item, today, inRow = false }) {
     </div>
     {item.origin ? <WorkItemSource origin={item.origin} quote /> : null}
     {item._id ? <HandOff shortcut={false} context={{ kind: 'work_task', id: item._id, title: item.title.trim().slice(0, 300), excerpt: (item.origin?.quote || '').trim().slice(0, 4000) }} /> : null}
+    <DeleteTask item={item} />
   </div>;
 }
 

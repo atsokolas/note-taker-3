@@ -16,7 +16,7 @@ const summariesCache = createAuthScopedSnapshotCache({
 const thinkShelfCache = createAuthScopedSnapshotCache({
   ttlMs: NOTEBOOK_CACHE_TTL_MS,
   load: async () => {
-    const res = await api.get('/api/notebook?summary=1&compact=1', getAuthHeaders());
+    const res = await api.get('/api/notebook?summary=1&compact=1&desk=1', getAuthHeaders());
     return res.data || [];
   },
   normalize: value => (Array.isArray(value) ? value : [])
@@ -41,6 +41,25 @@ export const getNotebookSummaries = async ({ force = false } = {}) => summariesC
 
 export const peekNotebookShelf = thinkShelfCache.peek;
 export const getNotebookShelf = async ({ force = false } = {}) => thinkShelfCache.read({ force });
+
+export const getNotebookTrash = async () => {
+  const res = await api.get('/api/notebook/trash', getAuthHeaders());
+  if (!Array.isArray(res.data)) throw new Error('Could not open Trash.');
+  return res.data;
+};
+
+export const setNotebookTrashed = async (id, trashed, expectedTrashedAt) => {
+  try {
+    const body = trashed ? { trashed } : { trashed, expectedTrashedAt };
+    const { data } = await api.patch(`/api/notebook/${encodeURIComponent(id)}/trash`, body, getAuthHeaders());
+    if (String(data?._id) !== String(id) || Boolean(data.trashedAt) !== trashed) {
+      throw new Error('Could not confirm the change to Trash.');
+    }
+    return data;
+  } finally {
+    clearNotebookCache();
+  }
+};
 
 export const getNotebookEntry = async (id) => {
   const res = await api.get(`/api/notebook/${encodeURIComponent(id)}`, getAuthHeaders());

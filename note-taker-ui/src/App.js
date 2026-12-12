@@ -21,7 +21,7 @@ import {
 import { formatAppearanceValue } from './settings/appearanceFieldModel';
 import { useRoomHours } from './settings/roomHours';
 import { Page } from './components/ui';
-import { EDITIONS_ROUTE, roomModules, prepareRoom } from './navigation/roomModules';
+import { EDITIONS_ROUTE, roomModules, prepareNavigation, prepareRoom } from './navigation/roomModules';
 import RouteLoadingFallback from './layout/RouteLoadingFallback';
 import AppShell from './layout/AppShell';
 import TopBar from './layout/TopBar';
@@ -96,6 +96,7 @@ const TermsOfUse = lazy(() => import('./pages/TermsOfUse'));
 const Support = lazy(() => import('./pages/Support'));
 const FromTheDesk = lazy(() => import('./pages/FromTheDesk'));
 const OpenSentenceStoryboard = lazy(() => import('./pages/OpenSentenceStoryboard'));
+const SharedJudgments = lazy(() => import('./pages/SharedJudgments'));
 const SharedQuestion = lazy(() => import('./pages/SharedQuestion'));
 const SharedEdition = lazy(() => import('./pages/SharedEdition'));
 const LentBook = lazy(() => import('./pages/LentBook'));
@@ -245,6 +246,7 @@ const PublicRoutes = () => {
           <Route path="/design-preview/open-sentence" element={<OpenSentenceStoryboard />} />
           <Route path="/design-preview/question-share" element={<QuestionSharePreview />} />
           <Route path="/share/concepts/:slug" element={<RetiredShare kind="concepts" />} />
+          <Route path="/share/judgments" element={<SharedJudgments />} />
           <Route path="/share/questions/:slug" element={<SharedQuestion />} />
           <Route path="/share/editions/:slug" element={<SharedEdition />} />
           <Route path="/share/books/:slug" element={<LentBook />} />
@@ -298,6 +300,7 @@ const AuthenticatedLoginRedirect = () => {
  * but this component identity does not. */
 const AuthenticatedLayoutRuntime = ({ renderLayout, openPalette, setShortcutOverlayOpen }) => {
   const shellLocation = useLocation();
+  useEffect(() => prepareNavigation(window.location.pathname), []);
   const navigate = useNavigate();
   const { surface } = useNoeisSurfaceState();
 

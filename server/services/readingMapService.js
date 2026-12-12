@@ -146,7 +146,7 @@ const fallbackNames = (clusters, sources, terms) => {
   });
 };
 
-const askForNames = async (clusters, sources, fallback, client) => {
+const askForNames = async (clusters, sources, fallback, client, signal) => {
   if (!client?.isTextGenerationConfigured?.()) return null;
   const brief = clusters.map((cluster, index) => ({
     cluster: index + 1,
@@ -157,6 +157,7 @@ const askForNames = async (clusters, sources, fallback, client) => {
   try {
     const completion = await client.chatComplete({
       route: 'structure_planner',
+      signal,
       maxTokens: 400,
       messages: [
         {
@@ -182,10 +183,10 @@ const askForNames = async (clusters, sources, fallback, client) => {
 
 /* "Opportunity cost" is mentioned by "opportunity costs" too: the last word
    is matched with or without its plural ending. */
-const mentions = (haystack, subject) => {
+const subjectPattern = subject => {
   const stem = subject.replace(/([^s])e?s$/, '$1');
   const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^a-z0-9])${escaped}(e?s)?($|[^a-z0-9])`).test(haystack);
+  return new RegExp(`(^|[^a-z0-9])${escaped}(e?s)?($|[^a-z0-9])`);
 };
 
 /* A subject is a name the reader gave something: a concept, a notebook tag,
@@ -211,14 +212,18 @@ const findGaps = (sources, writing = {}) => {
   ])].filter(name => name.length >= 3 && name.length <= 40 && name.split(' ').length <= 4);
 
   const reading = sources.map(source => ({ text: lower(source.text), tags: source.tags }));
-  const held = (doc, subject) => doc.tags.includes(subject) || mentions(doc.text, subject);
   return subjects
-    .map(subject => ({
-      name: subject,
-      writing: documents.filter(doc => held(doc, subject)).length,
-      reading: reading.filter(doc => held(doc, subject)).length
-    }))
-    .filter(gap => gap.writing >= GAP_MIN_WRITING && gap.reading <= GAP_MAX_READING)
+    .flatMap(name => {
+      const pattern = subjectPattern(name);
+      const held = doc => doc.tags.includes(name) || pattern.test(doc.text);
+      const count = documents.filter(held).length;
+      if (count < GAP_MIN_WRITING) return [];
+      let matches = 0;
+      for (const doc of reading) {
+        if (held(doc) && ++matches > GAP_MAX_READING) return [];
+      }
+      return [{ name, writing: count, reading: matches }];
+    })
     .sort((a, b) => b.writing - a.writing || a.name.localeCompare(b.name))
     .slice(0, MAX_GAPS);
 };
@@ -251,7 +256,19 @@ const composeReadingMap = async ({ sources, vectorRows = [], writing = {}, clien
   const clusters = Array.from({ length: k }, (_, id) => ({ id, members: placed.map((_, i) => i).filter(i => assignment[i] === id) }))
     .filter(cluster => cluster.members.length);
   const fallback = fallbackNames(clusters, placed, placedTerms);
-  const modelNames = await askForNames(clusters, placed, fallback, client);
+  // The geometry and the reader's own terms are already usable. A slow
+  // naming service must never hold the map open.
+  const naming = new AbortController();
+  let timeout;
+  const modelNames = await Promise.race([
+    askForNames(clusters, placed, fallback, client, naming.signal),
+    new Promise(resolve => {
+      timeout = setTimeout(() => {
+        naming.abort();
+        resolve(null);
+      }, 350);
+    })
+  ]).finally(() => clearTimeout(timeout));
 
   const clusterRows = clusters.map((cluster, index) => {
     const [x, y] = mean(cluster.members.map(i => points[i]));
@@ -314,11 +331,16 @@ const vectorQuery = (userId, ids) => ({
 const buildReadingMap = async ({ userId, models = {}, client = textClient, now = () => new Date() }) => {
   const { Article, VectorItem, TagMeta, NotebookEntry, WikiPage, Question } = models;
   const owner = ownerId(userId);
-  const articles = await Article.find({ userId: owner, ...ACTIVE })
+  const loadArticles = filter => Article.find({ userId: owner, ...ACTIVE, ...filter })
     .select('title highlights.text highlights.note highlights.tags updatedAt')
     .sort({ createdAt: -1 })
     .lean();
-  const sources = eligibleSources(articles || []);
+  const marked = await loadArticles({ 'highlights.0': { $exists: true } });
+  let sources = eligibleSources(marked);
+  if (sources.filter(source => source.marks).length < MIN_SOURCES) {
+    sources = eligibleSources(await loadArticles({}));
+  }
+  if (sources.length < MIN_SOURCES) return { ...quiet(sources.length), generatedAt: now().toISOString() };
   const ids = sources.map(source => source.id);
 
   const find = (Model, query, fields) => (Model?.find

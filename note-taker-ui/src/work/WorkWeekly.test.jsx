@@ -238,6 +238,7 @@ test('creates a to-do inside a priority using one canonical task and then links 
   await waitFor(() => expect(session.saveWeek).toHaveBeenCalledWith('2026-11-16', [{ ...priority, taskIds: ['a', 'new-task'] }], 0, 'UTC'));
   expect(session.capture).toHaveBeenCalledTimes(1);
   expect(session.capture).toHaveBeenCalledWith(expect.objectContaining({ title: 'Send the application', workItem: { kind: 'task' } }));
+  expect(await screen.findByText('Added “Send the application” to Apply to accelerators.')).toBeVisible();
 });
 
 test('accepts a task drag from the daily page, not only the weekly tray', async () => {

@@ -60,6 +60,12 @@ const buildConceptQuestionBoardRouter = ({
     return filterWikiOpenQuestions(buildWikiOpenQuestionRows(wikiPages), filters);
   };
 
+  const activeNotebookSource = userId => ({ $lookup: {
+    from: 'notebookentries', localField: 'sourceId', foreignField: '_id',
+    pipeline: [{ $match: { userId, ...personalContext(), trashedAt: null } }, { $project: { createdAt: 1 } }],
+    as: 'entry'
+  } });
+
   router.get('/api/onboarding/summary', authenticateToken, async (req, res) => {
     try {
       const userId = new mongoose.Types.ObjectId(req.user.id);
@@ -78,7 +84,10 @@ const buildConceptQuestionBoardRouter = ({
           { $match: { 'highlights.tags.0': { $exists: true } } },
           { $limit: 1 }
         ]),
-        ReferenceEdge.findOne({ userId, sourceType: 'notebook', targetType: 'highlight' }).lean()
+        ReferenceEdge.aggregate([
+          { $match: { userId, sourceType: 'notebook', targetType: 'highlight' } },
+          activeNotebookSource(userId), { $unwind: '$entry' }, { $limit: 1 }, { $project: { _id: 1 } }
+        ])
       ]);
 
       const hasHighlights = (highlightCountAgg[0]?.total || 0) > 0;
@@ -89,7 +98,7 @@ const buildConceptQuestionBoardRouter = ({
         hasHighlight: hasHighlights,
         hasTaggedHighlight,
         hasNote: notebookCount > 0,
-        hasLinkedHighlight: Boolean(linkedHighlightEdge)
+        hasLinkedHighlight: linkedHighlightEdge.length > 0
       });
     } catch (error) {
       console.error('❌ Error building onboarding summary:', error);
@@ -168,15 +177,7 @@ const buildConceptQuestionBoardRouter = ({
 
       const noteEdgesPipeline = [
         { $match: { userId, targetType: 'concept', targetTagName: { $regex: tagRegex } } },
-        {
-          $lookup: {
-            from: 'notebookentries',
-            localField: 'sourceId',
-            foreignField: '_id',
-            pipeline: [{ $match: personalContext() }],
-            as: 'entry'
-          }
-        },
+        activeNotebookSource(userId),
         { $unwind: '$entry' },
         ...(startDate ? [{ $match: { 'entry.createdAt': { $gte: startDate } } }] : []),
         { $group: { _id: '$entry._id', createdAt: { $first: '$entry.createdAt' } } },

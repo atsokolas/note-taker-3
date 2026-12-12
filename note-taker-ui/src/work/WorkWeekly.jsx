@@ -56,6 +56,7 @@ export default function WorkWeekly({ session, today, day = today, timeZone, item
       if (!result) throw new Error('This plan did not save. Keep this page open and retry.');
       retain(result); setPending(null); setMessage(automatic ? 'Unfinished priorities moved here from last week.' : ''); setEditing(''); setEditTitle(''); if (clearNewTitle) { setNewTitle(''); setAdding(false); window.requestAnimationFrame(() => addTrigger.current?.focus()); }
       cache(clearNewTitle || !newTitle.trim() ? null : { week, newTitle });
+      return true;
     } catch (error) {
       // Another tab may have opened this same week first. Its saved plan wins initialization.
       if (automatic && error.current) { retain(error.current); setPending(null); cache(newTitle.trim() ? { week, newTitle } : null); }
@@ -116,7 +117,11 @@ export default function WorkWeekly({ session, today, day = today, timeZone, item
       if (!await session.flush(id) || !session.entry(id)?._id) throw new Error(session.status?.(id) || 'That did not save.');
       const taskId = session.entry(id)._id;
       taskDraftRef.current = null; setTaskDraft(null); inFlight.current = false;
-      if (active.some(priority => priority.id === taskDraft.priorityId)) await save(assignTask(priorities, taskId, taskDraft.priorityId));
+      const priority = active.find(value => value.id === taskDraft.priorityId);
+      if (priority) {
+        if (await save(assignTask(priorities, taskId, priority.id))) setMessage(`Added “${title}” to ${priority.title}.`);
+        else setMessage(message => `“${title}” was saved. Its priority is pending. ${message}`);
+      }
       else { cache(null); setMessage('To-do saved in Open to-dos.'); }
     } catch (error) { setMessage(error.message || 'That did not save.'); }
     finally { inFlight.current = false; setBusy(false); }

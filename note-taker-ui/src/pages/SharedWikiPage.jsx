@@ -6,7 +6,7 @@ import WikiRepoDossierBody from '../components/wiki/WikiRepoDossierBody';
 import WikiRepoDossierOverview from '../components/wiki/WikiRepoDossierOverview';
 import WikiInvestmentValuation from '../components/wiki/WikiInvestmentValuation';
 import PublicWikiReferences, { usePublicCitationReturn } from '../components/wiki/PublicWikiReferences';
-import { PublicWikiMasthead, PublicWikiUnavailable } from '../components/wiki/PublicWikiChrome';
+import { PublicWikiMasthead, PublicWikiUnavailable, usePublicShareScrollSurface } from '../components/wiki/PublicWikiChrome';
 import { countWikiClaims, countWikiPageWords, countWikiSources } from '../components/wiki/wikiPageMetrics';
 import {
   applyRepoDossierSectionAnchors,
@@ -104,17 +104,6 @@ export const publicRepoPublishedHead = (page = {}) => {
 export const publicRepoPublicationMessage = (page = {}) => {
   const head = publicRepoPublishedHead(page);
   return head ? `Page current through ${head}` : '';
-};
-
-const usePublicShareScrollSurface = () => {
-  useEffect(() => {
-    document.documentElement.classList.add('noeis-public-share');
-    document.body.classList.add('noeis-public-share');
-    return () => {
-      document.body.classList.remove('noeis-public-share');
-      document.documentElement.classList.remove('noeis-public-share');
-    };
-  }, []);
 };
 
 const hasAuthToken = () => {

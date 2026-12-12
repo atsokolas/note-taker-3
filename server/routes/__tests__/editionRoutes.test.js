@@ -67,6 +67,7 @@ const makeStore = () => {
     if (key === 'checks.0') return Boolean((row.checks || []).length) === Boolean(value.$exists);
     if (value?.$not?.$elemMatch) return !(row[key] || []).some(element => elementMatches(element, value.$not.$elemMatch));
     if (value?.$elemMatch) return (row[key] || []).some(element => elementMatches(element, value.$elemMatch));
+    if (value?.$not instanceof RegExp) return !value.$not.test(row[key]);
     if (value instanceof Date) return new Date(row[key]).getTime() === value.getTime();
     if (value?.$lt) return new Date(row[key]).getTime() < new Date(value.$lt).getTime();
     if (value && typeof value === 'object' && Array.isArray(value.$nin)) {
@@ -308,6 +309,18 @@ describe('the newsstand', () => {
     expect((await send(path)).body).toEqual({ held: null, unknown: true });
     asAgent = true;
     expect((await send(path)).status).toBe(403);
+  });
+
+  it('omits acceptance fixtures from the stand and inbox without removing their receipts', async () => {
+    asAgent = true;
+    await send('/api/editions', 'POST', week());
+    const fixture = { ...Edition.rows[0], _id: 'edition-fixture', profile: 'noeis_acceptance_20261004', title: '[NOEIS ACCEPTANCE TEST] Private integration receipts' };
+    Edition.rows.unshift(fixture);
+    asAgent = false;
+    const stand = await send('/api/editions?limit=1&open=newest');
+    expect(stand.body.editions.map(issue => issue.title)).toEqual(['This Week in AI']);
+    expect((await send('/api/editions/inbox')).body.items).toHaveLength(2);
+    expect((await send('/api/editions/edition-fixture')).body.title).toBe(fixture.title);
   });
 
   it('takes a week from an agent and signs it', async () => {

@@ -1,7 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { buildCanonicalUrl } from '../../seo/siteMetadata';
 import '../../styles/public-wiki-reading.css';
+
+export const usePublicShareScrollSurface = () => {
+  useEffect(() => {
+    document.documentElement.classList.add('noeis-public-share');
+    document.body.classList.add('noeis-public-share');
+    return () => {
+      document.body.classList.remove('noeis-public-share');
+      document.documentElement.classList.remove('noeis-public-share');
+    };
+  }, []);
+};
 
 export function PublicWikiMasthead({ sharePath }) {
   const [copyStatus, setCopyStatus] = useState('');

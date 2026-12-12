@@ -1,6 +1,6 @@
 jest.mock('react-router-dom', () => { global.TextEncoder = require('util').TextEncoder; global.TextDecoder = require('util').TextDecoder; return jest.requireActual('react-router'); });
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import WorkNotes from './WorkNotes';
 import { WorkDayClose } from './WorkActions';
@@ -119,6 +119,124 @@ test('one typed line with @name lands in Owed to you, and Nudge drafts a message
   fireEvent.click(nudgeMenu);
   fireEvent.click(within(nudgeMenu.closest('details')).getByRole('button', { name: 'Draft a nudge' }));
   expect(screen.getByText('Hi Mira, any news on the pilot numbers? No rush if it’s in hand.')).toBeInTheDocument();
+});
+
+test('one quick capture shows pending then confirms its destination and ignores a repeated submit', async () => {
+  work('actions');
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const create = api.post.getMockImplementation();
+  api.post.mockImplementationOnce(async (...args) => { await pending; return create(...args); });
+  fireEvent.click(await screen.findByRole('button', { name: 'Add action' }));
+  const input = screen.getByLabelText('Add a line');
+  fireEvent.change(input, { target: { value: 'Visit Lisbon someday' } });
+  fireEvent.submit(input.form); fireEvent.submit(input.form);
+  expect(input).toBeDisabled();
+  expect(await screen.findByText('“Visit Lisbon” · Saving…')).toBeVisible();
+  expect(screen.queryByText(/Added “Visit Lisbon”/)).toBeNull();
+  release();
+  expect(await screen.findByText('Added “Visit Lisbon” to Someday.')).toBeVisible();
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(records.filter(item => item.title === 'Visit Lisbon')).toHaveLength(1);
+});
+
+test('an offline quick capture offers the same draft for retry instead of a second creation', async () => {
+  work('today');
+  api.post.mockRejectedValueOnce(new Error('offline'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add to-do' }));
+  const input = screen.getByLabelText('Add a line');
+  fireEvent.change(input, { target: { value: '@Jo send notes' } }); fireEvent.submit(input.form);
+  expect(await screen.findByText(/“send notes” · Sync paused/)).toBeVisible();
+  expect(screen.queryByText(/Added “send notes”/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+  expect(await screen.findByText('Added “send notes” to Waiting on.')).toBeVisible();
+  expect(api.post.mock.calls[0][1].operationId).toBe(api.post.mock.calls[1][1].operationId);
+  expect(records.filter(item => item.title === 'send notes')).toHaveLength(1);
+});
+
+test('the full form acknowledges one creation even when its day is outside the current view', async () => {
+  work('actions');
+  fireEvent.click(await screen.findByRole('button', { name: 'Add action' }));
+  fireEvent.click(screen.getByRole('button', { name: 'More details' }));
+  const input = await screen.findByLabelText('Item');
+  fireEvent.change(input, { target: { value: 'Visit Jo' } });
+  fireEvent.change(screen.getByLabelText('Planned day'), { target: { value: '2032-01-01' } });
+  fireEvent.submit(input.form); fireEvent.submit(input.form);
+  expect(await screen.findByText(/Added “Visit Jo” to Next · Thu 1 Jan/)).toBeVisible();
+  expect(api.post).toHaveBeenCalledTimes(1);
+});
+
+test('row deletion confirms, preserves the source and can be undone without completing the task', async () => {
+  work('actions');
+  const menu = await screen.findByLabelText('Actions for Confirm service-training dates');
+  const chooseDelete = () => {
+    fireEvent.click(menu);
+    fireEvent.click(within(menu.closest('details')).getByRole('button', { name: 'Delete task' }));
+    return within(screen.getByRole('dialog', { name: 'Delete task?' }));
+  };
+  const first = chooseDelete();
+  expect(first.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  fireEvent.click(first.getByRole('button', { name: 'Cancel' }));
+  expect(api.put).not.toHaveBeenCalled();
+  const button = chooseDelete().getByRole('button', { name: 'Delete task' });
+  fireEvent.click(button); fireEvent.click(button);
+  expect(await screen.findByText('“Confirm service-training dates” moved to Deleted.')).toBeVisible();
+  expect(screen.queryByLabelText('Actions for Confirm service-training dates')).toBeNull();
+  expect(api.put).toHaveBeenCalledTimes(1);
+  expect(api.put).toHaveBeenCalledWith('/api/work-notes/task', { expectedRevision: 0, trashedAt: expect.any(String) }, expect.anything());
+  expect(records[0]).toMatchObject({ content: original, revision: 0 });
+  expect(records[1].workItem.history).toEqual([]);
+  fireEvent.click(rail().getByRole('button', { name: 'Review' }));
+  await screen.findByRole('heading', { name: 'Weekly review' });
+  expect(screen.queryByRole('heading', { name: records[1].title })).toBeNull();
+  expect(screen.queryByText('Done this week')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await screen.findByRole('heading', { name: records[1].title })).toBeVisible();
+  fireEvent.click(rail().getByRole('button', { name: /Actions/ }));
+  expect(await screen.findByLabelText('Actions for Confirm service-training dates')).toBeVisible();
+  expect(records[1]).toMatchObject({ revision: 2, trashedAt: null, workItem: { noteId: 'note', history: [] } });
+});
+
+test('an old Undo cannot reverse a later deletion after another device restores and deletes again', async () => {
+  work('actions');
+  const title = records[1].title;
+  const menu = await screen.findByLabelText('Actions for ' + title);
+  fireEvent.click(menu);
+  fireEvent.click(within(menu.closest('details')).getByRole('button', { name: 'Delete task' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete task' }));
+  const undo = await screen.findByRole('button', { name: 'Undo' });
+  expect(records[1].revision).toBe(1);
+  records[1] = { ...records[1], revision: 2, trashedAt: null };
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  expect(screen.getByLabelText('Actions for ' + title)).toBeVisible();
+  records[1] = { ...records[1], revision: 3, trashedAt: '2026-12-13T12:00:00Z' };
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  expect(screen.queryByLabelText('Actions for ' + title)).toBeNull();
+  fireEvent.click(undo);
+  expect(await screen.findByText(/This task changed since deletion/)).toBeVisible();
+  expect(api.put).toHaveBeenCalledTimes(1);
+  fireEvent.click(rail().getByRole('button', { name: 'Deleted (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Restore ' + title }));
+  await saved('task', { revision: 4, trashedAt: null });
+  expect(api.put).toHaveBeenLastCalledWith('/api/work-notes/task', { expectedRevision: 3, trashedAt: null }, expect.anything());
+});
+
+test('the open card saves pending edits before deletion, then Deleted restores it after a reload', async () => {
+  const first = work('actions');
+  const title = 'Confirm service-training dates';
+  await openTask(screen, title);
+  const card = within(screen.getByRole('group', { name: title + ', open' }));
+  fireEvent.change(card.getByLabelText('Notes'), { target: { value: 'Latest words' } });
+  fireEvent.click(card.getByRole('button', { name: 'Delete task' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete task' }));
+  expect(await rail().findByRole('button', { name: 'Deleted (1)' })).toBeVisible();
+  expect(records[1]).toMatchObject({ revision: 2, content: 'Latest words', trashedAt: expect.any(String) });
+  first.unmount(); forgetWorkSession('owner'); work('actions');
+  fireEvent.click(await rail().findByRole('button', { name: 'Deleted (1)' }));
+  const deleted = within(await screen.findByRole('region', { name: 'Deleted tasks' }));
+  fireEvent.click(deleted.getByRole('button', { name: 'Restore ' + title }));
+  expect(await screen.findByText('Nothing deleted.')).toBeVisible();
+  expect(records[1]).toMatchObject({ revision: 3, content: 'Latest words', trashedAt: null });
 });
 
 test('completing an action offers undo and restores the same item', async () => {

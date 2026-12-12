@@ -52,6 +52,18 @@ export function WorkDialog({ title, children, onClose, onCommit, inspector = fal
     <header className="work-dialog-heading"><h2>{title}</h2>{inspector ? <button type="button" aria-label="Close editor" onClick={onClose}>×</button> : null}</header>{children}
   </dialog>;
 }
+function AddedTask({ session, id, notes, today }) {
+  const record = session.entry(id);
+  if (!record || record.trashedAt) return null;
+  const item = projectItem(record);
+  const status = session.status(id);
+  const destination = item.kind === 'appointment' ? 'Calendar' : ACTION_LISTS[listOf(item, notes, today)];
+  const when = item.plannedOn ? ` · ${displayDay(item.plannedOn)}` : '';
+  return <>
+    <span>{status === 'Saved' ? `Added “${item.title}” to ${destination}${when}.` : `“${item.title}” · ${status}`}</span>
+    {session.trouble(id) && !session.conflict(id) ? <button onClick={() => session.flush(id)}>Retry save</button> : null}
+  </>;
+}
 function ItemVersion({ record, folders }) {
   if (!record) return <p>No version is available.</p>;
   const item = projectItem(record);
@@ -137,7 +149,7 @@ export default function WorkNotes() {
   const currentFolder = folders.find(item => item._id === folder), currentProject = view === 'project' && projectRecords.find(item => item._id === folder);
   const folderScope = view === 'folder' ? folder : view === 'inbox' ? '' : null;
   const writing = note && !note.trashedAt && !quick ? note : null;
-  const trash = session.trashed(), deletedProjects = session.deletedProjects();
+  const trash = session.trashed(), deletedTasks = session.deletedTasks(), deletedProjects = session.deletedProjects();
   const home = writing && session.folders().find(item => item._id === placeOf(writing));
   const partOf = writing && projectRecords.find(item => item._id === (writing.project?._id || writing.project));
   const elsewhere = [...folders.filter(item => !item.archivedAt && item !== home), ...(home ? [{ _id: '', name: 'Inbox' }] : [])];
@@ -201,7 +213,7 @@ export default function WorkNotes() {
     const pending = session.continuation();
     if (pending) { setSource(pending.source); intent.current = pending.operationId; setNotice('Your last “Continue” didn’t finish. Try again to open the same note.'); setSheet('continue'); }
     else if (params.get('capture') === '1') quickNote();
-    else if (!selected) { const pending = session.pending().find(([id]) => !session.entry(id)?.trashedAt); if (pending) setSelected(pending[0]); }
+    else if (!selected) { const pending = session.pending().find(([, draft]) => !draft.note.workItem && !draft.note.trashedAt); if (pending) setSelected(pending[0]); }
   }, [version, params, quickNote, selected, session]);
   useEffect(() => {
     if (note?._id && params.get('note') !== note._id && !quick) url({ note: note._id });
@@ -245,6 +257,22 @@ export default function WorkNotes() {
       const saved = await saving;
       setReceipt({ text: saved ? `“${title}” moved to Deleted. Linked to-dos are kept.` : `Move to Deleted pending: ${session.status(id)}. Keep this page open until saved. Linked to-dos are kept.`, undo: () => restoreNote(id) });
       setSheet(null); setDeletion(null);
+    } finally { busyRef.current = false; setBusy(false); }
+  };
+  const trashTask = id => { setDeletion({ taskId: id }); setNotice(''); setSheet('delete-task'); };
+  const changeTaskDeletion = async (id, deleted, undoRevision) => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setNotice('');
+    try {
+      const task = await session.setTaskDeleted(id, deleted, undoRevision);
+      if (!task) return;
+      if (deleted) {
+        setSheet(null); setDeletion(null); setOpenTask('');
+        setReceipt({ text: `“${task.title}” moved to Deleted.`, undo: () => changeTaskDeletion(task._id, false, task.revision) });
+      } else setReceipt({ text: `“${task.title}” restored.` });
+    } catch (error) {
+      if (deleted) setNotice(error.message);
+      else setReceipt({ text: `Couldn’t confirm the restore. ${error.message}` });
     } finally { busyRef.current = false; setBusy(false); }
   };
   const prepareContinue = async id => {
@@ -376,7 +404,11 @@ export default function WorkNotes() {
       session.edit(id, { title: value.title, folder: value.folder || null, project: value.project || null, withText: value.withText, workItem: { ...current.workItem, ...workItem } });
       if (itemDraft.item && (value.plannedOn || null) !== (projectItem(current).plannedOn || null)) session.action(id, { type: 'plan', plannedOn: value.plannedOn || null, timeZone });
       const ok = await session.flush(id);
-      if (ok) { setSheet(null); if (createdNote) open(createdNote); }
+      if (ok) {
+        setSheet(null);
+        if (!itemDraft.item) setReceipt({ added: id });
+        if (createdNote) open(createdNote);
+      }
       else if (session.conflict(id)) { setItemDraft({ item: { ...session.entry(id), clientId: id } }); setSheet('item-conflict'); }
       else setNotice(session.status(id));
     } finally { busyRef.current = false; setBusy(false); }
@@ -464,12 +496,14 @@ export default function WorkNotes() {
   const notePending = session.pending().filter(([id]) => id === selected || linkedItems.some(item => item.clientId === id));
   const syncNote = () => Promise.all([selected, ...linkedItems.map(item => item.clientId)].filter(Boolean).map(id => session.flush(id)));
   const saveMark = <SaveMark pending={notePending.length > 0} trouble={notePending.map(([id]) => session.trouble(id)).find(Boolean)} savedAt={note?.updatedAt} onSave={syncNote} />;
-  // One typed line becomes a to-do, question or appointment; the full form stays for anything more.
-  const plan = ({ text, kind, noteId = null, folder = folderScope || null, plannedOn = null }) => {
-    if (!noteId && currentFolder?.archivedAt && view === 'folder') { newItem(); return; }
-    const read = readPlan(text, today);
-    const id = session.capture({ folder, timeZone, workItem: { kind: kind || read.kind || 'task', noteId, plannedOn: read.plannedOn || plannedOn, priority: 0, startTime: kind ? '' : read.startTime || '', endTime: kind ? '' : read.endTime || '' } });
-    session.edit(id, { title: read.title }); session.flush(id);
+  // Once captured, retries belong to this draft. The composer waits for the first
+  // sync attempt, then the receipt follows that same id through any retry.
+  const captureLine = async (title, workItem, folder, project, expand = false) => {
+    const id = session.capture({ folder, project, timeZone, workItem: { kind: 'task', noteId: null, priority: 0, startTime: '', endTime: '', ...workItem } });
+    session.edit(id, { title });
+    setReceipt({ added: id });
+    if (expand) setOpenTask(id);
+    await session.flush(id);
   };
   // A meeting starts its own note. One held before under the same name continues from last time.
   const startMeeting = async item => {
@@ -492,11 +526,9 @@ export default function WorkNotes() {
     return result;
   };
   const sortLine = (id, patch) => { session.edit(id, { workItem: { ...session.entry(id).workItem, ...patch } }); return session.flush(id); };
-  const captureOutstanding = (text, folder = null, project = null) => {
+  const captureOutstanding = (text, project = null, expand = false) => {
     const { title, ...read } = readOutstanding(text, today);
-    const id = session.capture({ folder, project, timeZone, workItem: { kind: 'task', noteId: null, plannedOn: read.plannedOn, priority: 0, startTime: '', endTime: '', list: read.list, sortedOn: read.sortedOn, ...(read.waitingOn ? { waitingOn: read.waitingOn } : {}) } });
-    session.edit(id, { title }); session.flush(id);
-    return id;
+    return captureLine(title || text.trim(), read, null, project, expand);
   };
   const evening = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone }).format(new Date())) >= 15;
   const owed = writing ? owes(items, peopleIn(writing.withText)) : [];
@@ -507,7 +539,7 @@ export default function WorkNotes() {
   const openedInSheet = itemDraft?.item && ['task', 'question'].includes(itemDraft.item.kind) && items.find(item => item.clientId === itemDraft.item.clientId);
   // A to-do captured a moment ago takes its saved id once the server answers; the open card follows it.
   const openId = items.some(item => item.clientId === openTask) ? openTask : session.entry(openTask)?._id || openTask;
-  const cards = { open: openId, toggle: id => setOpenTask(id === openId ? '' : id), plan: (id, plannedOn) => action(id, { type: 'plan', plannedOn }), review: editItem, taken: occupiedPriorities, folders, projects: projectRecords, notes,
+  const cards = { trash: trashTask, open: openId, toggle: id => setOpenTask(id === openId ? '' : id), plan: (id, plannedOn) => action(id, { type: 'plan', plannedOn }), review: editItem, taken: occupiedPriorities, folders, projects: projectRecords, notes,
     patch: (id, { workItem, ...values }) => editItemPatch(id, { ...values, ...(workItem ? { workItem: { ...session.entry(id).workItem, ...workItem } } : {}) }) };
   const predecessor = note?.continuesFromEntryId && notes.find(item => item._id === note.continuesFromEntryId);
   const stillOpen = items.filter(item => ['task', 'question'].includes(item.kind) && !item.completed && predecessor && item.noteId === predecessor._id);
@@ -539,7 +571,12 @@ export default function WorkNotes() {
   const plannerView = !writing && !note?.trashedAt && plannerViews.includes(view);
   const onWeek = () => scope('week', 'all', { date: view === 'today' ? day : today });
   const weekLink = <WorkWeekLink day={view === 'today' || view === 'week' ? day : today} onOpen={onWeek} />;
-  const addPlan = text => readOutstanding(text, today).list === 'next' ? plan({ text, plannedOn: day }) : captureOutstanding(text);
+  const addPlan = text => {
+    if (currentFolder?.archivedAt && view === 'folder') { newItem(); return; }
+    if (readOutstanding(text, today).list !== 'next') return captureOutstanding(text);
+    const { title, ...read } = readPlan(text, today);
+    return captureLine(title, { ...read, plannedOn: read.plannedOn || day }, folderScope || null, null);
+  };
   const calendarSurface = writing ? 'note' : 'day';
   const planner = <WorkCalendar timeZone={timeZone} oneThing={needs.oneThing} page={view === 'today' && !writing} mark={writing ? writtenDay(note) : null} drag={drag} day={writing ? writtenDay(note) : day} today={today} mode={calendarMode} onMode={changeCalendarMode} onDay={selectDay} pickerOpen={calendarOpen[calendarSurface]} onPicker={open => setCalendarOpen(current => current[calendarSurface] === open ? current : { ...current, [calendarSurface]: open })} focusRequest={calendarFocus} items={scopedItems} notes={notes} query={query} folders={folders} projects={projectRecords} onRenameNote={renameNote} onTrashNote={trashNote} onOpen={open} onEdit={editItem} onAction={action} onStart={startMeeting} onNew={newItem} onPlan={addPlan} weekLink={weekLink} margin={<WorkMargin disabled={Boolean(currentFolder?.archivedAt && !jot)} jots={jots} jot={jot} session={session} onChoose={setJotChoice} onChange={writeJot} onReview={editItem} />} />;
   const paper = writing ? <article className="work-note-paper">
@@ -561,7 +598,7 @@ export default function WorkNotes() {
   return <WorkTaskCards.Provider value={cards}><div className={`work-notes${sheet === 'item' ? ' has-inspector' : ''}`}>
     <div inert={sheet || quick ? true : undefined}>
       <div className={`work-layout ${mobileShelf ? 'is-shelf-open' : ''} ${shelfCollapsed ? 'is-shelf-collapsed' : ''}`}>
-        <WorkShelf showNavigation={!shelfCollapsed && (!narrow || mobileShelf)} onRename={renameNote} onProjectMenu={editProject} onTrash={trashNote} trashedCount={trash.filter(note => !note.deletionBatchId).length + deletedProjects.length} unsorted={needs.new.length} projects={projectRecords} dragging={dragging} drag={drag} onDropNote={dropNote} onMoveFolder={moveFolder} onClose={() => { setMobileShelf(false); window.requestAnimationFrame(() => shelfTrigger.current?.focus()); }} onCollapse={() => { setMobileShelf(false); setShelfCollapsed(true); window.requestAnimationFrame(() => shelfTrigger.current?.focus()); }} notes={notes} folders={folders} place={writing ? (view === 'project' ? partOf?._id : home?._id) || '' : currentProject?._id || folderScope} current={isWriting} view={view} query={query} onQuery={setQuery} onScope={scope} onOpen={open} onCapture={capture} onNewFolder={() => newFolderDialog()} onFolderMenu={openFolder} timeZone={timeZone} onTimeZone={() => { setZoneInput(timeZone); setSheet('timezone'); }} loading={session.loading()} error={session.error()} onRetry={() => session.load()} />
+        <WorkShelf showNavigation={!shelfCollapsed && (!narrow || mobileShelf)} onRename={renameNote} onProjectMenu={editProject} onTrash={trashNote} trashedCount={trash.filter(note => !note.deletionBatchId).length + deletedTasks.length + deletedProjects.length} unsorted={needs.new.length} projects={projectRecords} dragging={dragging} drag={drag} onDropNote={dropNote} onMoveFolder={moveFolder} onClose={() => { setMobileShelf(false); window.requestAnimationFrame(() => shelfTrigger.current?.focus()); }} onCollapse={() => { setMobileShelf(false); setShelfCollapsed(true); window.requestAnimationFrame(() => shelfTrigger.current?.focus()); }} notes={notes} folders={folders} place={writing ? (view === 'project' ? partOf?._id : home?._id) || '' : currentProject?._id || folderScope} current={isWriting} view={view} query={query} onQuery={setQuery} onScope={scope} onOpen={open} onCapture={capture} onNewFolder={() => newFolderDialog()} onFolderMenu={openFolder} timeZone={timeZone} onTimeZone={() => { setZoneInput(timeZone); setSheet('timezone'); }} loading={session.loading()} error={session.error()} onRetry={() => session.load()} />
         <main className="work-page" ref={page}>
           {!sheet && !quick ? signIn : null}
           <div className="work-mobile-nav"><button ref={shelfTrigger} onClick={() => { setMobileShelf(true); setShelfCollapsed(false); }}>Notes &amp; folders</button><button aria-label="New Work note" onClick={capture}>New note</button></div>
@@ -570,7 +607,7 @@ export default function WorkNotes() {
           {plannerView ? <WorkWeekly session={session} today={today} day={view === 'today' ? day : today} timeZone={timeZone} items={items} folders={folders} notes={notes} onAction={action} onEdit={editItem} onNew={newItem} onOpen={open} onWeek={onWeek} showPlan={view === 'week'}>
             {view === 'today' ? planner : <section className={`work-${view}-page`}>
               <header className="work-day-header"><h1 className="work-page-title">{view === 'actions' ? 'Actions' : 'Weekly review'}</h1>{weekLink}</header>
-              {view === 'actions' ? <WorkActions filter={filter} onFilter={list => { setFilter(list); url({ list }, false); }} needs={needs} items={items} notes={notes} folders={folders} projects={projectRecords} today={today} onSort={sortLine} onCapture={text => setOpenTask(captureOutstanding(text))} onAction={action} onOpen={open} onEdit={editItem} onStart={startMeeting} onNew={newItem} />
+              {view === 'actions' ? <WorkActions filter={filter} onFilter={list => { setFilter(list); url({ list }, false); }} needs={needs} items={items} notes={notes} folders={folders} projects={projectRecords} today={today} onSort={sortLine} onCapture={text => captureOutstanding(text, null, true)} onAction={action} onOpen={open} onEdit={editItem} onStart={startMeeting} onNew={newItem} />
                 : !session.loading() && !session.error() ? <>
                   <WorkWeekClose initiallyOpen week={weekDays(today)[0]} today={today} timeZone={timeZone} items={items.filter(item => ['task', 'question'].includes(item.kind))} notes={notes} session={session} onAction={action} onSort={sortLine} onOpen={open} onMonday={item => selectDay(item.plannedOn, undefined, item.clientId)} />
                   {needs.new.length ? <button className="work-review-sort" onClick={() => scope('actions', 'all', { list: 'new' })}>To sort <small>{needs.new.length}</small></button> : null}
@@ -579,17 +616,22 @@ export default function WorkNotes() {
                 </> : null}
             </section>}
           </WorkWeekly> : writing && calendarMode === 'week' ? planner : null}
-          {(!writing && view === 'trash') || note?.trashedAt ? <WorkTrash notes={trash} projects={deletedProjects} session={session} onRestore={restoreNote} onRestoreProject={restoreProject} busy={busy} /> : writing && view !== 'panes' ? paper : plannerView ? null : view === 'panes' ? <WorkPanes paper={paper} open={notes.find(isWriting)?.clientId || ''} onClose={() => leave(() => { setSelected(''); setFresh(''); url({ note: '' }); })} onWrite={captureIn} session={session} loading={session.loading()} narrow={narrow} records={projectRecords} notes={notes} needs={needs} today={today} folders={folders} onOpen={open} onAction={action} onEdit={editItem} onSort={sortLine} onCapture={(line, id) => setOpenTask(captureOutstanding(line, null, id))} onNew={newItem} /> : view === 'projects' || (view === 'project' && !currentProject) ? <WorkProjects records={projectRecords} notes={notes} items={items} today={today} onDay={selectDay} onOpen={id => scope('project', id)} onAction={action} onNew={() => newFolderDialog(false, 'project')} /> : currentProject ? <WorkProject key={currentProject._id} record={currentProject} notes={notes} items={items} today={today} onAction={action} onCapture={(line, id) => captureOutstanding(line, null, id)} onOpenNote={open} onNewNote={capture} onSave={saveProject} onEdit={editProject} onEditItem={editItem} renaming={projectRenaming === currentProject._id} renameBusy={busy} onRenameCancel={() => setProjectRenaming('')} onRenameSave={async name => { if (busyRef.current) return; busyRef.current = true; setBusy(true); try { if (name === currentProject.name || await saveProject(currentProject, { name }, true)) setProjectRenaming(''); } finally { busyRef.current = false; setBusy(false); } }} onRenameNote={renameNote} onTrashNote={trashNote} /> : <WorkIndex drag={drag} view={view} folder={currentFolder} folders={folders} projects={projectRecords} notes={notes} items={session.items()} query={query} onOpen={open} onItem={item => editItem(item)} onNew={newItem} onFolderMenu={openFolder} />}
+          {(!writing && view === 'trash') || note?.trashedAt ? <WorkTrash notes={trash} tasks={deletedTasks} onRestoreTask={id => changeTaskDeletion(id, false)} projects={deletedProjects} session={session} onRestore={restoreNote} onRestoreProject={restoreProject} busy={busy} /> : writing && view !== 'panes' ? paper : plannerView ? null : view === 'panes' ? <WorkPanes paper={paper} open={notes.find(isWriting)?.clientId || ''} onClose={() => leave(() => { setSelected(''); setFresh(''); url({ note: '' }); })} onWrite={captureIn} session={session} loading={session.loading()} narrow={narrow} records={projectRecords} notes={notes} needs={needs} today={today} folders={folders} onOpen={open} onAction={action} onEdit={editItem} onSort={sortLine} onCapture={(line, id) => captureOutstanding(line, id, true)} onNew={newItem} /> : view === 'projects' || (view === 'project' && !currentProject) ? <WorkProjects records={projectRecords} notes={notes} items={items} today={today} onDay={selectDay} onOpen={id => scope('project', id)} onAction={action} onNew={() => newFolderDialog(false, 'project')} /> : currentProject ? <WorkProject key={currentProject._id} record={currentProject} notes={notes} items={items} today={today} onAction={action} onCapture={captureOutstanding} onOpenNote={open} onNewNote={capture} onSave={saveProject} onEdit={editProject} onEditItem={editItem} renaming={projectRenaming === currentProject._id} renameBusy={busy} onRenameCancel={() => setProjectRenaming('')} onRenameSave={async name => { if (busyRef.current) return; busyRef.current = true; setBusy(true); try { if (name === currentProject.name || await saveProject(currentProject, { name }, true)) setProjectRenaming(''); } finally { busyRef.current = false; setBusy(false); } }} onRenameNote={renameNote} onTrashNote={trashNote} /> : <WorkIndex drag={drag} view={view} folder={currentFolder} folders={folders} projects={projectRecords} notes={notes} items={session.items()} query={query} onOpen={open} onItem={item => editItem(item)} onNew={newItem} onFolderMenu={openFolder} />}
           {notice && !sheet ? <p role="alert">{notice}</p> : null}
         </main>
       </div>
-      {receipt ? <div className="work-receipt" aria-live="polite"><span>{receipt.text}</span>{receipt.undo ? <button onClick={() => { const undo = receipt.undo; setReceipt(null); undo(); }}>Undo</button> : null}<button aria-label="Dismiss receipt" onClick={() => setReceipt(null)}>Close</button></div> : null}
+      {receipt ? <div className="work-receipt" role="status">{receipt.added ? <AddedTask id={receipt.added} session={session} notes={notes} today={today} /> : <span>{receipt.text}</span>}{receipt.undo ? <button onClick={() => { const undo = receipt.undo; setReceipt(null); undo(); }}>Undo</button> : null}<button aria-label="Dismiss receipt" onClick={() => setReceipt(null)}>Close</button></div> : null}
     </div>
     {sheet === 'continue' ? <WorkDialog title={choosing ? 'Choose a note to continue' : 'Continue from this note'} onClose={closeSheet}>
       {choosing ? <div className="work-source-list">{notes.filter(item => item._id).map(item => <button key={item.clientId} onClick={() => prepareContinue(item.clientId)}>{noteTitle(item)} · {noteDate(item)}</button>)}</div> : <><h3>{noteTitle(source)}</h3><p>{noteDate(source)}{source?.withText ? ` · with ${source.withText}` : ''}</p>{source?.workingState?.nextTimeLine?.text?.trim() ? <blockquote>{source.workingState.nextTimeLine.text}</blockquote> : <p>No return line was left on this note.</p>}<p>A new note for today in {folders.find(item => item._id === (source?.folder?._id || source?.folder))?.name || 'Work inbox'}. The original stays as it is.</p><div className="work-actions"><button disabled={busy} onClick={confirm}>Continue →</button><button disabled={busy || Boolean(session.continuation())} onClick={() => setChoosing(true)}>Choose another note</button></div></>}
       {signIn}{notice ? <p role="alert">{notice}</p> : null}<button disabled={busy} onClick={closeSheet}>Cancel</button>
     </WorkDialog> : null}
     {sheet === 'folder' ? <WorkDialog title={`New ${place.toLowerCase()}${folderIn ? ` in ${folderIn.name}` : ''}`} onClose={closeSheet}><form onSubmit={async event => { event.preventDefault(); if (busyRef.current || !newFolder.trim()) return; busyRef.current = true; setBusy(true); try { const created = await session.addFolder(newFolder, folderOperation.current, folderKind, folderIn?._id); if (created) { setSheet(null); if (folderFor) { setFiling(''); folderKind === 'project' ? joinProject(created._id) : fileNote(created._id); } else scope(folderKind, created._id); } } catch (error) { setNotice(error?.response?.data?.error || `Could not create this ${folderKind}. Retry.`); } finally { busyRef.current = false; setBusy(false); } }}><label>{place} name<input aria-label={`${place} name`} value={newFolder} onChange={event => setNewFolder(event.target.value)} /></label><button disabled={busy || !newFolder.trim()}>Create {place.toLowerCase()}</button></form>{signIn}{notice ? <p role="alert">{notice}</p> : null}<button onClick={closeSheet}>Cancel</button></WorkDialog> : null}
+    {sheet === 'delete-task' && deletion?.taskId ? <WorkDialog title="Delete task?" onClose={closeSheet}>
+      <p>Move “{session.entry(deletion.taskId)?.title}” to Deleted? You can restore it there. Any linked note stays in place.</p>
+      {notice ? <p role="alert">{notice}</p> : null}
+      <div className="work-actions"><button type="button" disabled={busy} onClick={closeSheet}>Cancel</button><button type="button" className="work-delete-note" disabled={busy} onClick={() => changeTaskDeletion(deletion.taskId, true)}>{busy ? 'Moving…' : 'Delete task'}</button></div>
+    </WorkDialog> : null}
     {sheet === 'delete-note' && deletion?.noteId ? <WorkDialog title="Delete note?" onClose={closeSheet}><p>Move “{noteTitle(session.entry(deletion.noteId))}” to Deleted? Its linked tasks stay in your work.</p><p>You can restore it for at least 14 days. Nothing is permanently erased automatically.</p><div className="work-actions"><button type="button" onClick={closeSheet}>Cancel</button><button type="button" className="work-delete-note" disabled={busy} onClick={confirmTrashNote}>Delete note</button></div></WorkDialog> : null}
     {sheet === 'delete-project' && deletion?.project ? <WorkDialog title={`Delete ${deletion.project.name}?`} onClose={closeSheet}>
       {deletion.preview ? <><p>This moves the project, {deletion.preview.counts.notes} notes and {deletion.preview.counts.tasks} tasks to Deleted.</p>{deletion.preview.counts.excludedTasks ? <p>{deletion.preview.counts.excludedTasks} linked tasks belong to other projects and will stay active.</p> : null}{deletion.preview.counts.alreadyDeleted ? <p>{deletion.preview.counts.alreadyDeleted} already-deleted items will not be changed.</p> : null}<p>The project and these reviewed notes and tasks will be permanently erased on or after {deletion.preview.retentionDays} days after deletion. This cannot be undone. Restore the group from Deleted before its deadline to cancel automatic erasure. Previously deleted items and tasks belonging to other projects are not included. Independent copies and unsaved device drafts are not erased.</p></> : <p>{busy ? 'Reviewing this project’s notes and tasks…' : 'This deletion has not been reviewed. Nothing changed.'}</p>}

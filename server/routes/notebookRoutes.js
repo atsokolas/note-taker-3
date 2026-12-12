@@ -10,6 +10,7 @@ const express = require('express');
 const { shaped, z } = require('../utils/requestShape');
 const { createHash } = require('node:crypto');
 const mongoose = require('mongoose');
+const { inNotebookTrash } = require('../models/knowledgeContext');
 const { createWikiSourceEvent } = require('../services/wikiSourceEventService');
 const { opposeFromNote, setOppositeAside } = require('../services/readingTalksBack');
 const { processWikiSourceEvent } = require('../services/wikiMaintenanceOrchestrator');
@@ -154,6 +155,26 @@ const buildNotebookRouter = ({
     };
   };
 
+  const needsPreview = { $regexMatch: {
+    input: { $ifNull: ['$title', ''] }, regex: /^\s*(?:untitled(?:\s+(?:notebook\s+page|note))?)?\s*$/i
+  } };
+  const written = { $filter: {
+    input: { $ifNull: ['$blocks.text', []] }, as: 'text',
+    cond: { $regexMatch: { input: { $ifNull: ['$$text', ''] }, regex: /\S/ } }
+  } };
+  const firstText = { $arrayElemAt: [{ $filter: { ...written.$filter, limit: 1 } }, 0] };
+  const preview = { $let: {
+    vars: { first: { $ifNull: [firstText, null] } },
+    in: {
+      html: { $eq: ['$$first', null] },
+      text: { $substrCP: [{ $ifNull: ['$$first', { $ifNull: ['$content', ''] }] }, 0, 240] }
+    }
+  } };
+  const titlePreview = { $cond: [needsPreview, preview, '$$REMOVE'] };
+  const withSnippet = ({ preview: source, ...entry }) => source ? {
+    ...entry, snippet: source.html ? plainNotebookText(source.text) : source.text
+  } : entry;
+
   router.get('/api/notebook', authenticateToken, async (req, res) => {
     try {
       const userId = req.user.id;
@@ -166,11 +187,12 @@ const buildNotebookRouter = ({
           : 0;
         const compactParam = String(req.query.compact || '').trim().toLowerCase();
         const compact = compactParam === '1' || compactParam === 'true';
-        const written = { $filter: {
-          input: { $ifNull: ['$blocks.text', []] }, as: 'text',
-          cond: { $regexMatch: { input: { $ifNull: ['$$text', ''] }, regex: /\S/ } }
-        } };
-        const firstText = { $arrayElemAt: [written, 0] };
+        // Think needs a preview only to name untitled notes, and the last
+        // sentence only for Working. Skip the paragraph scans on ordinary ideas.
+        const desk = compact && req.query.desk === '1';
+        const working = { $and: [
+          { $eq: ['$board.stage', 'in_progress'] }, { $not: ['$board.archivedAt'] }
+        ] };
         /* Where you stopped: the end of the last thing you wrote, enough for its last two sentences. */
         const lastLine = { $let: {
           vars: { text: { $ifNull: [{ $arrayElemAt: [written, -1] }, ''] } },
@@ -181,40 +203,24 @@ const buildNotebookRouter = ({
           {
             $project: {
               title: 1,
-              folder: 1,
-              type: 1,
+              ...(desk ? {} : { folder: 1, type: 1, pencil: 1 }),
               board: 1,
-              pencil: 1,
               'workingState.nextTimeLine.text': 1,
-              lastLine,
+              lastLine: desk ? { $cond: [working, lastLine, '$$REMOVE'] } : lastLine,
               ...(compact ? {} : {
                 claimId: 1, tags: 1, linkedArticleId: 1, linkedHighlightIds: 1, importMeta: 1,
                 blockCount: { $size: { $ifNull: ['$blocks', []] } }
               }),
               createdAt: 1,
               updatedAt: 1,
-              snippetHtml: { $eq: [{ $ifNull: [firstText, null] }, null] },
-              snippet: {
-                $substrCP: [
-                  {
-                    $ifNull: [
-                      firstText,
-                      { $ifNull: ['$content', ''] }
-                    ]
-                  },
-                  0,
-                  240
-                ]
-              }
+              preview: desk ? titlePreview : preview
             }
           },
           { $sort: { updatedAt: -1, _id: -1 } },
           ...(limit ? [{ $limit: limit }] : [])
         ];
         const entries = await NotebookEntry.aggregate(pipeline);
-        res.status(200).json(entries.map(({ snippetHtml, ...entry }) => ({
-          ...entry, snippet: snippetHtml ? plainNotebookText(entry.snippet) : entry.snippet
-        })));
+        res.status(200).json(entries.map(withSnippet));
         return;
       }
       const entries = await NotebookEntry.find({ userId }).sort({ updatedAt: -1 });
@@ -421,6 +427,55 @@ const buildNotebookRouter = ({
     }
   });
 
+  // Moving to Trash never removes the original note, history or reference
+  // edges. The owner can restore the same identity and its original stage.
+  const trashFields = { title: 1, board: 1, createdAt: 1, updatedAt: 1, trashedAt: 1 };
+  router.get('/api/notebook/trash', authenticateToken, humanOnly, async (req, res) => {
+    noStore(res);
+    try {
+      const rows = await inNotebookTrash(NotebookEntry.aggregate([
+        { $match: { userId: new mongoose.Types.ObjectId(req.user.id) } },
+        { $project: { ...trashFields, preview: titlePreview } },
+        { $sort: { trashedAt: -1, _id: -1 } }
+      ]));
+      return res.json(rows.map(withSnippet));
+    } catch (error) {
+      console.error('Failed reading notebook trash:', error);
+      return res.status(500).json({ error: 'Could not open Trash.' });
+    }
+  });
+
+  router.patch('/api/notebook/:id/trash', authenticateToken, humanOnly, async (req, res) => {
+    noStore(res);
+    const { trashed, expectedTrashedAt } = req.body || {};
+    if (typeof trashed !== 'boolean') return res.status(400).json({ error: 'trashed must be true or false.' });
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Notebook entry not found.' });
+    try {
+      const owner = { _id: req.params.id, userId: req.user.id };
+      const changes = { trashedAt: trashed ? new Date() : null };
+      if (!trashed) {
+        const prior = await inNotebookTrash(NotebookEntry.findOne(owner).select('folder trashedAt').lean());
+        if (!prior) return res.status(404).json({ error: 'Notebook entry not found.' });
+        if (expectedTrashedAt !== undefined && prior.trashedAt.toISOString() !== expectedTrashedAt) {
+          return res.status(409).json({ error: 'This note was deleted again. Open Trash to review the latest deletion.' });
+        }
+        owner.trashedAt = prior.trashedAt;
+        // A folder may have been removed while this note was in Trash.
+        if (prior.folder && !await NotebookFolder.exists({ _id: prior.folder, userId: owner.userId })) changes.folder = null;
+      }
+      const change = NotebookEntry.findOneAndUpdate(
+        owner, { $set: changes },
+        { new: true, timestamps: false, projection: trashFields }
+      );
+      const entry = await (trashed ? change : inNotebookTrash(change));
+      if (!entry) return res.status(404).json({ error: 'Notebook entry not found.' });
+      return res.json(entry);
+    } catch (error) {
+      console.error('Failed changing notebook trash:', error);
+      return res.status(500).json({ error: 'Could not move that note.' });
+    }
+  });
+
   router.get('/api/notebook/:id', authenticateToken, async (req, res) => {
     try {
       const userId = req.user.id;
@@ -479,6 +534,15 @@ const buildNotebookRouter = ({
     }
   });
 
+  // Editing existing evidence can repeat a link to a claim in Trash.
+  // Only its existing owner and evidence note can retain that exact link.
+  const claimForEvidence = async (entry, claimId, userId) => {
+    const find = () => NotebookEntry.findOne({ _id: claimId, userId }).select('_id type');
+    const current = await find();
+    if (current || entry.type !== 'evidence' || String(entry.claimId) !== String(claimId)) return current;
+    return inNotebookTrash(find());
+  };
+
   router.patch('/api/notebook/:id/organize', authenticateToken, async (req, res) => {
     try {
       const userId = req.user.id;
@@ -505,7 +569,7 @@ const buildNotebookRouter = ({
       }
 
       if (nextType === 'evidence' && nextClaimId) {
-        const linkedClaim = await NotebookEntry.findOne({ _id: nextClaimId, userId }).select('_id type');
+        const linkedClaim = await claimForEvidence(entry, nextClaimId, userId);
         if (!linkedClaim || normalizeItemType(linkedClaim.type, 'note') !== 'claim') {
           return res.status(400).json({ error: 'claimId must reference one of your claim notes.' });
         }
@@ -873,7 +937,7 @@ const buildNotebookRouter = ({
         if (!updates.claimId) {
           updates.claimId = null;
         } else {
-          const linkedClaim = await NotebookEntry.findOne({ _id: updates.claimId, userId }).select('_id type');
+          const linkedClaim = await claimForEvidence(existing, updates.claimId, userId);
           if (!linkedClaim || normalizeItemType(linkedClaim.type, 'note') !== 'claim') {
             return res.status(400).json({ error: 'claimId must reference one of your claim notes.' });
           }

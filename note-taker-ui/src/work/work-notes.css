@@ -181,6 +181,7 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.work-notes
 .work-dialog button[type=submit] { background: var(--noeis-paper-muted); }
 .work-locked { padding: 40px; color: var(--noeis-ink); }
 .work-receipt { position: fixed; bottom: 20px; right: 24px; max-width: min(600px, calc(100vw - 40px)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; z-index: 35; background: var(--noeis-floating); border: 1px solid var(--noeis-rule); box-shadow: var(--noeis-shadow-soft); font-size: 13px; animation: work-receipt-in var(--work-receipt-duration) ease-out; }
+.work-receipt > span { min-width: 0; overflow-wrap: anywhere; }
 .work-receipt button { text-decoration: underline; }
 .work-mobile-nav, .work-mobile-close { display: none !important; }
 @keyframes work-receipt-in { from { opacity: 0; } to { opacity: 1; } }

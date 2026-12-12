@@ -270,7 +270,7 @@ test('Trash is revisioned, reversible, owner-scoped and never deletes notes or l
   assert.equal((await call('/' + task._id)).body.workItem.noteId, note._id);
   assert.equal((await call('/' + note._id, 'PUT', { expectedRevision: 0, trashedAt: null })).status, 409);
   assert.equal((await call('/' + note._id, 'PUT', { expectedRevision: 1, trashedAt: null }, { 'x-user': String(new mongoose.Types.ObjectId()) })).status, 404);
-  assert.equal((await call('/' + task._id, 'PUT', { expectedRevision: 0, trashedAt })).status, 400);
+  assert.equal((await call('/' + task._id)).body.trashedAt, null, 'deleting a note keeps its task active');
   const listed = await call();
   assert.equal(listed.body.entries.find(entry => entry._id === note._id).trashedAt, trashedAt, 'Trash remains recoverable after reload');
   const restored = await call('/' + note._id, 'PUT', { expectedRevision: 1, trashedAt: null });
@@ -278,6 +278,32 @@ test('Trash is revisioned, reversible, owner-scoped and never deletes notes or l
   assert.equal(restored.body.trashedAt, null);
   assert.equal(restored.body.content, '<p>Original</p>');
   assert.equal(restored.body.revision, 2);
+});
+
+test('individual tasks and questions keep their links, history and content across delete and restore', async () => {
+  const note = (await call('', 'POST', { operationId: 'task-trash-source', content: 'Keep this note' })).body;
+  const trashedAt = '2026-12-12T12:00:00.000Z';
+  for (const kind of ['task', 'question']) {
+    const task = (await call('', 'POST', { operationId: 'task-trash-' + kind, title: 'Call Jo', content: 'Details', workItem: { kind, noteId: note._id }, workActions: [{ type: 'complete', operationId: 'done-' + kind, actionAt: trashedAt, timeZone: 'UTC' }] })).body;
+    const path = '/' + task._id;
+    assert.equal((await call(path, 'PUT', { expectedRevision: 0, trashedAt }, { 'x-user': String(new mongoose.Types.ObjectId()) })).status, 404);
+    assert.equal((await call(path, 'PUT', { expectedRevision: 0, trashedAt, title: 'Override' })).status, 400);
+    assert.equal((await call(path, 'PUT', { expectedRevision: 0, trashedAt })).status, 200);
+    const deleted = (await call()).body.items.find(entry => entry._id === task._id);
+    assert.equal(deleted.trashedAt, trashedAt);
+    assert.equal((await call(path, 'PUT', { expectedRevision: 0, trashedAt: null })).status, 409);
+    assert.equal((await call(path, 'PUT', { expectedRevision: 1, title: 'Overwrite' })).status, 409);
+    const restored = await call(path, 'PUT', { expectedRevision: 1, trashedAt: null });
+    assert.equal(restored.status, 200);
+    assert.equal(restored.body.trashedAt, null);
+    assert.equal(restored.body.revision, 2);
+    assert.equal(restored.body.content, 'Details');
+    assert.equal(restored.body.workItem.history.length, 1);
+    assert.deepEqual(restored.body.workItem, task.workItem);
+  }
+  assert.equal((await call('/' + note._id)).body.revision, 0);
+  const jot = (await call('', 'POST', { operationId: 'trash-jot', workItem: { kind: 'jot' } })).body;
+  assert.equal((await call('/' + jot._id, 'PUT', { expectedRevision: 0, trashedAt })).status, 400);
 });
 
 test('reviewed project deletion keeps cross-project tasks and prior Trash, restores its own batch after expiry', async () => {
@@ -305,6 +331,7 @@ test('reviewed project deletion keeps cross-project tasks and prior Trash, resto
   assert.equal((await call('/projects')).body.some(row => row._id === project._id), false);
   assert.equal((await call(`/projects/${project._id}/delete`, 'POST', input)).body.project.revision, removed.body.project.revision, 'retry is idempotent');
   assert.equal((await call('/' + note._id, 'PUT', { expectedRevision: 1, trashedAt: null })).status, 409, 'single-note restore cannot split project batch');
+  assert.equal((await call('/' + task._id, 'PUT', { expectedRevision: 1, trashedAt: null })).status, 409, 'single-task restore cannot split project batch');
   assert.equal((await call('', 'POST', { operationId: 'create-deleted-project', project: project._id, title: 'No phantom' })).status, 409);
   assert.equal((await call('', 'POST', { operationId: 'link-deleted-project', title: 'No phantom linked task', workItem: { kind: 'task', noteId: note._id } })).status, 409);
   assert.equal((await call('/folders/' + project._id, 'PUT', { expectedRevision: removed.body.project.revision, name: 'No edit' })).status, 409);
@@ -414,6 +441,8 @@ test('erasure preserves excluded tasks, prior Trash and independently copied con
   const continued = (await call('/' + note._id + '/continue', 'POST', { operationId: 'erase-refs-continuation', expectedRevision: 1, occurredOn: '2026-11-17' })).body;
   assert.equal((await call('/' + continued._id, 'PUT', { expectedRevision: 0, project: other._id })).status, 200);
   const prior = (await call('', 'POST', { title: 'prior trash', project: project._id, trashedAt: '2026-10-01', operationId: 'erase-refs-prior' })).body;
+  const priorTask = (await call('', 'POST', { title: 'Already deleted', operationId: 'erase-refs-prior-task', workItem: { kind: 'task', noteId: note._id } })).body;
+  assert.equal((await call('/' + priorTask._id, 'PUT', { expectedRevision: 0, trashedAt: '2026-10-01' })).status, 200);
   const priorLinked = (await call('', 'POST', { title: 'linked prior-trash source', operationId: 'erase-refs-prior-linked', workItem: { kind: 'task', noteId: prior._id } })).body;
   const task = (await call('', 'POST', { title: 'independent task', project: other._id, operationId: 'erase-refs-task', workItem: { kind: 'task', noteId: note._id } })).body;
   const preview = (await call(`/projects/${project._id}/delete-preview`)).body;
@@ -422,6 +451,8 @@ test('erasure preserves excluded tasks, prior Trash and independently copied con
   await eraser.eraseDue({ now: new Date(removed.body.receipt.expiresAt) });
   assert.equal((await call('/' + continued._id)).body.continuationBridge.text, 'Independent copied return line');
   assert.equal((await call('/' + priorLinked._id)).status, 404, 'active linked task to prior-Trash source is included');
+  assert.equal((await call('/' + priorTask._id, 'PUT', { expectedRevision: 1, trashedAt: null })).status, 200, 'previously deleted tasks remain recoverable');
+  assert.equal((await call('/' + priorTask._id, 'PUT', { expectedRevision: 2, title: 'Recovered' })).status, 200);
   const preserved = (await call('/' + prior._id)).body;
   assert.equal(preserved.project, null); assert.ok(preserved.trashedAt);
   assert.equal((await call('/' + prior._id, 'PUT', { expectedRevision: preserved.revision, trashedAt: null })).status, 200);

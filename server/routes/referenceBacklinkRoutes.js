@@ -216,22 +216,7 @@ const buildReferenceBacklinkRouter = ({
         targetId: highlightId
       }).lean();
 
-      const entryIds = edges.map(edge => edge.sourceId);
-      const entries = await NotebookEntry.find({ userId, _id: { $in: entryIds } })
-        .select('title updatedAt')
-        .lean();
-      const entryMap = new Map(entries.map(entry => [entry._id.toString(), entry]));
-
-      const notebookBlocks = edges.map(edge => {
-        const entry = entryMap.get(edge.sourceId.toString());
-        return {
-          notebookEntryId: edge.sourceId,
-          notebookTitle: entry?.title || 'Untitled',
-          blockId: edge.sourceBlockId,
-          blockPreviewText: edge.blockPreviewText || '',
-          updatedAt: entry?.updatedAt
-        };
-      });
+      const notebookBlocks = await buildNotebookBlocksFromEdges({ userId, edges, deduplicate: false });
 
       const collections = await Collection.find({ userId, highlightIds: highlightId })
         .select('name slug')
@@ -260,22 +245,7 @@ const buildReferenceBacklinkRouter = ({
         targetId: { $in: highlightIds }
       }).lean();
 
-      const entryIds = edges.map(edge => edge.sourceId);
-      const entries = await NotebookEntry.find({ userId, _id: { $in: entryIds } })
-        .select('title updatedAt')
-        .lean();
-      const entryMap = new Map(entries.map(entry => [entry._id.toString(), entry]));
-
-      const notebookBlocks = edges.map(edge => {
-        const entry = entryMap.get(edge.sourceId.toString());
-        return {
-          notebookEntryId: edge.sourceId,
-          notebookTitle: entry?.title || 'Untitled',
-          blockId: edge.sourceBlockId,
-          blockPreviewText: edge.blockPreviewText || '',
-          updatedAt: entry?.updatedAt
-        };
-      });
+      const notebookBlocks = await buildNotebookBlocksFromEdges({ userId, edges, deduplicate: false });
 
       const collections = await Collection.find({
         userId,
@@ -302,22 +272,7 @@ const buildReferenceBacklinkRouter = ({
         targetTagName: tagName
       }).lean();
 
-      const entryIds = edges.map(edge => edge.sourceId);
-      const entries = await NotebookEntry.find({ userId, _id: { $in: entryIds } })
-        .select('title updatedAt')
-        .lean();
-      const entryMap = new Map(entries.map(entry => [entry._id.toString(), entry]));
-
-      const notebookBlocks = edges.map(edge => {
-        const entry = entryMap.get(edge.sourceId.toString());
-        return {
-          notebookEntryId: edge.sourceId,
-          notebookTitle: entry?.title || 'Untitled',
-          blockId: edge.sourceBlockId,
-          blockPreviewText: edge.blockPreviewText || '',
-          updatedAt: entry?.updatedAt
-        };
-      });
+      const notebookBlocks = await buildNotebookBlocksFromEdges({ userId, edges, deduplicate: false });
 
       res.status(200).json({ notebookBlocks, collections: [] });
     } catch (error) {
@@ -330,13 +285,14 @@ const buildReferenceBacklinkRouter = ({
     try {
       const userId = req.user.id;
       const { notebookId } = req.params;
+      const entry = await NotebookEntry.findOne({ userId, _id: notebookId }).select('title updatedAt').lean();
+      if (!entry) return res.json({ notebookBlocks: [], collections: [] });
       const edges = await ReferenceEdge.find({
         userId,
         sourceType: 'notebook',
         sourceId: notebookId
       }).lean();
 
-      const entry = await NotebookEntry.findOne({ userId, _id: notebookId }).select('title updatedAt').lean();
       const notebookBlocks = edges.map(edge => ({
         notebookEntryId: edge.sourceId,
         notebookTitle: entry?.title || 'Untitled',

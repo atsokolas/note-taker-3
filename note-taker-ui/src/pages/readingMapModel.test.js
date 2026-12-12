@@ -4,6 +4,7 @@ import {
   frameFor,
   gapSentence,
   orderClusters,
+  placeLabels,
   project,
   stepToward,
   zoomAt
@@ -16,6 +17,19 @@ describe('readingMapModel', () => {
     expect(project({ x: 0, y: 0 }, frame)).toEqual({ x: 400, y: 300 });
     const corner = project({ x: 1, y: 1 }, frame);
     expect(corner.y).toBeLessThanOrEqual(600 - 56 + 1e-9);
+  });
+
+  it('keeps eight coincident names and three gap labels apart, including at the edges', () => {
+    const labels = Array.from({ length: 11 }, (_, id) => ({ id, x: 12, y: 22, width: 180 }));
+    const placed = placeLabels(labels, { width: 600, height: 460 });
+    expect(placed).toHaveLength(labels.length);
+    for (const point of placed) {
+      expect(point.x - point.half).toBeGreaterThanOrEqual(0);
+      expect(point.y).toBeLessThan(460);
+      for (const other of placed) {
+        if (point !== other) expect(Math.abs(point.y - other.y)).toBeGreaterThanOrEqual(27);
+      }
+    }
   });
 
   it('zooms around the cursor without moving what is under it', () => {

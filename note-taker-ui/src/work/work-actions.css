@@ -3,6 +3,9 @@
 .work-notes .work-action-menu .work-menu-body > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; margin: 0; padding: 8px 10px; border-radius: 5px; color: var(--noeis-ink); font: 14px/1.4 var(--font-sans); text-align: left; }
 .work-notes .work-action-menu .work-icon { width: 18px; height: 18px; flex-basis: 18px; }
 .work-notes .work-menu-body hr { margin: 5px 4px; border: 0; border-top: 1px solid var(--noeis-rule); }
+.work-task-card > button.work-destructive { display: flex; justify-self: start; align-items: center; gap: 6px; min-height: 40px; padding-inline: 0; }
+.work-task-card > button.work-destructive .work-icon { width: 16px; height: 16px; }
+.work-task-card > button.work-destructive,
 .work-notes .work-menu-body > button.work-destructive { color: var(--noeis-danger, var(--danger, #c45043)); }
 .work-inline-rename { min-width: 0; max-width: 100%; }
 .work-inline-rename > div { display: flex; align-items: center; border: 1px solid var(--noeis-action); border-radius: 6px; padding: 2px 4px; }

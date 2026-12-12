@@ -297,7 +297,7 @@ const quotedArticleIds = (page = {}) => [...new Set(
 )];
 
 const serializePublicCasebook = ({
-  page,
+  page = null,
   revisions = [],
   lineage = {},
   receipts = [],

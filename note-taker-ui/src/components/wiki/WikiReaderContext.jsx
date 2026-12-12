@@ -145,10 +145,12 @@ const WikiReaderContext = ({
         <div className="wiki-reader-context__footprint">
           <span className="wiki-reader-context__kicker">The whole change</span>
           <p>
-            <strong>{footprint.changedCount} passage {footprint.changedCount === 1 ? 'change' : 'changes'}.</strong>
-            {' '}{footprint.addedSourceCount} source {footprint.addedSourceCount === 1 ? 'is' : 'are'} added.
+            <strong>{footprint.changedCount} {footprint.changedCount === 1 ? 'passage changes' : 'passages change'}.</strong>
+            {' '}{footprint.addedSourceCount === 0 ? 'No sources added.' : `${footprint.addedSourceCount} ${footprint.addedSourceCount === 1 ? 'source' : 'sources'} added.`}
           </p>
-          <p>{footprint.untouchedCount} other passages stay as they are.</p>
+          {footprint.untouchedCount > 0 && (
+            <p>{footprint.untouchedCount} other {footprint.untouchedCount === 1 ? 'passage stays as it is' : 'passages stay as they are'}.</p>
+          )}
         </div>
         {currentText ? (
           <>
