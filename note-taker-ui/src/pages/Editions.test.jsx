@@ -2,6 +2,7 @@ import React from 'react';
 import { webcrypto } from 'crypto';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Editions from './Editions';
+import EditionsView from './EditionsView';
 import { prepareEditions } from '../components/editions/editionPages';
 import { clearCached } from '../utils/cache';
 import { endSession, recordLibraryWrite } from '../system/authScopedSnapshotCache';
@@ -58,7 +59,7 @@ it('powers through what is new one finding at a time, narrowed to a paper', asyn
     ],
     remaining: 0
   });
-  render(<Editions />);
+  render(<Editions View={EditionsView} />);
   expect(await screen.findByRole('heading', { name: item.title })).toBeVisible();
   expect(screen.getByText(item.boundary)).toBeVisible();
   expect(screen.getByText('1 of 2')).toBeVisible();
