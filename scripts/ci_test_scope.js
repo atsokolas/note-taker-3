@@ -66,7 +66,9 @@ function classify(files, root = ROOT) {
   // imports too, rather than assuming all UI paths are independent of Server.
   if (scope.ui && !scope.server) {
     const tracked = execFileSync('git', ['ls-files', '-z', 'server', 'scripts', 'packages'], { cwd: root }).toString().split('\0');
-    const roots = new Set();
+    // Include the entry above App so moving shared styles across a lazy
+    // boundary cannot drop the Server contract checks.
+    const roots = new Set(['note-taker-ui/src/index.js']);
     for (const file of tracked.filter(file => /\.test\.c?js$/.test(file) && file !== 'scripts/ci_test_scope.test.js')) {
       if (!fs.existsSync(path.join(root, file))) continue;
       const source = fs.readFileSync(path.join(root, file), 'utf8');
