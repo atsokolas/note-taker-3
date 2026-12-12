@@ -3,8 +3,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useReducer
+  useReducer,
+  useState
 } from 'react';
+import { scopedKey } from '../utils/browserScope';
 import { fetchTourState, postTourEvent, updateTourState } from '../api/tourApi';
 import {
   TOUR_CACHE_KEY,
@@ -26,9 +28,9 @@ const safeParse = (value) => {
   }
 };
 
-const readCachedState = () => {
+const readCachedState = (key) => {
   try {
-    const raw = localStorage.getItem(TOUR_CACHE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = safeParse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
@@ -58,19 +60,12 @@ const getFirstIncompleteStepId = (completedStepIds = []) => {
 };
 
 const TourProvider = ({ children }) => {
-  const cached = readCachedState();
+  const [cacheKey] = useState(() => scopedKey(TOUR_CACHE_KEY));
+  const [cached] = useState(() => readCachedState(cacheKey));
   const [state, dispatch] = useReducer(
     tourReducer,
     createInitialTourState(),
-    (initial) => {
-      if (!cached) return initial;
-      return {
-        ...initial,
-        loading: false,
-        ...cached,
-        open: Boolean(cached.open)
-      };
-    }
+    initial => ({ ...initial, ...cached, loading: false, open: Boolean(cached?.open) })
   );
 
   const hydrateRemote = useCallback((remote) => {
@@ -113,21 +108,13 @@ const TourProvider = ({ children }) => {
   }, [pushPatch, setOpen, state]);
 
   const resumeTour = useCallback(async () => {
-    if (state.status === TOUR_STATUS.COMPLETED) {
-      await startTour({ restart: true });
-      return;
-    }
-    if (state.status === TOUR_STATUS.NOT_STARTED) {
-      await startTour();
-      return;
-    }
-    const currentStepId = state.currentStepId || getFirstIncompleteStepId(state.completedStepIds || []);
-    await pushPatch({
-      status: TOUR_STATUS.IN_PROGRESS,
-      currentStepId
-    });
+    // A closed guide has no startup read. Resume from the latest step on any device.
+    const remote = await refreshState();
+    if (remote.status === TOUR_STATUS.COMPLETED) return startTour({ restart: true });
+    const currentStepId = remote.currentStepId || getFirstIncompleteStepId(remote.completedStepIds);
+    await pushPatch({ status: TOUR_STATUS.IN_PROGRESS, currentStepId });
     setOpen(true);
-  }, [pushPatch, setOpen, startTour, state.completedStepIds, state.currentStepId, state.status]);
+  }, [pushPatch, refreshState, setOpen, startTour]);
 
   const pauseTour = useCallback(async () => {
     if (state.status !== TOUR_STATUS.COMPLETED) {
@@ -202,25 +189,11 @@ const TourProvider = ({ children }) => {
   }, [hydrateRemote, refreshState]);
 
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const remote = await fetchTourState();
-        if (!cancelled) hydrateRemote(remote);
-      } catch (error) {
-        if (!cancelled) {
-          dispatch({ type: tourActionTypes.SET_LOADING, payload: false });
-        }
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [hydrateRemote]);
+    if (cached?.open) refreshState().catch(() => {});
+  }, [cached, refreshState]);
 
   useEffect(() => {
-    if (state.loading) return;
+    if (state.loading || (!state.open && !state.updatedAt)) return;
     try {
       const payload = {
         status: state.status,
@@ -233,11 +206,11 @@ const TourProvider = ({ children }) => {
         updatedAt: state.updatedAt,
         open: state.open
       };
-      localStorage.setItem(TOUR_CACHE_KEY, JSON.stringify(payload));
+      localStorage.setItem(cacheKey, JSON.stringify(payload));
     } catch (error) {
       // ignore cache write errors
     }
-  }, [state]);
+  }, [cacheKey, state]);
 
   const currentIndex = useMemo(() => {
     if (!state.currentStepId) return 0;
