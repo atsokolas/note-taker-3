@@ -19,7 +19,7 @@ struct NoeisApp: App {
                 }
             }
             .environmentObject(session)
-            .tint(Ink.thread)
+            .tint(Ink.action)
             .task(id: session.signedIn) { refreshShare() }
             .onChange(of: scenePhase) { _, phase in if phase == .active { refreshShare() } }
             .onReceive(NotificationCenter.default.publisher(for: .noeisSignedOut)) { _ in

@@ -145,6 +145,8 @@ export default function BookDesk({ article, marks = [], arriving = true, onAdd, 
   const returning = unfinished
     ? { id: unfinished.mark._id, page: unfinished.mark.page, words: unfinished.words, own: true, label: 'You stopped mid-thought' }
     : last && { ...last, label: 'Last time' };
+  // When the whole desk is the page we would jump to, show it just once.
+  const alreadyHere = last?.page && last.page === page && marks.length === 1;
   const typed = readLine(line, page, kind);
   const actionKind = typed.text ? 'quote' : kind;
   const waiting = marks.filter(mark => mark.text && isUnfinished(mark.text));
@@ -348,7 +350,7 @@ export default function BookDesk({ article, marks = [], arriving = true, onAdd, 
 
   return (
     <section className="book-desk" aria-label="Reading desk">
-      {Boolean(sitting.length || setDown || returning || lastReading?.finishedOn) && (
+      {!alreadyHere && Boolean(sitting.length || setDown || returning || lastReading?.finishedOn) && (
         <p className="book-desk__lede">
           {sitting.length ? <><span className="book-desk__label">{sittingLabel(new Date(sitting[sitting.length - 1].createdAt))}</span>{tallyLine(sitting)}</>
             : setDown ? <><span className="book-desk__label">Set down in {monthOf(setDown)}</span>Why’d you stop?</>

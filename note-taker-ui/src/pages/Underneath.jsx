@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { keepPassage, readUnderneath } from '../api/home';
 import { apart, formedAcross, issueMonth, pathOf } from '../components/home/homeModel';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import EditionPrint from '../components/editions/EditionPrint';
 import '../styles/home.css';
+import '../styles/editions.css';
 
 /* Underneath, one month: an issue made from your own marks, read the day you
    open it. The old marks a new source met, the thread that formed, and the
@@ -12,17 +14,28 @@ export default function Underneath() {
   const { month } = useParams();
   const [issue, setIssue] = useState(null);
   const [problem, setProblem] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [kept, setKept] = useState(() => new Set());
   const name = issueMonth(month);
   useDocumentTitle(`Underneath, ${name}`);
 
   useEffect(() => {
-    readUnderneath(month).then(setIssue).catch(error => setProblem(error?.response?.data?.error || 'This issue could not be read.'));
+    let active = true;
+    setProblem('');
+    setIssue(null);
+    readUnderneath(month).then(data => { if (active) setIssue(data); })
+      .catch(error => { if (active) setProblem(error?.response?.data?.error || 'This issue could not be read.'); });
+    return () => { active = false; };
   }, [month]);
 
   const keep = async old => {
-    await keepPassage(old);
-    setKept(current => new Set([...current, old.highlightId]));
+    setSaveError('');
+    try {
+      await keepPassage(old);
+      setKept(current => new Set([...current, old.highlightId]));
+    } catch {
+      setSaveError('That passage couldn’t be kept. Try again.');
+    }
   };
 
   if (!issue) {
@@ -31,10 +44,15 @@ export default function Underneath() {
   const { cameBack, formed, collided } = issue;
   return (
     <main className="home home--issue">
-      <header className="home__masthead">
-        <h1>Underneath, {name}</h1>
-        <p>An issue made from your own marks. <Link to="/editions">The newsstand</Link></p>
+      <header className="monthly-mast">
+        <EditionPrint profile="underneath" />
+        <div>
+          <Link to="/editions">← Editions</Link>
+          <h1>Underneath, {name}</h1>
+          <p>A month of encounters between your recent reading and earlier passages you marked.</p>
+        </div>
       </header>
+      {saveError && <p role="alert">{saveError}</p>}
 
       {cameBack.length ? (
         <section aria-labelledby="underneath-back">

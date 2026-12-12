@@ -522,147 +522,83 @@ body.noeis-editorial.noeis-public-share .app-shell-new--stitch .app-shell-new__b
 
 body.noeis-editorial .topbar {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0 0 auto;
   z-index: 40;
+  height: var(--noeis-topbar-height);
+  overflow: visible;
   padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--vellum-line);
-  border-radius: 0;
+  border-bottom: 1px solid var(--noeis-rule);
+  background: var(--noeis-chrome);
   box-shadow: none;
-  background: color-mix(in srgb, var(--vellum-bg) 94%, transparent) !important;
-  backdrop-filter: blur(14px);
-  overflow: visible;
 }
 
 body.noeis-editorial .topbar__content {
-  display: grid;
-  grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
-  grid-template-areas: 'brand rooms search tools';
-  align-items: center;
-  gap: 18px;
-  width: min(1500px, calc(100vw - 64px));
-  margin: 0 auto;
-  padding: calc(14px + var(--noeis-space-2)) 0 calc(12px + var(--noeis-space-2));
-  overflow: visible;
-}
-
-body.noeis-editorial .topbar__left {
-  grid-area: brand;
   display: flex;
   align-items: center;
-  min-width: 0;
+  justify-content: space-between;
+  width: min(1520px, 100% - clamp(24px, 5vw, 80px));
+  margin: auto;
+  gap: clamp(10px, 1.5vw, 32px);
+}
+
+body.noeis-editorial .topbar__left,
+body.noeis-editorial .topbar__brand,
+body.noeis-editorial .topbar__primary-nav {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 9px;
 }
 
 body.noeis-editorial .topbar__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--vellum-ink);
-  font-family: var(--font-serif);
-  font-size: 1.82rem;
-  font-style: italic;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-body.noeis-editorial .topbar__brand:hover {
+  color: var(--noeis-ink);
+  font: 610 2.1rem/1 var(--font-serif);
+  letter-spacing: -.062em;
   text-decoration: none;
 }
 
-body.noeis-editorial .topbar__primary-nav {
-  grid-area: rooms;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  min-width: 0;
-  white-space: nowrap;
-}
+.topbar__brand [aria-hidden] { color: var(--noeis-thread); }
+.topbar__name { padding-top: .13em; }
+.topbar__switch, .topbar__more-label { display: none; }
+body.noeis-editorial .topbar__primary-nav { gap: clamp(12px, 1.48vw, 29px); }
 
-body.noeis-editorial .topbar__search-slot {
-  grid-area: search;
-  min-width: 0;
-  width: 100%;
-}
-
-/* One voice across the bar: Connections, Settings and More read in the same
-   serif as Library and Think, not as shouted labels. */
+body.noeis-editorial .topbar__primary-link,
 body.noeis-editorial .topbar__right .topbar__button {
   color: var(--noeis-ink-muted) !important;
-  font-family: var(--font-serif);
-  font-size: 0.98rem;
-  font-weight: 400;
-  letter-spacing: 0;
+  font: 510 .89rem/1.25 var(--font-sans);
+  letter-spacing: -.01em;
   text-transform: none;
-}
-
-/* Where you are is underlined, as the rooms are, never filled. */
-body.noeis-editorial .topbar__right .topbar__button:hover,
-body.noeis-editorial .topbar__right .topbar__button.is-active {
-  color: var(--vellum-ink) !important;
-  text-decoration: underline;
-  text-decoration-color: var(--vellum-accent);
-  text-underline-offset: 0.45em;
-}
-
-body.noeis-editorial .topbar__primary-link {
-  color: var(--noeis-ink-muted);
-  font-family: var(--font-serif);
-  font-size: 1.04rem;
-  line-height: 1;
-  padding: 4px 0 7px;
-  border-bottom: 1px solid transparent;
-  text-decoration: none;
-  transition: color 160ms ease, border-color 160ms ease;
-}
-
-body.noeis-editorial .topbar__primary-link:hover,
-body.noeis-editorial .topbar__primary-link.is-active {
-  color: var(--vellum-ink);
-  border-bottom-color: var(--vellum-accent);
+  white-space: nowrap;
+  padding: 0;
+  border: none;
   text-decoration: none;
 }
 
-/* Search is a word in the masthead, not a widget parked in it.
+body.noeis-editorial .topbar__primary-link:is(:hover, .is-active),
+body.noeis-editorial .topbar__right .topbar__button:is(:hover, .is-active) {
+  color: var(--noeis-action) !important;
+}
 
-   Everything else along this bar is set in type — a serif wordmark, the room
-   names, the small caps at the right. Search was the one filled, bordered,
-   rounded box in the row, three hundred and sixty pixels of a different
-   design language sitting in the middle of a masthead. Reading it as furniture
-   was correct; it was furniture.
-
-   So it loses the fill and the frame and keeps only what it needs to be
-   findable: the glass, the word, and the shortcut. The rule under it appears
-   on approach, the way every other door in this product does. */
+body.noeis-editorial .topbar__right .topbar__utility-button { padding-inline: 6px; font-size: .81rem; }
+body.noeis-editorial .topbar__more-button { width: 36px; }
+body.noeis-editorial .topbar__search-slot { margin-left: auto; }
 
 body.noeis-editorial .topbar__search-wrap {
-  position: relative;
   display: flex;
   align-items: center;
-  width: 100%;
-  min-width: 0;
-  background: none !important;
-  border: 0 !important;
-  border-bottom: 1px solid transparent !important;
-  border-radius: 0 !important;
-}
-
-body.noeis-editorial .topbar__search-wrap:hover,
-body.noeis-editorial .topbar__search-wrap:focus-visible,
-body.noeis-editorial .topbar__search-wrap:focus-within {
-  outline: none;
-  border-bottom-color: color-mix(in srgb, var(--noeis-rule, var(--vellum-line)) 88%, transparent) !important;
-}
-
-body.noeis-editorial .topbar__search-trigger {
-  min-height: 34px;
-  padding: 0 2px 0 0;
+  min-height: 38px;
+  border-radius: 8px;
   gap: 8px;
+  padding: 0 12px;
+  color: var(--noeis-ink-muted);
+  background: var(--noeis-paper);
+  border: 1px solid var(--noeis-rule);
+  width: clamp(132px, 12vw, 200px);
 }
 
+.topbar__search-wrap kbd { margin-left: auto; font: .75rem var(--font-mono); }
+body.noeis-editorial .topbar__search-wrap:hover { border-color: var(--noeis-action); }
 body.noeis-editorial .topbar__search-trigger-label {
   line-height: 1.25;
   color: var(--text-muted, var(--vellum-subtle));
@@ -720,8 +656,9 @@ body.noeis-editorial .topbar__icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -735,30 +672,11 @@ body.noeis-editorial .topbar__icon-button.is-active {
   color: var(--vellum-ink);
 }
 
-body.noeis-editorial .topbar__avatar-glyph {
-  width: 15px;
-  height: 15px;
-  border: 1.2px solid currentColor;
-  border-radius: 999px;
-  display: inline-block;
-  position: relative;
+body.noeis-editorial .topbar__icon-button[aria-label="Account"] {
+  background: var(--noeis-action);
+  color: var(--noeis-paper);
 }
 
-body.noeis-editorial .topbar__avatar-glyph::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: currentColor;
-  transform: translate(-50%, -50%);
-}
-
-/* The theme is drawn in the bar's own hand, the ring the account glyph
-   wears, half-filled with the theme's accent. Following the device fills
-   it with ink instead: light on one side, dark on the other. */
 body.noeis-editorial .topbar__theme-glyph {
   width: 15px;
   height: 15px;
@@ -809,52 +727,78 @@ body.noeis-editorial .topbar__menu-popover--portal {
   z-index: 220;
 }
 
-/* A menu off the masthead speaks as the masthead does: serif words, and
-   where you are underlined rather than filled. */
 body.noeis-editorial .topbar__menu-popover .topbar__menu-item {
   display: flex;
-  gap: 8px;
   justify-content: flex-start;
   width: 100%;
   min-height: 40px;
-  color: var(--noeis-ink-muted) !important;
-  font: 400 0.98rem/1.2 var(--font-serif);
+  font: 500 .9rem/1.3 var(--font-sans);
   letter-spacing: 0;
   text-transform: none;
 }
 
-/* Outranks the generic menu wash in semantic-theme.css, which fills the
-   current row and draws a bar beside it. */
-body.noeis-editorial .topbar__menu-popover--portal[role='menu'] .topbar__menu-item[role='menuitem']:is(:hover, :focus-visible, .is-active) {
-  background: transparent !important;
-  box-shadow: none;
-  color: var(--vellum-ink) !important;
-  text-decoration: underline;
-  text-decoration-color: var(--vellum-accent);
-  text-underline-offset: 0.45em;
+body.noeis-editorial .topbar__menu-popover .topbar__menu-item--narrow-only { display: none; }
+
+@media (max-width: 1370px) {
+  body.noeis-editorial .topbar__utility-button { display: none !important; }
+  body.noeis-editorial .topbar__menu-popover .topbar__menu-item--narrow-only { display: flex; }
 }
 
-@media (max-width: 1480px) {
-  body.noeis-editorial .topbar__content {
-    gap: 14px;
-    width: min(1500px, calc(100vw - 40px));
-  }
+@media (max-width: 1160px) {
+  body.noeis-editorial .app-shell-new--stitch .app-shell-new__body { padding-inline: 22px; }
+  body.noeis-editorial .topbar__search-trigger-label, .topbar__search-wrap kbd { display: none; }
+  body.noeis-editorial .topbar__search-wrap { width: 40px; justify-content: center; border: none; background: transparent; }
+}
 
+@media (max-width: 1040px) {
+  body.noeis-editorial { --noeis-topbar-height: 62px; --noeis-topbar-air: 8px; }
+  body.noeis-editorial .topbar__content { gap: 6px; }
+  body.noeis-editorial .topbar__brand { font-size: 1.7rem; gap: 5px; }
+  body.noeis-editorial .topbar__right { gap: 2px; }
   body.noeis-editorial .topbar__primary-nav {
-    gap: 14px;
+    display: none;
+    position: fixed;
+    top: var(--noeis-topbar-height);
+    left: max(8px, (100vw - 500px) / 2);
+    width: min(calc(100vw - 16px), 500px);
+    max-height: calc(100dvh - var(--noeis-topbar-height) - 12px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    gap: 6px;
+    padding: 14px;
+    border-radius: 0 0 14px 14px;
+    background: var(--noeis-paper);
+    box-shadow: var(--noeis-shadow-float);
+    border: 1px solid var(--noeis-rule);
   }
-
-  body.noeis-editorial .topbar__primary-link {
-    font-size: 0.98rem;
+  body.noeis-editorial .topbar__primary-nav[data-open="true"] { display: grid; }
+  body.noeis-editorial .topbar__primary-link { min-height: 48px; background: var(--noeis-active); border-radius: 7px; }
+  body.noeis-editorial .topbar__switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: none;
+    background: none;
+    color: var(--noeis-action);
+    font: 600 .875rem/1 var(--font-sans);
+    min-height: 44px;
+    padding-inline: 9px;
   }
-
-  body.noeis-editorial .topbar__right {
-    gap: 4px;
-  }
-
-  body.noeis-editorial .topbar__button {
-    padding-inline: 7px;
-  }
+}
+@media (max-width: 485px) {
+  body.noeis-editorial .app-shell-new--stitch .app-shell-new__body { padding-inline: 16px; }
+  body.noeis-editorial .topbar__content { gap: 1px; }
+  .topbar__name { display: none; }
+  body.noeis-editorial .topbar__left { gap: 1px; }
+  body.noeis-editorial .topbar__rooms { margin-left: 6px; }
+  body.noeis-editorial .topbar__right { gap: 0; }
+}
+@media (max-width: 365px) {
+  body.noeis-editorial .topbar__search-wrap, body.noeis-editorial .topbar__more-button { width: 30px; padding: 0; }
+  body.noeis-editorial .topbar__rooms { margin-left: 0; }
+  body.noeis-editorial .topbar__icon-button { width: 32px; height: 32px; min-height: 32px; }
+  body.noeis-editorial .topbar__switch { padding-inline: 3px; gap: 3px; }
 }
 
 /* The scrim behind a dialog is ink on paper, not stage black — and so is the
@@ -880,116 +824,6 @@ body.noeis-editorial .status-message.error-message {
 
 body.noeis-editorial .status-message.success-message {
   color: var(--vellum-accent) !important;
-}
-
-@media (max-width: 760px) {
-  body.noeis-editorial .topbar__primary-link {
-    font-size: 0.92rem;
-    padding-bottom: 5px;
-  }
-
-  body.noeis-editorial .topbar__right {
-    flex-wrap: nowrap;
-    justify-content: flex-end;
-    gap: 2px;
-  }
-
-  body.noeis-editorial .topbar__brand {
-    font-size: 1.58rem;
-  }
-
-  body.noeis-editorial .topbar__button,
-  body.noeis-editorial .topbar__icon-button {
-    min-height: 34px;
-    height: 34px;
-    padding: 6px 8px;
-  }
-}
-
-/* Utility controls move into More when the masthead is stacked. */
-body.noeis-editorial .topbar__menu-popover .topbar__menu-item--narrow-only {
-  display: none;
-}
-
-@media (max-width: 1240px) {
-  body.noeis-editorial {
-    --noeis-topbar-row: 44px;
-    --noeis-topbar-rows: 2;
-    --noeis-topbar-height: calc(var(--noeis-topbar-row) * var(--noeis-topbar-rows) + 2 * var(--noeis-space-2) + var(--noeis-space-1) + 1px);
-  }
-
-  body.noeis-editorial .topbar__content {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: 'brand search tools' 'rooms rooms rooms';
-    grid-template-rows: minmax(var(--noeis-topbar-row), auto) auto;
-    gap: var(--noeis-space-1) var(--noeis-space-2);
-    width: calc(100vw - 32px);
-    padding-block: var(--noeis-space-2);
-  }
-
-  body.noeis-editorial .topbar__primary-nav {
-    justify-content: center;
-  }
-
-  body.noeis-editorial .topbar__primary-link {
-    min-height: var(--noeis-topbar-row);
-  }
-
-  body.noeis-editorial .topbar__search-slot .topbar__search-trigger {
-    width: auto;
-    min-width: var(--noeis-topbar-row);
-    min-height: var(--noeis-topbar-row);
-    justify-content: center;
-    padding-inline: var(--noeis-space-2);
-  }
-
-  body.noeis-editorial .topbar__utility-button {
-    display: none !important;
-  }
-
-  body.noeis-editorial .topbar__menu-popover .topbar__menu-item--narrow-only {
-    display: flex;
-  }
-
-  body.noeis-editorial .app-shell-new--stitch .app-shell-new__body {
-    padding-inline: 24px;
-  }
-}
-
-@media (max-width: 760px) {
-  body.noeis-editorial .topbar__content {
-    width: calc(100vw - 24px);
-  }
-}
-
-@media (max-width: 560px) {
-  body.noeis-editorial {
-    --noeis-topbar-rows: 3;
-  }
-
-  body.noeis-editorial .topbar__primary-nav {
-    flex-wrap: wrap;
-    gap: 0;
-  }
-
-  body.noeis-editorial .topbar__primary-link {
-    flex: 1 0 20%;
-    padding-inline: var(--noeis-space-1);
-  }
-
-  body.noeis-editorial .topbar__primary-key {
-    right: 0;
-  }
-}
-
-@media (max-width: 365px) {
-  body.noeis-editorial .topbar__search-trigger-label { display: none; }
-}
-
-@media (max-width: 1024px) {
-  .topbar {
-    padding: 8px 14px;
-  }
 }
 
 .ui-surface-card {

@@ -481,15 +481,15 @@
       .pill, .card {
         position: absolute;
         font: 14px/1.5 var(--noeis-font-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
-        color: var(--noeis-ink, #332f29);
+        color: var(--noeis-ink, #182e49);
       }
 
       .pill {
         padding: 5px 14px;
         border: 0;
         border-radius: 999px;
-        background: var(--noeis-ink, #332f29);
-        color: var(--noeis-paper, #fffdf8);
+        background: var(--noeis-ink, #182e49);
+        color: var(--noeis-paper, #fffef9);
         font-weight: 600;
         font-size: 13px;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
@@ -503,7 +503,7 @@
         padding: 12px 16px 14px;
         border: 1px solid var(--noeis-rule-strong, rgba(91, 80, 63, 0.28));
         border-radius: 10px;
-        background: var(--noeis-paper, #fffdf8);
+        background: var(--noeis-paper, #fffef9);
         box-shadow: 0 20px 48px rgba(55, 43, 26, 0.16);
       }
       .card.is-fixed { position: fixed; top: ${CARD_INSET}px; right: ${CARD_INSET}px; }
@@ -516,12 +516,12 @@
 
       header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
       .kicker {
-        color: var(--noeis-ink-subtle, #7a756c);
+        color: var(--noeis-ink-subtle, #586a78);
         font-size: 11px;
         font-variant-caps: all-small-caps;
         letter-spacing: 0.12em;
       }
-      .close { border: 0; background: none; color: var(--noeis-ink-subtle, #7a756c); font-size: 18px; line-height: 1; cursor: pointer; }
+      .close { border: 0; background: none; color: var(--noeis-ink-subtle, #586a78); font-size: 18px; line-height: 1; cursor: pointer; }
       .card-controls { display: flex; align-items: center; }
       .card-toggle { display: none; }
       .is-compact :is(.card-toggle, .close) { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; }
@@ -536,7 +536,7 @@
         padding: 0;
         border: 0;
         background: none;
-        color: var(--noeis-ink, #332f29);
+        color: var(--noeis-ink, #182e49);
         font: inherit;
         text-decoration: underline;
         text-decoration-color: var(--noeis-rule-strong, rgba(91, 80, 63, 0.28));
@@ -544,11 +544,11 @@
         cursor: pointer;
       }
       .row > button:hover, .choices button:hover { text-decoration-color: currentColor; }
-      .quiet, .choices button.quiet { color: var(--noeis-ink-muted, #5f625f); }
+      .quiet, .choices button.quiet { color: var(--noeis-ink-muted, #43566b); }
       button:disabled { opacity: 0.5; cursor: default; }
       .row > button { display: block; text-align: left; }
 
-      a { color: var(--noeis-action, #8b5f1d); text-underline-offset: 3px; }
+      a { color: var(--noeis-action, #194dae); text-underline-offset: 3px; }
       blockquote {
         margin: 6px 0;
         padding-left: 10px;
@@ -557,17 +557,17 @@
         font-size: 15px;
         line-height: 1.45;
       }
-      .hush, .done, .receipt { color: var(--noeis-ink-muted, #5f625f); }
+      .hush, .done, .receipt { color: var(--noeis-ink-muted, #43566b); }
       .error { color: var(--noeis-danger, #9b5a46); }
 
       .hold { display: block; margin-bottom: 6px; }
-      .hold span { display: block; margin-bottom: 4px; color: var(--noeis-ink-muted, #5f625f); font-size: 13px; }
+      .hold span { display: block; margin-bottom: 4px; color: var(--noeis-ink-muted, #43566b); font-size: 13px; }
       textarea {
         width: 100%;
         padding: 6px 8px;
         border: 1px solid var(--noeis-rule-strong, rgba(91, 80, 63, 0.28));
         border-radius: 6px;
-        background: var(--noeis-paper, #fffdf8);
+        background: var(--noeis-paper, #fffef9);
         color: inherit;
         font: 15px/1.45 var(--noeis-font-reading, "Iowan Old Style", Georgia, serif);
         resize: vertical;

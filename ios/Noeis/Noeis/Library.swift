@@ -20,8 +20,14 @@ struct LibraryList: View {
                 if let continuation {
                     NavigationLink(value: Route.article(continuation)) {
                         VStack(alignment: .leading, spacing: 5) {
-                            Label("Resume reading", systemImage: "bookmark").font(.subheadline.weight(.semibold))
+                            Label("Resume reading", systemImage: "bookmark.fill")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Ink.thread)
                             Text(resume?["title"].text ?? "").font(.system(.headline, design: .serif)).foregroundStyle(Ink.text)
+                            if let ratio = resume?["ratio"]?.double, ratio > 0, ratio < 1 {
+                                ProgressView(value: ratio)
+                                    .accessibilityLabel("Reading progress")
+                                    .padding(.top, 4)
+                            }
                         }
                         .padding(.vertical, 6)
                     }

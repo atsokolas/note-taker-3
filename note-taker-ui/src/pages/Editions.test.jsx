@@ -1,4 +1,5 @@
 import React from 'react';
+import { webcrypto } from 'crypto';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Editions from './Editions';
 import * as api from '../api/editions';
@@ -8,6 +9,10 @@ let mockId;
 let mockSearch;
 let mockHash;
 const mockNavigate = jest.fn();
+// The test DOM lacks the Web Crypto API available in the browser.
+beforeAll(() => {
+  if (!window.crypto) Object.defineProperty(window, 'crypto', { configurable: true, value: webcrypto });
+});
 jest.mock('react-router-dom', () => ({
   Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>,
   useLocation: () => ({ pathname: `/editions/${mockId}`, search: mockSearch, hash: mockHash }),
@@ -33,6 +38,8 @@ beforeEach(() => {
   api.listEditions.mockResolvedValue([edition]); api.getEdition.mockResolvedValue(edition);
   api.getEditionThoughts.mockResolvedValue([]); api.getEditionShare.mockResolvedValue({ shared: false });
   api.getEditionInbox.mockResolvedValue({ items: [], remaining: 0 });
+  api.listEditionProfiles.mockResolvedValue([]);
+  api.readEditionItem.mockResolvedValue({ content: '' });
   api.setEditionItemState.mockResolvedValue({});
   api.getEditionHeld.mockResolvedValue({ held: null });
   readUnderneathMonths.mockResolvedValue([]);
@@ -208,12 +215,14 @@ it('sets every paper as one front page, led by the finding with the most you can
   expect(await screen.findByRole('heading', { name: 'The Noeis Edition' })).toBeVisible();
   /* Led by what it means, then why the agent picked it, then the source one click away. */
   const lead = await screen.findByRole('link', { name: 'Few recover when a step fails.' });
-  expect(lead).toHaveAttribute('href', '/editions/ai?item=x');
+  expect(lead).toHaveAttribute('href', '/editions/ai?item=x&source=1');
   expect(screen.getByText('It tests the view you hold on agents.')).toHaveTextContent('It tests the view you hold on agents.Codex');
-  expect(screen.getByRole('link', { name: 'Agents finish the task ↗' })).toHaveAttribute('href', 'https://example.com/source#:~:text=recovered%2046.7%25');
+  expect(screen.getByRole('link', { name: 'Agents finish the task' })).toHaveAttribute('href', '/editions/ai?item=x&source=1');
   expect(screen.getAllByText('Updated Tue, Oct 6', { exact: false })[0]).toBeVisible();
   expect(screen.getByText('recovered 46.7%').tagName).toBe('BLOCKQUOTE');
-  expect(screen.getByRole('link', { name: 'A useful distinction' })).toHaveAttribute('href', '/editions/e1?item=one');
+  expect(screen.getByRole('link', { name: 'A useful distinction' })).toHaveAttribute('href', '/editions/e1?item=one&source=1');
+  const column = screen.getByRole('link', { name: 'A useful distinction' }).closest('article');
+  expect(within(column).getByText(item.finding)).toBeVisible();
   expect(screen.getByText('Something new in Weekend Readings')).toBeVisible();
   expect(screen.getByRole('link', { name: /Back to where you stopped/ })).toHaveAttribute('href', '/editions/e1?item=one');
   expect(screen.getByRole('link', { name: /Power through/ })).toHaveAttribute('href', '/editions?power=1');
@@ -224,7 +233,7 @@ it('prints the front page from the stand alone when each newest issue comes open
   const ai = twoPapers();
   api.listEditions.mockResolvedValue([{ ...edition, newCount: 2 }, { ...ai, newCount: 0 }]);
   render(<Editions />);
-  expect(await screen.findByRole('link', { name: 'Few recover when a step fails.' })).toHaveAttribute('href', '/editions/ai?item=x');
+  expect(await screen.findByRole('link', { name: 'Few recover when a step fails.' })).toHaveAttribute('href', '/editions/ai?item=x&source=1');
   expect(api.listEditions).toHaveBeenCalledWith({ limit: 500, open: 'newest' });
   expect(api.getEdition).not.toHaveBeenCalled();
 });
@@ -256,6 +265,8 @@ it('opens a magazine: the cover on the left, what is in it and its feature on th
   const contents = within(spread).getByRole('list');
   expect(within(contents).getByText('It tests the view you hold on agents.')).toBeVisible();
   expect(within(contents).getByText('Being informed is different.')).toBeVisible();
+  expect(within(contents).getByRole('link', { name: 'A useful distinction' })).toHaveAttribute('href', '/editions/ai?item=y&source=1');
+  expect(within(contents).getByRole('link', { name: 'Agents finish the task' })).toHaveAttribute('href', '/editions/ai?item=x&source=1');
   expect(await within(spread).findByRole('heading', { name: 'Few recover when a step fails.' })).toBeVisible();
   expect(within(spread).getByRole('link', { name: 'Read the whole issue →' })).toHaveAttribute('href', '/editions/ai');
   expect(within(spread).getByRole('link', { name: 'Every issue of This Week in AI →' })).toHaveAttribute('href', '/editions?paper=ai');
@@ -502,7 +513,9 @@ it('Source opens as its own power, with a URL', async () => {
 });
 it('opens the source beside a finding when the URL says so', async () => {
   mockSearch = 'item=one&source=1';
-  render(<Editions />); await screen.findByText(item.finding);
+  render(<Editions />);
+  const reader = within(await screen.findByRole('dialog'));
+  expect(await reader.findByText(item.finding)).toBeVisible();
   expect(await screen.findByText(/Readable article text is not available/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Open original ↗' })).toHaveAttribute('href', item.url);
   fireEvent.keyDown(screen.getByRole('button', { name: 'Back to finding' }), { key: 'Escape' });
@@ -512,7 +525,7 @@ it.each([false, true])('only marks a uniquely located checked passage in the sav
   mockSearch = 'item=one&source=1';
   const passage = 'Measured under the original conditions.';
   api.getEdition.mockResolvedValue({ ...edition, items: [{ ...item, passage, passageCheck: 'found', savedArticleId: 'saved' }] });
-  backendApi.get.mockResolvedValue({ data: { content: `<p>Lead. ${passage} Remaining text.</p>${repeated ? `<p>${passage}</p>` : ''}` } });
+  api.readEditionItem.mockResolvedValue({ savedArticleId: 'saved', passageCheck: 'found', content: `<p>Lead. ${passage} Remaining text.</p>${repeated ? `<p>${passage}</p>` : ''}` });
   render(<Editions />);
   const dialog = await screen.findByRole('dialog');
   await within(dialog).findByRole('heading', { name: 'Saved article' });
@@ -569,7 +582,7 @@ it('prints the reader’s layer: the plain line, the figures, a checked passage,
   expect(await screen.findByRole('heading', { level: 2, name: 'Debate gets better when each agent picks how closely to look.' })).toBeVisible();
   expect(screen.getByRole('heading', { level: 1, name: 'Debate gains; recovery lags.' })).toBeVisible();
   const margin = within(document.getElementById('edition-item-one')).getByRole('complementary', { name: 'About this finding' });
-  expect(within(margin).getByRole('link', { name: `${item.title} ↗` })).toHaveAttribute('target', '_blank');
+  expect(within(margin).getByRole('link', { name: item.title })).toHaveAttribute('href', '/editions/e1?item=one&source=1');
   expect(within(margin).getByText('Research preprint. Not yet peer reviewed.')).toBeVisible();
   expect(within(margin).getByText('A real signal, not a settled fact.')).toBeVisible();
   expect(screen.getByText('1.5–3.2%')).toBeVisible();
@@ -598,17 +611,24 @@ it('says what became of the last watch list, and keeps the paper’s threads at 
   mockId = undefined; mockSearch = 'paper=weekend';
   render(<Editions />);
   const watching = await screen.findByRole('region', { name: 'What this paper is watching' });
-  expect(within(watching).getAllByRole('link').map(link => link.textContent)).toEqual(['A second lab', 'A price cut', 'A replication']);
+  expect(within(watching).getAllByRole('link').map(link => link.textContent)).toEqual(['A second lab', 'A price cut', 'A replication', 'Edition 2']);
+  expect(within(watching).getByRole('link', { name: 'A replication' })).toHaveAttribute('href', '/editions/before');
+  expect(within(watching).getByRole('link', { name: 'Edition 2' })).toHaveAttribute('href', '/editions/e1');
   expect(within(watching).getByText('Settled')).toBeVisible();
 });
 
-it('shows an empty account what a paper is and the one door to get one', async () => {
+it('offers a clearly labelled fictional issue before asking an agent or saving anything', async () => {
   mockId = undefined;
   api.listEditions.mockResolvedValue([]);
   render(<Editions />);
-  expect(await screen.findByRole('heading', { name: 'No paper yet.' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Editions' })).toBeVisible();
+  expect(screen.getByText('Fictional sample')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Read the sample/ }));
+  expect(screen.getByText('What’s missing?')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Back to cover/ }));
+  expect(api.createEditionProfile).not.toHaveBeenCalled();
   expect(screen.getByText('An example finding')).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Connect an agent' })).toHaveAttribute('href', '/connections');
+  expect(screen.getByRole('link', { name: 'Connect an agent' })).toHaveAttribute('href', '/connections#agents');
 });
 it('prints your last word on the previous issue as a letter, its year in the ear, and stamps a late filing', async () => {
   const last = { ...edition, _id: 'e0', number: 1, windowStart: '2026-08-25', windowEnd: '2026-08-31', items: [] };
@@ -631,4 +651,182 @@ it('keeps an issue made from your own marks on the stand, even with no paper, an
   const own = within(await screen.findByRole('region', { name: /^Underneath, November/ }));
   expect(own.getByRole('link', { name: /^Underneath, November/ })).toHaveAttribute('href', '/editions/underneath/2026-11');
   expect(own.getByRole('link', { name: /^October/ })).toHaveAttribute('href', '/editions/underneath/2026-10');
+});
+
+it('typesets a real paper and keeps the brief available after a reload', async () => {
+  mockId = undefined;
+  api.listEditions.mockResolvedValue([]);
+  api.createEditionProfile.mockImplementation(async row => row);
+  const { unmount } = render(<Editions />);
+  const topic = await screen.findByLabelText('What do you want to follow?');
+  fireEvent.change(topic, { target: { value: 'City life' } });
+  expect(screen.getByRole('heading', { name: 'City life' })).toBeVisible();
+  expect(screen.queryByText('An example finding')).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: /monthly/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Create paper/ }));
+  const brief = await screen.findByLabelText('Agent brief');
+  expect(api.createEditionProfile).toHaveBeenCalledWith(expect.objectContaining({
+    key: expect.stringMatching(/^paper_[a-f0-9]{32}$/), title: 'City life', cadence: 'monthly',
+    sections: expect.arrayContaining([expect.objectContaining({ key: 'counterevidence' })])
+  }));
+  const profile = api.createEditionProfile.mock.calls[0][0];
+  expect(brief.value).toContain(profile.key);
+  expect(brief.value).toContain('file_edition_items');
+  unmount();
+  api.listEditionProfiles.mockResolvedValue([profile]);
+  render(<Editions />);
+  fireEvent.click(await screen.findByRole('button', { name: /City life · View brief/ }));
+  expect(screen.getByLabelText('Agent brief').value).toContain(profile.key);
+  expect(api.createEditionProfile).toHaveBeenCalledTimes(1);
+});
+
+it('does not overwrite a topic and keeps input when saving fails', async () => {
+  mockId = undefined;
+  api.listEditions.mockResolvedValue([]);
+  api.listEditionProfiles.mockResolvedValue([{ key: 'existing', title: 'City life' }]);
+  api.createEditionProfile.mockRejectedValueOnce(new Error('offline'));
+  render(<Editions />);
+  fireEvent.click(await screen.findByRole('button', { name: /New paper/ }));
+  const topic = screen.getByLabelText('What do you want to follow?');
+  fireEvent.change(topic, { target: { value: ' City Life ' } });
+  fireEvent.click(screen.getByRole('button', { name: /Create paper/ }));
+  expect(screen.getByRole('alert')).toHaveTextContent('already have');
+  expect(api.createEditionProfile).not.toHaveBeenCalled();
+  fireEvent.change(topic, { target: { value: 'Civic life' } });
+  fireEvent.click(screen.getByRole('button', { name: /Create paper/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
+  expect(topic).toHaveValue('Civic life');
+  expect(api.createEditionProfile).toHaveBeenCalledTimes(1);
+});
+
+it('links a follow-up to both the issue that asked and the one that answered', async () => {
+  mockId = undefined;
+  const watch = 'Will the reading room open?';
+  api.listEditions.mockResolvedValue([
+    { ...edition, _id: 'other', profile: 'other', profileLabel: 'Other paper' },
+    { ...edition, _id: 'last', windowStart: '2026-08-25', number: 1, watchNext: [watch] },
+    { ...edition, followUps: [{ watch, status: 'happened', note: 'Opened Friday.' }], watchNext: ['After hours?'] }
+  ]);
+  render(<Editions />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Follow-ups' }));
+  expect(screen.getByText(watch)).toBeVisible();
+  expect(screen.getByText(/Opened Friday/)).toBeVisible();
+  expect(screen.getByText('After hours?')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Edition 1' })).toHaveAttribute('href', '/editions/last');
+  expect(screen.getAllByRole('link', { name: 'Edition 2' })[0]).toHaveAttribute('href', '/editions/e1');
+});
+
+it('recovers profile loading before offering creation and keeps an active paper’s brief', async () => {
+  mockId = undefined;
+  api.listEditionProfiles.mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue([{ key: 'weekend', title: 'Weekend Readings', cadence: 'weekly' }]);
+  render(<Editions />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load your paper briefs');
+  expect(screen.queryByRole('button', { name: /New paper/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  fireEvent.click(await screen.findByText('Paper briefs (1)'));
+  fireEvent.click(screen.getByRole('button', { name: /Weekend Readings · View brief/ }));
+  expect(screen.getByLabelText('Agent brief').value).toContain('watchNext');
+});
+
+it('lets a reader inspect a checked section even with no findings in the issue', async () => {
+  twoPapers();
+  mockSearch = 'open=weekend';
+  api.getEdition.mockResolvedValue({ ...edition, items: [], silences: [{ key: 'ideas', state: 'checked' }] });
+  render(<Editions />);
+  expect(await screen.findByRole('link', { name: 'Read the whole issue →' })).toHaveAttribute('href', '/editions/e1');
+});
+
+it('reads a source without saving and closes without creating a Library article', async () => {
+  mockSearch = 'item=one&source=1';
+  api.readEditionItem.mockResolvedValue({ content: '<p>Transient text.</p><script>hidden()</script>' });
+  render(<Editions />);
+  const reader = within(await screen.findByRole('dialog'));
+  expect(await reader.findByText('Transient text.')).toBeVisible();
+  expect(reader.queryByText('hidden()')).toBeNull();
+  expect(api.readEditionItem).toHaveBeenCalledWith('e1', 'one', expect.anything());
+  fireEvent.click(reader.getByRole('button', { name: 'Close without saving' }));
+  expect(mockNavigate).toHaveBeenCalledWith('/editions/e1?item=one', { replace: true });
+  expect(api.saveEditionItem).not.toHaveBeenCalled();
+  expect(api.saveEditionItemLater).not.toHaveBeenCalled();
+});
+
+it('keeps only by choice, preserves the text and lets a failed save be retried', async () => {
+  mockSearch = 'item=one&source=1';
+  api.readEditionItem.mockResolvedValue({ content: '<p>A long walk home.</p>' });
+  api.saveEditionItem.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({
+    readable: true, edition: { ...edition, items: [{ ...item, savedArticleId: 'walk' }] }
+  });
+  render(<Editions />);
+  const reader = within(await screen.findByRole('dialog'));
+  await reader.findByText('A long walk home.');
+  expect(api.saveEditionItem).not.toHaveBeenCalled();
+  fireEvent.click(reader.getByRole('button', { name: 'Keep in Library' }));
+  expect(await reader.findByRole('alert')).toHaveTextContent('Please retry');
+  fireEvent.click(reader.getByRole('button', { name: 'Keep in Library' }));
+  expect(await reader.findByText('✓ In your Library')).toBeVisible();
+  expect(reader.getByText('A long walk home.')).toBeVisible();
+  expect(reader.getByRole('link', { name: /Open saved article/ })).toHaveAttribute('href', '/library?articleId=walk');
+  expect(api.saveEditionItem).toHaveBeenCalledWith('e1', 'one');
+  expect(api.readEditionItem).toHaveBeenCalledTimes(1);
+});
+
+it('can keep newly available text on a previously saved link without saving on open', async () => {
+  mockSearch = 'item=one&source=1';
+  const linked = { ...edition, items: [{ ...item, savedArticleId: 'link' }] };
+  api.getEdition.mockResolvedValue(linked);
+  backendApi.get.mockResolvedValue({ data: { content: '' } });
+  api.readEditionItem.mockResolvedValue({ savedArticleId: null, content: '<p>Back in print.</p>' });
+  api.saveEditionItem.mockResolvedValue({ readable: true, edition: linked });
+  render(<Editions />);
+  const reader = within(await screen.findByRole('dialog'));
+  await reader.findByText('Back in print.');
+  expect(api.saveEditionItem).not.toHaveBeenCalled();
+  fireEvent.click(reader.getByRole('button', { name: 'Keep in Library' }));
+  expect(await reader.findByText('✓ In your Library')).toBeVisible();
+  expect(reader.getByRole('link', { name: /Open saved article/ })).toHaveAttribute('href', '/library?articleId=link');
+  expect(api.saveEditionItem).toHaveBeenCalledTimes(1);
+});
+
+it('recovers from an unreadable source and recognizes an existing Library copy by URL', async () => {
+  mockSearch = 'item=one&source=1';
+  api.readEditionItem.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({
+    content: '<p>An existing copy.</p>', savedArticleId: 'known'
+  });
+  render(<Editions />);
+  const reader = within(await screen.findByRole('dialog'));
+  fireEvent.click(await reader.findByRole('button', { name: 'Try again' }));
+  await reader.findByText('An existing copy.');
+  expect(reader.queryByRole('button', { name: 'Keep in Library' })).toBeNull();
+  expect(reader.getByRole('link', { name: /Open saved article/ })).toHaveAttribute('href', '/library?articleId=known');
+  expect(api.saveEditionItem).not.toHaveBeenCalled();
+});
+
+it.each([null, 'bare-link'])('reads before keeping in Power through, then advances (saved ID %s)', async savedArticleId => {
+  mockId = undefined;
+  mockSearch = 'power=1';
+  api.getEditionInbox.mockResolvedValue({ items: [
+    { ...item, editionId: 'e1', savedArticleId }, { ...item, editionId: 'e1', itemId: 'two', title: 'Another piece' }
+  ] });
+  api.readEditionItem.mockResolvedValue({ content: '<p>From the publisher.</p>' });
+  api.saveEditionItem.mockResolvedValue({ readable: true });
+  render(<Editions />);
+  await screen.findByRole('heading', { name: item.title });
+  fireEvent.keyDown(document, { key: 'o' });
+  const reader = within(await screen.findByRole('dialog'));
+  await reader.findByText('From the publisher.');
+  expect(api.saveEditionItem).not.toHaveBeenCalled();
+  fireEvent.click(reader.getByRole('button', { name: 'Keep in Library' }));
+  expect(await screen.findByRole('heading', { name: 'Another piece' })).toBeVisible();
+  expect(api.saveEditionItem).toHaveBeenCalledWith('e1', 'one');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('does not fetch the publisher on a thought or while browsing a list', async () => {
+  render(<Editions />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Your thought' }));
+  const reader = within(await screen.findByRole('dialog'));
+  expect(api.readEditionItem).not.toHaveBeenCalled();
+  fireEvent.click(reader.getByRole('tab', { name: 'Source' }));
+  await waitFor(() => expect(api.readEditionItem).toHaveBeenCalledTimes(1));
 });

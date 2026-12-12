@@ -1,113 +1,83 @@
-/* Styles for the highlight tooltip and its inputs (content.css) */
-
-/* Main container for the highlight popup */
-.highlight-tooltip-container {
-    /* Positioning managed by JS, but set properties for visual effects */
-    position: fixed !important; /* Force fixed positioning */
-    z-index: 2147483647 !important; /* Max z-index to ensure it's on top */
-    display: flex !important;      /* Ensure it's always displayed */
-    visibility: visible !important; /* Ensure it's always visible */
-    opacity: 1 !important;         /* Ensure it's not transparent */
-    pointer-events: auto !important; /* Allow interaction and ensure it's not transparent to clicks */
-
-    /* Aesthetic matching Apple/Tesla/Paradigm Capital */
-    background: #ffffff !important; /* White background for a clean look */
-    border: 1px solid var(--border-color, #e0e0e0) !important; /* Subtle light gray border */
-    border-radius: 8px !important; /* Rounded corners */
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.05) !important; /* Modern, layered shadow */
-    
-    flex-direction: column !important; /* Stack inputs and button vertically */
-    gap: 8px !important; /* Space between elements */
-    padding: 12px 15px !important; /* Generous padding */
-
-    font-family: 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', sans-serif !important;
-    font-size: 14px !important;
-    color: var(--text-color, #333) !important; /* Dark text color */
-    width: 280px !important; /* A fixed, readable width */
-    max-width: 90vw !important; /* Prevent overflow on very small screens */
-    box-sizing: border-box !important; /* Include padding/border in width */
-    
-    animation: fadeIn 0.15s ease-out forwards; /* Simple fade-in animation */
-}
-
-/* Ensure animation plays */
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px) translateX(-50%); }
-    to { opacity: 1; transform: translateY(0) translateX(-50%); }
-}
-
-
-/* Styling for input fields (textarea and text input) */
-.highlight-tooltip-container .highlight-input {
-    width: 100% !important;
-    padding: 8px 10px !important;
-    border: 1px solid var(--border-color-light, #f0f0f0) !important;
-    border-radius: 6px !important;
-    background-color: var(--hover-color, #f5f5f5) !important;
-    color: var(--text-color, #333) !important;
-    font-size: 13px !important;
-    box-sizing: border-box !important;
-    resize: vertical !important;
-    min-height: 35px !important;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
-    display: block !important; /* Ensure inputs are not hidden by other rules */
-}
-
-.highlight-tooltip-container .highlight-input::placeholder {
-    color: var(--text-color-secondary, #6c757d) !important;
-    opacity: 0.8 !important;
-}
-
-.highlight-tooltip-container .highlight-input:focus {
-    outline: none !important;
-    border-color: var(--primary-color, #007aff) !important;
-    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.2) !important;
-    background-color: #ffffff !important;
-}
-
-/* Styling for the Save Highlight button */
-.highlight-tooltip-container .highlight-button {
-    background-color: var(--primary-color, #007aff) !important;
-    color: white !important;
-    border: none !important;
-    padding: 10px 15px !important;
-    border-radius: 6px !important;
-    cursor: pointer !important;
-    font-weight: 600 !important;
-    font-size: 14px !important;
-    transition: background-color 0.2s ease, transform 0.1s ease, box-shadow 0.2s ease !important;
-    
+/* These rules run on every article. Keep them scoped to the Noeis controls. */
+#nt-tooltip-wrapper {
+    all: initial;
+    color-scheme: light dark;
+    --noeis-outline: light-dark(#a4b0ba, #637890);
+    --noeis-accent: light-dark(#194dae, #9bc6ff);
+    position: fixed !important;
+    z-index: 2147483647 !important;
     display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 8px !important;
-
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+    flex-direction: column;
+    gap: 8px;
+    width: min(280px, 90vw);
+    max-height: 90dvh;
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 12px 15px;
+    border: 1px solid var(--noeis-outline);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.05);
+    background: light-dark(#fffef9, #172941);
+    color: light-dark(#182e49, #f7f2e4);
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-.highlight-tooltip-container .highlight-button:hover {
-    background-color: var(--primary-color-dark, #005bb5) !important;
-    transform: translateY(-1px) !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+#nt-tooltip-wrapper :is(input, textarea, button) {
+    all: unset;
+    box-sizing: border-box;
+    display: block;
+    flex: none;
+    width: 100%;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font: inherit;
 }
 
-.highlight-tooltip-container .highlight-button:active {
-    transform: translateY(0) !important;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+#nt-tooltip-wrapper :is(input, textarea) {
+    background: light-dark(#faf8f1, #101e31);
+    border: 1px solid var(--noeis-outline);
+    font-size: 13px;
+    cursor: text;
 }
 
-/* Styling for the SVG icon within the button */
-.highlight-tooltip-container .highlight-button .highlight-button-icon {
-    width: 16px !important;
-    height: 16px !important;
-    stroke: currentColor !important;
-    fill: none !important;
-    flex-shrink: 0 !important;
+#nt-tooltip-wrapper :is(input, textarea)::placeholder {
+    color: light-dark(#586a78, #a3b5c7);
+    opacity: 1;
 }
 
-/* Base highlight style for marked text */
-mark.highlight {
-    background-color: #ffeb3b !important; /* Yellow highlight */
-    border-radius: 3px !important;
-    padding: 0 2px !important;
+#nt-tooltip-wrapper :focus-visible {
+    outline: 2px solid var(--noeis-accent);
+    outline-offset: 1px;
+}
+
+#nt-tooltip-wrapper button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    background: #194dae;
+    color: white;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+#nt-tooltip-wrapper button:hover { background: #133c85; }
+#nt-tooltip-wrapper button:disabled { cursor: wait; opacity: 0.75; }
+#nt-tooltip-wrapper svg { width: 16px; height: 16px; }
+#nt-tooltip-wrapper [role="status"]:empty { display: none; }
+
+mark.noeis-highlight {
+    background-color: #ffec9f !important;
+    color: #182e49 !important;
+    border-radius: 3px;
+    padding: 0 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #nt-tooltip-wrapper { animation: noeisFadeIn 0.15s ease-out; }
+    #nt-tooltip-wrapper button { transition: background-color 0.2s ease; }
+}
+
+@keyframes noeisFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
 }

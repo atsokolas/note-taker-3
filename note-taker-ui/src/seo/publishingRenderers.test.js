@@ -79,6 +79,8 @@ describe('publishing renderers', () => {
     const html = renderExamplesPage(publishingContent);
 
     expect(html).toContain('Wiki examples | Noeis');
+    expect(html).toContain('href="/public-site/styles.css"');
+    expect(html).toContain('href="/examples" aria-current="page"');
     expect(html).toContain(publishingContent.hubs.examples.lede);
     expect(html).toContain('href="/share/wiki/collection/mental-models"');
     expect(html).toContain('href="/from-saved-article-to-draft-in-noeis"');

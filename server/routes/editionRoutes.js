@@ -1,6 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
-const { fetchReadableArticle, paragraphsToHtml } = require('../services/readableArticle');
+const { fetchReadableArticle, fillEmptyArticleBody, paragraphsToHtml, stripTags } = require('../services/readableArticle');
 const {
   EditionShapeError,
   answerWatchList,
@@ -298,7 +298,7 @@ const buildEditionRouter = ({
   /* Optional: without it, editions simply cannot be shared. */
   SharedEdition = null,
   User = null,
-  /* Injected so the save door can be tested without reaching the network. */
+  /* Source reads and saves share the same guarded fetcher. */
   readArticle = fetchReadableArticle,
   /* Injected for the same reason: the reader's library is searched by meaning. */
   relatedHighlights = (...args) => require('../ai/semanticSearch').relatedHighlights(...args),
@@ -367,19 +367,24 @@ const buildEditionRouter = ({
     return previous?.watchNext || [];
   };
 
-  /* Saving is the moment the server first reads the source, so it is the
-     moment the agent's passage is held to it: there word for word, or not.
-     A source that could not be read leaves the passage unchecked. */
+  const checkPassage = (passage, text) => {
+    if (!passage || !text) return '';
+    return quotedIn(passage, [text]) ? 'found' : 'missing';
+  };
+
+  /* Only saving records the passage check on the issue. */
   const takeSource = async (item, userId) => {
-    const readable = await readArticle({ url: item.url });
-    const article = await Article.findOneAndUpdate(
-      { url: item.url, userId },
+    const key = { userId, url: item.url };
+    const saved = await Article.findOne(key).lean();
+    const source = saved?.content ? null : await readArticle({ url: item.url });
+    const content = source?.ok ? paragraphsToHtml(source.content) : '';
+    let article = saved || await Article.findOneAndUpdate(
+      key,
       {
         $setOnInsert: {
-          url: item.url,
-          userId,
-          title: readable.title || item.title,
-          content: paragraphsToHtml(readable.content),
+          ...key,
+          title: source.title || item.title,
+          content,
           siteName: item.sourceLabel || '',
           publicationDate: item.sourceDate || '',
           highlights: []
@@ -387,13 +392,14 @@ const buildEditionRouter = ({
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    const sourceText = [readable.content, String(article.content || '').replace(/<[^>]+>/g, ' ')].filter(Boolean);
-    if (item.passage && sourceText.length) item.passageCheck = quotedIn(item.passage, sourceText) ? 'found' : 'missing';
-    return {
-      article,
-      readable: Boolean(readable.ok && readable.content),
-      readError: readable.ok ? '' : readable.error
-    };
+    if (!article.content && content) {
+      // A different tab may already have filled the link while we fetched it.
+      article = await fillEmptyArticleBody({ Article, ...key, content }) || await Article.findOne(key).lean();
+      if (!article) throw new Error('The saved link was removed.');
+    }
+    const text = stripTags(article.content);
+    item.passageCheck = checkPassage(item.passage, text);
+    return { article, readable: Boolean(text), readError: text ? '' : source?.error || '' };
   };
 
   const placeLater = async (article, userId) => {
@@ -957,6 +963,34 @@ const buildEditionRouter = ({
       });
     } catch (error) {
       return refuse(res, error, 'Failed to look through your library.');
+    }
+  });
+
+  /* Prefer the same owner and URL as a save. A bare link can still be read
+     online, but only an actual saved body can supply a Library passage. */
+  router.get('/api/editions/:id/items/:itemId/read', auth, humanOnly, async (req, res) => {
+    noStore(res);
+    try {
+      const found = await ownedItem(req, res);
+      if (!found) return undefined;
+      const { item } = found;
+      const saved = await Article.findOne({ userId: req.user.id, url: item.url }, 'content').lean();
+      const savedText = stripTags(saved?.content);
+      let text = savedText;
+      if (!text) {
+        const readable = await readArticle({ url: item.url });
+        if (!readable.ok || !readable.content?.trim()) {
+          return res.status(422).json({ error: 'This source is unavailable here. Open the original instead.' });
+        }
+        text = readable.content;
+      }
+      return res.json({
+        content: paragraphsToHtml(text),
+        passageCheck: checkPassage(item.passage, text),
+        savedArticleId: savedText ? String(saved._id) : null
+      });
+    } catch (error) {
+      return refuse(res, error, 'Failed to read that source.');
     }
   });
 

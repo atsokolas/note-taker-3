@@ -75,6 +75,9 @@ export default function EditionFinding({ editionId, item, number, section = '', 
         {selectionTools}
         <Passage item={item} />
         <div className="reading-actions">
+          <button id={findingSourceAnchor(item.itemId)} className="reading-open" onClick={() => onPeek(item, 'source')}>
+            Read the source
+          </button>
           {item.savedArticleId ? (
             <Link className="reading-kept" to={buildCanonicalArticlePath(item.savedArticleId)}>
               ✓ Kept in your Library
@@ -84,9 +87,6 @@ export default function EditionFinding({ editionId, item, number, section = '', 
               {busy === `${item.itemId}:keep` ? 'Keeping…' : 'Keep'}
             </button>
           )}
-          <button id={findingSourceAnchor(item.itemId)} className="reading-open" onClick={() => onPeek(item, 'source')}>
-            Read the source
-          </button>
           {item.readerStatus === 'later' ? (
             <Link to="/library?scope=later">On your nightstand</Link>
           ) : (
@@ -119,7 +119,7 @@ export default function EditionFinding({ editionId, item, number, section = '', 
       <aside className="edition-finding__margin" aria-label="About this finding">
         <div>
           <h3>Source</h3>
-          <SourceLink item={item} />
+          <SourceLink item={item} editionId={editionId} />
         </div>
         {sure ? (
           <div>

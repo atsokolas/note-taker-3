@@ -1,16 +1,19 @@
+import { backdropById } from './backdrops';
 import { THEME_OPTIONS } from './uiPreferences';
 
 export const APPEARANCE_FIELD_KEYS = Object.freeze([
   'typographyScale',
   'density',
   'theme',
+  'backdrop',
   'motion'
 ]);
 
 export const appearanceFieldLabel = {
   typographyScale: 'Reading size',
   density: 'List spacing',
-  theme: 'Appearance',
+  theme: 'Theme',
+  backdrop: 'Background',
   motion: 'Motion'
 };
 
@@ -22,6 +25,7 @@ const valueLabels = {
 };
 
 export const formatAppearanceValue = (key, value) => {
+  if (key === 'backdrop') return backdropById(value)?.label || 'Plain wall';
   return valueLabels[key]?.[value] ?? String(value ?? '');
 };
 

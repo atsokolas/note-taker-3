@@ -1,4 +1,4 @@
-const { escapeHtml, renderPublicPage, renderLandingBody, renderGuidesBody, renderGuideBody } = require('../../src/seo/publicLayout');
+const { escapeHtml, renderPublicPage, renderLandingBody, renderExamplesBody, renderGuidesBody, renderGuideBody } = require('../../src/seo/publicLayout');
 const examples = require('../../src/seo/publicExamples.json');
 const deskContent = require('../../src/pages/deskContent.json');
 const HOME = require('../../src/seo/homeCopy.json');
@@ -21,12 +21,6 @@ const getPrerenderRoutes = (content) => [
     file: `/${guide.slug}/index.html`
   }))
 ];
-
-const renderStarterPackCards = () => examples.map((pack) => `
-      <a class="subcard guide-card" href="${escapeHtml(pack.href)}">
-        <h2>${escapeHtml(pack.title)}</h2>
-        <p>${escapeHtml(pack.description)}</p>
-      </a>`).join('').trimStart();
 
 const renderHomeSchema = (content) => ({
   '@context': 'https://schema.org',
@@ -145,7 +139,7 @@ const renderExamplesPage = (content) => {
     <meta property="og:image" content="${buildUrl(content.site.host, '/og-image.png')}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="${buildUrl(content.site.host, '/og-image.png')}" />
-    <link rel="stylesheet" href="/guides/styles.css" />
+    <link rel="stylesheet" href="/public-site/styles.css" />
     <script type="application/ld+json">${JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
@@ -165,26 +159,8 @@ const renderExamplesPage = (content) => {
       }))
     })}</script>
   </head>
-  <body>
-    <main class="seo-page">
-      <article class="seo-shell">
-        <header class="seo-hero">
-          <p class="eyebrow">Examples</p>
-          <h1>${escapeHtml(copy.headline)}</h1>
-          <p class="lede">${escapeHtml(copy.lede)}</p>
-          <div class="grid">
-${renderStarterPackCards()}
-          </div>
-        </header>
-        <section class="card">
-          <h2>Start your own</h2>
-          <div class="cta-row">
-            <a class="button primary" href="/register?via=marketing&amp;entry=examples&amp;cta=examples&amp;page_type=examples">Build your own research wiki</a>
-            <a class="button secondary" href="/from-saved-article-to-draft-in-noeis">See the draft workflow</a>
-          </div>
-        </section>
-      </article>
-    </main>
+  <body class="public-document">
+    ${renderPublicPage({ section: '/examples', entry: 'examples', pageType: 'examples' }, renderExamplesBody(copy))}
   </body>
 </html>`;
 };

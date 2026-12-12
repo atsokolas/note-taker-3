@@ -12,7 +12,6 @@
   
   let savedArticleId = null;
   let isHighlightingActive = false;
-  let lastSelectionRange = null;
 
   async function sendNativeAuthMessage(message) {
     if (typeof browser !== "undefined" && browser.runtime?.sendNativeMessage) {
@@ -106,164 +105,91 @@
   };
 
   document.addEventListener("mouseup", (event) => {
+    // Editing a note can clear the page selection before the Save click fires.
+    if (!isHighlightingActive || event.target.closest('#nt-tooltip-wrapper')) return;
+    document.getElementById('nt-tooltip-wrapper')?.remove();
+
     const selection = window.getSelection();
-    const selectedText = selection.toString().trim();
-
-    if (!selectedText.length || !isHighlightingActive) {
-        const existingTooltip = document.getElementById('nt-tooltip-wrapper');
-        if (existingTooltip) existingTooltip.remove();
-        return;
-    }
-
-    if (event.target.closest('#nt-tooltip-wrapper')) return;
-
-    if (selectedText.length > 0) {
-        lastSelectionRange = selection.getRangeAt(0).cloneRange();
-        addTooltipToSelection(selectedText);
-    } 
+    const text = selection.toString().trim();
+    if (text) addTooltipToSelection(text, selection.getRangeAt(0).cloneRange());
   });
 
-  function addTooltipToSelection(textToSave) {
-    const existingTooltip = document.getElementById('nt-tooltip-wrapper');
-    if (existingTooltip) existingTooltip.remove();
-    
+  function addTooltipToSelection(text, range) {
     const tooltip = document.createElement("div");
     tooltip.id = 'nt-tooltip-wrapper';
-  
     tooltip.innerHTML = `
-      <style>
-        #nt-tooltip-wrapper {
-          all: initial;
-          position: absolute;
-          z-index: 2147483647;
-          background-color: white;
-          border: 1px solid #ccc;
-          border-radius: 8px;
-          padding: 10px;
-          box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        }
-        .nt-input {
-          border: 1px solid #ccc;
-          border-radius: 4px;
-          padding: 6px;
-          font-size: 14px;
-          width: 250px;
-          resize: vertical;
-        }
-        .nt-button {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          background-color: #3498db;
-          color: white;
-          border: none;
-          border-radius: 4px;
-          padding: 8px;
-          cursor: pointer;
-          font-weight: bold;
-        }
-        .nt-button:hover {
-          background-color: #2980b9;
-        }
-        .nt-button-icon {
-          width: 16px;
-          height: 16px;
-        }
-      </style>
-      
-      <textarea id="nt-note-input" class="nt-input" placeholder="Add a note (optional)"></textarea>
-      <input type="text" id="nt-tags-input" class="nt-input" placeholder="Tags (comma-separated, optional)">
-      <button id="nt-save-highlight-button" class="nt-button">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="nt-button-icon">
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-          </svg>
-          Save Highlight
+      <textarea id="nt-note-input" aria-label="Note" placeholder="Add a note (optional)"></textarea>
+      <input id="nt-tags-input" aria-label="Tags" placeholder="Tags (comma-separated, optional)">
+      <button id="nt-save-highlight-button" type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+        </svg>
+        Save Highlight
       </button>
+      <span role="status"></span>
     `;
-    
     document.body.appendChild(tooltip);
-    const range = window.getSelection().getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-    
-    tooltip.style.left = `${window.scrollX + rect.left + (rect.width / 2)}px`;
-    tooltip.style.top = `${window.scrollY + rect.top - tooltip.offsetHeight - 15}px`; 
-    tooltip.style.transform = 'translateX(-50%)'; 
-  
-    document.getElementById("nt-save-highlight-button").addEventListener("click", () => {
-        // --- THE ONLY CHANGE IS THIS DEBUGGING LINE ---
-        console.log("Save button was clicked."); 
-        
-        const note = document.getElementById("nt-note-input").value;
-        const tags = document.getElementById("nt-tags-input").value.split(',').map(tag => tag.trim()).filter(tag => tag); 
-        saveHighlight(textToSave, note, tags); 
-        visuallyHighlightSelection();
-        tooltip.remove();
-    });
-  
-    setTimeout(() => document.addEventListener("click", handleClickOutside), 100);
-  
-    function handleClickOutside(event) {
-      if (!tooltip.contains(event.target)) {
-          tooltip.remove();
-          document.removeEventListener("click", handleClickOutside);
+
+    const place = () => {
+      const rect = range.getBoundingClientRect();
+      const gap = 10;
+      const fit = (origin, size, limit) => Math.max(gap, Math.min(origin, limit - size - gap));
+      const width = tooltip.offsetWidth;
+      const height = tooltip.offsetHeight;
+      const above = rect.top - height - gap;
+      const left = rect.left + (rect.width - width) / 2;
+      tooltip.style.left = `${fit(left, width, innerWidth)}px`;
+      tooltip.style.top = `${fit(above >= gap ? above : rect.bottom + gap, height, innerHeight)}px`;
+    };
+    place();
+
+    const save = tooltip.querySelector('button');
+    save.addEventListener("click", async () => {
+      const note = tooltip.querySelector('textarea').value;
+      const tags = tooltip.querySelector('input').value.split(',').map(tag => tag.trim()).filter(Boolean);
+      save.disabled = true;
+      try {
+        await saveHighlight(text, note, tags);
+      } catch (error) {
+        tooltip.querySelector('[role="status"]').textContent = error.message;
+        save.disabled = false;
+        place();
+        return;
       }
-    }
-  }
-  
-  function visuallyHighlightSelection() {
-    if (!lastSelectionRange) return;
-    const mark = document.createElement("mark");
-    mark.style.backgroundColor = "#ffeb3b";
-    try {
-      lastSelectionRange.surroundContents(mark);
-    } catch (err) {
-      console.error("Error applying visual highlight:", err);
-    }
-    window.getSelection().removeAllRanges();
+
+      if (tooltip.isConnected) window.getSelection().removeAllRanges();
+      tooltip.remove();
+      const mark = document.createElement("mark");
+      mark.className = 'noeis-highlight';
+      try {
+        range.surroundContents(mark);
+      } catch (error) {
+        console.error("Error applying visual highlight:", error);
+      }
+    });
   }
 
-  async function saveHighlight(selectedText, note, tags) {
-    if (!savedArticleId) {
-      console.error('Cannot save highlight because savedArticleId is null.');
-      return;
-    }
-    try {
-      const token = await getAuthToken();
-      if (!token) throw new Error("Authentication token not found.");
-    
-      const response = await fetch(`${BASE_URL}/articles/${savedArticleId}/highlights`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ text: selectedText, note, tags }),
-      });    
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Server returned an error");
-      }
-      console.log("Highlight saved.", await response.json());
-      try {
-        await fetch(`${BASE_URL}/api/tour/events`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            eventType: "highlight_captured",
-            metadata: { source: "extension_content" }
-          })
-        });
-      } catch (tourError) {
-        console.warn("Failed to report highlight_captured tour event:", tourError);
-      }
-    } catch (err) {
-      console.error("Error fetching to save highlight:", err);
-    }
+  async function saveHighlight(text, note, tags) {
+    if (!savedArticleId) throw new Error("Save the article before highlighting.");
+    const token = await getAuthToken();
+    if (!token) throw new Error("Sign in to save this highlight.");
+
+    const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+    const response = await fetch(`${BASE_URL}/articles/${savedArticleId}/highlights`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ text, note, tags })
+    });
+    if (!response.ok) throw new Error("Could not save this highlight. Try again.");
+
+    fetch(`${BASE_URL}/api/tour/events`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        eventType: "highlight_captured",
+        metadata: { source: "extension_content" }
+      })
+    }).catch(error => console.warn("Failed to report highlight capture:", error));
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

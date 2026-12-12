@@ -3,7 +3,7 @@
 (function () {
   try {
     var defaults = {
-      theme: 'omarchy',
+      theme: 'light',
       density: 'comfortable',
       typographyScale: 'default'
     };
@@ -11,8 +11,8 @@
     var saved = raw ? JSON.parse(raw) : {};
     /* id: [scheme, family, browser bar colour]. Mirrors src/settings/themeCatalog.js. */
     var themes = {
-      'light': ['light', 'editorial', '#fffcf7'],
-      'dark': ['dark', 'editorial', '#16140f'],
+      'light': ['light', 'editorial', '#faf8f1'],
+      'dark': ['dark', 'editorial', '#101e31'],
       'tokyo-midnight': ['dark', 'palette', '#09111e'],
       'tokyo-night': ['dark', 'palette', '#1a1b26'],
       'catppuccin': ['dark', 'palette', '#1e1e2e'],

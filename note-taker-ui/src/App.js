@@ -532,6 +532,8 @@ function App() {
   const openThemePicker = () => { themeOwner.current = localStorage.getItem('token'); setThemePickerOpen(true); };
   const openWall = () => { themeOwner.current = localStorage.getItem('token'); setThemePickerOpen(false); setWalking(true); };
   const [uiSettings, setUiSettings] = useState(() => loadUiSettingsFromStorage());
+  const [trying, setTrying] = useState({});
+  const wearing = useMemo(() => ({ ...uiSettings, ...trying }), [uiSettings, trying]);
   const systemStatus = useSystemStatus();
   const {
     setBackgroundWork: setSystemBackgroundWork,
@@ -619,19 +621,24 @@ function App() {
   }, []);
 
   useLayoutEffect(() => {
-    const normalized = applyUiSettingsToRoot(document.documentElement, uiSettings);
-    persistUiSettingsToStorage(normalized);
+    persistUiSettingsToStorage(uiSettings);
   }, [uiSettings]);
+
+  // WallWalk owns the preview until Hang it or Cancel. A theme save can
+  // finish during that preview without replacing the selected artwork.
+  useLayoutEffect(() => {
+    if (!walking) applyUiSettingsToRoot(document.documentElement, wearing);
+  }, [walking, wearing]);
 
   // Live-update on system theme change when user preference is 'auto'.
   // Explicit Light, Dark, and Tokyo Midnight ignore OS changes.
   useEffect(() => {
-    if (uiSettings?.theme !== 'auto') return undefined;
+    if (walking || wearing.theme !== 'auto') return undefined;
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handle = () => {
       // Re-apply with the same settings; resolveActiveTheme will re-read mq.
-      applyUiSettingsToRoot(document.documentElement, uiSettings);
+      applyUiSettingsToRoot(document.documentElement, wearing);
     };
     if (mq.addEventListener) mq.addEventListener('change', handle);
     else if (mq.addListener) mq.addListener(handle);
@@ -639,7 +646,7 @@ function App() {
       if (mq.removeEventListener) mq.removeEventListener('change', handle);
       else if (mq.removeListener) mq.removeListener(handle);
     };
-  }, [uiSettings]);
+  }, [walking, wearing]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -686,7 +693,6 @@ function App() {
     } catch (error) {
       if (localStorage.getItem('token') !== ownerToken) return { ok: false, stale: true };
       console.error('Failed to save appearance settings:', error);
-      applyUiSettingsToRoot(document.documentElement, uiSettings);
       return { ok: false };
     }
   };
@@ -697,13 +703,10 @@ function App() {
      and what is being tried is worn until its save settles. */
   const themeSave = useRef(null);
   const themeSaves = useRef(Promise.resolve());
-  const [trying, setTrying] = useState({});
-  const wearing = { ...uiSettings, ...trying };
   const chooseAppearance = (patch) => {
     const owner = themeOwner.current;
     if (owner !== localStorage.getItem('token')) return;
     const next = { ...trying, ...patch };
-    applyUiSettingsToRoot(document.documentElement, { ...uiSettings, ...next });
     setTrying(next);
     const save = async () => {
       if (owner !== localStorage.getItem('token')) return;
@@ -904,6 +907,7 @@ function App() {
                   onAppearanceCommit={handleAppearanceCommit}
                   onAppearanceUndo={handleAppearanceUndo}
                   onOpenThemePicker={openThemePicker}
+                  onOpenWall={openWall}
                   onLogout={handleLogout}
                 />
               )}

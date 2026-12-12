@@ -19,10 +19,11 @@ body.noeis-editorial .article-reader-header {
 
 body.noeis-editorial .article-reader-title {
   font-family: var(--font-serif);
-  font-size: clamp(1.9rem, 3.2vw, 2.6rem);
-  font-weight: 400;
-  line-height: 1.14;
-  letter-spacing: -0.012em;
+  font-size: clamp(2.3rem, 4.2vw, 3.8rem);
+  font-weight: 480;
+  line-height: 1.04;
+  letter-spacing: -.035em;
+  text-wrap: balance;
 }
 
 body.noeis-editorial .article-reader-meta {
@@ -136,7 +137,7 @@ body.noeis-editorial .magnetic-reading-rail__pill-outer {
 
 body.noeis-editorial .magnetic-reading-rail__track {
   --rail-rule: color-mix(in srgb, var(--noeis-rule, var(--vellum-line)) 62%, transparent);
-  height: 1px;
+  height: 3px;
   border-radius: 0;
   opacity: 1;
   background-image: linear-gradient(var(--rail-rule), var(--rail-rule));
@@ -242,7 +243,9 @@ body.noeis-editorial .article-reader-content mark.highlight {
 }
 
 html[data-ui-scheme='dark'] body.noeis-editorial .article-reader-content mark.highlight {
-  background: color-mix(in srgb, var(--highlight-color, #f6e27a) calc(46% + var(--ink-deepen, 0%)), transparent) !important;
+  /* A light strip keeps every stored pastel legible under dark-mode ink. */
+  color: #101e31 !important;
+  background: color-mix(in srgb, var(--highlight-color, #f6e27a) calc(76% + var(--ink-deepen, 0%)), #172941) !important;
 }
 
 /* J and K: the paragraph you are on, a pencil line in the margin. */
@@ -255,8 +258,7 @@ body.noeis-editorial .article-reader-content .is-reader-here {
 .article-reader-content mark.highlight[data-ink='2'] { --ink-deepen: 16%; }
 .article-reader-content mark.highlight[data-ink='3'] { --ink-deepen: 24%; }
 
-/* A selection in the reader is the house bronze, lightly: the browser's blue
-   read as somebody else's mark on the page. */
+/* Use a soft wash of the bookmark color for a selection. */
 body.noeis-editorial .article-reader ::selection {
   background: color-mix(in srgb, var(--noeis-thread, #b1862e) 25%, transparent);
   color: inherit;
@@ -401,3 +403,7 @@ body.noeis-editorial .selection-menu__key {
   letter-spacing: 0;
   text-transform: none;
 }
+
+body.noeis-editorial .article-reader-meta { color: var(--noeis-thread-strong) !important; letter-spacing: .05em; }
+body.noeis-editorial .article-reader-content :is(p, li) { color: var(--noeis-ink) !important; }
+body.noeis-editorial .magnetic-reading-rail__pill-outer { border-radius: 9px 9px 0 0; box-shadow: var(--noeis-shadow-soft); }

@@ -1,61 +1,76 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../../api';
-import { getAuthHeaders } from '../../hooks/useAuthHeaders';
+import { readEditionItem } from '../../api/editions';
 import { passageHref, passageOpening, sourceLine } from '../../pages/editionModel';
 import EditionPanel from './EditionPanel';
 import AgentMark from './AgentMark';
 import { EditionBoundary } from './EditionFinding';
-import { Passage } from './EditionLayer';
+import { Passage, Why } from './EditionLayer';
 import ThoughtComposer from './ThoughtComposer';
 import { buildArticlePassageHref, buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 
 // React renders text, never untrusted article markup. Preserve paragraph breaks.
 export const articleParagraphs = (html) => {
-  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  const template = document.createElement('template');
+  template.innerHTML = String(html || '');
+  const doc = template.content;
   doc.querySelectorAll('script,style,iframe,object,noscript').forEach((node) => node.remove());
   const blocks = [...doc.querySelectorAll('p,h1,h2,h3,h4,li,blockquote')].filter(
     (node) => !node.querySelector('p,li,blockquote')
   );
   return (
-    blocks.length ? blocks.map((node) => node.textContent) : [doc.body.textContent]
+    blocks.length ? blocks.map((node) => node.textContent) : [doc.textContent]
   ).map(text => text.replace(/\s+/g, ' ').trim()).filter(Boolean);
 };
 
-export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, onClose, thoughtProps }) {
-  const [tab, setTab] = useState(view);
-  const [source, setSource] = useState({ loading: Boolean(item.savedArticleId), paragraphs: [] });
+// Opening a source never creates an article. Leave the text in place when
+// the reader chooses Keep, so a new article ID doesn't reset their position.
+function useSource(editionId, item, visible) {
+  const [source, setSource] = useState(null);
+  const retry = () => setSource(null);
+  const { itemId } = item;
   useEffect(() => {
-    let active = true;
-    if (item.savedArticleId) {
-      api
-        .get(`/articles/${encodeURIComponent(item.savedArticleId)}`, getAuthHeaders())
-        .then(({ data }) => {
-          if (active)
-            setSource({
-              loading: false,
-              paragraphs: articleParagraphs(data?.content)
-            });
-        })
-        .catch(() => {
-          if (active) setSource({ loading: false, paragraphs: [], unavailable: true });
-        });
-    }
-    return () => {
-      active = false;
+    if (!visible || source) return undefined;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const read = async () => {
+      try {
+        const data = await readEditionItem(editionId, itemId, signal);
+        if (!signal.aborted) {
+          setSource({
+            paragraphs: articleParagraphs(data?.content),
+            savedArticleId: data?.savedArticleId,
+            passageCheck: data?.passageCheck
+          });
+        }
+      } catch (_) {
+        if (!signal.aborted) setSource({ paragraphs: [], unavailable: true });
+      }
     };
-  }, [item.savedArticleId]);
-  const href = passageHref(item);
-  const opening = item.passageCheck === 'found' ? passageOpening(item.passage) : '';
+    read();
+    return () => controller.abort();
+  }, [editionId, itemId, visible, source]);
+  return { source: source || { loading: true, paragraphs: [] }, retry };
+}
+
+export default function SourcePeek({ editionId, item, view, origin, evidenceOrigin, quote, onClose, thoughtProps, onKeep, busy, saveError, receipt }) {
+  const [tab, setTab] = useState(view);
+  const { source, retry } = useSource(editionId, item, tab === 'source');
+  // A saved link may have become readable since the last visit.
+  const canFill = source.paragraphs.length && !source.savedArticleId && !receipt?.kept;
+  const savedId = source.savedArticleId || (!canFill && item.savedArticleId);
+  const checked = source.passageCheck === undefined ? item : { ...item, passageCheck: source.passageCheck };
+  const href = passageHref(checked);
+  const opening = checked.passageCheck === 'found' ? passageOpening(item.passage) : '';
   const text = source.paragraphs.join(' ');
   const start = opening ? text.indexOf(opening) : -1;
   const located = start >= 0 && start === text.lastIndexOf(opening);
   const end = start + opening.length;
-  const savedPassage = located && buildArticlePassageHref({
-    articleId: item.savedArticleId,
+  const savedPassage = located && source.savedArticleId && buildArticlePassageHref({
+    articleId: savedId,
     anchor: { text: opening, prefix: '', suffix: '', startOffsetApprox: start }
   });
-  const savedArticle = item.savedArticleId && !source.loading && !source.unavailable && buildCanonicalArticlePath(item.savedArticleId);
+  const savedArticle = savedId && buildCanonicalArticlePath(savedId);
   const held = useRef(null);
   useEffect(() => {
     const mark = held.current;
@@ -67,7 +82,7 @@ export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, 
   let offset = 0;
   const tabs = ['finding', 'source', 'thought'];
   return (
-    <EditionPanel title="Beside this reading" origin={origin} onClose={onClose} closeLabel={tab === 'source' ? 'Back to finding' : undefined}>
+    <EditionPanel title={tab === 'source' ? 'Reading in Noeis' : 'Edition notes'} origin={origin} onClose={onClose} closeLabel={tab === 'source' ? 'Back to finding' : undefined}>
       <div className="edition-peek-tabs" role="tablist" aria-label="This reading">
         {tabs.map((name, index) => (
           <button
@@ -107,7 +122,8 @@ export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, 
         {tab === 'source' ? (
           <>
             <p className="reading-source">{sourceLine(item)}</p>
-            <Passage item={item} />
+            <Why item={item} brief />
+            {!located && !source.loading ? <Passage item={checked} /> : null}
             {href || savedArticle ? (
               <div className="reading-source-links">
                 {href ? <a href={href} target="_blank" rel="noopener noreferrer">Open original ↗</a> : null}
@@ -119,10 +135,10 @@ export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, 
               </div>
             ) : null}
             {source.loading ? (
-              <p role="status">Opening your saved source…</p>
+              <p role="status">Opening the source…</p>
             ) : source.paragraphs.length ? (
               <div className="reading-source-text">
-                <h3>Saved article</h3>
+                <h3>{source.savedArticleId ? 'Saved article' : 'Article'}</h3>
                 {opening && !located ? <p>The checked passage could not be located exactly in this copy.</p> : null}
                 {source.paragraphs.map((paragraph, index) => {
                   const from = Math.max(0, start - offset);
@@ -135,10 +151,9 @@ export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, 
                 })}
               </div>
             ) : (
-              <p>
-                {source.unavailable
-                  ? 'Your saved source could not be opened.'
-                  : 'Readable article text is not available here.'}
+              <p className="reading-unavailable" role="status">
+                Readable article text is not available here. {href ? 'You can still read the original.' : ''}
+                <button type="button" onClick={retry}>Try again</button>
               </p>
             )}
           </>
@@ -152,6 +167,21 @@ export default function SourcePeek({ item, view, origin, evidenceOrigin, quote, 
           />
         ) : null}
       </section>
+      {tab === 'source' ? (
+        <footer className="edition-keep">
+          {saveError ? <span role="alert">{saveError}</span> : null}
+          {savedArticle ? (
+            <span role="status">{receipt?.unreadable && !source.savedArticleId ? 'Link kept · Article text was unavailable' : '✓ In your Library'}</span>
+          ) : (
+            <>
+              <button type="button" onClick={onClose} disabled={busy}>Close without saving</button>
+              <button type="button" className="edition-keep__save" onClick={onKeep} disabled={busy || source.loading}>
+                {busy ? 'Keeping…' : !source.loading && !source.paragraphs.length ? 'Keep link in Library' : 'Keep in Library'}
+              </button>
+            </>
+          )}
+        </footer>
+      ) : null}
     </EditionPanel>
   );
 }

@@ -23,6 +23,7 @@ const Settings = ({
   onAppearanceCommit = async () => ({ ok: false }),
   onAppearanceUndo = async () => ({ ok: false }),
   onOpenThemePicker,
+  onOpenWall,
   onLogout
 }) => {
   useDocumentTitle('Settings');
@@ -123,6 +124,7 @@ const Settings = ({
           onUndo={handleUndo}
           onRetry={() => failedPatch && save(failedPatch)}
           onOpenThemePicker={onOpenThemePicker}
+          onOpenWall={onOpenWall}
         />
       );
     }
@@ -140,6 +142,7 @@ const Settings = ({
     failedPatch,
     save,
     onOpenThemePicker,
+    onOpenWall,
     onLogout
   ]);
 

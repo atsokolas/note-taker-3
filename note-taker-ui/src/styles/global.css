@@ -167,30 +167,30 @@ html[data-walking][data-ui-wall] #root::before {
 }
 
 /* The ground moves from the page's wrappers to <html>, under the wall. */
-html[data-ui-wall] :is(body, #root, .app-shell-new, .app-shell-new__main, .app-shell-new__body, .ui-page, .page-area) {
+html[data-ui-wall] :is(body, #root, .app-shell-new, .app-shell-new__main, .ui-page, .page-area) {
   background: transparent !important;
 }
 
-/* Rooms stand in the wall: the painting fills the room and each sheet stays
-   paper, only as tall as its words. .on-wall marks the element whose children
-   are the room's sheets; a child that is .on-wall itself passes the rule on,
-   and one that .stands-on-wall (a shelf of spines, a cover) needs no sheet.
-   Other pages, and a room hidden while you read, keep the wall to their
-   margins, so phones show it only in a room. */
-html[data-ui-wall]:has(.on-wall:not([hidden], [hidden] *))::before { -webkit-mask-image: none; mask-image: none; }
-html[data-ui-wall] .on-wall:not([hidden]) { --wall-sheet: 24px; display: grid; align-content: start; align-items: start; gap: calc(var(--wall-sheet) * 3); background: transparent; }
-html[data-ui-wall] .on-wall:not(.on-wall .on-wall) { padding-top: calc(var(--wall-sheet) * 2); }
-html[data-ui-wall] .on-wall > :not(.on-wall, .stands-on-wall) { background: var(--noeis-paper); box-shadow: 0 0 0 var(--wall-sheet) var(--noeis-paper); }
-
-/* A room's shelf is the frame, like the top bar: solid ground from the bar to
-   the foot of the page. Phones fold the shelf away. */
-@media (min-width: 901px) {
-  html[data-ui-wall] .wall-shelf { border-image: conic-gradient(var(--noeis-canvas) 0 0) fill 0 // 100vh 0 100vh 100vw; }
+/* One continuous leaf. A saved landscape wraps its edges without
+   breaking apart controls, text, or the rows of a catalogue. */
+html[data-ui-wall] body.noeis-editorial .app-shell-new--stitch .app-shell-new__body {
+  width: min(92%, 1380px);
+  background: var(--noeis-canvas) !important;
 }
-
+html[data-ui-wall]:has(.app-shell-new)::before,
+html[data-walking][data-ui-wall] #root::before {
+  --wall-ground: color-mix(in srgb, var(--noeis-canvas) 22%, transparent);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 @media (max-width: 900px) {
-  html[data-ui-wall]:not(:has(.on-wall:not([hidden], [hidden] *)))::before { display: none; }
-  html[data-ui-wall] .on-wall:not([hidden]) { --wall-sheet: 12px; }
+  html[data-ui-wall] body.noeis-editorial .app-shell-new--stitch .app-shell-new__body {
+    width: calc(100% - 16px);
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 485px) {
+  html[data-ui-wall] body.noeis-editorial .app-shell-new--stitch .app-shell-new__body { padding-inline: 8px; }
 }
 
 @media print {

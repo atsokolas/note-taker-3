@@ -5,14 +5,13 @@ import { applyOmarchyColors, loadOmarchyColors } from './omarchyColors';
 
 export const UI_SETTINGS_STORAGE_KEY = 'ui-settings.v1';
 
-// A reader who has saved nothing opens on Omarchy with the winding road on the
-// wall. Saved settings are kept as they are: a saved plain wall stays ''.
+// Match first paint and the account defaults. Stored themes and walls take precedence.
 export const DEFAULT_UI_SETTINGS = {
   typographyScale: 'default',
   density: 'comfortable',
-  theme: 'omarchy',
+  theme: 'light',
   motion: 'system',
-  backdrop: 'road/base'
+  backdrop: ''
 };
 
 const TYPOGRAPHY_VALUES = new Set(['small', 'default', 'large']);

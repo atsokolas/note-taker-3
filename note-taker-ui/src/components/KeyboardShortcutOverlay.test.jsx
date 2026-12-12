@@ -37,6 +37,22 @@ describe('KeyboardShortcutOverlay', () => {
     expect(rows).toEqual(expect.arrayContaining(['Previous room[', 'Next room]', 'BackH', 'BackAlt+←', 'ForwardAlt+→']));
   });
 
+  it('keeps the scrollable list and close control reachable by keyboard, then restores focus', () => {
+    const view = open => <><button>Open help</button><KeyboardShortcutOverlay open={open} onClose={() => {}} /></>;
+    const { rerender } = render(view(false));
+    const opener = screen.getByRole('button', { name: 'Open help' });
+    opener.focus();
+    rerender(view(true));
+    const list = screen.getByRole('region', { name: 'Shortcut list' });
+    expect(list).toHaveFocus();
+    fireEvent.keyDown(list, { key: 'Tab' });
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(list).toHaveFocus();
+    rerender(view(false));
+    expect(opener).toHaveFocus();
+  });
+
   it('closes on Escape', () => {
     const onClose = jest.fn();
     render(<KeyboardShortcutOverlay open onClose={onClose} />);

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Page, TagChip } from '../components/ui';
+import { Button, Card, Page, PageHeader, TagChip } from '../components/ui';
 
 const HEADER_ALIASES = {
   query: ['query', 'queries', 'top queries', 'search query', 'keyword', 'keywords', 'search keyword', 'search keywords'],
@@ -570,19 +570,17 @@ const SearchConsoleOpportunities = () => {
   };
 
   return (
-    <Page>
-      <div className="page-header">
-        <p className="muted-label">Growth Ops</p>
-        <h1>Search Opportunities</h1>
-        <p className="muted">
-          Paste Google Search Console query exports and get action buckets aligned to Noeis’s SEO/AEO playbook.
-        </p>
-      </div>
+    <Page className="growth-page">
+      <PageHeader
+        eyebrow="Growth"
+        title="Search Opportunities"
+        lede="Paste a Google Search Console or Bing export to find queries worth a closer look."
+      />
 
       <Card className="settings-card">
         <form onSubmit={handleAnalyze} style={{ display: 'grid', gap: 16 }}>
-          <div className="settings-option-button" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 10 }}>
-            <strong>GSC export checklist</strong>
+          <details className="growth-page__instructions">
+            <summary>GSC export checklist</summary>
             <ol style={{ margin: 0, paddingLeft: 20 }}>
               {GSC_EXPORT_CHECKLIST.map((item) => (
                 <li key={item} className="muted small">{item}</li>
@@ -592,7 +590,7 @@ const SearchConsoleOpportunities = () => {
               <span className="muted-label">Expected paste header</span>
               <code style={{ whiteSpace: 'pre-wrap' }}>{GSC_PASTE_TEMPLATE}</code>
             </div>
-          </div>
+          </details>
 
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
             <label style={{ display: 'grid', gap: 6 }}>
@@ -628,7 +626,7 @@ const SearchConsoleOpportunities = () => {
           </label>
 
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <Button type="submit">Analyze export</Button>
+            <Button type="submit" variant="primary">Analyze export</Button>
             <Button type="button" onClick={() => setPasteInput(SAMPLE_INPUT)}>
               Load sample
             </Button>

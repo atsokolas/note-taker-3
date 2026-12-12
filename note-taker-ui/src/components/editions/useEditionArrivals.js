@@ -72,8 +72,8 @@ export default function useEditionArrivals({ limit = 40, paper = '', by = '' } =
     setReceipt({ action: 'later', row, fromSetAside: Boolean(result?.fromSetAside) });
   });
 
-  const keep = row => act(row, 'keep', async () => {
-    if (!row.savedArticleId) await saveEditionItem(row.editionId, row.itemId);
+  const keep = (row, { fromReader = false } = {}) => act(row, 'keep', async () => {
+    if (fromReader || !row.savedArticleId) await saveEditionItem(row.editionId, row.itemId);
     try {
       await setEditionItemState(row.editionId, row.itemId, 'opened');
     } catch (_error) {

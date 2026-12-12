@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getEditionHeld } from '../../api/editions';
 import { buildPassagePath } from '../../utils/sourceRoutes';
-import { barsOf, passageHref, sourceNote } from '../../pages/editionModel';
+import { barsOf, dekOf, sourceNote, sourcePath } from '../../pages/editionModel';
 import AgentMark from './AgentMark';
 import { agentOf } from './editionAgent';
 
@@ -13,28 +13,44 @@ import { agentOf } from './editionAgent';
  */
 
 /* Why the agent picked it for this reader, signed by the agent. */
-export function Why({ item }) {
-  if (!item.why) return null;
+export function Why({ item, brief = false }) {
+  const text = brief ? dekOf(item) : item.why;
+  if (!text) return null;
   const agent = agentOf({ runtime: item.filedByRuntime, label: item.filedBy });
   return (
     <p className="reading-why">
-      {item.why}
+      {text}
       {agent ? <cite>{agent.name}</cite> : null}
     </p>
   );
 }
 
-/* The original, one click away, opened at the passage when it was checked;
-   then where it comes from. */
-export function SourceLink({ item }) {
-  const href = passageHref(item);
+/* The source opens in Noeis. The publisher's original stays available in the reader. */
+export function SourceLink({ item, editionId }) {
   const name = item.plain ? item.title : 'Read the source';
   const note = sourceNote(item);
   return (
     <p className="reading-source">
-      {href ? <a href={href} target="_blank" rel="noopener noreferrer">{name} ↗</a> : item.plain ? name : null}
+      <Link to={sourcePath(editionId, item.itemId)}>{name}</Link>
       {note ? <span>{note}</span> : null}
     </p>
+  );
+}
+
+/* Keep the short agent line directly under the link on the lead story too.
+   When it came from the finding, print just the remaining sentences below. */
+export function LeadReading({ issue, item }) {
+  const note = dekOf(item);
+  const body = String(item.finding || '').trim();
+  const remaining = note && body.startsWith(note) ? body.slice(note.length).trim() : body;
+  return (
+    <>
+      <SourceLink item={item} editionId={issue._id} />
+      <Why item={item} brief />
+      <Figures figures={item.figures} />
+      {remaining ? <p className="front__body">{remaining}</p> : null}
+      <Passage item={item} />
+    </>
   );
 }
 

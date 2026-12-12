@@ -19,7 +19,7 @@ import { useNoeisAgentSurface } from '../agent/AgentRailContext';
 import useArticleDetail from '../hooks/useArticleDetail';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import { buildPassagePath } from '../utils/sourceRoutes';
-import { clothOf } from '../utils/cloth';
+import BookCover from '../components/reader/BookCover';
 import { usePrefersReducedMotion } from '../hooks/useMotionPreferences';
 import AddToProject from '../work/AddToProject';
 import HangInMuseum from '../components/museum/HangInMuseum';
@@ -168,18 +168,17 @@ const shelfTicks = (ticks = []) => [...new Map([...ticks]
     return [row, { ...tick, at: row / SHELF_TICK_ROWS }];
   })).values()];
 
-/* A book standing on the shelf. Its width is how much you marked in it, its
-   height how far into it your marks go, its cloth the same every visit; the
-   gold ticks are where you marked. A book set down leans; a finished one
-   wears the month you closed it. */
+// The cover is decorative. Its button always names the full, unabridged title.
 const Volume = ({ book, bookend, pulled, onPull, kept = 0 }) => (
   <li className="books__volume" data-status={book.status} data-bookend={bookend || undefined}
-    style={{ '--marks': book.marks, '--furthest': book.furthest, '--cloth': clothOf(book.title), '--kept': kept }}>
-    <button type="button" id={shelfRowId(book.id)} aria-pressed={pulled} aria-controls="books-preview" onClick={onPull}>
-      <span className="books__volume-title">{book.title}</span>
-      {book.ticks.length ? <span className="books__volume-ticks" aria-hidden="true">
-        {book.ticks.map(tick => <i key={tick.id} data-earlier={tick.earlier || undefined} style={{ top: `${tick.at * 100}%` }} />)}
-      </span> : null}
+    style={{ '--marks': book.marks, '--furthest': book.furthest, '--kept': kept }}>
+    <button type="button" id={shelfRowId(book.id)} aria-label={book.title} title={book.title}
+      aria-pressed={pulled} aria-controls="books-preview" onClick={onPull}>
+      <BookCover title={book.title} author={book.author}>
+        {book.ticks.length ? <span className="books__volume-ticks">
+          {book.ticks.map(tick => <i key={tick.id} data-earlier={tick.earlier || undefined} style={{ top: `${tick.at * 100}%` }} />)}
+        </span> : null}
+      </BookCover>
       {book.closed ? <span className="books__volume-colophon" aria-hidden="true">{book.closed}</span> : null}
     </button>
   </li>
@@ -194,7 +193,7 @@ const Shelf = () => {
   const [place] = useState(() => window.history.state?.bookshelfPlace);
   const [status, setStatus] = useState(place?.status || BOOK_STATUSES[0]);
   const [selectedId, setSelectedId] = useState(place?.id);
-  const previewTitle = useRef(null);
+  const still = usePrefersReducedMotion();
   useDocumentTitle('Books');
   // Books' own depths: books and the threads that run through them.
   const { home: whole, keep, putAside } = useHome();
@@ -234,7 +233,9 @@ const Shelf = () => {
 
   const preview = id => {
     setSelectedId(id);
-    requestAnimationFrame(() => previewTitle.current?.focus());
+    document.getElementById(shelfRowId(id))?.scrollIntoView?.({
+      block: 'nearest', inline: 'center', behavior: still || document.documentElement.dataset.uiMotion === 'reduced' ? 'instant' : 'smooth'
+    });
   };
 
   const start = async (event) => {
@@ -257,11 +258,12 @@ const Shelf = () => {
     .filter(book => status === BOOK_STATUSES[0] || book.status === status)
     .sort((a, b) => BOOK_STATUSES.indexOf(a.status) - BOOK_STATUSES.indexOf(b.status));
   const selected = entries.find(book => book.id === selectedId) || entries[0];
+  const position = entries.indexOf(selected);
   const mark = selected?.last;
   const markQuery = mark?.id ? `?highlight=${encodeURIComponent(mark.id)}` : '';
 
   return (
-    <main className="books books--catalogue on-wall" aria-labelledby="books-title" aria-busy={!books && !error}>
+    <main className="books books--catalogue" aria-labelledby="books-title" aria-busy={!books && !error}>
       <header className="books__catalogue-head">
         <div><p className="books__author">Books</p><h1 id="books-title" tabIndex={-1}>Your library</h1></div>
         <form className="books__start" onSubmit={start}>
@@ -283,8 +285,49 @@ const Shelf = () => {
 
       {returning ? <Returning book={returning} /> : null}
 
+      {books?.length ? <>
+        <div className="books__catalogue-filters" role="group" aria-label="Filter books">
+          {BOOK_STATUSES.map(label => (
+            <button key={label} type="button" aria-pressed={status === label} onClick={() => setStatus(label)}>{label}</button>
+          ))}
+        </div>
+        {selected ? (
+          <div className="books__catalogue">
+            <ol className="books__shelf" aria-label="Books on this shelf">
+              {entries.map((book, index) => (
+                <Volume key={book.id} book={book} kept={keptIn(book.id)} pulled={selected.id === book.id} onPull={() => preview(book.id)}
+                  bookend={index && entries[index - 1].status !== book.status ? book.status : ''} />
+              ))}
+            </ol>
+            <aside className="books__preview" id="books-preview" aria-labelledby="books-preview-title">
+              {entries.length > 1 ? (
+                <div className="books__browse">
+                  <button type="button" aria-label="Previous book" disabled={!position} onClick={() => preview(entries[position - 1].id)}>←</button>
+                  <span>{position + 1} / {entries.length}</span>
+                  <button type="button" aria-label="Next book" disabled={position === entries.length - 1} onClick={() => preview(entries[position + 1].id)}>→</button>
+                </div>
+              ) : null}
+              <div>
+                {selected.author ? <p className="books__author">{selected.author}</p> : null}
+                <h2 id="books-preview-title" aria-live="polite" aria-atomic="true">{selected.title}</h2>
+                <p className="books__quiet">{selected.where}{selected.page ? <>, last marked at <b>p. {selected.page}</b></> : null}</p>
+                {selected.tally ? <p className="books__tally">{selected.tally}</p> : null}
+              </div>
+              <div className="books__excerpt">
+                {mark ? <>
+                  <p className="books__author">{selected.status === 'Finished' && !mark.id ? 'Your finishing line' : mark.own ? 'Your last note' : 'Your last highlight'}</p>
+                  <blockquote>{mark.words}</blockquote>
+                </> : !selected.tally ? <p className="books__quiet">Nothing written yet.</p> : null}
+              </div>
+              <Link to={`/books/${selected.id}${markQuery}`} state={{ fromShelf: true }} onClick={event => remember(event, selected.id)}>
+                {markQuery ? (mark.page ? `Open at p. ${mark.page}` : 'Open at the mark') : 'Open book'}<span aria-hidden="true">→</span>
+              </Link>
+            </aside>
+          </div>
+        ) : <p className="books__quiet" role="status">No books on this shelf.</p>}
+      </> : null}
       {(home && (home.forNow.length || home.kept.length || home.asks.length)) || comingBack ? (
-        <div className={`home home--band home__depths books__depths on-wall${comingBack ? ' books__depths--back' : ''}`}>
+        <div className={`home home--band home__depths books__depths${comingBack ? ' books__depths--back' : ''}`}>
           {home ? <>
             <section aria-labelledby="books-desk">
               <h2 id="books-desk">On the desk <span>for now</span></h2>
@@ -309,41 +352,6 @@ const Shelf = () => {
         </div>
       ) : null}
 
-      {books?.length ? <>
-        <div className="books__catalogue-filters" role="group" aria-label="Filter books">
-          {BOOK_STATUSES.map(label => (
-            <button key={label} type="button" aria-pressed={status === label} onClick={() => setStatus(label)}>{label}</button>
-          ))}
-        </div>
-        {selected ? (
-          <div className="books__catalogue on-wall">
-            <ol className="books__shelf stands-on-wall" aria-label="Books on this shelf">
-              {entries.map((book, index) => (
-                <Volume key={book.id} book={book} kept={keptIn(book.id)} pulled={selected.id === book.id} onPull={() => preview(book.id)}
-                  bookend={index && entries[index - 1].status !== book.status ? book.status : ''} />
-              ))}
-            </ol>
-            <p className="books__key">Wider spines are books you marked more, the gold is where you marked, and the darker the cloth, the more you kept.</p>
-            <aside className="books__preview" id="books-preview" aria-labelledby="books-preview-title">
-              <div>
-                {selected.author ? <p className="books__author">{selected.author}</p> : null}
-                <h2 id="books-preview-title" ref={previewTitle} tabIndex={-1}>{selected.title}</h2>
-                <p className="books__quiet">{selected.where}{selected.page ? <>, last marked at <b>p. {selected.page}</b></> : null}</p>
-                {selected.tally ? <p className="books__tally">{selected.tally}</p> : null}
-              </div>
-              <div>
-                {mark ? <>
-                  <p className="books__author">{selected.status === 'Finished' && !mark.id ? 'Your finishing line' : mark.own ? 'Your last note' : 'Your last highlight'}</p>
-                  <blockquote>{mark.words}</blockquote>
-                </> : !selected.tally ? <p className="books__quiet">Nothing written yet.</p> : null}
-              </div>
-              <Link to={`/books/${selected.id}${markQuery}`} state={{ fromShelf: true }} onClick={event => remember(event, selected.id)}>
-                {markQuery ? (mark.page ? `Open at p. ${mark.page}` : 'Open at the mark') : 'Open book'}
-              </Link>
-            </aside>
-          </div>
-        ) : <p className="books__quiet" role="status">No books on this shelf.</p>}
-      </> : null}
       <Twice />
       <Questions />
     </main>
@@ -899,9 +907,13 @@ const Book = ({ id }) => {
       {book ? (
         <>
           <header className="books__head">
-            {book.author ? <p className="books__author">{book.author}</p> : null}
-            <BookTitle book={book} onChange={change} />
-            <Lend book={book} onChange={change} />
+            <BookCover title={book.title} author={book.author} />
+            <div>
+              {book.author ? <p className="books__author">{book.author}</p> : null}
+              <BookTitle book={book} onChange={change} />
+              {highlights.length ? <p className="books__record">{tallyLine(highlights)}</p> : null}
+              <Lend book={book} onChange={change} />
+            </div>
           </header>
           <Spine marks={highlights} since={since} />
           {highlights.length ? null : <BeforeYouStart id={id} />}

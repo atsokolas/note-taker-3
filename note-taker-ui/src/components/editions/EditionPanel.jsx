@@ -1,35 +1,24 @@
 import React, { useEffect, useRef } from 'react';
 
-/** Wide: beside the paper. Narrow: a focused sheet with the same return door. */
-export default function EditionPanel({ title, origin, onClose, closeLabel = 'Close side view', children }) {
+/** Read without losing the place in the paper. */
+export default function EditionPanel({ title, origin, onClose, closeLabel = 'Close', children }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     const panel = ref.current;
-    const narrow = window.matchMedia?.('(max-width: 1199px)');
     const overflow = document.body.style.overflow;
-    const present = () => {
-      panel.close?.();
-      if (narrow?.matches && panel.showModal) {
-        panel.showModal();
-        document.body.style.overflow = 'hidden';
-      } else {
-        panel.show?.();
-        panel.setAttribute('open', '');
-        document.body.style.overflow = overflow;
-      }
-      panel.querySelector('button')?.focus({ preventScroll: true });
-    };
-    present();
-    narrow?.addEventListener?.('change', present);
+    if (panel.showModal) panel.showModal();
+    else panel.setAttribute('open', '');
+    document.body.style.overflow = 'hidden';
+    panel.querySelector('button')?.focus({ preventScroll: true });
     const onKey = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
         closeRef.current();
       }
-      if (event.key === 'Tab' && narrow?.matches) {
+      if (event.key === 'Tab') {
         const nodes = [
           ...panel.querySelectorAll('button:not(:disabled), a[href], textarea, input, select')
         ].filter((el) => !el.hidden && el.tabIndex >= 0);
@@ -46,7 +35,6 @@ export default function EditionPanel({ title, origin, onClose, closeLabel = 'Clo
     };
     panel.addEventListener('keydown', onKey);
     return () => {
-      narrow?.removeEventListener?.('change', present);
       panel.close?.();
       document.body.style.overflow = overflow;
       panel.removeEventListener('keydown', onKey);

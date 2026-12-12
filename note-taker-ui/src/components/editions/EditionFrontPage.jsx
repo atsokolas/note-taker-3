@@ -1,11 +1,12 @@
+import EditionPrint from './EditionPrint';
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { frontPage, headlineOf, issueLine, updatedLine } from '../../pages/editionModel';
+import { frontPage, headlineOf, issueLine, sourcePath, updatedLine } from '../../pages/editionModel';
 import { EditionBoundary } from './EditionFinding';
-import { Figures, Passage, SourceLink, Why } from './EditionLayer';
+import { LeadReading, SourceLink, Why } from './EditionLayer';
 
 const issuePath = issue => `/editions/${encodeURIComponent(issue._id)}`;
-const storyPath = ({ issue, item }) => `${issuePath(issue)}?item=${encodeURIComponent(item.itemId)}`;
+const storyPath = ({ issue, item }) => sourcePath(issue._id, item.itemId);
 const paperPath = paper => `/editions?paper=${encodeURIComponent(paper.profile)}`;
 
 /* Which paper, which issue, and the day it was last filed into. */
@@ -20,8 +21,8 @@ const PaperHead = ({ paper, issue }) => (
 const Story = ({ story }) => (
   <article className="front-story">
     <h3><Link to={storyPath(story)} data-noeis-item>{headlineOf(story.item)}</Link></h3>
-    <Why item={story.item} />
-    <SourceLink item={story.item} />
+    <SourceLink item={story.item} editionId={story.issue._id} />
+    <Why item={story.item} brief />
   </article>
 );
 
@@ -36,11 +37,13 @@ export default function EditionFrontPage({ papers, opened, news }) {
   const updated = updatedLine({ items: [lead, ...alsoIn, ...columns].flatMap(row => row?.issue.items || []) });
   return (
     <section className="front" aria-label="Front page">
-      <p className="front__folio">
-        <span>{updated}</span>
-        <span>{news}</span>
-      </p>
-      <h1 className="front__masthead">The Noeis Edition</h1>
+      <header className="front__nameplate">
+        <h1 className="front__masthead">The <em>Noeis</em> Edition</h1>
+        <p className="front__folio">
+          <span>{updated}</span>
+          <span>{news}</span>
+        </p>
+      </header>
 
       {lead ? (
         <>
@@ -48,11 +51,10 @@ export default function EditionFrontPage({ papers, opened, news }) {
             <article className="front__lead">
               <PaperHead paper={lead.paper} issue={lead.issue} />
               <h2 className="front__headline"><Link to={storyPath(lead)} data-noeis-item>{headlineOf(lead.item)}</Link></h2>
-              <Why item={lead.item} />
-              <SourceLink item={lead.item} />
-              <Figures figures={lead.item.figures} />
-              <p className="front__body">{lead.item.finding}</p>
-              <Passage item={lead.item} />
+              <Link className="front__print" to={issuePath(lead.issue)} aria-label="Open the lead issue">
+                <EditionPrint profile={lead.paper.title} number={lead.issue.number} />
+              </Link>
+              <LeadReading issue={lead.issue} item={lead.item} />
               <EditionBoundary>{lead.item.boundary}</EditionBoundary>
             </article>
 
@@ -66,7 +68,7 @@ export default function EditionFrontPage({ papers, opened, news }) {
                   <ul>
                     {watching.slice(0, 4).map(thread => (
                       <li key={`${thread.paper.profile}:${thread.watch}`}>
-                        {thread.watch}
+                        <Link to={issuePath(thread.since)}>{thread.watch}</Link>
                         <small>{thread.paper.title}</small>
                       </li>
                     ))}
@@ -80,6 +82,7 @@ export default function EditionFrontPage({ papers, opened, news }) {
             <div className="front__papers">
               {columns.map(({ paper, issue, stories }) => (
                 <section key={paper.profile} className="front__paper">
+                  <EditionPrint profile={paper.title} number={issue.number} />
                   <PaperHead paper={paper} issue={issue} />
                   {stories.slice(0, 3).map(story => <Story key={story.item.itemId} story={story} />)}
                   {stories.length > 3 ? <Link className="front__more" to={issuePath(issue)}>All {stories.length} in this issue →</Link> : null}
@@ -89,7 +92,7 @@ export default function EditionFrontPage({ papers, opened, news }) {
           ) : null}
         </>
       ) : (
-        <p className="front__empty">Nothing has been filed into this week’s papers yet.</p>
+        <p className="front__empty">The latest issues have no findings yet. Browse the newsstand for earlier issues.</p>
       )}
     </section>
   );

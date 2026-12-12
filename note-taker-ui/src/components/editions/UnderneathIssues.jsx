@@ -1,3 +1,4 @@
+import EditionPrint from './EditionPrint';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { readUnderneathMonths } from '../../api/home';
@@ -12,9 +13,12 @@ export default function UnderneathIssues() {
   const [latest, ...back] = months;
   return (
     <section className="editions__underneath" aria-labelledby="editions-underneath">
+      <EditionPrint profile="underneath" />
+      <div>
       <h2 id="editions-underneath"><Link to={`/editions/underneath/${latest}`}>Underneath, {issueMonth(latest)}</Link></h2>
-      <p>An issue made from your own marks: what came back this month, what formed, and the old marks that collided most.</p>
+      <p>A monthly issue from your own reading. See which older passages came back and what brought them together.</p>
       {back.length ? <p className="editions__underneath-back">Back issues: {back.map((month, at) => <React.Fragment key={month}>{at ? ', ' : ''}<Link to={`/editions/underneath/${month}`}>{issueMonth(month)}</Link></React.Fragment>)}</p> : null}
+      </div>
     </section>
   );
 }

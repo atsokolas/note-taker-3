@@ -5,6 +5,15 @@ import {
 } from './editionModel';
 
 describe('the window a paper covers', () => {
+  it('prints daily and monthly ranges accurately, including leap years', () => {
+    const now = Date.parse('2026-12-11');
+    const daily = { windowStart: '2026-11-28', windowEnd: '2026-11-28' };
+    expect(windowLine(daily)).toBe('Nov 28');
+    expect(aheadLine(daily, 'Day', now)).toBe('The next one covers Nov 29');
+    expect(aheadLine({ windowStart: '2024-01-01', windowEnd: '2024-01-31' }, 'Issue', now)).toBe('The next one covers Feb 1 – 29');
+    expect(aheadLine({ windowStart: '2026-10-01', windowEnd: '2026-10-31' }, 'Issue', now)).toBe('The next one covers Nov 1 – 30');
+  });
+
   it('says one month once', () => {
     expect(windowLine({ windowStart: '2026-09-01', windowEnd: '2026-09-07' })).toBe('Sep 1 – 7');
   });
@@ -355,7 +364,10 @@ describe('the stand as a front page and a newsstand', () => {
 
 it('gives a contents line the first sentence of the finding, unless the headline already says it', () => {
   expect(dekOf({ title: 'Source', finding: 'Few recover.  Most stop at the first error.' })).toBe('Few recover.');
-  expect(dekOf({ plain: 'Few recover.', finding: 'Few recover. Most stop.' })).toBe('');
+  expect(dekOf({ plain: 'Few recover.', finding: 'Few recover. Most stop.' })).toBe('Most stop.');
+  expect(dekOf({ title: 'A study', why: 'A study.', finding: 'A study.', boundary: 'Unclear in winter.' })).toBe('Unclear in winter.');
+  expect(dekOf({ title: 'A study', why: 'Look here. Next sentence.' })).toBe('Look here.');
+  expect(dekOf({ finding: 'Word '.repeat(100) }).length).toBeLessThanOrEqual(185);
   expect(dekOf({ title: 'Source', finding: 'No full stop here' })).toBe('No full stop here');
   expect(dekOf({ title: 'Source' })).toBe('');
 });

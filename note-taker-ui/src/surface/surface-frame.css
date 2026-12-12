@@ -1,51 +1,156 @@
-body.noeis-editorial .app-shell-new[data-noeis-surface] .topbar__primary-link {
-  position: relative;
-  border-bottom: 0;
-}
-
-body.noeis-editorial .app-shell-new[data-noeis-surface] .topbar__primary-link::after {
+/* The current section carries a ribbon from the top of the page. */
+body.noeis-editorial .topbar__primary-link { position: relative; }
+.topbar__primary-link::after {
   content: '';
   position: absolute;
-  right: 0;
-  bottom: 2px;
-  left: 0;
-  height: 1px;
-  background: var(--vellum-accent);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  inset: calc(22px - var(--noeis-topbar-height) / 2) calc(50% - 5px) auto;
+  height: 15px;
+  background: var(--noeis-thread);
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);
+  transform: scaleY(0);
+  transform-origin: top;
 }
-
-body.noeis-editorial .app-shell-new[data-noeis-surface] .topbar__primary-link.is-active::after,
-body.noeis-editorial .app-shell-new[data-noeis-surface] .topbar__primary-link:hover::after,
-body.noeis-editorial .app-shell-new[data-noeis-surface] .topbar__primary-link:focus-visible::after {
-  transform: scaleX(1);
+.topbar__primary-link.is-active::after { transform: scaleY(1); }
+@media (max-width: 1040px) {
+  .topbar__primary-link::after { top: 0; left: 8px; width: 8px; height: 12px; }
 }
-
-body.noeis-editorial .app-shell-new[data-noeis-surface] .topbar__primary-link.is-active::before {
-  content: '';
-  position: absolute;
-  right: -2px;
-  bottom: 0;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--vellum-accent);
-  opacity: 0.72;
-  animation: noeis-thread-settle 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes noeis-thread-settle {
-  from { opacity: 0; transform: translateX(-7px) scale(0.7); }
-  to { opacity: 0.72; transform: translateX(0) scale(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body.noeis-editorial .app-shell-new[data-noeis-surface] .topbar__primary-link::after {
-    transition: none;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-ui-motion='reduced']) .topbar__primary-link::after {
+    transition: transform var(--noeis-motion-base) var(--noeis-ease-standard);
   }
+  .topbar__primary-link:not(.is-active):hover::after { transform: scaleY(.48); }
+}
 
-  body.noeis-editorial .app-shell-new[data-noeis-surface] .topbar__primary-link.is-active::before {
-    animation: none;
+/* Ten impressions from plates.svg, each one row in a 160 x 900 sheet.
+   The marks belong to indexes. Inside a document the title stands alone. */
+.library-collection-head, .reading-map, .library-trail, .save-link { --plate: 0; }
+.think-desk__head, .think-index__head { --plate: 1; }
+.wiki-collection__stage, .help-page { --plate: 2; }
+.editions__empty, .edition-stand, .commonplace-book__title-page { --plate: 3; }
+.judgment-index, .judgment-mirror { --plate: 4; }
+.museum__head { --plate: 5; }
+.work-day-header, .work-weekly-heading { --plate: 6; }
+.books__catalogue-head { --plate: 7; }
+.welcome__column, .not-found__page { --plate: 8; }
+.while-away, .connections-hub { --plate: 9; }
+
+@media screen {
+  :is(.library-collection-head, .think-desk__head, .think-index__head, .wiki-collection__stage,
+      .editions__empty, .edition-stand, .judgment-index, .museum__head, .books__catalogue-head,
+      .work-day-header, .work-weekly-heading, .help-page, .while-away, .connections-hub, .library-trail,
+      .save-link, .reading-map, .welcome__column, .not-found__page, .judgment-mirror) h1::after,
+  .commonplace-book__title-page::before {
+    content: "";
+    display: inline-block;
+    width: clamp(76px, 8.5vw, 124px);
+    aspect-ratio: 16 / 9;
+    margin-inline-start: clamp(12px, 1.75vw, 26px);
+    background: url('../assets/plates.svg') no-repeat 0 calc(var(--plate) * 100% / 9) / 100% auto;
+    vertical-align: baseline;
+    pointer-events: none;
   }
+  .commonplace-book__title-page::before { margin: 0 auto 18px; }
+  .work-day-header h1::after, .work-weekly-heading h1::after { width: 72px; }
+}
+@media (max-width: 620px) {
+  body.noeis-editorial .app-shell-new h1::after { max-width: 64px; }
+}
+
+body.noeis-editorial :is(.library-collection-head, .books__catalogue-head, .think-desk__head,
+  .wiki-collection__stage > .ui-page-header, .museum__head, .judgment-index, .editions__empty) h1 {
+  font: 475 clamp(2.65rem, 4.8vw, 4.6rem)/1.02 var(--font-serif);
+  letter-spacing: -.05em;
+  overflow-wrap: anywhere;
+}
+
+body.noeis-editorial :is(.room-shelf__item, .think-bar__row, .wiki-collection__nav-btn,
+  .work-primary-nav button, .settings-redesign__nav button) {
+  border-radius: 6px;
+  min-height: 38px;
+  font: 480 .9rem/1.35 var(--font-sans);
+}
+body.noeis-editorial :is(.room-shelf__item, .think-bar__row, .wiki-collection__nav-btn,
+  .work-primary-nav button, .settings-redesign__nav button):is(.is-active, [aria-current="page"]) {
+  background: color-mix(in srgb, var(--noeis-action) 10%, var(--noeis-canvas));
+  color: var(--noeis-action);
+  font-weight: 620;
+}
+body.noeis-editorial :is(.room-shelf__eyebrow, .room-shelf__section-label, .wiki-collection__nav-title,
+  .think-desk__label, .books__author, .wiki-collection__since-title) {
+  font: 650 .735rem/1.5 var(--font-sans);
+  color: var(--noeis-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: .11em;
+}
+body.noeis-editorial :is(.books__catalogue-head .books__start, .think-desk__start, .wiki-collection__search,
+  .think-index__name, .library-trail__ask, .handoff-form) {
+  align-items: center;
+  padding: 2px 14px;
+  border: 1px solid var(--noeis-rule-strong);
+  border-radius: 8px;
+  background: var(--noeis-paper);
+}
+body.noeis-editorial :is(.books__start, .think-desk__start, .wiki-collection__search, .think-index__name, .library-trail__ask, .handoff-form):focus-within {
+  outline: 2px solid var(--noeis-action);
+  outline-offset: 2px;
+}
+body.noeis-editorial :is(.books__catalogue-head, .think-desk__head, .wiki-collection__search, .think-index__name) input {
+  min-height: 44px;
+  font-size: 1rem;
+  min-width: 0;
+}
+body.noeis-editorial :is(.think-desk__start, .books__catalogue-head .books__start) {
+  max-width: 100%;
+  min-width: 0;
+}
+body.noeis-editorial :is(.think-desk__start, .books__catalogue-head .books__start) button {
+  color: var(--noeis-action);
+  font: 600 .9rem var(--font-sans);
+}
+body.noeis-editorial :is(.think-desk__start, .books__catalogue-head .books__start) button:disabled { color: var(--text-muted); }
+body.noeis-editorial .app-shell-new :is(a, button, summary, [role="tab"]):focus-visible {
+  outline: 2px solid var(--noeis-action);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  body.noeis-editorial :is(.room-shelf__item, .think-bar__row, .wiki-collection__nav-btn, .work-primary-nav button) { min-height: 44px; }
+}
+@media (max-width: 760px) {
+  body.noeis-editorial :is(.library-collection-search, .settings-redesign__search, .think-bar__search, .work-dialog, .museum-settings, .library-paste-link) :is(input, select, textarea) { font-size: 1rem; }
+}
+
+/* Internal reports use the reading measure for text and a wider one for tables. */
+body.noeis-editorial .growth-page {
+  width: min(100%, 1060px);
+  margin: 0 auto;
+  padding: var(--sub-page-top) 16px 80px;
+  font-variant-numeric: tabular-nums;
+}
+.growth-page .ui-page-header { margin-bottom: 26px; }
+.growth-page__number { font: 520 2.2rem/1.1 var(--font-serif); }
+.growth-page__instructions { background: var(--noeis-paper-muted); border-radius: 7px; padding: 10px 16px; }
+.growth-page__instructions summary { padding: 5px 0; cursor: pointer; font-weight: 560; }
+.growth-page__instructions code { overflow-wrap: anywhere; }
+body.noeis-editorial .growth-page form :is(input, textarea) {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 12px;
+  background: var(--noeis-paper);
+  border: 1px solid var(--noeis-rule-strong);
+  border-radius: var(--noeis-radius-control);
+  font-size: 1rem;
+}
+body.noeis-editorial .growth-page .ui-button,
+body.noeis-editorial .editions__empty .ui-button {
+  min-height: 44px;
+  border-radius: var(--noeis-radius-control) !important;
+  font: 550 .92rem var(--font-sans);
+  text-transform: none;
+  letter-spacing: normal;
+}
+body.noeis-editorial :is(.growth-page, .editions__empty) .ui-button-primary {
+  background: var(--noeis-action) !important;
+  color: var(--text-on-accent) !important;
+  padding: 10px 16px;
 }

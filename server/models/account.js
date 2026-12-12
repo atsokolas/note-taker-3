@@ -118,9 +118,8 @@ const uiSettingsSchema = new mongoose.Schema({
       'rose-pine', 'everforest', 'monokai', 'solarized-dark', 'solarized-light',
       'omarchy'
     ],
-    // A reader who has saved nothing opens on Omarchy with the winding road on
-    // the wall (note-taker-ui/src/settings/uiPreferences.js).
-    default: 'omarchy'
+    // Matches note-taker-ui/src/settings/uiPreferences.js.
+    default: 'light'
   },
   accent: {
     type: String,
@@ -130,7 +129,7 @@ const uiSettingsSchema = new mongoose.Schema({
   brandEnergy: { type: Boolean, default: true },
   motion: { type: String, enum: ['system', 'reduced'], default: 'system' },
   // What hangs around the page (note-taker-ui/src/settings/backdrops.js).
-  backdrop: { type: String, default: 'road/base', trim: true },
+  backdrop: { type: String, default: '', trim: true },
   workspaceType: { type: String, default: 'global', trim: true },
   workspaceId: { type: String, default: '', trim: true },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }

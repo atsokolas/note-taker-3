@@ -111,6 +111,7 @@ const ThinkNotes = () => {
   const [alternativesPortal, setAlternativesPortal] = useState(null);
   const [alternativesOpen, setAlternativesOpen] = useState(false);
   const [notesCollapsed, setNotesCollapsed] = useState(false);
+  const [mobileShelf, setMobileShelf] = useState(false);
   const [partnerTrial, setPartnerTrial] = useState(null);
   const registerPartnerTrial = useCallback((handler) => setPartnerTrial(() => handler), []);
   const [compactContext, setCompactContext] = useState(false);
@@ -142,13 +143,21 @@ const ThinkNotes = () => {
   useEffect(() => {
     const element = room.current;
     if (!element) return undefined;
-    const sync = () => setCompactContext(element.getBoundingClientRect().width <= 760);
+    const sync = () => {
+      const width = element.getBoundingClientRect().width;
+      setCompactContext(width > 0 && width <= 760);
+    };
     sync();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
     observer?.observe(element);
     window.addEventListener('resize', sync);
     return () => { observer?.disconnect(); window.removeEventListener('resize', sync); };
   }, []);
+  // On phones the shelf opens beside its disclosure, above the document.
+  // Leave the desktop preference alone when switching between sizes.
+  const shelfHidden = compactContext ? !mobileShelf : notesCollapsed;
+  useEffect(() => { setMobileShelf(searching); }, [view, openKey, compactContext, searching]);
+
   const focusAlternatives = useCallback(() => {
     closeContext();
     if (room.current?.getBoundingClientRect().width <= 1040) setNotesCollapsed(true);
@@ -328,12 +337,14 @@ const ThinkNotes = () => {
 
   const openEntry = async (item, { write = false } = {}) => {
     if (await saveCurrent.current?.() === false) return;
+    setSearchOpen(false);
     setSearchParams({ ...targetParams(item), ...(write && item.kind === 'note' ? { write: '1' } : {}) });
   };
 
   const openView = async (key) => {
     if (await saveCurrent.current?.() === false) return;
     setSearchOpen(false);
+    setMobileShelf(false);
     setError('');
     setSearchParams(key === 'home' ? {} : { view: key });
   };
@@ -528,11 +539,11 @@ const ThinkNotes = () => {
   const step = (n) => (arriving ? `wfp-anim wfp-anim--${n}` : 'think-notes__return');
 
   return (
-    <div ref={room} className={`think-notes${activeContext ? ' has-context' : ''}${alternativesOpen ? ' has-alternatives' : ''}${notesCollapsed ? ' notes-collapsed' : ''}`}>
+    <div ref={room} className={`think-notes${activeContext ? ' has-context' : ''}${alternativesOpen ? ' has-alternatives' : ''}${shelfHidden ? ' notes-collapsed' : ''}`}>
       <div className="think-notes__toggles">
-        <button type="button" className="think-notes__shelf-toggle" aria-expanded={!notesCollapsed} aria-controls="think-notes-shelf" onClick={() => setNotesCollapsed(value => !value)}>{notesCollapsed ? 'Show sidebar' : 'Hide sidebar'}</button>
+        <button type="button" className="think-notes__shelf-toggle" aria-expanded={!shelfHidden} aria-controls="think-notes-shelf" onClick={() => compactContext ? setMobileShelf(open => !open) : setNotesCollapsed(value => !value)}>{shelfHidden ? 'Show sidebar' : 'Hide sidebar'}</button>
       </div>
-      <aside id="think-notes-shelf" hidden={notesCollapsed} className={`think-notes__shelf wall-shelf ${step(1)}`} data-writing-rail="left" inert={contextTakesFocus ? '' : undefined} aria-hidden={contextTakesFocus || undefined}>
+      <aside id="think-notes-shelf" hidden={shelfHidden} className={`think-notes__shelf ${step(1)}`} data-writing-rail="left" inert={contextTakesFocus ? '' : undefined} aria-hidden={contextTakesFocus || undefined}>
         <ThinkBar
           view={view}
           views={views}

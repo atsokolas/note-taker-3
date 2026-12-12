@@ -11,9 +11,12 @@ test('keeps what hangs on the wall only when it is shaped like a picture', () =>
   }
 });
 
-test('a reader who has saved nothing gets Omarchy and the winding road; saved settings stay', () => {
-  assert.equal(buildUiSettingsResponse(null).theme, 'omarchy');
-  assert.equal(buildUiSettingsResponse(null).backdrop, 'road/base');
+test('a reader who has saved nothing gets light paper and saved settings stay', () => {
+  assert.equal(buildUiSettingsResponse(null).theme, 'light');
+  assert.equal(buildUiSettingsResponse(null).backdrop, '');
+  const wall = buildUiSettingsResponse({ theme: 'omarchy', backdrop: 'road/base' });
+  assert.equal(wall.theme, 'omarchy');
+  assert.equal(wall.backdrop, 'road/base');
   const saved = buildUiSettingsResponse({ theme: 'auto', backdrop: '' });
   assert.equal(saved.theme, 'auto');
   assert.equal(saved.backdrop, '');

@@ -1,13 +1,14 @@
-/* --- Global Styles & Color Palette --- */
+/* Paper and ink follow the device appearance. */
 :root {
-    --background-color: #121212;
-    --surface-color: #1E1E1E;
-    --primary-text-color: #E1E1E1;
-    --secondary-text-color: #8A8A8A;
-    --accent-color: #007AFF;
-    --accent-color-hover: #0056b3;
-    --border-color: #333333;
-    --error-color: #ff3b30;
+    color-scheme: light dark;
+    --background-color: light-dark(#faf8f1, #101e31);
+    --surface-color: light-dark(#fffef9, #172941);
+    --primary-text-color: light-dark(#182e49, #f7f2e4);
+    --secondary-text-color: light-dark(#43566b, #c7d4df);
+    --accent-color: light-dark(#194dae, #9bc6ff);
+    --accent-color-hover: light-dark(#133c85, #bddbff);
+    --border-color: light-dark(#a4b0ba, #637890);
+    --error-color: light-dark(#a03319, #ff9776);
 }
 
 body {
@@ -16,7 +17,7 @@ body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 14px;
     margin: 0;
-    width: 350px;
+    width: min(350px, 100vw);
 }
 
 /* --- Main Container & Typography --- */
@@ -26,6 +27,7 @@ body {
 }
 
 h1, h2, h3 {
+    font-family: "Iowan Old Style", Georgia, serif;
     margin: 0 0 10px 0;
     font-weight: 600;
 }
@@ -116,48 +118,29 @@ button.primary-button,
 #saveArticleButton,
 #createFolderButton {
     background-color: var(--accent-color);
-    color: white;
+    color: var(--surface-color);
 }
 
 .cta-panel {
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 14px;
-    background: linear-gradient(160deg, rgba(0,122,255,0.18) 0%, rgba(0,122,255,0.05) 45%, rgba(0,0,0,0.1) 100%);
-    margin-bottom: 14px;
-    color: var(--primary-text-color);
+    border-left: 3px solid #e6512d;
+    padding: 2px 12px;
+    margin-bottom: 16px;
+}
+
+.cta-panel p {
     text-align: left;
-    box-shadow: 0 8px 18px rgba(0,0,0,0.25);
+    margin: 0 0 6px;
 }
 
-.cta-title {
-    margin: 0;
-    font-weight: 700;
-    font-size: 1em;
-}
+.cta-title { font-weight: 600; }
+.cta-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.status:empty { display: none; }
+.folder-creation input { min-width: 0; }
+hr { border: 0; border-bottom: 1px solid var(--border-color); }
 
-.cta-text {
-    margin: 8px 0 12px;
-    color: var(--secondary-text-color);
-    font-size: 0.9em;
-}
-
-.cta-link {
-    display: inline-block;
-    text-decoration: none;
-    background: #0b84ff;
-    color: #fff;
-    padding: 10px 14px;
-    border-radius: 999px;
-    font-weight: 700;
-    font-size: 0.95em;
-    transition: background 0.2s ease, transform 0.1s ease;
-    letter-spacing: 0.2px;
-}
-
-.cta-link:hover {
-    background: #006ad4;
-    transform: translateY(-1px);
+@media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+    button:active { transform: none; }
 }
 
 button.primary-button:hover,

@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Note Taker",
+  "name": "__MSG_extension_name__",
   "description": "Capture, save, and highlight web articles effortlessly.",
   "version": "1.3",
   "default_locale": "en",

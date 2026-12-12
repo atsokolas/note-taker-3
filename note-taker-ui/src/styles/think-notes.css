@@ -439,8 +439,8 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
   .think-notes { --notes-width: 0px; }
   .think-notes.has-context { --drawer-width: 0px; padding-bottom: 80px; }
   .think-notes.has-alternatives { --alternatives-width: 0px; padding-bottom: calc(58dvh + 120px); }
-  .think-notes__note { grid-row: 2; padding-inline: 0; }
-  .think-notes__shelf { grid-column: 3; grid-row: 3; position: static; max-height: none; overflow: visible; padding-top: 28px; border-right: 0; }
+  .think-notes__note { grid-row: 3; padding-inline: 0; }
+  .think-notes .think-notes__shelf { grid-column: 3; grid-row: 2; position: static; max-height: 55dvh; overflow: auto; padding: 12px; margin-bottom: 14px; border: 1px solid var(--noeis-rule); background: var(--noeis-paper); border-radius: 10px; }
   .think-notes__toggles { position: static; grid-column: 3; grid-row: 1; margin-bottom: 16px; justify-self: start; }
   .think-notes__alternatives { position: fixed; inset: 42dvh 0 0; z-index: 40; padding: 18px 24px; max-height: 58dvh; background: var(--vellum-paper, #fbf8f1); border-top: 1px solid var(--vellum-line); border-right: 0; }
   .think-notes__alternatives header { margin-bottom: 12px; }
@@ -970,8 +970,6 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
 @keyframes think-desk-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .think-desk__resume[data-line]::before { animation: none; } }
 .think-desk__kept { background: var(--noeis-active); border-inline-start: 1px solid var(--vellum-line); }
-/* On the wall the lead and what you kept are two sheets, so the frame between them goes. */
-html[data-ui-wall] .think-desk__spread, html[data-ui-wall] .think-desk__kept { border: 0; }
 .think-desk ul { padding: 0; margin: 0; list-style: none; }
 .think-desk li { border-top: 1px solid var(--vellum-line); padding-block: var(--space-2); }
 .think-notes .think-desk .think-desk__row { display: flex; align-items: center; min-height: 36px; padding: 0; color: var(--text-primary); font: 1.12rem/1.15 var(--font-serif); text-decoration: none; overflow-wrap: anywhere; }
@@ -1108,3 +1106,19 @@ body.noeis-editorial .ProseMirror p[data-pencil],
 /* A kept thread offered to the note, in pencil: one click quotes it in. */
 .think-desk__bring { display: block; padding: 0; margin: var(--space-2) 0 0; border: 0; background: none; color: var(--ink-agent); font: italic .92rem/1.4 var(--font-serif); text-align: left; cursor: pointer; }
 .think-desk__bring:hover { text-decoration: underline; text-underline-offset: .22em; }
+
+.think-notes .think-desk__spread { border-radius: 10px; overflow: clip; }
+.think-notes .think-desk__lead { border-inline-start: 0; padding-top: clamp(28px, 5cqw, 54px); }
+.think-notes .think-desk__kept { background: color-mix(in srgb, var(--noeis-action) 6%, var(--noeis-paper)); }
+.think-notes .think-desk .think-desk__resume:not([data-line]) { margin-top: 16px; border-radius: 7px; background: var(--noeis-action); }
+.think-notes .think-desk__overview .think-desk__row { font-size: 1.24rem; }
+
+@container noeis-column (max-width: 760px) {
+  .think-notes .think-notes__shelf { border-right: 1px solid var(--noeis-rule); padding-right: 12px; }
+  .think-notes__toggles { margin-bottom: 0; }
+  .think-notes__shelf-toggle { min-height: 44px; color: var(--noeis-action); font-size: .86rem; }
+  .think-notes__shelf-toggle::before { content: ""; display: inline-block; width: 14px; height: 12px; margin-right: 8px; border: 1px solid currentColor; box-shadow: inset 4px 0 currentColor; border-radius: 2px; vertical-align: -.12em; }
+  .think-notes .think-desk { padding-block-start: 10px; gap: 22px; }
+  .think-desk__start { width: 100%; }
+  .think-desk__start input { flex: 1; width: 0; }
+}

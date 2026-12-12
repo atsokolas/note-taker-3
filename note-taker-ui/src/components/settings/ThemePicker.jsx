@@ -42,20 +42,26 @@ export const ThemeSwatch = ({ id }) => {
   );
 };
 
-/* The way to the wall: what hangs now, or a strip of what could. */
+export const WallSwatch = ({ backdrop }) => {
+  const src = backdropById(backdrop)?.light.golden || '/walls/preview.webp';
+  return (
+    <span
+      className="theme-picker__wall-view"
+      style={{ backgroundImage: `url("${src}")` }}
+      aria-hidden="true"
+    />
+  );
+};
+
 const WallRow = ({ backdrop, onWall }) => {
   const hung = backdropById(backdrop);
   return (
-    <button type="button" className="theme-picker__to-wall" onClick={onWall}>
-      <span
-        className="theme-picker__wall-view"
-        style={{ backgroundImage: `url("${hung ? hung.light.golden : '/walls/preview.webp'}")` }}
-        aria-hidden="true"
-      />
+    <button type="button" className="theme-picker__to-wall" onClick={onWall} aria-haspopup="dialog">
+      <WallSwatch backdrop={backdrop} />
       <span className="theme-picker__name">
         {hung ? `On the wall: ${labelOf(backdrop).title}` : 'Hang a painting'}
         <small>
-          {hung ? 'Step back to change it.' : 'Eight painted skies and thirteen masterpieces, tried on your own page.'}
+          {hung ? 'Change your background.' : 'Preview 8 skies and 13 paintings as your background.'}
         </small>
       </span>
       <span className="theme-picker__go" aria-hidden="true">→</span>
@@ -83,7 +89,12 @@ const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onWall, on
     setOrigin(value);
     setQuery('');
     setFilter('all');
-    const frame = window.requestAnimationFrame(() => searchRef.current?.focus());
+    const frame = window.requestAnimationFrame(() => {
+      // Keep the on-screen keyboard out of the way until someone searches.
+      if (window.matchMedia?.('(pointer: coarse)')?.matches) {
+        dialogRef.current?.querySelector('.theme-picker__close')?.focus();
+      } else searchRef.current?.focus();
+    });
     return () => {
       window.cancelAnimationFrame(frame);
       if (returnFocus instanceof HTMLElement && document.contains(returnFocus)) returnFocus.focus();
@@ -108,9 +119,11 @@ const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onWall, on
     const options = Array.from(dialogRef.current?.querySelectorAll('[role="radio"]') || []);
     const at = options.indexOf(document.activeElement);
     const last = options.length - 1;
+    const step = STEPS[event.key];
+    const singleColumn = window.matchMedia?.('(max-width: 520px)')?.matches;
     const next = event.key === 'Home' ? 0
       : event.key === 'End' ? last
-        : Math.min(last, Math.max(0, at + STEPS[event.key]));
+        : Math.min(last, Math.max(0, at + (singleColumn ? Math.sign(step) : step)));
     event.preventDefault();
     options[next]?.focus();
   };
@@ -169,7 +182,7 @@ const ThemePicker = ({ open, value = 'auto', backdrop = '', onChoose, onWall, on
             <p className="theme-picker__eyebrow">Make yourself at home</p>
             <h2 id="theme-picker-title" className="theme-picker__title">A different light to read by.</h2>
             <p className="theme-picker__lede">
-              Noeis’s own, ten community favorites by way of Strata, and Omarchy, which wears your desktop’s colours. Pick one; every room changes with it.
+              Choose a theme for every room, or follow your device.
             </p>
           </div>
           <button type="button" className="theme-picker__close" aria-label="Close" onClick={onClose}>

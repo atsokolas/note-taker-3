@@ -94,6 +94,21 @@ describe('ThinkNotes first paint', () => {
     getQuestions.mockResolvedValue([]);
     getHighlights.mockResolvedValue([]);
   });
+  it('opens the narrow shelf beside its toggle and closes it after a selection', async () => {
+    const bounds = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 430 });
+    try {
+      render(<MemoryRouter><ThinkNotes /></MemoryRouter>);
+      const toggle = await screen.findByRole('button', { name: 'Show sidebar' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(await screen.findByRole('button', { name: /^Ideas/ }));
+      await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));
+    } finally {
+      bounds.mockRestore();
+    }
+  });
+
   it('does not call the list empty before it has loaded', async () => {
     let resolveShelf;
     getNotebookShelf.mockReturnValue(new Promise(resolve => { resolveShelf = resolve; }));

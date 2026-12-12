@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Note Taker</title>
+    <title>Noeis</title>
     <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -9,9 +9,9 @@
     <div id="loggedOutView" class="container" style="display: none;">
 
         <div id="loginView">
-            <h2>Welcome</h2>
+            <h2>Noeis</h2>
             <div class="cta-panel">
-                <p class="cta-title">New: Web workspace</p>
+                <p class="cta-title">Your Library on the web</p>
                 <p class="cta-text">Open the full app to browse, highlight, and organize everything.</p>
                 <a class="cta-link" href="https://noeis.io" target="_blank" rel="noreferrer">Go to noeis.io</a>
             </div>
@@ -24,7 +24,7 @@
                     <label for="password">Password:</label>
                     <input type="password" id="password" required>
                 </div>
-                <button type="submit" id="loginButton" class="primary-button">Login</button>
+                <button type="submit" id="loginButton" class="primary-button">Sign in</button>
             </form>
             <p id="loginStatusMessage" class="status"></p>
             <p class="toggle-link">
@@ -57,7 +57,7 @@
 
     </div>
     <div id="loggedInView" class="container" style="display: none;">
-        <h1 class="title">Save Article</h1>
+        <h1 class="title">Save to Library</h1>
         <div class="cta-panel">
             <p class="cta-title">Visit the web app</p>
             <p class="cta-text">View your highlights, notebooks, and PDFs in one calm workspace.</p>
@@ -73,14 +73,14 @@
         </div>
 
         <div class="form-group folder-creation">
-            <input type="text" id="newFolderName" placeholder="Or create a new folder...">
-            <button id="createFolderButton">+</button>
+            <input type="text" id="newFolderName" aria-label="New folder name" placeholder="Or create a new folder...">
+            <button id="createFolderButton" aria-label="Create folder">+</button>
         </div>
 
-        <button id="saveArticleButton">Save Article</button>
+        <button id="saveArticleButton">Save to Library</button>
         
         <hr>
-        <button id="logoutButton" class="secondary-button">Logout</button>
+        <button id="logoutButton" class="secondary-button">Sign out</button>
 
         <div id="statusMessage" role="status"></div>
     </div>

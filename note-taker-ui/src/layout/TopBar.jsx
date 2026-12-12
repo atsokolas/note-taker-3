@@ -78,6 +78,8 @@ const TopBar = ({
 }) => {
   const routerLocation = useLocation();
   const location = routeLocation || routerLocation;
+  const [roomsOpen, setRoomsOpen] = useState(false);
+  const roomsRef = useRef(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const moreMenuRef = useRef(null);
@@ -99,12 +101,16 @@ const TopBar = ({
     return location.pathname === item.to;
   }, [location]);
 
+  const currentRoom = primaryNav.find(isNavItemActive);
+  useEffect(() => { setRoomsOpen(false); }, [location.pathname, location.search]);
+
   const openSearch = () => onSearchOpen?.();
 
   useEffect(() => {
-    if (!moreOpen && !accountOpen) return undefined;
+    if (!roomsOpen && !moreOpen && !accountOpen) return undefined;
     const onPointerDown = (event) => {
       const target = event.target;
+      if (!roomsRef.current?.contains(target)) setRoomsOpen(false);
       if (moreMenuRef.current?.contains(target)) return;
       if (morePopoverRef.current?.contains(target)) return;
       if (accountMenuRef.current?.contains(target)) return;
@@ -114,17 +120,22 @@ const TopBar = ({
     };
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
+        const owner = roomsOpen ? roomsRef : moreOpen ? moreMenuRef : accountMenuRef;
+        owner.current?.querySelector('button')?.focus();
+        setRoomsOpen(false);
         setMoreOpen(false);
         setAccountOpen(false);
       }
     };
-    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('focusin', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('focusin', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [moreOpen, accountOpen]);
+  }, [roomsOpen, moreOpen, accountOpen]);
 
   const renderMenuItem = (item, onSelect, extraClass = '') => {
     const itemClass = `topbar__menu-item ${extraClass}`.trim();
@@ -178,30 +189,43 @@ const TopBar = ({
         <div className="topbar__left">
           <NavLink to="/" end className="topbar__brand" aria-label="Noeis home">
             <NoeisMark />
-            Noeis
+            <span className="topbar__name">Noeis</span>
           </NavLink>
           {/* Notebook owns its control in the left rail. Other Think surfaces
               keep the existing bar control. */}
           {onThink && !onNotebook ? <FocusMode /> : null}
         </div>
-        <nav className="topbar__primary-nav" aria-label="Primary navigation">
-          {primaryNav.map((item) => {
-            const active = isNavItemActive(item);
-            const goToKey = goToKeyFor(item.to);
-            return (
-              <Link
-                key={item.label}
-                to={item.to}
-                className={`topbar__primary-link${active ? ' is-active' : ''}`}
-                aria-current={active ? 'page' : undefined}
-              >
-                {item.label}
-                {goToKey ? (
-                  <span className="topbar__primary-key" aria-hidden="true">{goToKey.toUpperCase()}</span>
-                ) : null}
-              </Link>
-            );
-          })}
+        <nav ref={roomsRef} className="topbar__rooms" aria-label="Primary navigation">
+          <button
+            className="topbar__switch"
+            type="button"
+            aria-expanded={roomsOpen}
+            aria-controls="noeis-rooms"
+            onClick={() => setRoomsOpen(open => !open)}
+          >
+            {currentRoom?.label || 'Rooms'}
+            <svg aria-hidden="true" width="12" height="8" viewBox="0 0 12 8"><path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+          </button>
+          <div id="noeis-rooms" className="topbar__primary-nav" data-open={roomsOpen}>
+            {primaryNav.map((item) => {
+              const active = isNavItemActive(item);
+              const goToKey = goToKeyFor(item.to);
+              return (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  className={`topbar__primary-link${active ? ' is-active' : ''}`}
+                  onClick={() => setRoomsOpen(false)}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  {item.label}
+                  {goToKey ? (
+                    <span className="topbar__primary-key" aria-hidden="true">{goToKey.toUpperCase()}</span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </div>
         </nav>
         {searchMode === 'field' ? (
           <div className="topbar__search-slot">
@@ -214,6 +238,7 @@ const TopBar = ({
             >
               <span className="topbar__search-icon" aria-hidden="true" />
               <span className="topbar__search-trigger-label">Search</span>
+              <kbd aria-hidden="true">⌘K</kbd>
             </button>
           </div>
         ) : null}
@@ -292,6 +317,8 @@ const TopBar = ({
                 className={`topbar__button topbar__more-button ${moreOpen ? 'is-active' : ''}`}
                 aria-haspopup="menu"
                 aria-expanded={moreOpen}
+                aria-label="More"
+                title="More"
                 data-testid="topbar-more-button"
                 onClick={() => {
                   setMoreOpen((prev) => {
@@ -301,7 +328,10 @@ const TopBar = ({
                   });
                 }}
               >
-                More
+                <span className="topbar__more-label">More</span>
+                <svg aria-hidden="true" width="19" height="18" viewBox="0 0 19 18" fill="currentColor">
+                  <circle cx="3" cy="9" r="1.6" /><circle cx="9.5" cy="9" r="1.6" /><circle cx="16" cy="9" r="1.6" />
+                </svg>
               </button>
               <TopBarMenuPopover
                 open={moreOpen}
@@ -338,7 +368,9 @@ const TopBar = ({
                   });
                 }}
               >
-                <span className="topbar__avatar-glyph" aria-hidden="true" />
+                <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.55" fill="none" aria-hidden="true">
+                  <circle cx="10" cy="6" r="3.3" /><path d="M3.6 17a6.45 5.3 0 0 1 12.8 0" strokeLinecap="round" />
+                </svg>
               </button>
               <TopBarMenuPopover
                 open={accountOpen}

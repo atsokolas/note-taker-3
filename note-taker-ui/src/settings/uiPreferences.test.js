@@ -52,9 +52,10 @@ describe('uiPreferences', () => {
     expect(root.style.getPropertyValue('--wall-day')).toBe('');
   });
 
-  it('opens a reader who has saved nothing on Omarchy with the winding road on the wall', () => {
-    expect(DEFAULT_UI_SETTINGS).toMatchObject({ theme: 'omarchy', backdrop: 'road/base' });
-    expect(loadUiSettingsFromStorage()).toMatchObject({ theme: 'omarchy', backdrop: 'road/base' });
+  it('opens a reader who has saved nothing on light paper and respects an explicit wall', () => {
+    expect(DEFAULT_UI_SETTINGS).toMatchObject({ theme: 'light', backdrop: '' });
+    expect(loadUiSettingsFromStorage()).toMatchObject({ theme: 'light', backdrop: '' });
+    expect(normalizeUiSettings({ theme: 'omarchy', backdrop: 'road/base' })).toMatchObject({ theme: 'omarchy', backdrop: 'road/base' });
     expect(normalizeUiSettings({ theme: 'auto', backdrop: '' })).toMatchObject({ theme: 'auto', backdrop: '' });
     expect(THEME_OPTIONS.map((option) => option.value)).toEqual([
       'auto', 'light', 'dark', 'tokyo-midnight',
@@ -132,7 +133,7 @@ describe('uiPreferences', () => {
     expect(loadUiSettingsFromStorage().theme).toBe('light');
 
     persistUiSettingsToStorage({ ...DEFAULT_UI_SETTINGS, theme: 'not-a-theme' });
-    expect(loadUiSettingsFromStorage().theme).toBe('omarchy');
+    expect(loadUiSettingsFromStorage().theme).toBe('light');
   });
 
   it('keeps Tokyo Midnight when the OS color scheme changes', () => {

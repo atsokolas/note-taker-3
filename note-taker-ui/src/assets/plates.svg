@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 160 900" fill="#172f52">
+  <!-- Ten small prints on one sheet. Each block is 160 by 90. -->
+  <defs>
+    <pattern id="hatch" width="4" height="5" patternTransform="rotate(34)" patternUnits="userSpaceOnUse">
+      <path stroke="#fff8e5" stroke-width="1.2" d="M1 0V6"/>
+    </pattern>
+    <pattern id="lines" width="9" height="4" patternUnits="userSpaceOnUse">
+      <path stroke="#305977" stroke-width="1.5" d="M0 1h9"/>
+    </pattern>
+    <g id="sky"><circle cx="87" cy="44" r="39" fill="#c1dcdd"/><circle cx="103" cy="28" r="18" fill="#f3532b"/></g>
+    <path id="foot" d="m5 79 54-3 49 1 47 3-59 2-68-1z"/>
+    <path id="gull" d="M14 24q7-3 14 1 5-8 16-7-10 2-15 12-8-6-15-6"/>
+    <path id="sprig" d="M0 0q2-28 24-53Q12-48 9-31q-3-10-14-14-2 15 10 20l-4 9q-2-12-16-15Q-9-14 0-13l-4 13zm5-24q15-18 29-13Q19-20 5-24M2-10q8-14 24-9Q16-8 2-10"/>
+    <g id="volume"><path d="M87 0H9C-4 0-4 18 9 18h78z"/><path fill="#fff4d8" d="M87 3H17c-8 1-8 12 0 12h70q-4-6 0-12"/><path fill="url(#lines)" d="M20 5h62v8H20z"/></g>
+    <g id="column"><path d="M0 0h17v6h-2v37h2v4H0v-4h2V6H0z"/><path d="M5 7v35M10 7v35" stroke="#fff6db" stroke-width="2"/></g>
+    <g id="cloud"><path d="M0 0h59l-8-2-17-1-5-5-6-1-9 5z" fill="#fffae6"/></g>
+  </defs>
+  <!-- Library -->
+  <g>
+    <use xlink:href="#sky"/><use xlink:href="#foot"/>
+    <use xlink:href="#sprig" transform="translate(109 74) rotate(9)" fill="#31706b"/>
+    <use xlink:href="#sprig" transform="translate(118 77) rotate(-37) scale(.71)"/>
+    <use xlink:href="#volume" x="20" y="60"/>
+    <use xlink:href="#volume" transform="translate(117 42) scale(-1 1)" fill="#2451ae"/>
+    <use xlink:href="#volume" transform="translate(14 38) rotate(-11)" fill="#2c685f"/>
+    <path fill="#f35529" d="M70 31h12v21l-6-6-6 6z"/>
+  </g>
+  <!-- Think -->
+  <g transform="translate(0 90)">
+    <use xlink:href="#sky"/><use xlink:href="#foot"/>
+    <path d="m18 75 54-19 73 9-50 14z" fill="#fff6db" stroke="#234b82" stroke-width="2"/>
+    <path d="M38 47h23v7q12 4 13 9v15H25V63l13-9z"/>
+    <path d="M34 46h31v6H34zm5 14h24v13H39z" fill="#2451ae"/>
+    <path fill="#f3532b" d="M45 63h12v8H45z"/>
+    <path d="M51 49C57 18 80 18 92 9l-4 9q14-15 54-16l-25 21-12 2 7 2-22 12-11-2 3 4-25 5z" fill="#174797"/>
+    <path d="M51 49Q80 24 136 5L94 36l-17-3 2 5z" fill="url(#hatch)"/>
+    <path fill="none" stroke="#142d54" stroke-width="2" d="M49 49q34-31 73-40M79 67l7-3-3 4q23-6 20-1l16-1"/>
+  </g>
+  <!-- Wiki -->
+  <g transform="translate(0 180)">
+    <use xlink:href="#sky"/><use xlink:href="#foot"/><use xlink:href="#gull"/>
+    <path fill="#2451ae" d="M24 76 49 50h27V38h26v14l15 1 22 25z"/>
+    <path fill="#fff9e6" d="M39 78V47h65v31h-9V61a9 9 0 0 0-18 0v17h-9V61a9 9 0 0 0-18 0v17z"/>
+    <path d="M35 44h71v6H35zm19-3a21 21 0 0 1 42 0zm20-19V10h2v13zM21 77l8-43 6 42zm85 0 9-50 6 46 7-35 8 40z"/>
+    <path d="M59 41q1-17 19-20l4 21z" fill="url(#hatch)"/>
+    <use xlink:href="#cloud" x="83" y="22"/>
+  </g>
+  <!-- Editions -->
+  <g transform="translate(0 270)">
+    <use xlink:href="#sky"/><use xlink:href="#foot"/>
+    <g transform="translate(24 18) rotate(-6 56 30)">
+      <path d="M13 4h100v53q-2 8-10 8H2z"/>
+      <path fill="#fff9e6" stroke="#172f52" stroke-width="2" d="M4 0h97v53l4 8H8q-6-1-8-7z"/>
+      <path d="M10 7h86v9H10zm0 11h86v2H10z"/>
+      <path d="M10 25h38v24H10z" fill="#a9d5d5"/><circle cx="36" cy="34" r="7" fill="#f4572d"/>
+      <path d="m10 49 11-16 12 10 7-3 8 9z" fill="#2451ae"/>
+      <path fill="url(#lines)" d="M53 25h18v30H53zm23 0h19v30H76zM10 51h38v6H10z"/>
+    </g>
+  </g>
+  <!-- Judgment -->
+  <g transform="translate(0 360)">
+    <use xlink:href="#sky"/><use xlink:href="#foot"/>
+    <path d="m80 22 5 47 17 8H53l21-9z"/><circle cx="79" cy="19" r="6"/>
+    <path fill="none" stroke="#142d54" stroke-width="2" d="m10 59 24-28 21 28m45-14 20-28 21 28M25 32l106-17"/>
+    <path fill="#2451ae" d="M7 57h51q-24 35-51 0m90-13h47q-24 31-47 0"/>
+    <path fill="url(#hatch)" d="M8 57h42q-25 33-42 0m90-13h40q-23 27-40 0"/>
+  </g>
+  <!-- Museum -->
+  <g transform="translate(0 450)">
+    <use xlink:href="#sky"/><use xlink:href="#gull"/><use xlink:href="#foot"/>
+    <path fill="#20499b" d="M33 29 77 8l50 21v4H33zM26 78v-6h105v6z"/>
+    <path fill="#fff5e0" d="m45 28 32-15 36 15z"/>
+    <use xlink:href="#column" transform="translate(37 33) scale(.89)"/>
+    <use xlink:href="#column" transform="translate(60 33) scale(.89)"/>
+    <use xlink:href="#column" transform="translate(83 33) scale(.89)"/>
+    <use xlink:href="#column" transform="translate(106 33) scale(.89)"/>
+    <use xlink:href="#sprig" transform="translate(132 77) scale(.6)" fill="#377068"/>
+  </g>
+  <!-- Work -->
+  <g transform="translate(0 540)">
+    <use xlink:href="#sky"/><use xlink:href="#foot"/>
+    <path fill="#2451ae" d="M32 29h83v42H32zM26 16h95v12H26z"/>
+    <path fill="#fff6e0" stroke="#142d54" stroke-width="2.5" d="M32 28h83l-14 48H18z"/>
+    <path stroke="#142d54" stroke-width="4" d="M47 11v12m51-12v12M41 38h58M38 49h58M35 60h58"/>
+    <path fill="#f3532b" d="m73 71 46-58 10 8-48 54-15 5z"/>
+    <path d="m72 70 7 6-13 4zM119 14l6-8 10 9-7 7z"/>
+  </g>
+  <!-- Books -->
+  <g transform="translate(0 630)">
+    <use xlink:href="#sky"/><use xlink:href="#foot"/>
+    <path d="M23 75V22h19v53zm22 0V10h21v65z"/>
+    <path fill="#2552af" d="M69 75V29h16v46zm38 2L84 19l20-8 23 59z"/>
+    <path fill="url(#hatch)" d="M46 15h18v30H46zm40 6 17-7 12 30-17 7z"/>
+    <path stroke="#ffda84" stroke-width="3" d="M26 28h13M26 32h13M48 63h15m-15 4h15M71 36h12m22 26 15-6"/>
+    <path fill="#f3532b" d="M27 42h11v17l-6-4-5 4z"/>
+  </g>
+  <!-- A passage -->
+  <g transform="translate(0 720)">
+    <use xlink:href="#sky"/><use xlink:href="#gull"/><use xlink:href="#cloud" x="89" y="42"/>
+    <path fill="#2451ae" d="M6 69q23-13 39-6l14 4 43-2 21-5 32 8-28 2-20 7-70 1z"/>
+    <path fill="#fff6e0" stroke="#172f52" stroke-width="2" d="m35 57 41-48-1 48zm47 0V21l23 36z"/>
+    <path d="M31 61h84l-12 9H43z"/><path fill="#f3532b" d="m76 5-24 1 25 7z"/>
+    <path fill="#fff6e0" d="M6 74l66-1-29 4zm71 1 59-3-9 4z"/>
+  </g>
+  <!-- Correspondence -->
+  <g transform="translate(0 810)">
+    <use xlink:href="#sky"/><use xlink:href="#foot"/>
+    <g transform="rotate(-7 80 50)">
+      <path fill="#fff8e9" stroke="#142d54" stroke-width="3" d="M30 23h93v49H30z"/>
+      <path fill="#2552af" d="m31 24 46 28 45-28z"/>
+      <path fill="url(#hatch)" d="M34 26h85L76 51z"/>
+      <path d="M32 70 67 47m19 0 36 24" fill="none" stroke="#142d54" stroke-width="2"/>
+      <circle cx="77" cy="52" r="8" fill="#f3532b"/>
+    </g>
+  </g>
+</svg>

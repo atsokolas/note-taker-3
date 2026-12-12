@@ -1,7 +1,8 @@
+import EditionPrint from './EditionPrint';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  hasNew, issueLine, plural, runGrid, sectionTones, stateOf, updatedLine, WATCH_STATUS, watchThreads, windowLine
+  costLine, hasNew, issueLine, latestOf, plural, runGrid, sectionTones, stateOf, updatedLine, WATCH_STATUS, watchThreads, windowLine
 } from '../../pages/editionModel';
 
 const SAID = {
@@ -45,20 +46,32 @@ const yoursLine = (issue) => [
  * 10³ — one paper over its run. Newest issue first, each in one line: which
  * issue, which week, what it said, what it held, and what you did with it.
  */
-export default function EditionRun({ paper }) {
+export default function EditionRun({ paper, resume }) {
+  const latest = latestOf(paper);
+  const issuePath = `/editions/${encodeURIComponent(latest._id)}`;
+  const resumeHere = resume?.issueId === latest._id && latest.items?.some(item => item.itemId === resume.itemId);
+  const name = issueLine({ ...latest, issueLabel: paper.issueLabel }) || windowLine(latest);
   const grid = runGrid(paper);
   const tones = sectionTones(grid.sections);
   return (
     <section className="edition-run" aria-labelledby="edition-run-title">
       <header className="edition-run__head">
-        <h1 id="edition-run-title">{paper.title}</h1>
-        <p>
-          {[
-            plural(paper.issues.length, paper.issueLabel.toLowerCase()),
-            hasNew(paper.issues) ? 'something new' : ''
-          ].filter(Boolean).join(' · ')}
-        </p>
+        <div>
+          <p className="press-label">{[name, windowLine(latest), updatedLine(latest)].filter((v, i, a) => v && i === a.indexOf(v)).join(' · ')}</p>
+          <h1 id="edition-run-title">{paper.title}</h1>
+          {latest.headline && latest.headline !== paper.title && <h2>{latest.headline}</h2>}
+          {latest.standfirst && <p>{latest.standfirst}</p>}
+          <div className="press-actions">
+            <Link className="press-cta" to={resumeHere ? `${issuePath}?item=${encodeURIComponent(resume.itemId)}` : issuePath}>
+              {resumeHere ? 'Continue reading' : 'Read the latest issue'} →
+            </Link>
+            {latest.items?.length ? <span>{costLine(latest.items)}</span> : null}
+          </div>
+        </div>
+        <EditionPrint profile={paper.title} number={latest.number} />
       </header>
+      <Watching paper={paper} />
+      <h2 className="edition-run__archive">{plural(paper.issues.length, paper.issueLabel.toLowerCase())}</h2>
       <ol className="edition-run__issues">
         {grid.rows.map(({ issue, cells }) => (
           <li key={issue._id}>
@@ -80,7 +93,6 @@ export default function EditionRun({ paper }) {
           </li>
         ))}
       </ol>
-      <Watching paper={paper} />
     </section>
   );
 }
@@ -97,13 +109,20 @@ function Watching({ paper }) {
     <div>
       <h3>{heading}</h3>
       <ul>
-        {threads.map(({ watch, since, status, note }) => (
-          <li key={watch}>
-            <span className={`reading-status reading-status--${status}`}>{WATCH_STATUS[status]}</span>
-            <Link to={`/editions/${encodeURIComponent(since._id)}`}>{watch}</Link>
-            <small>{[issueLine({ ...since, issueLabel: paper.issueLabel }) || windowLine(since), note].filter(Boolean).join(' · ')}</small>
-          </li>
-        ))}
+        {threads.map(({ watch, since, status, note }) => {
+          const next = status !== 'open' && paper.issues[paper.issues.indexOf(since) + 1];
+          return (
+            <li key={watch}>
+              <span className={`reading-status reading-status--${status}`}>{WATCH_STATUS[status]}</span>
+              <Link to={`/editions/${encodeURIComponent(since._id)}`}>{watch}</Link>
+              <small>
+                {issueLine({ ...since, issueLabel: paper.issueLabel }) || windowLine(since)}
+                {next && <> → <Link to={`/editions/${encodeURIComponent(next._id)}`}>{issueLine({ ...next, issueLabel: paper.issueLabel }) || windowLine(next)}</Link></>}
+                {note && ` · ${note}`}
+              </small>
+            </li>
+          );
+        })}
       </ul>
     </div>
   ) : null);

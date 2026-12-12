@@ -19,7 +19,7 @@ const formatPercent = (value = 0) => percentFormatter.format(Number(value) || 0)
 const barTrackStyle = {
   height: 8,
   borderRadius: 999,
-  background: 'rgba(255, 255, 255, 0.08)',
+  background: 'var(--noeis-rule)',
   overflow: 'hidden'
 };
 
@@ -27,7 +27,7 @@ const barFillStyle = (value) => ({
   width: `${Math.max(0, Math.min(100, Math.round((Number(value) || 0) * 100)))}%`,
   height: '100%',
   borderRadius: 999,
-  background: 'linear-gradient(90deg, rgba(106, 227, 255, 0.9), rgba(158, 241, 179, 0.85))'
+  background: 'var(--noeis-action)'
 });
 
 const cardGridStyle = {
@@ -41,9 +41,9 @@ const metricCardStyle = {
   flexDirection: 'column',
   gap: 8,
   padding: 18,
-  borderRadius: 18,
-  background: 'rgba(255, 255, 255, 0.03)',
-  border: '1px solid rgba(255, 255, 255, 0.08)'
+  borderRadius: 'var(--noeis-radius-panel)',
+  background: 'var(--noeis-paper)',
+  border: '1px solid var(--noeis-rule)'
 };
 
 const tableStyle = {
@@ -56,13 +56,13 @@ const thStyle = {
   fontSize: 12,
   letterSpacing: '0.08em',
   textTransform: 'uppercase',
-  color: 'rgba(255, 255, 255, 0.6)',
-  padding: '0 0 12px'
+  color: 'var(--noeis-ink-muted)',
+  padding: '0 14px 12px 0'
 };
 
 const tdStyle = {
-  padding: '14px 0',
-  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+  padding: '14px 14px 14px 0',
+  borderTop: '1px solid var(--noeis-rule)',
   verticalAlign: 'top'
 };
 
@@ -114,17 +114,16 @@ const TrendChart = ({ rows = [] }) => (
       <p className="muted small">No attributed trend data yet.</p>
     ) : (
       <>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${rows.length}, minmax(28px, 1fr))`, gap: 10, alignItems: 'end', minHeight: 180 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${rows.length}, minmax(40px, 1fr))`, overflowX: 'auto', gap: 10, alignItems: 'end', minHeight: 180 }}>
           {rows.map((row) => (
             <div key={row.date} style={{ display: 'grid', gap: 8, justifyItems: 'center' }}>
               <div
                 aria-label={`${row.label}: ${row.signupViewed} views, ${row.signupsCompleted} signups, ${row.activatedUsers} activated`}
                 style={{
                   width: '100%',
-                  minHeight: 24,
-                  height: `${Math.max(16, Math.round(row.heightRatio * 140))}px`,
-                  borderRadius: 16,
-                  background: 'linear-gradient(180deg, rgba(106, 227, 255, 0.92), rgba(158, 241, 179, 0.75))'
+                  height: `${row.heightRatio * 140}px`,
+                  borderRadius: '4px 4px 0 0',
+                  background: 'var(--noeis-action)'
                 }}
               />
               <div style={{ textAlign: 'center' }}>
@@ -276,7 +275,7 @@ const MarketingAnalytics = () => {
   );
 
   return (
-    <Page>
+    <Page className="growth-page">
       <PageHeader
         eyebrow="Growth"
         title="Marketing analytics"
@@ -304,7 +303,7 @@ const MarketingAnalytics = () => {
             {viewModel.summaryCards.map((card) => (
               <div key={card.key} style={metricCardStyle}>
                 <span className="muted-label">{card.label}</span>
-                <div style={{ fontSize: 30, fontWeight: 700 }}>{card.value}</div>
+                <div className="growth-page__number">{card.value}</div>
                 <div className="muted small">{card.context}</div>
               </div>
             ))}

@@ -143,6 +143,31 @@ const renderLandingSections = (home = HOME) => `
   <div class="public-site__examples-grid">${examples.map(example => link(example.title, example.href, 'public-site__example-link', outward)).join('')}</div>
 </section>`;
 
+const renderStarterPackCards = () => examples.map((pack) => `
+      <li><a class="public-site__guide-row" data-cta="example_card" href="${escapeHtml(pack.href)}"><div>
+        <h3>${escapeHtml(pack.title)}</h3>
+        <p>${escapeHtml(pack.description)}</p></div><span aria-hidden="true">↗</span>
+      </a></li>`).join('').trimStart();
+
+const renderExamplesBody = copy => `
+      <div class="public-site__wrap public-site__guides-hero">
+        <h1>${escapeHtml(copy.headline)}</h1>
+        <p class="public-site__deck">${escapeHtml(copy.lede)}</p>
+      </div>
+      <div class="public-site__wrap public-site__guide-index">
+        <section class="public-site__task">
+          <h2>Open a collection</h2>
+          <ul>${renderStarterPackCards()}</ul>
+        </section>
+        <section class="public-site__task">
+          <h2>Start your own</h2>
+          <div class="public-site__actions">
+            <a class="public-site__button" data-cta="examples" data-target="/register" href="/register?via=marketing&amp;entry=examples&amp;cta=examples&amp;page_type=examples">Build your own research wiki</a>
+            <a class="public-site__action" href="/from-saved-article-to-draft-in-noeis">See the draft workflow</a>
+          </div>
+        </section>
+      </div>`;
+
 const renderGuidesBody = ({ guides, agentGuide, hubs }) => {
   const catalog = new Map(guides.map(guide => [guide.slug, { ...guide, href: `/${guide.slug}` }]));
   if (agentGuide) catalog.set('agent-setup', agentGuide);
@@ -204,6 +229,7 @@ module.exports = {
   renderLandingIntro,
   renderLandingSpecimen,
   renderLandingSections,
+  renderExamplesBody,
   renderGuidesBody,
   renderGuideBody
 };
