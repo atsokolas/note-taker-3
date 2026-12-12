@@ -1,7 +1,8 @@
+import EditionPrint from './EditionPrint';
 import React, { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { costLine, coverFigure, dekOf, frontPage, headlineOf, hasNew, issueLine, latestOf, updatedLine, windowLine } from '../../pages/editionModel';
-import { Figures, Passage, SourceLink, Why } from './EditionLayer';
+import { costLine, coverFigure, frontPage, headlineOf, hasNew, issueLine, latestOf, sourcePath, updatedLine, windowLine } from '../../pages/editionModel';
+import { LeadReading, SourceLink, Why } from './EditionLayer';
 
 /* Each paper wears its own cover, in the house's own inks. */
 const COVERS = ['ink', 'thread', 'living', 'slate', 'danger'];
@@ -11,7 +12,7 @@ const SHELF = 30;
 
 const issueName = (paper, issue) => issueLine({ ...issue, issueLabel: paper.issueLabel }) || windowLine(issue);
 const inkOf = (papers, paper) => COVERS[papers.indexOf(paper) % COVERS.length];
-const findingPath = (issue, item) => `/editions/${encodeURIComponent(issue._id)}?item=${encodeURIComponent(item.itemId)}`;
+const findingPath = (issue, item) => sourcePath(issue._id, item.itemId);
 
 /* A paper's newest issue, facing out: its strongest figure, its headline,
    and "New" ahead of its date when you have not read it. */
@@ -24,6 +25,7 @@ function Cover({ papers, paper, opened, open = false }) {
         {hasNew(paper.issues) ? <b>New · </b> : null}{[issueName(paper, latest), updatedLine(latest)].filter(Boolean).join(' · ')}
       </span>
       <span className="stand__title">{paper.title}</span>
+      <EditionPrint profile={paper.title} number={latest.number} />
       {figure ? (
         <span className="stand__figure">
           {figure.value}
@@ -37,13 +39,6 @@ function Cover({ papers, paper, opened, open = false }) {
   return open
     ? <div className={className}>{face}</div>
     : <Link className={className} data-noeis-item to={`/editions?open=${encodeURIComponent(paper.profile)}`}>{face}</Link>;
-}
-
-/* Under each headline: why the agent filed it, or else what it found. */
-function Blurb({ item }) {
-  if (item.why) return <Why item={item} />;
-  const dek = dekOf(item);
-  return dek ? <p className="stand__dek">{dek}</p> : null;
 }
 
 /**
@@ -81,8 +76,8 @@ function Spread({ papers, paper, opened }) {
                   <li key={item.itemId}>
                     <span className="stand__number">{String(index + 1).padStart(2, '0')}</span>
                     <Link to={findingPath(issue, item)}>{headlineOf(item)}</Link>
-                    <Blurb item={item} />
-                    <SourceLink item={item} />
+                    <SourceLink item={item} editionId={issue._id} />
+                    <Why item={item} brief />
                   </li>
                 ))}
               </ol>
@@ -90,18 +85,14 @@ function Spread({ papers, paper, opened }) {
                 <article className="stand__feature">
                   <span className="front-kicker">The feature</span>
                   <h3><Link to={findingPath(issue, lead.item)}>{headlineOf(lead.item)}</Link></h3>
-                  <Why item={lead.item} />
-                  <SourceLink item={lead.item} />
-                  <Figures figures={lead.item.figures} />
-                  <p className="front__body">{lead.item.finding}</p>
-                  <Passage item={lead.item} />
+                  <LeadReading issue={issue} item={lead.item} />
                 </article>
               ) : null}
-              <Link className="front__more" to={`/editions/${encodeURIComponent(issue._id)}`}>Read the whole issue →</Link>
             </>
           ) : (
-            <p className="front__empty">{issue ? 'Nothing has been filed into this issue yet.' : 'Opening this issue…'}</p>
+            <p className="front__empty">{issue ? 'There are no findings in this issue.' : 'Opening this issue…'}</p>
           )}
+          {issue && <Link className="front__more" to={`/editions/${encodeURIComponent(issue._id)}`}>Read the whole issue →</Link>}
         </div>
       </div>
     </section>
@@ -122,29 +113,24 @@ export default function EditionNewsstand({ papers, opened }) {
     .sort((left, right) => Date.parse(right.issue.windowStart) - Date.parse(left.issue.windowStart))
     .slice(0, SHELF);
   return (
-    <section className="stand stands-on-wall" aria-label="Newsstand">
+    <section className="stand" aria-label="Newsstand">
+      <h1 className="stand__mast">Newsstand</h1>
       <div className="stand__rack">
         {papers.map(paper => <Cover key={paper.profile} papers={papers} paper={paper} opened={opened} />)}
       </div>
-      <div className="stand__shelf" aria-hidden="true" />
 
       {backIssues.length ? (
         <>
           <h2 className="stand__back">Back issues</h2>
-          <div className="stand__spines">
+          <div className="stand__archive">
             {backIssues.map(({ paper, issue }) => (
-              <Link
-                key={issue._id}
-                to={`/editions/${encodeURIComponent(issue._id)}`}
-                className={`stand__spine stand__cover--${inkOf(papers, paper)}`}
-                title={`${paper.title}, ${issueName(paper, issue)}`}
-                aria-label={`${paper.title}, ${issueName(paper, issue)}`}
-              >
-                <span>{issueName(paper, issue)}</span>
+              <Link key={issue._id} to={`/editions/${encodeURIComponent(issue._id)}`}>
+                <span>{windowLine(issue)}</span>
+                <strong>{issue.headline || issue.standfirst || paper.title}</strong>
+                <span>{paper.title} · {issueName(paper, issue)}</span>
               </Link>
             ))}
           </div>
-          <div className="stand__shelf" aria-hidden="true" />
         </>
       ) : null}
     </section>

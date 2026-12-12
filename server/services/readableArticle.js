@@ -175,6 +175,12 @@ const withinTime = (work, ms) => {
   return Promise.race([work, ceiling]).finally(() => clearTimeout(timer));
 };
 
+const fillEmptyArticleBody = ({ Article, userId, url, content }) => Article.findOneAndUpdate(
+  { userId, url, content: { $in: [null, ''] } },
+  { $set: { content } },
+  { new: true }
+);
+
 /**
  * Fill in the bodies of links that arrived bare, a few at a time, after the
  * response that brought them has gone. Only an empty body is ever written, so
@@ -197,11 +203,7 @@ const fillArticleBodies = async ({
       try {
         const content = await withinTime(Promise.resolve().then(() => fetchBody(url)), timeoutMs);
         if (!content) continue;
-        const article = await Article.findOneAndUpdate(
-          { userId, url, content: { $in: [null, ''] } },
-          { $set: { content } },
-          { new: true }
-        );
+        const article = await fillEmptyArticleBody({ Article, userId, url, content });
         if (article && onFilled) await onFilled(article);
       } catch (error) {
         console.warn(`Could not fetch a body for ${url}:`, error?.message || error);
@@ -218,6 +220,7 @@ module.exports = {
   fetchArticleBody,
   fetchReadableArticle,
   fillArticleBodies,
+  fillEmptyArticleBody,
   paragraphsToHtml,
   stripTags,
   titleFrom

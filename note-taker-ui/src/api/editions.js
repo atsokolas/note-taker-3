@@ -9,6 +9,16 @@ import { getAuthHeaders } from '../hooks/useAuthHeaders';
  * is the reader's side of that door.
  */
 
+export const listEditionProfiles = async () => {
+  const { data } = await api.get('/api/edition-profiles', getAuthHeaders());
+  return data?.profiles || [];
+};
+
+export const createEditionProfile = async profile => {
+  const { data } = await api.post('/api/edition-profiles', profile, getAuthHeaders());
+  return data;
+};
+
 export const listEditions = async ({ profile = '', limit, open = '' } = {}) => {
   const params = new URLSearchParams();
   if (profile) params.set('profile', profile);
@@ -25,6 +35,15 @@ export const getEdition = async (id) => {
 };
 
 /** The crossing: an agent's source becomes a row in your own library. */
+// Reading is transient. Only the explicit Keep or Later routes add to Library.
+export const readEditionItem = async (editionId, itemId, signal) => {
+  const { data } = await api.get(
+    `/api/editions/${encodeURIComponent(editionId)}/items/${encodeURIComponent(itemId)}/read`,
+    { ...getAuthHeaders(), signal }
+  );
+  return data;
+};
+
 export const saveEditionItem = async (editionId, itemId) => {
   const res = await api.post(
     `/api/editions/${encodeURIComponent(editionId)}/items/${encodeURIComponent(itemId)}/save`,

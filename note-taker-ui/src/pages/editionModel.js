@@ -34,6 +34,7 @@ export const windowLine = ({ windowStart, windowEnd } = {}) => {
   if (!start || !end) return '';
   const short = month => MONTHS[month].slice(0, 3);
   const left = `${short(start.getUTCMonth())} ${start.getUTCDate()}`;
+  if (start.getTime() === end.getTime()) return left;
   const right = start.getUTCMonth() === end.getUTCMonth()
     ? `${end.getUTCDate()}`
     : `${short(end.getUTCMonth())} ${end.getUTCDate()}`;
@@ -324,8 +325,13 @@ export const aheadLine = (issue = {}, issueLabel = 'Edition', now = Date.now()) 
   const on = date => `${DAYS[date.getUTCDay()].slice(0, 3)}, ${shortDay(date)}`;
   if (state === 'open') return `Opens ${on(start)}`;
   if (state === 'filling') return `Still filling, through ${on(end)}`;
-  const span = end.getTime() - start.getTime();
-  const next = { windowStart: new Date(end.getTime() + DAY_MS), windowEnd: new Date(end.getTime() + DAY_MS + span) };
+  const windowStart = new Date(end.getTime() + DAY_MS);
+  const wholeMonth = start.getUTCDate() === 1 && windowStart.getUTCDate() === 1
+    && start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear();
+  const windowEnd = wholeMonth
+    ? new Date(Date.UTC(windowStart.getUTCFullYear(), windowStart.getUTCMonth() + 1, 0))
+    : new Date(windowStart.getTime() + end.getTime() - start.getTime());
+  const next = { windowStart, windowEnd };
   const name = (Number(issue.number) > 0 && issueLine({ issueLabel, number: Number(issue.number) + 1 })) || 'The next one';
   return `${name} covers ${windowLine(next)}`;
 };
@@ -450,12 +456,29 @@ export const watchThreads = (issues = []) => {
 /* What a finding means, in its own plain line, before the title of the source it rests on. */
 export const headlineOf = (item = {}) => item.plain || item.title;
 
-/* A line under a headline in a contents list: the finding's first sentence,
-   unless the headline already says it. */
+/* Use only filed words. Prefer the agent's reason, then a short finding,
+   skipping any sentence that just repeats the headline or the source title. */
+const comparable = text => String(text || '').toLowerCase().replace(/[\s.!?…]+$/u, '').trim();
 export const dekOf = (item = {}) => {
-  const first = String(item.finding || '').replace(/\s+/g, ' ').trim().match(/^.*?[.!?](?=\s|$)|^.+/)?.[0] || '';
-  return first === headlineOf(item) ? '' : first;
+  const headings = [item.plain, item.title].map(comparable);
+  const fields = [item.why, item.finding, item.note, item.boundary];
+  for (const field of fields) {
+    const text = String(field || '').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    for (const sentence of text.match(/.+?(?:[.!?](?=\s+[^a-z])|$)/gu) || []) {
+      const line = sentence.trim();
+      if (headings.includes(comparable(line))) continue;
+      if (line.length <= 185) return line;
+      const excerpt = line.slice(0, 182).replace(/\s+\S*$/, '').trimEnd();
+      return excerpt + '…';
+    }
+  }
+  // Older issues sometimes contain the same words in every field.
+  return String(item.finding || item.why || '').trim().slice(0, 185);
 };
+
+export const sourcePath = (editionId, itemId) =>
+  `/editions/${encodeURIComponent(editionId)}?item=${encodeURIComponent(itemId)}&source=1`;
 
 /* The newest issue of a paper: what its cover and its front-page column print. */
 export const latestOf = paper => paper.issues[paper.issues.length - 1];

@@ -185,23 +185,26 @@ describe('the newsstand', () => {
     shares = [];
     skipShareLookups = 0;
     readArticle = async () => ({ ok: true, url: '', title: 'The page’s own title', content: 'The body.', error: '' });
+    const matches = (row, query) => Object.entries(query)
+      .every(([key, value]) => value?.$in
+        ? value.$in.includes(row[key] ?? null)
+        : String(row[key]) === String(value));
     const Article = {
-      findOneAndUpdate: async (query, patch) => {
-        const existing = articles.find((row) => {
-          if (query._id) return String(row._id) === String(query._id);
-          return row.url === query.url && row.userId === query.userId;
-        });
+      findOne: (query) => ({
+        lean: async () => structuredClone(articles.find(row => matches(row, query)) || null)
+      }),
+      findOneAndUpdate: async (query, patch, { upsert } = {}) => {
+        const existing = articles.find(row => matches(row, query));
         if (existing) {
           Object.assign(existing, patch.$set || {});
           return existing;
         }
+        if (!upsert) return null;
         const row = { _id: `article-${articles.length + 1}`, ...query, ...(patch.$setOnInsert || {}) };
         articles.push(row);
         return row;
       }
     };
-    const shareMatch = (row, query) => Object.entries(query)
-      .every(([key, value]) => String(row[key]) === String(value));
     const SharedEdition = {
       findOne: (query) => ({
         lean: async () => {
@@ -209,7 +212,7 @@ describe('the newsstand', () => {
             skipShareLookups -= 1;
             return null;
           }
-          return shares.find(row => shareMatch(row, query)) || null;
+          return shares.find(row => matches(row, query)) || null;
         }
       }),
       create: async (doc) => {
@@ -224,13 +227,13 @@ describe('the newsstand', () => {
         return row;
       },
       findOneAndUpdate: async (query, patch) => {
-        const row = shares.find(entry => shareMatch(entry, query));
+        const row = shares.find(entry => matches(entry, query));
         if (!row) return null;
         Object.assign(row, patch.$set || patch);
         return row;
       },
       deleteOne: async (query) => {
-        const index = shares.findIndex(row => shareMatch(row, query));
+        const index = shares.findIndex(row => matches(row, query));
         if (index !== -1) shares.splice(index, 1);
         return { deletedCount: index === -1 ? 0 : 1 };
       }
@@ -407,6 +410,84 @@ describe('the newsstand', () => {
     });
   });
 
+  describe('reading a source before keeping it', () => {
+    const issue = async (passage = '') => {
+      const made = await send('/api/editions', 'POST', week({
+        items: [item({ passage }), item({ title: 'A second', url: 'https://example.com/two' })]
+      }));
+      return `/api/editions/${made.body._id}/items/item-1/read`;
+    };
+
+    it('reads only the filed URL, checking the passage without changing the issue or Library', async () => {
+      const path = await issue('Loss keeps falling');
+      const original = JSON.stringify(Edition.rows);
+      articles.push({ _id: 'theirs', userId: 'user-2', url: item().url, content: 'Private copy' });
+      readArticle = jest.fn(async () => ({ ok: true, content: 'Loss keeps falling.\n\nA & B <script>' }));
+      const response = await fetch(`${url}${path}?url=https://example.com/other`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toMatch(/no-store/);
+      expect(await response.json()).toEqual({
+        content: '<p>Loss keeps falling.</p>\n<p>A &amp; B &lt;script&gt;</p>',
+        passageCheck: 'found',
+        savedArticleId: null
+      });
+      expect(readArticle.mock.calls).toEqual([[{ url: item().url }]]);
+      expect(JSON.stringify(Edition.rows)).toBe(original);
+      expect(articles).toHaveLength(1);
+      expect(saved).toEqual([]);
+    });
+
+    it('uses the owner’s existing copy and never returns notes or active markup', async () => {
+      const path = await issue('Different claim');
+      articles.push({
+        _id: 'mine', userId: 'user-1', url: item().url, highlights: [{ note: 'Private note' }],
+        content: '<p>My <em>saved</em> copy.</p><script>Different claim</script>'
+      });
+      readArticle = jest.fn();
+      expect(await send(path)).toEqual({
+        status: 200,
+        body: { content: '<p>My saved copy.</p>', passageCheck: 'missing', savedArticleId: 'mine' }
+      });
+      expect(readArticle).not.toHaveBeenCalled();
+      expect(Edition.rows[0].items[0].savedArticleId).toBeFalsy();
+      expect(saved).toEqual([]);
+    });
+
+    it('reads past an empty saved link without filling it or claiming a saved passage', async () => {
+      const path = await issue();
+      articles.push({ _id: 'mine', userId: 'user-1', url: item().url, content: '' });
+      Edition.rows[0].items[0].savedArticleId = 'mine';
+      expect((await send(path)).body).toEqual({ content: '<p>The body.</p>', passageCheck: '', savedArticleId: null });
+      expect(articles[0].content).toBe('');
+      expect(saved).toEqual([]);
+    });
+
+    it('refuses agents and unowned or unknown items before fetching', async () => {
+      const path = await issue();
+      readArticle = jest.fn();
+      asAgent = true;
+      expect((await send(path)).status).toBe(403);
+      asAgent = false;
+      expect((await send(path.replace('item-1', 'missing'))).status).toBe(404);
+      Edition.rows[0].userId = 'user-2';
+      expect((await send(path)).status).toBe(404);
+      expect(readArticle).not.toHaveBeenCalled();
+    });
+
+    it('returns a safe fallback for unavailable and empty sources without saving a stub', async () => {
+      const path = await issue('A claim');
+      for (const result of [{ ok: false, error: 'private diagnostic', content: 'Access denied' }, { ok: true, content: '  ' }]) {
+        readArticle = async () => result;
+        expect(await send(path)).toEqual({
+          status: 422,
+          body: { error: 'This source is unavailable here. Open the original instead.' }
+        });
+      }
+      expect(articles).toEqual([]);
+      expect(saved).toEqual([]);
+    });
+  });
+
   describe('the save door', () => {
     it('takes a source across into the library and remembers that it did', async () => {
       asAgent = true;
@@ -449,16 +530,47 @@ describe('the newsstand', () => {
       expect(articles[0].content).toBe('');
     });
 
-    /* Keyed on the URL, like every other save, so taking a source you already
-       own adopts your copy instead of forking it. */
-    it('adopts a source the reader already owns', async () => {
-      articles.push({ _id: 'mine', url: 'https://example.com/paper', userId: 'user-1' });
-      asAgent = true;
-      const made = await send('/api/editions', 'POST', week());
-      asAgent = false;
-      const res = await send(`/api/editions/${made.body._id}/items/item-1/save`, 'POST');
-      expect(res.body.articleId).toBe('mine');
-      expect(articles).toHaveLength(1);
+    const keep = async (action, passage) => {
+      const issue = week();
+      issue.items[0].passage = passage;
+      const made = await send('/api/editions', 'POST', issue);
+      return send(`/api/editions/${made.body._id}/items/item-1/${action}`, 'POST');
+    };
+
+    it.each([['save', ''], ['later', null], ['save', undefined]])(
+      '%s fills only the owner’s empty link (%p) and keeps its annotations',
+      async (action, content) => {
+        const mine = { _id: 'mine', url: item().url, userId: 'user-1', title: 'My title', highlights: [{ note: 'Keep this.' }] };
+        articles.push({ _id: 'theirs', url: item().url, userId: 'user-2', content: '' }, { ...mine, content });
+        const res = await keep(action, 'The body');
+        expect(res.body).toMatchObject({ articleId: 'mine', readable: true, readError: '' });
+        expect(res.body.edition.items[0].passageCheck).toBe('found');
+        expect(articles).toHaveLength(2);
+        expect(articles[0].content).toBe('');
+        expect(articles[1]).toMatchObject({ ...mine, content: '<p>The body.</p>' });
+        if (action === 'later') expect(articles[1].placement).toBe('later');
+      }
+    );
+
+    it('uses an existing copy even when the publisher is unavailable', async () => {
+      articles.push({ _id: 'mine', url: item().url, userId: 'user-1', content: '<p>Rain &amp; snow.</p>' });
+      readArticle = jest.fn(async () => ({ ok: false, error: 'HTTP 403' }));
+      const res = await keep('save', 'Rain & snow');
+      expect(res.body).toMatchObject({ articleId: 'mine', readable: true, readError: '' });
+      expect(res.body.edition.items[0].passageCheck).toBe('found');
+      expect(readArticle).not.toHaveBeenCalled();
+    });
+
+    it('preserves and checks the copy saved by another tab while fetching', async () => {
+      articles.push({ _id: 'mine', url: item().url, userId: 'user-1', content: '' });
+      readArticle = async () => {
+        articles[0].content = '<p>My copy.</p>';
+        return { ok: true, content: 'Publisher version.' };
+      };
+      const res = await keep('later', 'Publisher version');
+      expect(res.body).toMatchObject({ articleId: 'mine', readable: true, placed: true });
+      expect(res.body.edition.items[0].passageCheck).toBe('missing');
+      expect(articles[0].content).toBe('<p>My copy.</p>');
     });
 
     /* An agent that could take sources into the library could fill it with
@@ -471,8 +583,6 @@ describe('the newsstand', () => {
       expect(articles).toHaveLength(0);
     });
 
-    /* Saving is when the server first reads the source, so it is when the
-       agent's passage is held to it, word for word. */
     it('checks the passage against the source it saves', async () => {
       readArticle = async () => ({ ok: true, url: '', title: 'UndoBench', content: 'Results.\n\nAgents reached a task competence of 83.54% across workflows.', error: '' });
       asAgent = true;

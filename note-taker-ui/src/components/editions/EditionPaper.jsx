@@ -1,3 +1,4 @@
+import EditionPrint from './EditionPrint';
 import React from 'react';
 import { issueLine, publicSourceHref, standLayout, windowLine } from '../../pages/editionModel';
 import AgentMark from './AgentMark';
@@ -56,6 +57,7 @@ const EditionPaper = ({ edition, compact = false }) => {
   return (
     <div className={`edition-paper${compact ? ' edition-paper--compact' : ''}`}>
       <header className="edition__masthead">
+        {!compact && <EditionPrint profile={edition.title} number={edition.number} />}
         <Title className="edition__title">{edition.title}</Title>
         <p className="edition__meta">{[windowLine(edition), issue].filter(Boolean).join(' · ')}</p>
         {edition.ownerDisplayName ? (

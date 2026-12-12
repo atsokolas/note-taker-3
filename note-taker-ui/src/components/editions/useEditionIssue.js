@@ -62,7 +62,7 @@ export default function useEditionIssue(id) {
           if (active.current && !String(data?.content || '').trim())
             setReceipts((current) => ({
               ...current,
-              [item.itemId]: { ...current[item.itemId], unreadable: true }
+              [item.itemId]: { unreadable: true, ...current[item.itemId] }
             }));
         })
         .catch(() => {
@@ -120,7 +120,7 @@ export default function useEditionIssue(id) {
           ...current,
           [itemId]: {
             ...current[itemId],
-            unreadable: result?.readable === false || current[itemId]?.unreadable,
+            unreadable: result?.readable === undefined ? current[itemId]?.unreadable : !result.readable,
             kept: kind === 'keep' || current[itemId]?.kept
           }
         }));

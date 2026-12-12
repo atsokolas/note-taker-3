@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getEdition, listEditions } from '../api/editions';
 import EditionPowerThrough from '../components/editions/EditionPowerThrough';
 import EditionReading from '../components/editions/EditionReading';
@@ -9,8 +9,9 @@ import EditionZoom from '../components/editions/EditionZoom';
 import UnderneathIssues from '../components/editions/UnderneathIssues';
 import { editionIssuePath, findingHash, readEditionLocal, readingPosition } from '../components/editions/editionReadingState';
 import { useNoeisAgentSurface } from '../agent/AgentRailContext';
-import { buttonClass } from '../components/ui';
-import { byPaper, hasNew, issueLine } from './editionModel';
+import EditionPress from '../components/editions/EditionPress';
+import useDocumentTitle from '../hooks/useDocumentTitle';
+import { byPaper, hasNew, issueLine, windowLine } from './editionModel';
 import '../styles/edition-reading.css';
 
 /* A path with only the parameters that say something. */
@@ -36,7 +37,7 @@ const useStand = (issueId) => {
       if (!first && document.visibilityState !== 'visible') return;
       try {
         const rows = await load();
-        if (active) setEditions(rows);
+        if (active) { setEditions(rows); setError(''); }
       } catch (_error) {
         /* A failed refresh keeps the paper readable; only a first load says so. */
         if (active && first) setError('Your papers did not open. Please try again.');
@@ -73,7 +74,7 @@ export default function Editions() {
   const navigate = useNavigate();
   const { editions, error } = useStand(id);
   const papers = useMemo(() => byPaper(editions || []), [editions]);
-  const [resume] = useState(() => readEditionLocal('last', 'place'));
+  const resume = id ? null : readEditionLocal('last', 'place');
 
   const item = params.get('item') || '';
   const by = params.get('by') || '';
@@ -84,6 +85,7 @@ export default function Editions() {
     : papers.find(row => row.profile === scope) || (papers.length === 1 && !powering ? papers[0] : null);
   const issue = id ? paper?.issues.find(row => row._id === id) || { _id: id } : null;
   const level = id ? (item ? (params.get('source') ? 0 : 1) : 2) : paper ? 3 : 4;
+  useDocumentTitle(issue?.headline || paper?.title, 'Editions');
   const stand = papers.length > 1 ? '/editions' : null;
 
   const issuePath = id ? editionIssuePath(id) : '';
@@ -95,7 +97,7 @@ export default function Editions() {
   const rungs = [
     { label: 'Your papers', to: stand },
     { label: paper?.title || 'A paper', to: paper ? paperPath : null },
-    { label: (id && issueLine({ ...issue, issueLabel: paper?.issueLabel })) || 'An issue', to: id ? overview : null },
+    { label: (id && issueLine({ ...issue, issueLabel: paper?.issueLabel })) || (id && windowLine(issue)) || 'An issue', to: id ? overview : null },
     { label: 'A finding', to: item ? at(issuePath, { item, by }) : null },
     { label: 'The source', to: null }
   ];
@@ -142,33 +144,16 @@ export default function Editions() {
   }
 
   return (
-    <div className="edition-reading" data-testid="editions-stand">
+    <div className={`edition-reading${level >= 3 ? ' edition-reading--index' : ''}`} data-testid="editions-stand">
       {/* With no paper there is nothing to zoom through, so no ladder. */}
       {level === 4 && editions?.length === 0 ? null : <EditionZoom rungs={rungs} at={4 - level} power={powerPath} {...zoom} />}
-      <div className="edition-reading__page on-wall">
+      {level >= 3 && editions && <EditionPress papers={papers} />}
+      <div className="edition-reading__page">
         {error ? <p role="alert">{error}</p> : null}
         {!editions && !error ? <p role="status">Opening your papers…</p> : null}
-        {level === 4 && editions?.length === 0 ? (
-          <section className="editions__empty">
-            <h1>No paper yet.</h1>
-            <p>
-              A short weekly paper, written for you by Claude Code or another agent you connect.
-              Every finding links to its source and says how sure to be.
-            </p>
-            {/* An example, said to be one, so the first visit shows the thing
-                and not only a sentence about it. */}
-            <figure className="editions__specimen">
-              <figcaption>An example finding</figcaption>
-              <p className="editions__specimen-issue">Issue 3 · the week of your last saves</p>
-              <p className="editions__specimen-headline">Two of the three essays you saved on hiring argue against interviews you already run.</p>
-              <p className="editions__specimen-source">From your Library: two essays, one paragraph each · fairly sure</p>
-            </figure>
-            <Link className={buttonClass('primary')} to="/connections">Connect an agent</Link>
-          </section>
-        ) : null}
         {level === 4 && papers.length ? <EditionStand papers={papers} resume={resume} /> : null}
+        {level === 3 ? <EditionRun paper={paper} resume={resume} /> : null}
         {level >= 3 && editions ? <UnderneathIssues /> : null}
-        {level === 3 ? <EditionRun paper={paper} /> : null}
         {issue && editions ? (
           <EditionReading
             key={issue._id}

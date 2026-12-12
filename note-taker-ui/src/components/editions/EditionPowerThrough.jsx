@@ -20,9 +20,9 @@ const finding = text => <p className="power-item__finding">{text}</p>;
 const isTyping = (target) => target?.matches?.('input, textarea, select, [contenteditable="true"]');
 
 /* Reading the source here needs the issue's thoughts beside it. */
-function PowerPeek({ row, origin, onClose }) {
+function PowerPeek({ row, ...props }) {
   const thoughts = useEditionThoughts(row.editionId);
-  return <SourcePeek item={row} view="source" origin={origin} onClose={onClose} thoughtProps={thoughts} />;
+  return <SourcePeek key={row.itemId} item={row} editionId={row.editionId} view="source" {...props} thoughtProps={thoughts} />;
 }
 
 /* A row of choices that narrow the stack; the chosen one is pressed. */
@@ -86,7 +86,10 @@ export default function EditionPowerThrough({ papers = [], paper = '', by = '', 
   }, [busy, items, keep, later, reading, row, seen]);
 
   const choose = async (work) => {
-    if (await work(row)) setDecided(value => value + 1);
+    if (await work(row)) {
+      setReading(false);
+      setDecided(value => value + 1);
+    }
   };
   const undoSeen = async () => {
     if (await undoChoice()) setDecided(value => Math.max(0, value - 1));
@@ -195,7 +198,16 @@ export default function EditionPowerThrough({ papers = [], paper = '', by = '', 
         <span><kbd>Esc</kbd> Done for now</span>
         <Link to="/library?scope=later">Open your nightstand</Link>
       </footer>
-      {reading && row ? <PowerPeek row={row} origin={sourceTrigger.current} onClose={() => setReading(false)} /> : null}
+      {reading && row ? (
+        <PowerPeek
+          row={row}
+          origin={sourceTrigger.current}
+          onClose={() => setReading(false)}
+          onKeep={() => choose(item => keep(item, { fromReader: true }))}
+          busy={Boolean(busy)}
+          saveError={error}
+        />
+      ) : null}
     </section>
   );
 }

@@ -18,32 +18,6 @@
   font-style: italic;
 }
 
-.editions__empty { margin: 40px 0; max-width: 58ch; }
-/* Your own issue, ruled off below the papers agents write. */
-.editions__underneath { margin: 40px 0 0; padding-top: 16px; max-width: 58ch; border-top: 1px solid var(--border-subtle-2); }
-.editions__underneath h2 { margin: 0 0 6px; font: 500 1.3rem/1.2 var(--font-serif); }
-.editions__underneath a { color: inherit; text-decoration: none; }
-.editions__underneath a:hover, .editions__underneath a:focus-visible { text-decoration: underline; text-underline-offset: 0.2em; }
-.editions__underneath p { margin: 0 0 6px; line-height: 1.55; }
-.editions__underneath-back { color: var(--muted); font-size: 0.9rem; }
-.editions__empty h2 { margin: 0 0 10px; font-size: 1.4rem; }
-.editions__empty p { margin: 0 0 8px; line-height: 1.55; }
-.editions__specimen {
-  margin: 20px 0 22px;
-  padding: 16px 18px;
-  border-left: 2px solid var(--vellum-line, var(--border));
-}
-.editions__specimen figcaption,
-.editions__specimen-issue {
-  margin: 0 0 6px;
-  color: var(--text-muted);
-  font-family: var(--font-sans);
-  font-size: 0.66rem;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-.editions__specimen-headline { margin: 0 0 8px; font-family: var(--font-serif); font-size: 1.18rem; line-height: 1.35; }
-.editions__specimen-source { margin: 0; color: color-mix(in srgb, var(--text-muted) 86%, transparent); font-size: 0.86rem; }
 .editions__aside { color: color-mix(in srgb, var(--text-muted) 86%, transparent); }
 
 /* The line on the Connected agents card that says what a connected agent can
@@ -336,7 +310,7 @@
 }
 
 /* Two hands on one source: side by side, never reconciled. */
-.edition-readings__hands { font: 12px/1.6 var(--noeis-font-ui, system-ui); opacity: 0.72; margin: 0 0 12px; }
+.edition-readings__hands { font: 12px/1.6 var(--noeis-font-ui, system-ui); color: var(--noeis-ink-muted); margin: 0 0 12px; }
 .edition-readings__columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
@@ -350,3 +324,31 @@
 .edition-paper .reading-why cite { margin-left: .5em; font: normal 12px/1.4 var(--noeis-font-ui, system-ui); }
 .edition-paper .reading-why cite::before { content: '— '; }
 .edition-item__label { display: block; font: 500 10px/1.5 var(--noeis-font-ui, system-ui); letter-spacing: .1em; text-transform: uppercase; opacity: 0.72; margin-bottom: 4px; }
+
+/* The illustration belongs to the issue, never to a finding or a chart. */
+.edition-print { display: block; width: 100%; height: auto; aspect-ratio: 600 / 340; flex: none; overflow: hidden; }
+@keyframes night-train {
+  from { transform: translateX(-55px); }
+  to { transform: none; }
+}
+@keyframes falling-star {
+  from { transform: translate(60px,-28px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-ui-motion="reduced"]) :is(.press-proof, .front__print, .stand__cover):hover .edition-print__train { animation: night-train 1.35s ease-out; }
+  html:not([data-ui-motion="reduced"]) :is(.press-proof, .front__print, .stand__cover):hover .edition-print__star { animation: falling-star .75s ease-out; }
+}
+.edition--public .edition__masthead { border-block: 1px solid var(--noeis-rule-strong); padding: 24px 0; text-align: center; }
+.edition--public .edition__masthead .edition-print { margin-bottom: 26px; aspect-ratio: 2.6; }
+.edition--public .edition__title { font: 490 clamp(38px,5vw,70px)/1.01 var(--font-serif); letter-spacing: -.05em; text-wrap: balance; margin: 0 0 12px; }
+.edition--public .edition__masthead p { margin: 5px 0 0; font: 14px/1.4 var(--font-sans); }
+.edition--public .edition__standfirst { font: 400 23px/1.4 var(--font-serif); text-wrap: pretty; }
+.monthly-mast { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 36px; align-items: center; border-block: 1px solid var(--noeis-rule-strong); padding: 24px 0; margin: 32px 0; }
+.monthly-mast a { color: var(--noeis-action); text-decoration: none; font: 14px/1.5 var(--font-sans); }
+.monthly-mast h1 { margin: 14px 0 10px; font: 470 clamp(38px, 4vw, 60px)/1 var(--font-serif); letter-spacing: -.05em; }
+.monthly-mast p { font: 19px/1.42 var(--font-serif); margin: 0; }
+@media (max-width: 700px) {
+  .monthly-mast { grid-template-columns: minmax(0,1fr); gap: 15px; margin: 0 0 16px; }
+  .monthly-mast .edition-print { aspect-ratio: 2.5; }
+}

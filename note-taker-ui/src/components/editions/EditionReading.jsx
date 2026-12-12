@@ -1,3 +1,4 @@
+import EditionPrint from './EditionPrint';
 import React, { useEffect, useCallback, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import useEvidenceReturnFocus from '../../hooks/useEvidenceReturnFocus';
@@ -8,6 +9,7 @@ import {
   aheadLine,
   byHand,
   costLine,
+  dekOf,
   earLine,
   handsOf,
   issueLine,
@@ -337,12 +339,15 @@ export default function EditionReading({
       {edition && focused < 0 ? (
         <>
           <header className="edition-issue__head">
-            <p className="edition-issue__ear">{earLine(run, row)}</p>
-            <p className="edition-issue__dateline">
-              {[issueName, coverage && `covers ${coverage}`, updatedLine(row)].filter(Boolean).join(' · ')}
-            </p>
-            <h1>{row.headline || paperTitle || name}</h1>
-            {row.standfirst ? <p className="edition-issue__deck">{row.standfirst}</p> : null}
+            <EditionPrint profile={paper?.title} number={row.number} />
+            <div className="edition-issue__title">
+              <p className="edition-issue__ear">{earLine(run, row)}</p>
+              <p className="edition-issue__dateline">
+                {[issueName, coverage && `covers ${coverage}`, updatedLine(row)].filter(Boolean).join(' · ')}
+              </p>
+              <h1>{row.headline || paperTitle || name}</h1>
+              {row.standfirst ? <p className="edition-issue__deck">{row.standfirst}</p> : null}
+            </div>
             <div className="edition-issue__meta">
               <p>{costLine(items)}</p>
               {hands.length > 1 ? (
@@ -376,6 +381,7 @@ export default function EditionReading({
                         <span className="edition-short__number">{String(index + 1).padStart(2, '0')}</span>
                         {item.plain || item.title}
                       </a>
+                      <p className="edition-short__note">{item.filedBy ? `${item.filedBy} · ` : ''}{dekOf(item)}</p>
                     </li>
                   ))}
                   {quiet.map(section => (
@@ -469,6 +475,11 @@ export default function EditionReading({
         <SourcePeek
           key={`${sideItem.itemId}:${side.view}`}
           item={sideItem}
+          editionId={issue._id}
+          onKeep={() => act(sideItem.itemId, 'keep')}
+          busy={Boolean(busy)}
+          saveError={error}
+          receipt={receipts[sideItem.itemId]}
           {...side}
           evidenceOrigin={evidenceOrigin}
           onClose={() => (peek ? setPeek(null) : onItem(focusItem, {}, { replace: true }))}

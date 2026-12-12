@@ -38,7 +38,7 @@ export default function EditionZoom({ rungs = [], at = 0, out = null, into = nul
   }, [navigate, out, into, power]);
 
   return (
-    <nav className="edition-scale wall-shelf" aria-label="Where you are in Editions">
+    <nav className="edition-scale" aria-label="Where you are in Editions">
       <ol>
         {rungs.map(({ label, to }, index) => (
           <li key={index}>

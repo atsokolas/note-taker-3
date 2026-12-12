@@ -1,12 +1,52 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getEdition } from '../../api/editions';
-import { hasNew, latestOf } from '../../pages/editionModel';
+import { hasNew, issueLine, latestOf, WATCH_STATUS, watchThreads, windowLine } from '../../pages/editionModel';
 import EditionFrontPage from './EditionFrontPage';
 import EditionNewsstand from './EditionNewsstand';
 import { readEditionLocal, writeEditionLocal } from './editionReadingState';
 
-const VIEWS = { front: 'Front page', stand: 'Newsstand' };
+const VIEWS = { front: 'Front page', stand: 'Newsstand', follow: 'Follow-ups' };
+
+function FollowUps({ papers }) {
+  const rows = papers.flatMap(paper => {
+    const { open, settled } = watchThreads(paper.issues);
+    return [...settled, ...open].map(thread => ({ ...thread, paper }));
+  });
+  const groups = [
+    ['Answered', rows.filter(row => ['happened', 'dropped'].includes(row.status))],
+    ['Still watching', rows.filter(row => ['open', 'not_yet'].includes(row.status))]
+  ];
+  return (
+    <section className="stand-follow">
+      <h1 className="stand__mast">What changed?</h1>
+      {!rows.length && <p>When a paper names something to watch, you can follow the answers here across issues.</p>}
+      {groups.map(([label, threads]) => threads.length ? (
+        <section key={label}>
+          <h2>{label}</h2>
+          {threads.map(({ paper, since, watch, status, note }) => {
+            const answer = status !== 'open' && paper.issues[paper.issues.indexOf(since) + 1];
+            const link = issue => (
+              <Link to={`/editions/${encodeURIComponent(issue._id)}`}>
+                {issueLine({ ...issue, issueLabel: paper.issueLabel }) || windowLine(issue)}
+              </Link>
+            );
+            return (
+              <article key={`${paper.profile}:${watch}`}>
+                <div>
+                  <span className="press-label">{paper.title}</span>
+                  <h3>{watch}</h3>
+                </div>
+                <p><b>{WATCH_STATUS[status]}</b>{note && ` · ${note}`}</p>
+                <div>{link(since)}{answer && <> → {link(answer)}</>}</div>
+              </article>
+            );
+          })}
+        </section>
+      ) : null)}
+    </section>
+  );
+}
 
 /* The answer to "anything for me?", in one line, by name and never by
    number. Unknown says nothing. */
@@ -62,7 +102,7 @@ export default function EditionStand({ papers, resume = null }) {
     : '';
   const news = newsLine(papers);
   return (
-    <div className={`edition-stand edition-stand--${view} on-wall`}>
+    <div className={`edition-stand edition-stand--${view}`}>
       <div className="edition-stand__bar">
         <div className="edition-stand__views" role="group" aria-label="Read your papers as">
           {Object.entries(VIEWS).map(([key, label]) => (
@@ -75,7 +115,7 @@ export default function EditionStand({ papers, resume = null }) {
           </Link>
         ) : null}
       </div>
-      {view === 'stand'
+      {view === 'follow' ? <FollowUps papers={papers} /> : view === 'stand'
         ? <EditionNewsstand papers={papers} opened={opened} />
         : <EditionFrontPage papers={papers} opened={opened} news={news} />}
     </div>
