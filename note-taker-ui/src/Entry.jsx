@@ -66,7 +66,7 @@ export default function Entry() {
       const { room, id } = startup;
       const params = new URLSearchParams(window.location.search);
       if (room === '/library') prepareCollection(params);
-      else if (params.get('power') !== '1') prepareEditions(id);
+      else if (params.get('power') !== '1') prepareEditions(id, params);
       Promise.all([loadApp(), roomModules[room]()]).then(
         ([shell, view]) => setStartup({ App: shell.default, [startup.view]: view.default }),
         () => setStartup({ App: LazyApp })

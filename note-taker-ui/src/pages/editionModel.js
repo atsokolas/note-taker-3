@@ -346,7 +346,7 @@ const filerOf = item => agentOf({ label: item?.filedBy, runtime: item?.filedByRu
 
 /* An opened issue carries its items; a row on the stand carries only who
    filed into which column. */
-const filingsOf = issue => issue?.items || issue?.filings || [];
+const filingsOf = issue => issue?.items || issue?.filings || issue?.cover || [];
 
 /* Section colour: a counter-evidence column always takes the danger tone,
    and the rest take the house colours in profile order. Tones are names of
@@ -528,7 +528,7 @@ export const frontPage = (papers = [], opened = {}) => {
 };
 
 /** What a paper's cover leads with: its strongest finding's first figure. */
-export const coverFigure = (issue = null) => (issue?.items || [])
+export const coverFigure = (issue = null) => (issue?.items || issue?.cover || [])
   .map(item => ({ item }))
   .sort(byLead)
   .map(({ item }) => item.figures?.[0])

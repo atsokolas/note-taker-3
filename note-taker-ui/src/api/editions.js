@@ -19,11 +19,12 @@ export const createEditionProfile = async profile => {
   return data;
 };
 
-export const listEditions = async ({ profile = '', limit, open = '' } = {}) => {
+export const listEditions = async ({ profile = '', limit, open = '', backIssues = undefined } = {}) => {
   const params = new URLSearchParams();
   if (profile) params.set('profile', profile);
   if (limit) params.set('limit', String(limit));
   if (open) params.set('open', open);
+  if (backIssues) params.set('backIssues', String(backIssues));
   const query = params.toString();
   const res = await api.get(`/api/editions${query ? `?${query}` : ''}`, getAuthHeaders());
   return Array.isArray(res.data?.editions) ? res.data.editions : [];

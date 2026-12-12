@@ -32,12 +32,13 @@ test('the stand batches each reader’s first receipts across papers, and a read
     });
     const checks = [{ section: 'reviews', by: { label: 'Editor' } }];
     const [current, foreign] = await Edition.create([
-      issue('daily', 15, { items: [item('first'), { ...item('second'), savedArticleId: saved._id }] }),
+      issue('daily', 15, { items: [item('first'), { ...item('second'), savedArticleId: saved._id, plain: 'In a few words.', figures: [{ label: 'Cost', value: '$30' }],
+        filedAt: new Date('2024-01-16'), readerState: { status: 'dismissed' } }] }),
       issue('monthly', 5, { userId: other, checks }),
       issue('weekly', 14),
       issue('monthly', 13),
-      issue('daily', 7, { checks }),
-      issue('daily', 4),
+      issue('daily', 7, { checks, headline: 'Back issue' }),
+      issue('daily', 4, { headline: 'Old story' }),
       issue('daily', 1, { checks }),
       issue('daily', 0)
     ]);
@@ -69,6 +70,26 @@ test('the stand batches each reader’s first receipts across papers, and a read
     client.off('commandStarted', record);
     assert.deepEqual(complete.editions.slice(0, 3), editions);
     assert.deepEqual(reads.sort(), ['distinct', 'find', 'find']);
+    const list = async open => (await (await get('?limit=500&open=' + open)).json()).editions;
+    const covers = await list('covers');
+    const shelf = await list('covers&backIssues=1');
+    assert.equal(shelf[3].headline, 'Back issue');
+    assert.equal(shelf[4].headline, undefined);
+    assert.equal(shelf[4]._id, covers[4]._id);
+    const directory = await list('directory');
+    const front = await list('front');
+    const order = rows => rows.map(({ _id, profile, newCount, windowStart }) => ({ _id, profile, newCount, windowStart }));
+    for (const rows of [covers, directory, front]) assert.deepEqual(order(rows), order(complete.editions));
+    assert.equal(directory[0].newCount, 1);
+    assert.ok(directory.every(row => !row.items && !row.filings && !row.cover && !row.headline));
+    assert.ok(covers.every(row => !row.items && !row.filings));
+    assert.equal(covers.filter(row => row.cover).length, 3);
+    assert.equal(covers[0].cover[1].figures[0].value, '$30');
+    assert.equal(covers[0].cover[1].filedAt, '2024-01-16T00:00:00.000Z');
+    assert.ok(!JSON.stringify(covers).includes('In a few words.'));
+    assert.deepEqual(front[0].items, editions[0].items);
+    assert.equal(front.filter(row => row.items).length, 3);
+    assert.ok(front.every(row => !row.filings));
     const hit = await (await get('?q=second&limit=1')).json();
     assert.equal(hit.editions.length, 1);
     assert.equal(hit.editions[0].silences[0].state, 'unreported');

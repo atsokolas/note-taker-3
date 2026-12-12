@@ -3,10 +3,14 @@ import { getLibraryScope } from '../../system/authScopedSnapshotCache';
 import { currentAccountId, scopedKey } from '../../utils/browserScope';
 import { prepareRequest, takePrepared } from '../../utils/cache';
 
+export const FIRST_BROWSE_SIZE = 12;
 export const PAGE_SIZE = 40;
 export const PAGE_LIMIT = 100;
 export const MAX_RESTORED_ROWS = 1000;
-export const restoredCount = saved => Math.max(PAGE_SIZE, Math.min(saved.loaded || 0, MAX_RESTORED_ROWS));
+export const firstPageSize = (scope, query) => query || scope === 'later' ? PAGE_SIZE : FIRST_BROWSE_SIZE;
+export const restoredCount = (saved, minimum) => saved.focusId || saved.top || saved.peekId
+  ? Math.max(minimum, Math.min(saved.loaded || 0, MAX_RESTORED_ROWS))
+  : minimum;
 const preparedKey = (filters, limit) => `library:first-page:${getLibraryScope()}:${filters}:${limit}`;
 
 export const collectionRoute = searchParams => {
@@ -56,7 +60,7 @@ export const prepareCollection = searchParams => {
   if (!collectionView || requestedArticleId || articleQuery) return;
   const filters = collectionFilters(scope, shelfFolderId, articleQuery, collectionSort, showSuppressedItems);
   const saved = getSaved(returnKey(filters));
-  const limit = Math.min(PAGE_LIMIT, restoredCount(saved));
+  const limit = Math.min(PAGE_LIMIT, restoredCount(saved, firstPageSize(scope, articleQuery)));
   prepareRequest(preparedKey(filters, limit), () => getLibraryCollection(pageOptions(filters, 0, limit)));
 };
 

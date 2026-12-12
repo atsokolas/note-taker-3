@@ -256,13 +256,16 @@ const howFar = ratio => (ratio < 0.25 ? 'just started' : ratio < 0.42 ? 'a third
 const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = null }) => {
   const writers = await Writer.find({ userId, ...(id ? { _id: id } : {}) }).sort({ updatedAt: -1 });
   const opened = writers.flatMap(writer => writer.pieces.map(piece => piece.articleId).filter(Boolean));
-  const places = new Map((opened.length ? await ArticleReadingState.find({ userId, articleId: { $in: opened } }).select('articleId ratio').lean() : [])
-    .map(place => [String(place.articleId), place.ratio]));
   const current = writers.map(writer => writer.pieces[writer.ribbon]?.articleId).filter(Boolean);
-  const lengths = new Map((current.length ? await Article.aggregate([
-    { $match: { _id: { $in: current }, userId: writers[0].userId } },
-    { $project: { length: { $strLenCP: { $ifNull: ['$content', ''] } } } }
-  ]) : []).map(row => [String(row._id), row.length]));
+  const [readings, articles] = await Promise.all([
+    opened.length ? ArticleReadingState.find({ userId, articleId: { $in: opened } }).select('articleId ratio').lean() : [],
+    current.length ? Article.aggregate([
+      { $match: { _id: { $in: current }, userId: writers[0].userId } },
+      { $project: { length: { $strLenCP: { $ifNull: ['$content', ''] } } } }
+    ]) : []
+  ]);
+  const places = new Map(readings.map(place => [String(place.articleId), place.ratio]));
+  const lengths = new Map(articles.map(row => [String(row._id), row.length]));
   return Promise.all(writers.map(async (writer) => {
     const finishedNow = writer.pieces.map((piece, index) => index)
       .filter(index => !writer.pieces[index].readAt && (places.get(String(writer.pieces[index].articleId)) || 0) >= FINISHED);

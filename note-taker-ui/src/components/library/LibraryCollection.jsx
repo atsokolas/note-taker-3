@@ -8,7 +8,7 @@ import React, {
 import { Link } from 'react-router-dom';
 import { getLibraryCollectionTraces } from '../../api/libraryCollection';
 import {
-  collectionFilters, getSaved, MAX_RESTORED_ROWS, PAGE_LIMIT, PAGE_SIZE,
+  collectionFilters, firstPageSize, FIRST_BROWSE_SIZE, getSaved, MAX_RESTORED_ROWS, PAGE_LIMIT, PAGE_SIZE,
   readCollectionPage, restoredCount, returnKey
 } from './collectionPage';
 import LibrarySourcePeek, { sourceDestination } from './LibrarySourcePeek';
@@ -96,7 +96,9 @@ export default function LibraryCollection({
 }) {
   const root = useRef(null),
     request = useRef(0),
+    firstRequest = useRef(0),
     search = useRef(null);
+  const minimum = firstPageSize(scope, query);
   const filters = collectionFilters(scope, folderId, query, sort, showSuppressed);
   const storageKey = returnKey(filters);
   const identity = `${getStoredAuthScope()}:${filters}`;
@@ -120,10 +122,13 @@ export default function LibraryCollection({
   const lastPage = useRef(null);
   const restore = useRef(Boolean(initial.place.focusId || initial.place.top));
   const fetchPage = useCallback(
-    async function readPage(offset = 0, refreshCount = PAGE_SIZE) {
+    async function readPage(offset = 0, refreshCount = offset ? PAGE_SIZE : minimum) {
       const generation = ++request.current;
+      if (!offset) firstRequest.current = generation;
       const libraryScope = getLibraryScope();
       const stillCurrent = () => request.current === generation && libraryScope === getLibraryScope();
+      // A later page supersedes a pending refresh but keeps marks from earlier rows.
+      const sameList = () => generation >= firstRequest.current && libraryScope === getLibraryScope();
       setState(current => ({ ...current, loading: Boolean(offset || !current.items.length), error: '' }));
       try {
         let items = [],
@@ -144,10 +149,10 @@ export default function LibraryCollection({
           total: payload.total,
           nextOffset: next
         }));
-        const ids = items.filter(item => !item.trace).map(item => item._id);
-        for (let start = 0; start < ids.length && stillCurrent(); start += PAGE_LIMIT) {
+        const ids = items.filter(item => !item.trace && item.hasHighlights !== false).map(item => item._id);
+        for (let start = 0; start < ids.length && sameList(); start += PAGE_LIMIT) {
           const traces = await getLibraryCollectionTraces(ids.slice(start, start + PAGE_LIMIT)).catch(() => []);
-          if (!stillCurrent() || !traces.length) continue;
+          if (!sameList() || !traces.length) continue;
           const byId = new Map(traces.map(row => [String(row.articleId), row.trace]));
           setState(current => ({
             ...current,
@@ -163,29 +168,51 @@ export default function LibraryCollection({
             ...(current.identity === identity ? {} : { items: [], nextOffset: null, total: 0 }),
             identity,
             loading: false,
-            retryOffset: offset,
+            retryFromStart: offset ? null : refreshCount,
             error: offset ? 'More sources couldn’t load.' : 'Your Library didn’t load.'
           }));
       } finally {
         if (generation === request.current && libraryScope !== getLibraryScope() &&
             identity === `${getStoredAuthScope()}:${filters}`) {
-          readPage(0, refreshCount);
+          readPage(0, offset + refreshCount);
         }
       }
     },
-    [identity, filters]
+    [identity, filters, minimum]
   );
   useEffect(() => {
     const saved = initial.state?.identity === identity ? initial.place : getSaved(storageKey);
     placeRef.current = saved;
     setPeekId(saved.peekId ?? null);
-    const count = restoredCount(saved);
+    const count = restoredCount(saved, minimum);
     const timer = window.setTimeout(() => fetchPage(0, count), query ? 250 : 0);
     return () => {
       window.clearTimeout(timer);
       request.current += 1;
+      firstRequest.current = request.current;
     };
-  }, [fetchPage, identity, initial, query, storageKey]);
+  }, [fetchPage, identity, initial, minimum, query, storageKey]);
+  // A save can move the first row while an earlier page is still visible.
+  const loadMore = useCallback(() => {
+    if (state.libraryScope !== getLibraryScope()) return fetchPage(0, state.nextOffset + PAGE_SIZE);
+    return fetchPage(state.nextOffset);
+  }, [fetchPage, state.libraryScope, state.nextOffset]);
+  // Continue the first short page only when the reader scrolls toward its end.
+  // The button stays available for keyboard use and every subsequent page.
+  useEffect(() => {
+    if (minimum !== FIRST_BROWSE_SIZE || state.nextOffset !== minimum ||
+        state.identity !== identity || state.error || state.loading) return;
+    const scroller = scrollerFor(root.current);
+    const viewport = scroller === window ? document.documentElement : scroller;
+    const continueBrowse = () => {
+      const top = scroller === window ? window.scrollY : scroller.scrollTop;
+      if (top <= 0 || viewport.scrollHeight - top > viewport.clientHeight * 1.5) return;
+      scroller.removeEventListener('scroll', continueBrowse);
+      loadMore();
+    };
+    scroller.addEventListener('scroll', continueBrowse, { passive: true });
+    return () => scroller.removeEventListener('scroll', continueBrowse);
+  }, [loadMore, identity, minimum, state.error, state.identity, state.loading, state.nextOffset]);
   // Capture scroll only on exit, before React removes the list. The last
   // collection is held in memory, never written to browser storage.
   useLayoutEffect(() => {
@@ -213,8 +240,8 @@ export default function LibraryCollection({
   useEffect(() => {
     if (lastRevision.current === revision) return;
     lastRevision.current = revision;
-    fetchPage(0, Math.max(PAGE_SIZE, state.items.length));
-  }, [revision, fetchPage, state.items.length]);
+    fetchPage(0, Math.max(minimum, state.items.length));
+  }, [revision, fetchPage, minimum, state.items.length]);
   useLayoutEffect(() => {
     if (state.loading || state.error || state.identity !== identity || !restore.current) return;
     const held = placeRef.current;
@@ -410,7 +437,7 @@ export default function LibraryCollection({
           ) : null}
           {current && state.error ? (
             <p role="alert">
-              {state.error} <button onClick={() => fetchPage(state.retryOffset)}>Retry</button>
+              {state.error} <button onClick={state.retryFromStart ? () => fetchPage(0, state.retryFromStart) : loadMore}>Retry</button>
             </p>
           ) : null}
           {!query && !items.length && loading ? (
@@ -547,7 +574,7 @@ export default function LibraryCollection({
                 <button
                   className="library-load-more"
                   disabled={loading}
-                  onClick={() => fetchPage(state.nextOffset)}
+                  onClick={loadMore}
                 >
                   {' '}
                   {loading ? 'Opening…' : 'More sources'}{' '}

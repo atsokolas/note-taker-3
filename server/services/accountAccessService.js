@@ -1,4 +1,5 @@
 // A signed credential proves identity, not that the account is still available.
+const { timed } = require('../utils/requestTiming');
 const { onBehalfOf } = require('../ai/modelBudget');
 
 const buildAccountAccessCheck = ({ User }) => {
@@ -29,7 +30,7 @@ const buildBrowserAuthentication = ({ readRequestToken, verifyToken, isAccountAc
       return res.status(401).json({ error: error.name === 'TokenExpiredError' ? 'AUTH_EXPIRED' : 'AUTH_INVALID' });
     }
     try {
-      if (!await isAccountActive(user?.id, user?.iat ?? null)) {
+      if (!await timed('auth', () => isAccountActive(user?.id, user?.iat ?? null))) {
         return res.status(401).json({ error: 'AUTH_INVALID' });
       }
     } catch (_error) {

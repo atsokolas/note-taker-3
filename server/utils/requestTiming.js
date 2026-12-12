@@ -7,15 +7,15 @@ const mongoose = require('mongoose');
  * it spent waiting on Mongo and on a model. Its response reports the ledger in
  * a Server-Timing header (browser devtools draw it), and one log line repeats it.
  * Waits that overlap are summed, so `db` can exceed `total` when queries run in
- * parallel; the count says how many there were.
+ * parallel. The browser account check is also part of the database time.
  */
 
-/** @typedef {Record<'db' | 'ai', { ms: number, count: number }>} Ledger */
+/** @typedef {Record<'db' | 'ai' | 'auth', { ms: number, count: number }>} Ledger */
 /** @type {AsyncLocalStorage<Ledger>} */
 const ledgers = new AsyncLocalStorage();
-const KINDS = /** @type {const} */ (['db', 'ai']);
+const KINDS = /** @type {const} */ (['db', 'ai', 'auth']);
 
-/** @template T @param {'db' | 'ai'} kind @param {() => Promise<T>} work @returns {Promise<T>} */
+/** @template T @param {keyof Ledger} kind @param {() => Promise<T>} work @returns {Promise<T>} */
 const timed = async (kind, work) => {
   const ledger = ledgers.getStore();
   if (!ledger) return work();
@@ -53,7 +53,7 @@ const requestTiming = (req, res, next) => {
   // A caller's id is kept only if it is plainly an id, so it cannot write lines into the log.
   const offered = String(req.headers['x-request-id'] || '');
   const requestId = /^[\w.-]{1,64}$/.test(offered) ? offered : crypto.randomUUID();
-  const ledger = { db: { ms: 0, count: 0 }, ai: { ms: 0, count: 0 } };
+  const ledger = /** @type {Ledger} */ (Object.fromEntries(KINDS.map(kind => [kind, { ms: 0, count: 0 }])));
   const started = performance.now();
   req.requestId = requestId;
   res.setHeader('X-Request-Id', requestId);

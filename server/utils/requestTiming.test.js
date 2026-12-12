@@ -11,7 +11,7 @@ test('a response reports how long it waited on the database and on a model', asy
   const app = express();
   app.use(requestTiming);
   app.get('/slow', async (_req, res) => {
-    await timed('db', () => new Promise(resolve => setTimeout(resolve, 20)));
+    await timed('auth', () => timed('db', () => new Promise(resolve => setTimeout(resolve, 20))));
     await Promise.all([1, 2].map(() => timed('ai', () => new Promise(resolve => setTimeout(resolve, 30)))));
     res.json({ ok: true });
   });
@@ -26,6 +26,8 @@ test('a response reports how long it waited on the database and on a model', asy
   }));
   assert.strictEqual(timing.db.desc, '"1"');
   assert.strictEqual(timing.ai.desc, '"2"');
+  assert.strictEqual(timing.auth.desc, '"1"');
+  assert.ok(Number(timing.auth.dur) >= Number(timing.db.dur));
   assert.ok(Number(timing.db.dur) >= 15);
   assert.ok(Number(timing.ai.dur) >= 50, 'parallel waits are summed');
   assert.ok(Number(timing.total.dur) >= Number(timing.db.dur));
