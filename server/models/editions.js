@@ -153,7 +153,7 @@ const editionSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 /* The newsstand reads newest first, per reader. */
-editionSchema.index({ userId: 1, windowEnd: -1, createdAt: -1 });
+editionSchema.index({ userId: 1, windowEnd: -1, createdAt: -1, _id: 1 });
 /* One edition per profile per window: an agent asked twice for the same week
    replaces its own draft rather than printing a second copy of Tuesday. */
 editionSchema.index({ userId: 1, profile: 1, windowStart: 1, windowEnd: 1 }, { unique: true });

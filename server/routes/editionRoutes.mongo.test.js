@@ -149,13 +149,19 @@ test('the stand batches each reader’s first receipts across papers, and a read
       raw('daily', 6, 13, { headline: 'Overlapping', items: [item('back')] }),
       raw('daily', 8, 12, { headline: 'Other window' }),
       raw('daily', 8, 10, { standfirst: 'Latest', items: legacy }),
-      raw('weekly', 6, 13, { headline: 'Tied back issue' }),
+      raw('weekly', 6, 13, { _id: new mongoose.Types.ObjectId('000000000000000000000001'), headline: 'Tied back issue' }),
       raw('weekly', 9, 10, { items: [] }),
       raw('noeis_acceptance_20261212', 11, 14, { headline: 'Test data' }),
       raw('daily', 12, 15, { userId: other, headline: 'Someone else' })
     ]);
     const full = await list('newest');
     const ranked = await list('covers&backIssues=2');
+    // Insertion order is the reverse of id order at the first limit.
+    assert.equal(full[0].profile, 'weekly');
+    for (const open of ['newest', 'directory', 'covers']) {
+      const first = await (await get('?open=' + open + '&limit=1')).json();
+      assert.deepEqual(order(first.editions), order(full.slice(0, 1)));
+    }
     assert.deepEqual(order(ranked), order(full));
     assert.deepEqual(order(await list('directory')), order(full));
     assert.equal(ranked.length, 122);
