@@ -55,4 +55,15 @@ describe('authScopedSnapshotCache', () => {
     await expect(cache.read()).resolves.toBe('B');
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it('a kept snapshot paints the next visit for the same account only', async () => {
+    const token = id => `x.${btoa(JSON.stringify({ id }))}.y`;
+    localStorage.setItem('token', token('reader-a'));
+    await createAuthScopedSnapshotCache({ load: async () => ({ kept: 1 }), ttlMs: 1000, keep: 'home' }).read();
+    const nextVisit = createAuthScopedSnapshotCache({ load: async () => ({}), ttlMs: 1000, keep: 'home' });
+    expect(nextVisit.peek()).toBeUndefined();
+    expect(nextVisit.last()).toEqual({ kept: 1 });
+    localStorage.setItem('token', token('reader-b'));
+    expect(nextVisit.last()).toBeUndefined();
+  });
 });

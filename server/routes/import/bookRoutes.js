@@ -1,5 +1,5 @@
 // Books: the shelf, the reading desk's lines, asking and arguing with a book, lending one.
-const { keepRead } = require('../../utils/keptUntilWrite');
+const { keepRead, remembered, wrote } = require('../../utils/keptUntilWrite');
 const { isValidObjectId } = require('mongoose');
 const { calendarDay, bookReturning } = require('../../services/closedBooks');
 const {
@@ -36,6 +36,11 @@ module.exports = (router, {
   readPage,
   toTrimmedString
 }) => {
+  /* Every book with its marks: the shelf, the echo and the open questions all
+     read it, so one reading serves them until the reader next writes. */
+  const shelfOf = userId => remembered(`books ${userId}`, userId,
+    () => Promise.resolve(Article.find({ userId, url: BOOK_URL }).select(SHELF_BOOK).lean()));
+
   /* The shelf of books, each with its marks, newest reading first. The page,
      the count and the last thing written are read from the marks by the
      page that shows them. */
@@ -43,10 +48,11 @@ module.exports = (router, {
     try {
       // Today as the reader's calendar has it, for the book coming back.
       const today = calendarDay(req.query?.today);
-      const readShelf = () => Article.find({ userId: req.user.id, url: BOOK_URL }).select(SHELF_BOOK).lean();
+      const userId = req.user.id;
       // Read while Readwise's strays are looked for; read again only if one was shelved.
-      const [shelved, read] = await Promise.all([shelveBooks({ Article, userId: req.user.id }), readShelf()]);
-      const books = shelved ? await readShelf() : read;
+      const [shelved, read] = await Promise.all([shelveBooks({ Article, userId }), shelfOf(userId)]);
+      if (shelved) wrote(userId);
+      const books = shelved ? await shelfOf(userId) : read;
       const shelf = books.map(({ highlights = [], ...book }) => ({
         ...book,
         returning: bookReturning(book, today),
@@ -77,7 +83,7 @@ module.exports = (router, {
   router.get('/api/books/echo', authenticateToken, keepRead, async (req, res) => {
     try {
       const today = calendarDay(req.query.today);
-      const books = await Article.find({ userId: req.user.id, url: BOOK_URL }).select(BOOK_MARKS).lean();
+      const books = await shelfOf(req.user.id);
       /* A pair found holds all day, so it is looked for again only when a
          mark is added or taken away, or either passage of the pair was
          rewritten or deleted since. A day with none yet looks again hourly,
@@ -103,7 +109,7 @@ module.exports = (router, {
      note of your own ending in "?", as the desk has it. */
   router.get('/api/books/questions', authenticateToken, keepRead, async (req, res) => {
     try {
-      const asked = openQuestions(await Article.find({ userId: req.user.id, url: BOOK_URL }).select(BOOK_MARKS).lean());
+      const asked = openQuestions(await shelfOf(req.user.id));
       const questions = await Promise.all(asked.map(async question => ({
         ...question,
         answer: await answerTo({ userId: req.user.id, question }).catch(() => null)

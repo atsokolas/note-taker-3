@@ -27,6 +27,8 @@ import HangInMuseum from '../components/museum/HangInMuseum';
 import '../styles/books.css';
 import { ForNow, Kept, roomOf, useHome } from '../components/home/Depths';
 import { readBookComingBack } from '../api/home';
+import { createReadingSnapshot } from '../system/authScopedSnapshotCache';
+import { currentAccountId } from '../utils/browserScope';
 
 // A book's paragraphs are what you marked in it and wrote beside it.
 const MARK_BLOCKS = '.book-desk__mark > blockquote, .book-desk__margin > .book-desk__own';
@@ -185,9 +187,11 @@ const Volume = ({ book, bookend, pulled, onPull, kept = 0 }) => (
   </li>
 );
 
+const shelfOfBooks = createReadingSnapshot(listBooks, 'books');
+
 const Shelf = () => {
   const navigate = useNavigate();
-  const [books, setBooks] = useState(null);
+  const [books, setBooks] = useState(() => currentAccountId() ? shelfOfBooks.peek() ?? shelfOfBooks.last() ?? null : null);
   const [error, setError] = useState('');
   useFirstContent(books || error);
   const [name, setName] = useState('');
@@ -207,7 +211,7 @@ const Shelf = () => {
 
   useEffect(() => {
     let cancelled = false;
-    listBooks()
+    shelfOfBooks.read({ force: true })
       .then(found => { if (!cancelled) setBooks(found); })
       .catch(() => { if (!cancelled) setError('Your books could not be read just now.'); });
     return () => { cancelled = true; };
