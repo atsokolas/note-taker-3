@@ -15,5 +15,6 @@
     "library",
     "mcp"
   ],
-  "privacyPolicyUrl": "https://www.noeis.io/privacy"
+  "privacyPolicyUrl": "https://www.noeis.io/privacy",
+  "license": "MIT"
 }
