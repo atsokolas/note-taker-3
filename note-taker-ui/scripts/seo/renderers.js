@@ -330,6 +330,9 @@ const renderVercelConfig = (content) => JSON.stringify({
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }
     ]
+  }, {
+    source: '/.well-known/muse-challenge/:challenge',
+    headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }]
   }, ...robotsHeaders(content)],
   redirects: [{
     source: '/wiki/list',
