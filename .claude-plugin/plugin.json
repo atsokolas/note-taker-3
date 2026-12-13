@@ -1,0 +1,20 @@
+{
+  "name": "noeis",
+  "version": "0.1.0",
+  "description": "Work inside your Noeis library from Claude Code: read what you know, save what you read, write in pencil, hand off.",
+  "author": {
+    "name": "Noeis",
+    "url": "https://www.noeis.io"
+  },
+  "homepage": "https://www.noeis.io/skill.md",
+  "repository": "https://github.com/atsokolas/note-taker-3",
+  "keywords": [
+    "reading",
+    "notes",
+    "wiki",
+    "library",
+    "mcp"
+  ],
+  "privacyPolicyUrl": "https://www.noeis.io/privacy",
+  "license": "MIT"
+}
