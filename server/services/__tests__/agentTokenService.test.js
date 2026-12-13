@@ -146,6 +146,18 @@ const run = async () => {
   assert.strictEqual(gatewayReq.user.id, 'user-1');
   assert.strictEqual(activeToken.callsToday, 0);
 
+  // A 401 tells an MCP client to ask for writing too; the gate is still read.
+  const challenge = async (options) => {
+    const res = createResponse();
+    await runMiddleware(buildAuthenticateAgentToken({ isAccountActive: async () => true, AgentToken,
+      requiredScope: 'read', resourceMetadataUrl: 'https://x/.well-known/oauth-protected-resource', ...options
+    }), { method: 'POST', headers: {} }, res);
+    assert.strictEqual(res.statusCode, 401);
+    return res.headers['WWW-Authenticate'];
+  };
+  assert.match(await challenge({}), /scope="read"$/);
+  assert.match(await challenge({ challengeScope: 'read agent-write' }), /scope="read agent-write"$/);
+
   // A capture token saves links and nothing else; agent-write covers capture.
   const captureMiddleware = buildAuthenticateAgentToken({ isAccountActive: async () => true,
     AgentToken, now: () => now, requiredScope: 'capture', consume: false

@@ -23,6 +23,14 @@ The app opens Noeis; the person signs in and chooses reading only, or reading
 and writing. Nothing to install. Core tools are listed; ask for more with
 `https://www.noeis.io/mcp?toolsets=wiki,library,think,editions` or `all`.
 
+**Claude Code**, as a plugin (the connector above plus `/noeis:brief`,
+`/noeis:ask`, `/noeis:keep`, `/noeis:note`, `/noeis:hand-off`):
+
+```
+/plugin marketplace add atsokolas/note-taker-3
+/plugin install noeis@noeis
+```
+
 **An agent on the person's computer:**
 
 ```bash

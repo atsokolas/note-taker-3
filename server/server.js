@@ -515,6 +515,7 @@ const authenticateAgentToken = buildAuthenticateAgentToken({ AgentToken, ...oaut
 const authenticateMcpToken = buildAuthenticateAgentToken({
   AgentToken,
   requiredScope: 'read',
+  challengeScope: 'read agent-write',
   consume: false,
   ...oauthTokenOptions,
   resourceMetadataUrl: chatgptOAuthConfig ? `${chatgptOAuthConfig.issuer}/.well-known/oauth-protected-resource` : null
