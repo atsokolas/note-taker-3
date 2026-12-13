@@ -1,3 +1,4 @@
+const { keepRead } = require('../utils/keptUntilWrite');
 const express = require('express');
 const mongoose = require('mongoose');
 const { SINKS_AFTER_DAYS, home, readKept } = require('../services/home');
@@ -91,7 +92,7 @@ const buildHomeRouter = ({ authenticateToken, Article, ArticleReadingState, Thre
     }, null);
   };
 
-  router.get('/api/home', authenticateToken, async (req, res) => {
+  router.get('/api/home', authenticateToken, keepRead, async (req, res) => {
     const userId = req.user.id;
     try {
       const at = now();
@@ -127,7 +128,7 @@ const buildHomeRouter = ({ authenticateToken, Article, ArticleReadingState, Thre
   });
 
   // Kept alone, for ⌘K: what you keep is asked first.
-  router.get('/api/kept', authenticateToken, async (req, res) => {
+  router.get('/api/kept', authenticateToken, keepRead, async (req, res) => {
     try {
       return res.json({ kept: await readKept({ Article, Thread, userId: req.user.id }) });
     } catch (error) {

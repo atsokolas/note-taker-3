@@ -1,4 +1,5 @@
 // What changed in the wiki, where it contradicts itself, a page as Markdown, and the Library's evidence for a page.
+const { keepRead } = require('../../utils/keptUntilWrite');
 const { Types } = require('mongoose');
 const { isPromoted, describeSince, describeHistory } = require('../../services/wikiChangeStory');
 const { collectContradictions, contradictionsTouching } = require('../../services/wikiContradictionService');
@@ -18,7 +19,7 @@ module.exports = (router, {
      from the page as it stood at `since` to the page now. A page whose
      updatedAt moved without a promoted revision (a visit, a status flag) did
      not change for the reader and is left out. */
-  router.get('/api/wiki/changes', wikiAuth, async (req, res) => {
+  router.get('/api/wiki/changes', wikiAuth, keepRead, async (req, res) => {
     try {
       const sinceTime = new Date(req.query.since || 0);
       const since = Number.isFinite(sinceTime.getTime()) ? sinceTime : new Date(0);

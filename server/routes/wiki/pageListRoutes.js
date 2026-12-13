@@ -1,4 +1,5 @@
 // Listing wiki pages and starting a new one.
+const { keepRead } = require('../../utils/keptUntilWrite');
 const { validateEnumField, validatePageType, pageTypeQueryValue, normalizeInitialSourceRefs } = require('../../services/wikiSourceRefs');
 const {
   STATUSES,
@@ -39,7 +40,7 @@ module.exports = (router, {
   trackWikiEvent,
   wikiAuth
 }) => {
-  router.get('/api/wiki/pages', wikiAuth, async (req, res) => {
+  router.get('/api/wiki/pages', wikiAuth, keepRead, async (req, res) => {
     try {
       const query = { userId: req.user.id };
       const status = validateEnumField('status', req.query.status, STATUSES);
