@@ -122,7 +122,10 @@ const buildAuthenticateAgentToken = ({
   consume = true,
   OAuthGrant = null,
   oauthResource = null,
-  resourceMetadataUrl = null
+  resourceMetadataUrl = null,
+  // What an OAuth client should ask for on a 401. MCP clients ask for exactly
+  // this, and the reader can still allow reading only on the consent page.
+  challengeScope = configuredScope || 'read'
 }) => {
   if (!AgentToken) {
     throw new Error('AgentToken model is required.');
@@ -132,7 +135,7 @@ const buildAuthenticateAgentToken = ({
   return async function authenticateAgentToken(req, res, next) {
     try {
       if (resourceMetadataUrl) {
-        res.set('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl}", scope="${configuredScope || 'read'}"`);
+        res.set('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl}", scope="${challengeScope}"`);
       }
       const rawSecret = getBearerToken(req);
       if (!rawSecret || !rawSecret.startsWith(AGENT_TOKEN_PREFIX)) {

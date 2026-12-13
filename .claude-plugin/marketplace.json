@@ -1,0 +1,15 @@
+{
+  "name": "noeis",
+  "description": "Noeis, the reading workspace you share with your agents.",
+  "owner": {
+    "name": "Noeis",
+    "url": "https://www.noeis.io"
+  },
+  "plugins": [
+    {
+      "name": "noeis",
+      "source": "./plugins/claude",
+      "description": "Work inside your Noeis library from Claude Code: read what you know, save what you read, write in pencil."
+    }
+  ]
+}
