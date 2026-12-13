@@ -74,6 +74,13 @@ const buildChatgptOAuthRouter = ({ config, authenticateToken, isAccountActive, R
     }
     return url.toString();
   };
+  // The OpenAI directory pins the original Render transport. The www /mcp
+  // rewrite reaches that same service. Keep a single audience in every grant.
+  const matchesResource = (client, resource) => resource === config.resource || (
+    client.verified && client.clientId === 'noeis-chatgpt-review' &&
+    config.issuer === 'https://www.noeis.io' && config.resource === 'https://www.noeis.io/mcp' &&
+    resource === 'https://note-taker-3-unrg.onrender.com/mcp'
+  );
   // Configured clients are known by name; registered ones only claim one, and stay while they're used.
   const resolveClient = async clientId => {
     const known = config.clients.get(clientId);
@@ -175,10 +182,10 @@ const buildChatgptOAuthRouter = ({ config, authenticateToken, isAccountActive, R
     const client = await resolveClient(clientId);
     // Never redirect to an untrusted URI, including on errors.
     if (!client || !client.redirectUris.includes(redirectUri)) return error(res, 'invalid_request');
-    const row = { clientId, redirectUri, state: scalar(req.query.state), resource: scalar(req.query.resource) };
+    const row = { clientId, redirectUri, state: scalar(req.query.state), resource: config.resource };
     const scopes = parseScopes(req.query.scope === undefined ? 'read' : req.query.scope);
     const challenge = scalar(req.query.code_challenge, 128);
-    if (req.query.response_type !== 'code' || req.query.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || row.resource !== config.resource || !scopes || (req.query.state !== undefined && !row.state)) {
+    if (req.query.response_type !== 'code' || req.query.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !matchesResource(client, req.query.resource) || !scopes || (req.query.state !== undefined && !row.state)) {
       return res.redirect(callback(row, { error: scopes ? 'invalid_request' : 'invalid_scope' }));
     }
     // Indexed cleanup before allocation also bounds request storage if Mongo's
@@ -235,7 +242,7 @@ const buildChatgptOAuthRouter = ({ config, authenticateToken, isAccountActive, R
     if (!await throttle(res, 'token', clientId)) return;
     const client = !req.headers.authorization && await resolveClient(clientId);
     if (!client) return error(res, 'invalid_client', 401);
-    if (body.resource !== config.resource) return error(res, 'invalid_target');
+    if (!matchesResource(client, body.resource)) return error(res, 'invalid_target');
     if (body.grant_type === 'authorization_code') {
       const code = scalar(body.code, 128), verifier = scalar(body.code_verifier, 128);
       const redirectUri = scalar(body.redirect_uri);
@@ -244,7 +251,7 @@ const buildChatgptOAuthRouter = ({ config, authenticateToken, isAccountActive, R
       const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
       // Matching + consume is a single database operation: concurrent exchanges cannot mint twice.
       const row = await Request.findOneAndUpdate({ codeHash: hash(code), clientId, redirectUri,
-        resource: body.resource, challenge, status: 'approved', expiresAt: { $gt: current() } }, { $set: { status: 'consumed' } }, { new: true });
+        resource: config.resource, challenge, status: 'approved', expiresAt: { $gt: current() } }, { $set: { status: 'consumed' } }, { new: true });
       if (!row || !await accountIsActive(String(row.userId || ''))) return error(res, 'invalid_grant');
       const refresh = opaque();
       const grant = await Grant.create({ familyId: opaque(), userId: row.userId, clientId,
