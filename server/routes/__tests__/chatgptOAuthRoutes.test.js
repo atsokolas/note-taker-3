@@ -50,6 +50,7 @@ const memoryModel = () => {
   };
 };
 const fixture = async (models = {}) => {
+  const activeConfig = models.config || config;
   const Request = models.Request || memoryModel(), Grant = models.Grant || memoryModel(), AgentToken = models.AgentToken || memoryModel(), Client = models.Client || memoryModel();
   let time = new Date('2026-10-03T00:00:00Z');
   const app = express();
@@ -70,9 +71,9 @@ const fixture = async (models = {}) => {
     admit: async ({ clientId }) => ({ id: crypto.randomUUID(), clientId, expiresAt: new Date(time.getTime() + 600000) }),
     release: async () => {}
   };
-  app.use(buildChatgptOAuthRouter({ isAccountActive: models.isAccountActive || (async () => true), config: models.config || config, authenticateToken: auth, Request, Grant, AgentToken, Client,
+  app.use(buildChatgptOAuthRouter({ isAccountActive: models.isAccountActive || (async () => true), config: activeConfig, authenticateToken: auth, Request, Grant, AgentToken, Client,
     Control: models.Control, controls: models.controls || (models.Control ? undefined : protocolControls), isReady: models.isReady, now: () => time }));
-  app.get('/api/agent-connection', buildAuthenticateAgentToken({ isAccountActive: models.isAccountActive || (async () => true), AgentToken, OAuthGrant: Grant, oauthResource: config.resource, consume: false, now: () => time }), (req, res) => res.json({ user: req.user.id }));
+  app.get('/api/agent-connection', buildAuthenticateAgentToken({ isAccountActive: models.isAccountActive || (async () => true), AgentToken, OAuthGrant: Grant, oauthResource: activeConfig.resource, consume: false, now: () => time }), (req, res) => res.json({ user: req.user.id }));
   app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
   const server = await new Promise(resolve => { const listener = app.listen(0, '127.0.0.1', () => resolve(listener)); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -207,6 +208,70 @@ test('discovery advertises exact resource, issuer, PKCE, public predefined clien
     assert.equal((await f.call('/.well-known/oauth-protected-resource')).body.resource, config.resource);
   } finally { await f.close(); }
 });
+const directoryClient = 'noeis-chatgpt-review';
+const directoryResource = 'https://note-taker-3-unrg.onrender.com/mcp';
+const website = 'https://www.noeis.io';
+const directoryConfig = readChatgptOAuthConfig({
+  NOEIS_CHATGPT_OAUTH_ISSUER: website,
+  NOEIS_OAUTH_OPEN_CLIENTS: 'true',
+  NOEIS_CHATGPT_OAUTH_CLIENTS: JSON.stringify([directoryClient, 'chatgpt-test'].map(client_id => ({
+    client_id, redirect_uris: config.clients.get('chatgpt-test').redirectUris
+  })))
+});
+
+test('the original OpenAI directory URL resolves to a single canonical audience through consent, mint and refresh', async () => {
+  const f = await fixture({ config: directoryConfig });
+  const resource = directoryConfig.resource;
+  try {
+    assert.equal((await f.call('/.well-known/oauth-protected-resource/mcp')).body.resource, resource);
+    const start = await f.authorize({ client_id: directoryClient, resource: directoryResource });
+    assert.ok(start.requestId);
+    assert.equal(f.Request.rows[0].resource, resource);
+    const approval = await f.consent(start.requestId);
+    const code = new URL(approval.body.redirectUrl).searchParams.get('code');
+    const exchange = { client_id: directoryClient, grant_type: 'authorization_code', code, code_verifier: verifier,
+      redirect_uri: directoryConfig.clients.get(directoryClient).redirectUris[0] };
+    const token = (await f.call('/oauth/chatgpt/token', { ...exchange, resource: directoryResource })).body;
+    assert.equal(token.resource, resource);
+    assert.equal(f.Grant.rows[0].resource, resource);
+    assert.equal(f.AgentToken.rows[0].oauthResource, resource);
+    assert.equal((await f.call('/api/agent-connection', undefined, token.access_token)).body.user, 'user-a');
+    const refresh = { grant_type: 'refresh_token', client_id: directoryClient, refresh_token: token.refresh_token };
+    const rotated = (await f.call('/oauth/chatgpt/token', { ...refresh, resource })).body;
+    assert.equal(rotated.resource, resource);
+    const next = await f.call('/oauth/chatgpt/token', { ...refresh, refresh_token: rotated.refresh_token, resource: directoryResource });
+    assert.equal(next.body.resource, resource);
+    assert.equal((await f.call('/api/agent-connection', undefined, next.body.access_token)).status, 200);
+  } finally { await f.close(); }
+});
+
+test('the directory alias is exact and unavailable to other clients or nonproduction issuers', async () => {
+  const f = await fixture({ config: directoryConfig });
+  try {
+    const redirect = directoryConfig.clients.get(directoryClient).redirectUris[0];
+    const dynamic = await f.call('/oauth/register', { redirect_uris: [redirect] });
+    assert.equal(dynamic.status, 201);
+    const rejected = async (client_id, resource) => {
+      const start = await f.authorize({ client_id, resource });
+      assert.equal(new URL(start.location).searchParams.get('error'), 'invalid_request');
+      const token = await f.call('/oauth/chatgpt/token', { client_id, resource, grant_type: 'refresh_token' });
+      assert.equal(token.body.error, 'invalid_target');
+    };
+    for (const resource of ['', directoryResource + '/', directoryResource + '?x', directoryResource + '.other']) {
+      await rejected(directoryClient, resource);
+    }
+    await rejected('chatgpt-test', directoryResource);
+    await rejected(dynamic.body.client_id, directoryResource);
+    assert.equal(f.Request.rows.length, 0);
+    assert.ok((await f.authorize({ client_id: dynamic.body.client_id, resource: directoryConfig.resource })).requestId);
+  } finally { await f.close(); }
+  const other = await fixture({ config: { ...directoryConfig, issuer: config.issuer } });
+  try {
+    const result = await other.authorize({ client_id: directoryClient, resource: directoryResource });
+    assert.equal(new URL(result.location).searchParams.get('error'), 'invalid_request');
+  } finally { await other.close(); }
+});
+
 test('rejects redirect substitution, unknown scope, wrong resource, plain PKCE; denial echoes state and issuer', async () => {
   const f = await fixture();
   try {
