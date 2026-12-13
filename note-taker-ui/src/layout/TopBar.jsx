@@ -6,7 +6,7 @@ import FocusMode from '../components/think/FocusMode';
 import { namesAThinkObject } from '../pages/thinkNotesModel';
 import SystemStatus from './SystemStatus';
 import { themeById } from '../settings/themeCatalog';
-import { goToKeyFor } from '../navigation/appNavigation';
+import { COMMAND_KEY, goToKeyFor } from '../navigation/appNavigation';
 
 const TopBarMenuPopover = ({
   open,
@@ -237,12 +237,12 @@ const TopBar = ({
               type="button"
               className="topbar__search-wrap topbar__search-trigger"
               aria-label="Open command palette"
-              title="Search (⌘K)"
+              title={`Search (${COMMAND_KEY}K)`}
               onClick={openSearch}
             >
               <span className="topbar__search-icon" aria-hidden="true" />
               <span className="topbar__search-trigger-label">Search</span>
-              <kbd aria-hidden="true">⌘K</kbd>
+              <kbd aria-hidden="true">{COMMAND_KEY}K</kbd>
             </button>
           </div>
         ) : null}

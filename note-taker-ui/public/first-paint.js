@@ -51,8 +51,8 @@
     /* The desktop's colours, kept by src/settings/omarchyColors.js. */
     if (activeTheme === 'omarchy') {
       var omarchy = JSON.parse(window.localStorage.getItem('omarchy-colors.v1') || '{}');
-      Object.keys(omarchy).forEach(function (key) {
-        if (key !== 'scheme') root.style.setProperty('--omarchy-' + key, omarchy[key]);
+      ['background', 'foreground', 'accent', 'color1', 'color2', 'color3'].forEach(function (key) {
+        if (/^#[0-9a-f]{6}$/i.test(omarchy[key])) root.style.setProperty('--omarchy-' + key, omarchy[key]);
       });
       if (omarchy.scheme === 'light') root.setAttribute('data-ui-scheme', 'light');
       if (themeColor && omarchy.background) themeColor.setAttribute('content', omarchy.background);

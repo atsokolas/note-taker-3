@@ -12,8 +12,7 @@ the keyboard and in your theme, so it fits here better than a tab does.
 The reading window is drawn by the shell. Your nightstand is on the left, the
 piece on the right, set in the system font and your theme's colours, and `j`
 and `k` walk it a paragraph at a time. It is an ordinary window, so Hyprland
-tiles it beside your work. All of noeis.io (Library, Think, Wiki, Judgment,
-Editions) opens as an app in a tiled window of its own, and the Noeis mark in
+tiles it beside your work. All nine Noeis rooms open in the native app or a tiled web app, and the Noeis mark in
 the bar opens a panel where one field takes either a link to save or a search.
 
 ## Install
@@ -51,7 +50,8 @@ every one:
   of noeis.io as an app in its own window, wearing your Omarchy theme once
   you choose Omarchy in noeis.io's theme settings; and **Noeis reader**, the
   reading window, which also opens EPUB, PDF and Markdown files into your
-  Library. The first fetches noeis.io's icon.
+  Library. The first fetches noeis.io's icon. The Noeis app has its own entry,
+  so setup removes only its own two launchers when it finds the app.
 - **`~/.local/bin/noeis-open`:** a link to `bin/noeis-open`, which the
   bindings and launcher entries call.
 
@@ -74,14 +74,16 @@ left` moves it.
 
 `omarchy-shell noeis read` (Super+Alt+R, or Noeis reader in the launcher)
 opens it. It is titled "Noeis", so it moves between workspaces and takes
-window rules like any app.
+window rules like any app. Where the Noeis app (`nightstand`) is installed,
+pieces open in it instead; this window keeps what the app does not read, such
+as your notes, Wiki pages and views.
 
 | Key | |
 |---|---|
 | `j` `k` | Next and previous paragraph; the one you are on is marked in the margin |
 | `n` `p` | Next and previous piece in the list |
 | `o` | Open the piece on noeis.io |
-| `1`–`5` | Library, Think, Wiki, Judgment, Editions in the Noeis app |
+| `1`–`9` | Home, Library, Books, Think, Wiki, Editions, Judgment, Museum, Work |
 | `q` `Esc` | Close |
 | `?` | These keys |
 
@@ -101,9 +103,12 @@ The window follows a theme change at once.
 - **Open the panel with a link on your clipboard** and it is already in the
   field, selected, so Enter saves it and typing replaces it.
 - **With the field empty** it lists your nightstand, newest first, so Enter
-  reads the next thing. The mark's tooltip says how many wait there.
-- Library, Think, Wiki, Judgment and Editions on noeis.io are one click away
-  at the foot. **Sign out** ends the connection on the server as well as
+  reads the next thing. The number beside the mark says how many wait there,
+  and the mark takes your theme's accent when something short fits tonight.
+- The foot of the panel opens all nine rooms. With Nightstand 0.7 or newer
+  they open in its existing window. Older installs use the tiled web app.
+  A saved reading position appears as a percentage beside its title. The
+  fallback reader uses that position when it opens a nightstand piece. **Sign out** ends the connection on the server as well as
   forgetting it here.
 
 Escape clears the field, and closes the panel when the field is empty.
@@ -132,6 +137,15 @@ says so: "Two short pieces fit tonight. Notes on craft has waited longest,
 nothing short waits it says nothing. Clicking it opens that piece in the
 reading window.
 
+## A passage you kept
+
+Turn on **A passage you kept** in the widget settings to show private text
+in a daily desktop notification. At your chosen hour (9 am by default), Noeis
+selects a passage from
+your Library with the piece it came from: "“Hire for slope, not intercept, and
+the team compounds.” — Who". It uses the first passage in the sample with a source, a highlight ID and at least eight words. If none qualifies, nothing appears. Clicking it opens the passage
+in the reading window. Turn it off, or move it, in the widget's settings.
+
 From a terminal, `noeis tonight` prints the same piece set as a card, and
 `noeis fortune` draws one passage of your own at random. Add `noeis fortune`
 to `~/.bashrc` and every new terminal opens on it.
@@ -143,7 +157,7 @@ to keys, the way the rest of Omarchy does. `?` lists them all in the app.
 
 | Key | |
 |---|---|
-| `g` then a room's initial | Library, Think, Wiki, Editions, Judgment (`l` `t` `w` `e` `j`); `c` Connections, `s` Settings |
+| `g` then a letter | Home `h`, Library `l`, Books `b`, Think `t`, Wiki `w`, Editions `e`, Judgment `j`, Museum `m`, Work `o`, Connections `c`, Settings `s` |
 | `[` `]` | Previous and next room, in the masthead's order |
 | `j` `k` | Next and previous item in the room's list |
 | `Enter` | Open the item you are on |
@@ -207,7 +221,8 @@ rm -f ~/.config/noeis/omarchy.json
 | File | What it is |
 |---|---|
 | `manifest.json` | The plugin's id (`io.noeis`), kinds (`service`, `bar-widget`), entry points and settings |
-| `Service.qml` | Noeis for the whole shell: the connection, the API, the nightstand, saving, `omarchy-shell noeis …`, the evening note, the theme |
+| `Service.qml` | Noeis for the whole shell: the connection, the API, the nightstand, saving, `omarchy-shell noeis …`, the evening note and the day's passage, the hand-off to the app, the theme |
+| `Daily.qml` | A moment once a day, at an hour on the clock |
 | `Reader.qml` | The reading window |
 | `BarWidget.qml` | The mark in the bar; hosts the panel and hands the Service its settings |
 | `Panel.qml` | The panel: connecting, the field, search results, the nightstand, receipts |

@@ -28,11 +28,22 @@ const schemeOf = (background) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? 'light' : 'dark';
 };
 
+// Only the native window paints a background behind the page. Keep its
+// window=clear hint across reloads without sharing it with other tabs.
+const WINDOW_KEY = 'omarchy-window.v1';
+export const hasDesktopBackground = () => {
+  try {
+    return window.sessionStorage.getItem(WINDOW_KEY) === 'clear';
+  } catch (_error) {
+    return false;
+  }
+};
+
 export const colorsFromHash = (hash) => {
   const params = new URLSearchParams(String(hash || '').replace(/^#/, ''));
   if (!params.has('omarchy-colors')) return null;
   const colors = known(Object.fromEntries(params));
-  return colors.background ? { ...colors, scheme: schemeOf(colors.background) } : null;
+  return colors.background ? { ...colors, scheme: schemeOf(colors.background), clear: params.get('window') === 'clear' } : null;
 };
 
 export const loadOmarchyColors = (storage = window.localStorage) => {
@@ -46,8 +57,15 @@ export const loadOmarchyColors = (storage = window.localStorage) => {
 
 /* Keep what the link brought and take it out of the address bar. */
 export const takeOmarchyColors = (location = window.location, history = window.history, storage = window.localStorage) => {
-  const colors = colorsFromHash(location.hash);
-  if (!colors) return;
+  const launch = colorsFromHash(location.hash);
+  if (!launch) return;
+  const { clear, ...colors } = launch;
+  try {
+    if (clear) window.sessionStorage.setItem(WINDOW_KEY, 'clear');
+    else window.sessionStorage.removeItem(WINDOW_KEY);
+  } catch (_error) {
+    // The page stays opaque when session storage is unavailable.
+  }
   try {
     storage.setItem(OMARCHY_COLORS_STORAGE_KEY, JSON.stringify(colors));
   } catch (_error) {

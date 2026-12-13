@@ -32,7 +32,9 @@ Scope {
     ["j  k", "Next and previous paragraph"],
     ["n  p", "Next and previous piece"],
     ["o", "Open it on noeis.io"],
-    ["1–5", Model.PLACES.map(function(place) { return place[0] }).join(", ")],
+    ["1–3", Model.PLACES.slice(0, 3).map(function(place) { return place[0] }).join(", ")],
+    ["4–6", Model.PLACES.slice(3, 6).map(function(place) { return place[0] }).join(", ")],
+    ["7–9", Model.PLACES.slice(6).map(function(place) { return place[0] }).join(", ")],
     ["q  Esc", "Close"],
     ["?", "These keys"]
   ]
@@ -49,7 +51,7 @@ Scope {
     list = rows
     index = at >= 0 ? at : Math.max(0, shown ? find(shown.id) : 0)
     window.visible = true
-    if (!shown || !row || shown.id !== row.id || shown.kind !== row.kind) load()
+    if (!shown || !row || shown.path !== row.path || shown.kind !== row.kind || !piece) load()
     Qt.callLater(function() { page.forceActiveFocus() })
   }
 
@@ -114,6 +116,17 @@ Scope {
     if (!block) return flick.contentY = 0
     var top = block.y + article.y - flick.height / 3
     flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, top))
+  }
+
+  function reset() {
+    close()
+    loadSeq++
+    list = null
+    shown = null
+    piece = null
+    line = ""
+    help = false
+    cursor = 0
   }
 
   function close() { window.visible = false }

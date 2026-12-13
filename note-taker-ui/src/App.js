@@ -38,7 +38,7 @@ import {
   focusRoomSearch,
   GO_TO_CHORD_MS,
   GO_TO_PRIMED_CLASS,
-  getPrimaryNavItems,
+  getMastheadNavItems,
   getSecondaryNavItems,
   getTopBarUtilityNavItems,
   isGoToTypingTarget,
@@ -675,7 +675,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
     };
   }, [paletteOpen, closePalette]);
 
-  const primaryNavItems = [{ label: 'Home', to: '/' }, ...getPrimaryNavItems()];
+  const primaryNavItems = getMastheadNavItems();
   const secondaryNavItems = getSecondaryNavItems();
 
   const renderAppLayout = ({ shellLocation, surface, storageFailure }) => {

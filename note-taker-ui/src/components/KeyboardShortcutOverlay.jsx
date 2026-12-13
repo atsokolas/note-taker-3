@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { NOEIS_GO_TO_SHORTCUTS, NOEIS_MOVES } from '../navigation/appNavigation';
+import { COMMAND_KEY, NOEIS_GO_TO_SHORTCUTS, NOEIS_MOVES } from '../navigation/appNavigation';
 
 /**
  * KeyboardShortcutOverlay — modal that lists every global shortcut.
@@ -29,8 +29,8 @@ export const SHORTCUT_SECTIONS = [
   {
     title: 'Anywhere',
     items: [
-      { keys: ['⌘', 'K'], label: 'Search and jump anywhere' },
-      { keys: ['⌘', 'J'], label: 'Ask the Partner' },
+      { keys: [COMMAND_KEY, 'K'], label: 'Search and jump anywhere' },
+      { keys: [COMMAND_KEY, 'J'], label: 'Ask the Partner' },
       { keys: ['?'], label: 'Open this help' },
       { keys: ['Esc'], label: 'Close what is open' }
     ]
@@ -66,7 +66,7 @@ export const SHORTCUT_SECTIONS = [
       { keys: ['N'], label: 'Next piece in the list you opened it from' },
       { keys: ['P'], label: 'Previous piece in the list you opened it from' },
       { keys: ['Enter'], label: 'Open the focused highlight\'s article' },
-      { keys: ['⌘', 'Enter'], label: 'Open the focused highlight in a notebook' }
+      { keys: [COMMAND_KEY, 'Enter'], label: 'Open the focused highlight in a notebook' }
     ]
   }
 ];

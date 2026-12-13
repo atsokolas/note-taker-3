@@ -36,6 +36,10 @@ html[data-walking][data-ui-wall]::before {
   mask-image: none;
 }
 
+html[data-walking][data-ui-wall='desktop']::before {
+  background: rgb(0 0 0 / 18%);
+}
+
 .wall-walk {
   position: fixed;
   inset: 0;

@@ -12,6 +12,7 @@ import { colorsFromHash, takeOmarchyColors } from './omarchyColors';
 describe('uiPreferences', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     document.documentElement.removeAttribute('data-ui-theme');
     document.documentElement.removeAttribute('data-ui-density');
     document.documentElement.removeAttribute('data-ui-typography');
@@ -119,7 +120,35 @@ describe('uiPreferences', () => {
     expect(root.style.getPropertyValue('--omarchy-color1')).toBe('');
     expect(root.style.getPropertyValue('--omarchy-script')).toBe('');
     expect(colorsFromHash('#sources')).toBeNull();
-    expect(colorsFromHash('#omarchy-colors&background=1a1b26')).toEqual({ background: '#1a1b26', scheme: 'dark' });
+    expect(colorsFromHash('#omarchy-colors&background=1a1b26')).toEqual({ background: '#1a1b26', scheme: 'dark', clear: false });
+  });
+
+  it('uses the desktop only in a window launched with a valid clear palette', () => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: false });
+    const root = document.documentElement;
+    const launch = (hash) => {
+      window.history.replaceState({}, '', '/library' + hash);
+      takeOmarchyColors();
+      applyUiSettingsToRoot(root, DEFAULT_UI_SETTINGS);
+    };
+    launch('#omarchy-colors&window=clear&background=invalid');
+    expect(root.hasAttribute('data-ui-wall')).toBe(false);
+    launch('#omarchy-colors&window=clear&background=1a1b26');
+    expect(root.dataset.uiWall).toBe('desktop');
+    expect(root.dataset.uiTheme).toBe('light');
+    expect(JSON.parse(localStorage.getItem('omarchy-colors.v1'))).not.toHaveProperty('clear');
+    launch('');
+    expect(root.dataset.uiWall).toBe('desktop');
+    for (const backdrop of ['great-wave', 'coast/oil']) {
+      applyUiSettingsToRoot(root, { ...DEFAULT_UI_SETTINGS, backdrop });
+      expect(root.dataset.uiWall).toBe('');
+      expect(root.style.getPropertyValue('--wall-day')).toContain('url(');
+    }
+    launch('');
+    expect(root.dataset.uiWall).toBe('desktop');
+    expect(root.style.getPropertyValue('--wall-day')).toBe('');
+    launch('#omarchy-colors&background=1a1b26');
+    expect(root.hasAttribute('data-ui-wall')).toBe(false);
   });
 
   it('persists Tokyo Midnight and keeps stored light and dark preferences', () => {

@@ -15,7 +15,7 @@ describe('KeyboardShortcutOverlay', () => {
     expect(screen.getByRole('heading', { level: 4, name: 'Anywhere' })).toBeInTheDocument();
     expect(screen.getByText('Search and jump anywhere')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: /Go to/i })).toBeInTheDocument();
-    ['Library', 'Think', 'Wiki', 'Judgment', 'Connections', 'Settings'].forEach((room) => {
+    ['Home', 'Library', 'Books', 'Think', 'Wiki', 'Editions', 'Judgment', 'Museum', 'Work', 'Connections', 'Settings'].forEach((room) => {
       expect(screen.getByText(room)).toBeInTheDocument();
     });
     /* Think home, Notebook, Concepts and Questions were four letters for one

@@ -3,7 +3,7 @@
 // Everything Noeis decides without the shell: what counts as a link, where
 // a search result opens, what a save receipt says, how a failed request
 // reads, how a piece becomes paragraphs for the reading window, and what
-// the evening says. Pure functions, so they are tested in node
+// the evening and the day's passage say. Pure functions, so they are tested in node
 // (scripts/omarchy_plugin.test.js) and trusted in QML.
 
 var APP = "https://www.noeis.io"
@@ -26,7 +26,15 @@ function httpsOr(value, fallback) {
 }
 
 // The rooms of noeis.io, in the order the panel lists them and the reader numbers them.
-var PLACES = [["Library", "/library"], ["Think", "/think"], ["Wiki", "/wiki"], ["Judgment", "/judgment"], ["Editions", "/editions"]]
+var PLACES = [
+  ["Home", "/"], ["Library", "/library"], ["Books", "/books"],
+  ["Think", "/think"], ["Wiki", "/wiki"], ["Editions", "/editions"],
+  ["Judgment", "/judgment"], ["Museum", "/museum"], ["Work", "/work"]
+]
+
+function roomNumber(path) {
+  return PLACES.findIndex(function(place) { return place[1] === path }) + 1
+}
 
 var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
   "August", "September", "October", "November", "December"]
@@ -127,10 +135,7 @@ function searchResults(library, wiki, limit) {
     sources.push({ kind: "Source", id: a._id, title: clip(a.title, TITLE_CHARS) || "Untitled", detail: trimmed(a.content, 120),
       path: articlePath(a._id) })
   })
-  ;((library && library.highlights) || []).forEach(function(h) {
-    passages.push({ kind: "Passage", id: h.articleId, passage: h.text, title: trimmed(h.text, 120), detail: clip(h.articleTitle, TITLE_CHARS),
-      path: articlePath(h.articleId) + "&highlightId=" + encodeURIComponent(h._id) })
-  })
+  ;((library && library.highlights) || []).forEach(function(h) { passages.push(passageRow(h)) })
   ;((library && library.notebook) || []).forEach(function(n) {
     notes.push({ kind: "Note", id: n._id, title: clip(n.title, TITLE_CHARS) || "Untitled note", detail: trimmed(n.content, 120),
       path: "/think?tab=notebook&entryId=" + encodeURIComponent(n._id) })
@@ -152,12 +157,31 @@ function articlePath(id) {
   return "/library?articleId=" + encodeURIComponent(id)
 }
 
+// A passage you kept, as a row: it reads in its source, opening at the passage.
+function passageRow(h) {
+  return { kind: "Passage", id: h.articleId, highlight: h._id, passage: h.text, title: trimmed(h.text, 120), detail: clip(h.articleTitle, TITLE_CHARS),
+    path: articlePath(h.articleId) + "&highlightId=" + encodeURIComponent(h._id) }
+}
+
+// How the Noeis app is asked for a row: a piece, at its passage if it names
+// one. Null for what the app does not read (a note, a page, a view).
+function appAsk(row) {
+  if (!row || !row.id || ["Nightstand", "Source", "Passage"].indexOf(row.kind) < 0) return null
+  return ["read", String(row.id)].concat(row.highlight ? [String(row.highlight)] : [])
+}
+
 // The nightstand as rows: what you set aside to read later, newest first,
 // each opening where it waits in the Library, or in the reading window.
 function nightstandRows(reply) {
   return ((reply && reply.items) || []).map(function(a) {
-    return { kind: "Nightstand", id: a._id, title: clip(a.title, TITLE_CHARS) || "Untitled", detail: clip(a.siteName || a.author, TITLE_CHARS),
+    var row = { kind: "Nightstand", id: a._id, title: clip(a.title, TITLE_CHARS) || "Untitled", detail: clip(a.siteName || a.author, TITLE_CHARS),
       minutes: Number(a.minutes || 0), path: articlePath(a._id) }
+    var place = a.readingState
+    if (place && place.anchor && place.anchor.text && typeof place.ratio === "number" && place.ratio >= 0 && place.ratio <= 1) {
+      row.place = { text: clip(place.anchor.text, 1600), ratio: place.ratio }
+      row.detail = ["Resume at " + Math.round(place.ratio * 100) + "%", row.detail].filter(Boolean).join("  ·  ")
+    }
+    return row
   })
 }
 
@@ -229,8 +253,22 @@ function pieceFrom(row, reply) {
     piece = { title: clip(r.title, TITLE_CHARS) || "Untitled", byline: clip(r.siteName || r.author, TITLE_CHARS), blocks: blocksOf(r.content) }
   }
   piece.blocks = piece.blocks.slice(0, MAX_BLOCKS)
-  var start = row.passage ? trimmed(row.passage, BLOCK_CHARS).slice(0, 60) : ""
-  piece.cursor = Math.max(0, start ? piece.blocks.findIndex(function(b) { return b.text.indexOf(start) !== -1 }) : 0)
+  var start = row.passage ? trimmed(row.passage, BLOCK_CHARS) : row.place ? row.place.text : ""
+  piece.cursor = 0
+  if (start) {
+    var length = piece.blocks.reduce(function(n, block) { return n + block.text.length + 1 }, 0)
+    var target = row.place && !row.passage ? Math.floor(row.place.ratio * Math.max(0, length - 1)) : 0
+    var offset = 0, nearest = Infinity
+    piece.blocks.forEach(function(block, i) {
+      var end = offset + block.text.length
+      var distance = Math.abs(offset - target)
+      if (block.text.indexOf(start.slice(0, 60)) !== -1 && distance < nearest) {
+        nearest = distance
+        piece.cursor = i
+      } else if (nearest === Infinity && offset <= target) piece.cursor = i
+      offset = end + 1
+    })
+  }
   return piece
 }
 
@@ -247,6 +285,21 @@ function tonight(rows) {
   var first = short[short.length - 1]
   return { id: first.id, text: (COUNTS[short.length] || short.length + " short pieces fit") + " tonight. "
     + first.title + " has waited longest, " + first.minutes + " min." }
+}
+
+// One passage you kept, for the day, from the server's daily sample: whole
+// enough to stand alone (a sentence, not a fragment) and from a piece still
+// here. Nothing that qualifies is silence, never a fragment offered anyway.
+var PASSAGE_WORDS = 8
+var PASSAGE_CHARS = 280
+
+function dayPassage(reply) {
+  var kept = (reply && Array.isArray(reply.dailyRandomHighlights) ? reply.dailyRandomHighlights : []).find(function(h) {
+    return h && h.articleId && h._id && typeof h.text === "string" && trimmed(h.text, BLOCK_CHARS).split(" ").length >= PASSAGE_WORDS
+  })
+  if (!kept) return null
+  var row = passageRow(kept)
+  return { row: row, text: "“" + trimmed(kept.text, PASSAGE_CHARS) + "”" + (row.detail ? " — " + row.detail : "") }
 }
 
 // Milliseconds until the clock next reads `hour`:00.

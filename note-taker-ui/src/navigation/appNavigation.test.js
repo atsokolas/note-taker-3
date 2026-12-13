@@ -3,6 +3,7 @@ import {
   buildThinkPosturePath,
   consumeGoToChord,
   focusRoomSearch,
+  getMastheadNavItems,
   getPrimaryNavItems,
   getSecondaryNavItems,
   getTopBarUtilityNavItems,
@@ -92,12 +93,9 @@ describe('appNavigation', () => {
     expect(secondaryLabels).toEqual(['Handed off', 'Help']);
   });
 
-  /* Every letter is the room's own initial, so the rule is guessable and the
-     list cannot drift from the nav. It used to be hand-kept, and half of it
-     was fiction: `h` and `n` both landed on the one Think page, and `c` and
-     `q` set a tab Think overwrites a tick later with whichever note is open. */
-  it('gives each room the letter its own name starts with', () => {
+  it('keeps Wiki on W and gives every destination a shortcut', () => {
     expect(NOEIS_GO_TO_SHORTCUTS.map(item => `${item.key}:${item.to}`)).toEqual([
+      'h:/',
       'l:/library',
       'b:/books',
       't:/think',
@@ -105,6 +103,7 @@ describe('appNavigation', () => {
       'e:/editions',
       'j:/judgment',
       'm:/museum',
+      'o:/work',
       'c:/connections#sources',
       's:/settings'
     ]);
@@ -115,10 +114,10 @@ describe('appNavigation', () => {
   });
 
   it('advertises nothing the navigation does not already call a place', () => {
-    const places = new Set([...getPrimaryNavItems(), ...getTopBarUtilityNavItems()].map(item => item.to));
+    const places = new Set([...getMastheadNavItems(), ...getTopBarUtilityNavItems()].map(item => item.to));
     NOEIS_GO_TO_SHORTCUTS.forEach((room) => {
       expect(places.has(room.to)).toBe(true);
-      expect(room.key).toBe(room.label.charAt(0).toLowerCase());
+      expect(room.label.toLowerCase()).toContain(room.key);
     });
   });
 
@@ -134,6 +133,8 @@ describe('appNavigation', () => {
   /* The legend printed in the masthead and the key that actually navigates
      are read out of the same map, so the hint on screen cannot lie. */
   it('hands the masthead the same letter it answers to', () => {
+    expect(goToKeyFor('/')).toBe('h');
+    expect(goToKeyFor('/work')).toBe('o');
     expect(goToKeyFor('/library')).toBe('l');
     expect(goToKeyFor('/think')).toBe('t');
     expect(goToKeyFor('/wiki')).toBe('w');
@@ -276,7 +277,8 @@ describe('moving around the app', () => {
      is the chord's, so the moves never see it as back or as the walk. */
   it('spends the key after G on the chord, room or not', () => {
     const primed = consumeGoToChord({}, bodyEvent('g'), 1000);
-    expect(consumeGoToChord(primed, bodyEvent('h'), 1100)).toEqual({ primedAt: 0, to: null, spent: true });
+    expect(consumeGoToChord(primed, bodyEvent('x'), 1100)).toEqual({ primedAt: 0, to: null, spent: true });
+    expect(consumeGoToChord(primed, bodyEvent('h'), 1100)).toEqual({ primedAt: 0, to: '/', spent: true });
     expect(consumeGoToChord(primed, bodyEvent('l'), 1100)).toEqual({ primedAt: 0, to: '/library', spent: true });
     expect(consumeGoToChord({}, bodyEvent('h'), 1100).spent).toBeUndefined();
     expect(consumeGoToChord(primed, bodyEvent('h'), 1000 + GO_TO_CHORD_MS + 1).spent).toBeUndefined();
@@ -303,12 +305,13 @@ describe('moving around the app', () => {
   it('steps along the masthead with [ and ], wrapping at its ends', () => {
     expect(adjacentRoom({ pathname: '/library' }, 1)).toBe('/books');
     expect(adjacentRoom({ pathname: '/think' }, -1)).toBe('/books');
-    expect(adjacentRoom({ pathname: '/library' }, -1)).toBe('/work');
+    expect(adjacentRoom({ pathname: '/library' }, -1)).toBe('/');
+    expect(adjacentRoom({ pathname: '/' }, -1)).toBe('/work');
     expect(adjacentRoom({ pathname: '/judgment/view-1' }, 1)).toBe('/museum');
     expect(adjacentRoom({ pathname: '/museum' }, 1)).toBe('/work');
-    expect(adjacentRoom({ pathname: '/work' }, 1)).toBe('/library');
+    expect(adjacentRoom({ pathname: '/work' }, 1)).toBe('/');
     expect(adjacentRoom({ pathname: '/' }, 1)).toBe('/library');
-    expect(adjacentRoom({ pathname: '/settings' }, 1)).toBe('/library');
+    expect(adjacentRoom({ pathname: '/settings' }, 1)).toBe('/');
     expect(adjacentRoom({ pathname: '/settings' }, -1)).toBe('/work');
   });
 
