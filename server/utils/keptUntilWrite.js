@@ -68,10 +68,10 @@ const remembered = async (key, userId, work) => {
   return value;
 };
 
-/** Every finished write moves its reader's generation on. Mounted before any route. */
+/** Every finished write moves its reader's generation on, whoever signed it: a session, an agent token or a bridge. Mounted before any route. */
 /** @type {import('../types/request').Handler} */
 const forgetOnWrite = (req, res, next) => {
-  if (!READS.has(req.method)) res.on('finish', () => wrote(req.user?.id));
+  if (!READS.has(req.method)) res.on('finish', () => wrote(req.user?.id || req.bridgeActor?.userId || req.personalAgent?.userId || ''));
   next();
 };
 

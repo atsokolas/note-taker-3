@@ -11,11 +11,13 @@ const serve = (tokenSource = 'header') => {
   app.use((req, _res, next) => { req.user = { id: 'reader' }; req.authInfo = { tokenSource }; next(); });
   app.get('/page', keepRead, (_req, res) => { reads += 1; res.json({ value }); });
   app.put('/page', (_req, res) => { value = 'second'; res.json({ ok: true }); });
+  // A bridge signs its writes as bridgeActor, never as user.
+  app.post('/bridge', (req, res) => { delete req.user; req.bridgeActor = { userId: 'reader', actorType: 'agent', actorId: 'a', scope: 'write' }; value = 'third'; res.json({ ok: true }); });
   return new Promise(resolve => {
     const server = app.listen(0, () => resolve({
       server,
       reads: () => reads,
-      call: async (method = 'GET') => (await fetch(`http://127.0.0.1:${server.address().port}/page`, { method })).json()
+      call: async (method = 'GET', path = '/page') => (await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method })).json()
     }));
   });
 };
@@ -29,6 +31,8 @@ test('a read is kept for its reader until that reader writes', async () => {
     await call('PUT');
     assert.deepEqual(await call(), { value: 'second' });
     assert.equal(reads(), 2);
+    await call('POST', '/bridge');
+    assert.deepEqual(await call(), { value: 'third' });
   } finally { server.close(); }
 });
 
