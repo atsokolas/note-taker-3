@@ -1,3 +1,4 @@
+const { keepRead } = require('../utils/keptUntilWrite');
 const { escapeRegExp } = require('../utils/searchSnippet');
 const { parseMarkdownNote } = require('../services/import/exportFiles');
 const { pencilOf } = require('../services/agentTokenService');
@@ -175,7 +176,7 @@ const buildNotebookRouter = ({
     ...entry, snippet: source.html ? plainNotebookText(source.text) : source.text
   } : entry;
 
-  router.get('/api/notebook', authenticateToken, async (req, res) => {
+  router.get('/api/notebook', authenticateToken, keepRead, async (req, res) => {
     try {
       const userId = req.user.id;
       const summaryParam = String(req.query.summary || '').trim().toLowerCase();

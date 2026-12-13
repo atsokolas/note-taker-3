@@ -1,3 +1,4 @@
+const { keepRead } = require('../utils/keptUntilWrite');
 const { personalContext } = require('../models/knowledgeContext');
 const express = require('express');
 const { shaped, z } = require('../utils/requestShape');
@@ -307,7 +308,7 @@ const buildConceptQuestionBoardRouter = ({
     }
   });
 
-  router.get('/api/questions', authenticateToken, async (req, res) => {
+  router.get('/api/questions', authenticateToken, keepRead, async (req, res) => {
     try {
       const userId = req.user.id;
       const { status, tag, conceptName, highlightId, notebookEntryId } = req.query;

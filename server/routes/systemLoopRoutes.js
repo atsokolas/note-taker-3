@@ -1,10 +1,11 @@
+const { keepRead } = require('../utils/keptUntilWrite');
 const express = require('express');
 const { buildSystemLoopStatus } = require('../services/systemLoopStatusService');
 
 const buildSystemLoopRouter = ({ authenticateToken, ...models } = {}) => {
   const router = express.Router();
 
-  router.get('/api/system/loops', authenticateToken, async (req, res) => {
+  router.get('/api/system/loops', authenticateToken, keepRead, async (req, res) => {
     try {
       const status = await buildSystemLoopStatus({ userId: req.user.id, models });
       res.setHeader('Cache-Control', 'private, no-store');

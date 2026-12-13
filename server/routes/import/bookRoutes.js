@@ -1,4 +1,5 @@
 // Books: the shelf, the reading desk's lines, asking and arguing with a book, lending one.
+const { keepRead } = require('../../utils/keptUntilWrite');
 const { isValidObjectId } = require('mongoose');
 const { calendarDay, bookReturning } = require('../../services/closedBooks');
 const {
@@ -18,6 +19,8 @@ const ECHOES_KEPT = 500;
 // An interview is three questions; more than that is not kept.
 const INTERVIEW_QUESTIONS = 3;
 const echoes = new Map();
+const unechoed = new Map();
+const LOOK_AGAIN_MS = 60 * 60 * 1000;
 
 module.exports = (router, {
   Article,
@@ -36,7 +39,7 @@ module.exports = (router, {
   /* The shelf of books, each with its marks, newest reading first. The page,
      the count and the last thing written are read from the marks by the
      page that shows them. */
-  router.get('/api/books', authenticateToken, async (req, res) => {
+  router.get('/api/books', authenticateToken, keepRead, async (req, res) => {
     try {
       // Today as the reader's calendar has it, for the book coming back.
       const today = calendarDay(req.query?.today);
@@ -71,19 +74,22 @@ module.exports = (router, {
     return sameText(other?.highlights?.[0]?.text, echo.text);
   };
 
-  router.get('/api/books/echo', authenticateToken, async (req, res) => {
+  router.get('/api/books/echo', authenticateToken, keepRead, async (req, res) => {
     try {
       const today = calendarDay(req.query.today);
       const books = await Article.find({ userId: req.user.id, url: BOOK_URL }).select(BOOK_MARKS).lean();
       /* A pair found holds all day, so it is looked for again only when a
          mark is added or taken away, or either passage of the pair was
-         rewritten or deleted since. A day with none yet keeps looking, since
-         new marks may still be waiting to be read. */
+         rewritten or deleted since. A day with none yet looks again hourly,
+         since new marks may still be waiting to be read. */
       const key = `${req.user.id}:${today}:${books.reduce((sum, book) => sum + (book.highlights || []).length, 0)}`;
       if (echoes.has(key) && await stillStands(echoes.get(key), books, req.user.id)) return res.json({ echo: echoes.get(key) });
+      if (Date.now() - (unechoed.get(key) || 0) < LOOK_AGAIN_MS) return res.json({ echo: null });
       const echo = await echoToday({ books, today, echoOf: mark => echoOf({ userId: req.user.id, mark }) });
       echoes.delete(key);
       if (echo) echoes.set(key, echo);
+      else unechoed.set(key, Date.now());
+      if (unechoed.size > ECHOES_KEPT) unechoed.delete(unechoed.keys().next().value);
       if (echoes.size > ECHOES_KEPT) echoes.delete(echoes.keys().next().value);
       return res.json({ echo });
     } catch (error) {
@@ -95,7 +101,7 @@ module.exports = (router, {
   /* The questions you typed beside your books, newest first, each with the
      passage you marked since that answers it, when one does. A question is a
      note of your own ending in "?", as the desk has it. */
-  router.get('/api/books/questions', authenticateToken, async (req, res) => {
+  router.get('/api/books/questions', authenticateToken, keepRead, async (req, res) => {
     try {
       const asked = openQuestions(await Article.find({ userId: req.user.id, url: BOOK_URL }).select(BOOK_MARKS).lean());
       const questions = await Promise.all(asked.map(async question => ({

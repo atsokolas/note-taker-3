@@ -33,6 +33,7 @@ const {
 dotenv.config();
 
 const { onBehalfOf } = require('./ai/modelBudget');
+const { forgetOnWrite } = require('./utils/keptUntilWrite');
 const { takeSharesDown } = require('./services/accountShares');
 const app = express();
 app.set('query parser', flatQuery);
@@ -42,8 +43,10 @@ const internalApiUrl = process.env.NOEIS_MCP_INTERNAL_API_URL || `http://127.0.0
 
 timeMongoose();
 app.use(requestTiming);
+app.use(forgetOnWrite);
 
-app.use(cors());
+// The browser asks before each signed request; it may keep the answer two hours (Chrome's ceiling) instead of five seconds.
+app.use(cors({ maxAge: 7200 }));
 
 const { buildOpenaiAppsChallengeRouter } = require('./routes/openaiAppsChallengeRoutes');
 app.use(buildOpenaiAppsChallengeRouter());

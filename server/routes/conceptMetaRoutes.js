@@ -1,3 +1,4 @@
+const { keepRead } = require('../utils/keptUntilWrite');
 const express = require('express');
 const { recordRevision, snapshotOf } = require('../services/entryHistory');
 const { ConceptRenameError, renameConcept } = require('../services/conceptRename');
@@ -215,7 +216,7 @@ const buildConceptMetaRouter = ({
     return buildWorkbenchResponse(concept);
   };
 
-  router.get('/api/concepts', authenticateToken, async (req, res) => {
+  router.get('/api/concepts', authenticateToken, keepRead, async (req, res) => {
     try {
       const data = await getConcepts(req.user.id);
       res.status(200).json(data);

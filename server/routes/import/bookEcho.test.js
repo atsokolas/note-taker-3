@@ -3,7 +3,7 @@ const express = require('express');
 const bookRoutes = require('./bookRoutes');
 
 /* Twice is looked for once a day, and looked for again when either passage
-   of the day's pair was rewritten or deleted, or while the day has none. */
+   of the day's pair was rewritten or deleted, or hourly while the day has none. */
 const USER = '64f600000000000000000001';
 const BOOK = '64f600000000000000000002';
 const MARK = '64f600000000000000000003';
@@ -51,8 +51,10 @@ const server = app.listen(0, '127.0.0.1', async () => {
     echoText = '';
     assert.strictEqual((await echo()).echo, null, 'a deleted passage is never shown');
 
+    const looked = looks;
     echoText = 'Read since.';
-    assert.strictEqual((await echo()).echo.echo.text, 'Read since.', 'a day with none yet keeps looking');
+    assert.strictEqual((await echo()).echo, null, 'a day with none looks again only after an hour');
+    assert.strictEqual(looks, looked, 'every visit is not a dozen searches');
     console.log('bookEcho tests passed');
   } catch (error) {
     console.error(error);
