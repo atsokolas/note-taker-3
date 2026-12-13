@@ -33,7 +33,9 @@ Item {
   readonly property string sessionDir: (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config") + "/noeis"
 
   property var session: Model.sessionFrom("", Date.now())
-  readonly property bool signedIn: session.token !== ""
+  readonly property string sessionKey: session.token
+  readonly property bool signedIn: sessionKey !== ""
+  property int sessionSeq: 0
 
   property var nightstand: []
   property int nightstandTotal: 0
@@ -44,16 +46,18 @@ Item {
   //      request past its deadline, or an answer past the ceiling, is given
   //      up and answers as status 0, unreachable.
   function request(method, path, body, done) {
+    var seq = sessionSeq
     var xhr = new XMLHttpRequest()
     var deadline = deadlineTimer.createObject(root, { xhr: xhr })
     xhr.onreadystatechange = function() {
       if (xhr.readyState === XMLHttpRequest.HEADERS_RECEIVED && Number(xhr.getResponseHeader("Content-Length")) > Model.REPLY_CHARS) return xhr.abort()
       if (xhr.readyState !== XMLHttpRequest.DONE) return
       deadline.destroy()
+      if (seq !== root.sessionSeq) return
       var status = xhr.responseText.length > Model.REPLY_CHARS ? 0 : xhr.status
       var reply = null
       if (status) try { reply = JSON.parse(xhr.responseText) } catch (e) { reply = null }
-      if (status === 401 && root.signedIn) root.forget(true)
+      if (status === 401 && root.signedIn) return root.forget(true)
       if (done) done(status, reply)
     }
     xhr.open(method, apiUrl + path)
@@ -89,7 +93,8 @@ Item {
   // noeis.io itself, only when asked for by name: in its own window, wearing
   // the theme (bin/noeis-open --web).
   function visit(path) {
-    Quickshell.execDetached([bin("noeis-open"), "--web", path])
+    var number = Model.roomNumber(path)
+    Quickshell.execDetached([bin("noeis-open"), "--web", path, String(number)])
   }
 
   // ---- Session. Read here, written only by sessionWriter.
@@ -142,13 +147,17 @@ Item {
     forget(false)
   }
 
-  onSignedInChanged: {
+  onSessionKeyChanged: {
+    sessionSeq++
+    dayRow = null
+    lastSaved = ""
+    if (reader) reader.reset()
     nightstand = []
     nightstandTotal = 0
-    loadNightstand()
+    if (sessionKey) Qt.callLater(root.loadNightstand)
   }
 
-  // ---- The nightstand, newest first; its count rides on the bar's tooltip.
+  // ---- The nightstand, newest first; its count rides on the bar's mark.
   function loadNightstand(then) {
     if (!signedIn) return
     request("GET", "/api/library/collection?scope=later&limit=40", null, function(status, reply) {
@@ -224,9 +233,13 @@ Item {
   IpcHandler {
     target: "noeis"
 
-    function read(): void { root.reader.open(null, -1) }
+    function read(): void { root.read(null, -1) }
 
-    function readArticle(id: string): void { root.reader.openArticle(id) }
+    function readArticle(id: string): void { root.readArticle(id) }
+
+    function readKept(id: string): void {
+      if (root.signedIn && root.dayRow && root.dayRow.highlight === id) root.read([root.dayRow], 0)
+    }
 
     function save(url: string): void { root.saveQuietly(url, "That is not a link Noeis can save.") }
 
@@ -247,26 +260,71 @@ Item {
   // ---- The reading window, tiled like any app's.
   readonly property Reader reader: Reader { service: root }
 
-  // ---- The evening: at the hour you chose, what fits tonight, if anything
-  //      short waits. The click opens it in the reading window.
-  readonly property bool evening: setting("evening", true) !== false
-  readonly property int hour: Math.max(0, Math.min(23, Number(setting("hour", 20)) || 0))
+  // Reading happens in the Noeis app where it is installed, asked each time so
+  // installing it needs no restart; in the window here otherwise, and for what
+  // the app does not read.
+  function read(rows, at) {
+    var row = (rows || nightstand)[at]
+    inApp(row ? Model.appAsk(row) : ["open"], function() { reader.open(rows, at) })
+  }
 
-  onHourChanged: eveningTimer.arm()
+  function readArticle(id) { inApp(["read", String(id)], function() { reader.openArticle(id) }) }
 
-  Timer {
-    id: eveningTimer
-    repeat: true
-    running: root.evening && root.signedIn
-    function arm() { interval = Model.untilHour(root.hour, Date.now() + 1000) }
-    onRunningChanged: arm()
-    onTriggered: {
-      arm()
-      root.loadNightstand(function() {
-        var note = Model.tonight(root.nightstand)
-        if (note) root.notify(note.text, root.readAt(note.id), false)
-      })
+  function inApp(ask, here) {
+    if (!signedIn) return notify(Model.problem(401), connectAgain, true)
+    if (!ask) return here()
+    appCheck.createObject(root, { ask: ask, here: here, seq: sessionSeq })
+  }
+
+  Component {
+    id: appCheck
+    Process {
+      required property var ask
+      required property var here
+      required property int seq
+      command: [root.bin("noeis-open"), "--find-reader"]
+      running: true
+      stdout: StdioCollector {
+        id: result
+        waitForEnd: true
+      }
+      onExited: function(code) {
+        if (seq === root.sessionSeq) {
+          var executable = result.text.trim()
+          if (code === 0 && executable) Quickshell.execDetached([executable].concat(ask))
+          else here()
+        }
+        destroy()
+      }
     }
+  }
+
+  // ---- Once a day each, at the hour you chose: in the evening, what fits
+  //      tonight, if anything short waits; and a passage you kept, if one
+  //      stands on its own. Silence otherwise. A click opens the piece.
+  readonly property var tonight: Model.tonight(nightstand)
+
+  function hourOf(name, fallback) { return Math.max(0, Math.min(23, Number(setting(name, fallback)) || 0)) }
+
+  Daily {
+    hour: root.hourOf("hour", 20)
+    running: root.setting("evening", true) !== false && root.signedIn
+    onCame: root.loadNightstand(function() {
+      if (root.tonight) root.notify(root.tonight.text, root.readAt(root.tonight.id), false)
+    })
+  }
+
+  property var dayRow: null
+
+  Daily {
+    hour: root.hourOf("passageHour", 9)
+    running: root.setting("passage", false) === true && root.signedIn
+    onCame: root.request("GET", "/api/resurface", null, function(status, reply) {
+      var day = status === 200 ? Model.dayPassage(reply) : null
+      if (!day || !root.setting("passage", false)) return
+      root.dayRow = day.row
+      root.notify(day.text, ["omarchy-shell", "noeis", "readKept", String(day.row.highlight)], false)
+    })
   }
 
   // ---- The theme's palette, read from colors.toml and kept current: the

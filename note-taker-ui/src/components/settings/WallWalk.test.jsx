@@ -43,6 +43,21 @@ describe('WallWalk', () => {
     expect(onHang).not.toHaveBeenCalled();
   });
 
+  it('previews the desktop on Plain and restores the saved painting on Cancel', () => {
+    sessionStorage.setItem('omarchy-window.v1', 'clear');
+    try {
+      walk('great-wave');
+      fireEvent.click(screen.getByRole('button', { name: 'Plain' }));
+      expect(plaque()).toContain('Your Omarchy background');
+      expect(root.dataset.uiWall).toBe('desktop');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(root.dataset.uiWall).toBe('');
+      expect(root.style.getPropertyValue('--wall-day')).toContain('great-wave');
+    } finally {
+      sessionStorage.clear();
+    }
+  });
+
   it('hangs the one you stop at', () => {
     const { onHang } = walk('great-wave');
     expect(screen.getByRole('button', { name: 'Paintings' })).toHaveAttribute('aria-pressed', 'true');

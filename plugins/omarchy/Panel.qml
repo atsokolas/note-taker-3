@@ -74,12 +74,17 @@ Panel {
 
   // Reading happens in the window, on the list the row came from.
   function read(at) {
-    service.reader.open(words ? results : null, at)
+    service.read(words ? results : null, at)
     close()
   }
 
-  onSignedInChanged: {
+  readonly property int sessionSeq: service ? service.sessionSeq : 0
+  onSessionSeqChanged: {
     connection = null
+    busy = false
+    searchSeq++
+    results = []
+    searched = ""
     field.text = ""
     say("")
   }
@@ -344,9 +349,10 @@ Panel {
         width: parent.width
         height: places.implicitHeight
 
-        Row {
+        Flow {
           id: places
-          spacing: Style.space(14)
+          width: parent.width - (signOut.visible ? signOut.implicitWidth + Style.space(18) : 0)
+          spacing: Style.space(12)
 
           Repeater {
             model: root.signedIn
@@ -362,6 +368,7 @@ Panel {
         }
 
         Place {
+          id: signOut
           anchors.right: parent.right
           visible: root.signedIn
           text: "Sign out"
@@ -390,7 +397,7 @@ Panel {
       enabled: parent.articleId !== ""
       cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
       onClicked: {
-        root.service.reader.openArticle(parent.articleId)
+        root.service.readArticle(parent.articleId)
         root.close()
       }
     }

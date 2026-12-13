@@ -3,7 +3,7 @@ import path from 'path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import TopBar from './TopBar';
-import { getPrimaryNavItems } from '../navigation/appNavigation';
+import { getMastheadNavItems, getPrimaryNavItems } from '../navigation/appNavigation';
 
 describe('TopBar help menu', () => {
   it('prepares just the destination under the pointer or keyboard focus', () => {
@@ -117,11 +117,11 @@ describe('TopBar help menu', () => {
   it('prints each room\u2019s go-to letter inside the room\u2019s own link', () => {
     render(
       <MemoryRouter>
-        <TopBar primaryNav={getPrimaryNavItems()} />
+        <TopBar primaryNav={getMastheadNavItems()} />
       </MemoryRouter>
     );
 
-    [['Library', 'L'], ['Think', 'T'], ['Wiki', 'W'], ['Judgment', 'J']].forEach(([room, key]) => {
+    [['Home', 'H'], ['Library', 'L'], ['Think', 'T'], ['Wiki', 'W'], ['Judgment', 'J'], ['Work', 'O']].forEach(([room, key]) => {
       const legend = screen.getByRole('link', { name: room }).querySelector('.topbar__primary-key');
       expect(legend).toHaveTextContent(key);
       expect(legend).toHaveAttribute('aria-hidden', 'true');

@@ -17,6 +17,9 @@ API=${NOEIS_API_URL:-https://note-taker-3-unrg.onrender.com}
 # https only, as in the shell (Model.httpsOr); curl refuses anything else.
 # The app is a bare origin, since it is handed to a launcher that evals it.
 [[ $APP =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || APP=https://www.noeis.io
+# A user installation can be newer than the distribution's package.
+native=$HOME/.local/bin/nightstand
+[[ -x $native ]] || native=$(command -v nightstand || true)
 SESSION=${XDG_CONFIG_HOME:-$HOME/.config}/noeis/omarchy.json
 COLORS=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme/colors.toml
 
@@ -38,6 +41,15 @@ theme() {
 web() {
   local host=${APP#https://} page=${1:-}
   [[ -z $page || $page =~ ^/[^[:space:]]*$ ]] || page=
+  # Older Nightstand versions treat unknown commands as filenames. Only
+  # send numbered rooms to a launcher that advertises support for them.
+  if [[ -n $native ]]; then
+    [[ -n $page ]] || exec "$native"
+    if [[ ${2:-} =~ ^[1-9]$ ]] && grep -qsx 'X-Noeis-Rooms=true' \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/applications/nightstand.desktop" /usr/share/applications/nightstand.desktop; then
+      exec "$native" room "$2"
+    fi
+  fi
   [[ -n $page ]] && exec omarchy-launch-webapp "$APP$page$(theme)"
   exec omarchy-launch-or-focus "${host%.*}" "omarchy-launch-webapp $(printf '%q' "$APP/$(theme)")"
 }
@@ -72,7 +84,8 @@ bring() {
 
 case ${1:-} in
   "") exec omarchy-shell noeis read ;;
-  --web) web "${2:-}" ;;
+  --find-reader) [[ -n $native ]] && printf '%s\n' "$native" ;;
+  --web) web "${2:-}" "${3:-}" ;;
   http://* | https://*) exec omarchy-shell noeis save "$1" ;;
   *) bring "$1" ;;
 esac

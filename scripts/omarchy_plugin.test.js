@@ -15,6 +15,15 @@ vm.runInNewContext(
 // Values made in the plugin's own context compare as plain JSON.
 const plain = value => JSON.parse(JSON.stringify(value));
 
+// Same nine destinations, in the same order as the web and native mastheads.
+const surfaces = fs.readFileSync(path.join(__dirname, '..', 'note-taker-ui', 'src', 'system', 'noeisSurfaceDefinitions.js'), 'utf8');
+const rooms = [...surfaces.matchAll(/name: '([^']+)',\s+route: '([^']+)',\s+navigationGroup: 'primary'/g)];
+assert.deepStrictEqual(plain(Model.PLACES), [['Home', '/'], ...rooms.map(([, name, route]) => [name, route])]);
+assert.strictEqual(Model.PLACES.length, 9);
+assert.strictEqual(Model.roomNumber('/books'), 3);
+assert.strictEqual(Model.roomNumber('/work'), 9);
+assert.strictEqual(Model.roomNumber('/library?articleId=a1'), 0, 'deep links keep their query');
+
 // A link, or a search: the one field has to tell them apart.
 assert.strictEqual(Model.linkFrom(' https://example.com/a?b=1#c '), 'https://example.com/a?b=1#c');
 assert.strictEqual(Model.linkFrom('<example.com/slow>'), 'https://example.com/slow', 'a bare domain becomes a link');
@@ -132,6 +141,29 @@ const passage = Model.pieceFrom(results[5], { title: 'Who', siteName: 'Essays', 
 assert.deepStrictEqual(plain(passage), { title: 'Who', byline: 'Essays', cursor: 1,
   blocks: [{ kind: 'paragraph', text: 'Intro.' }, { kind: 'paragraph', text: 'Then: Hire for slope. Always.' }] },
   'a passage opens at the paragraph that holds it');
+// The Noeis app is asked for a piece, at its passage when one is named, and
+// for nothing it does not read.
+assert.deepStrictEqual(plain(['Nightstand', 'Source', 'Note', 'Wiki', 'View'].map(kind => Model.appAsk({ kind, id: 7 }))),
+  [['read', '7'], ['read', '7'], null, null, null]);
+assert.deepStrictEqual(plain(Model.appAsk(Model.passageRow({ _id: 'h1', articleId: 'a2', text: 'x' }))), ['read', 'a2', 'h1']);
+
+// The day's passage stands on its own, or there is none.
+const day = Model.dayPassage({ dailyRandomHighlights: [
+  { _id: 'h0', articleId: 'a1', text: 'Too short.' },
+  { _id: 'h1', articleId: 'a2', articleTitle: 'Who', text: 'Hire for slope, not intercept, and the team compounds.' }
+] });
+assert.strictEqual(day.text, '“Hire for slope, not intercept, and the team compounds.” — Who', 'a fragment is passed over for a passage that stands');
+assert.deepStrictEqual([day.row.kind, day.row.id, day.row.highlight], ['Passage', 'a2', 'h1']);
+assert.strictEqual(Model.dayPassage({ dailyRandomHighlights: [{ articleId: 'a', text: 'A fragment.' }] }), null, 'only fragments is silence');
+assert.strictEqual(Model.dayPassage(null), null);
+assert.strictEqual(Model.dayPassage({ dailyRandomHighlights: [{ articleId: 'a1', text: day.text }] }), null);
+assert.strictEqual(Model.dayPassage({ dailyRandomHighlights: {} }), null);
+const [resume] = Model.nightstandRows({items: [{ _id: 'a1', readingState: { anchor: { text: 'Once more.' }, ratio: 0.75 } }]});
+assert.strictEqual(resume.detail, 'Resume at 75%');
+const repeated = { content: '<p>Once more.</p><p>In between.</p><p>Once more.</p>' };
+assert.strictEqual(Model.pieceFrom(resume, repeated).cursor, 2);
+assert.strictEqual(Model.pieceFrom({ ...resume, passage: 'In between.' }, repeated).cursor, 1);
+assert.strictEqual(Model.pieceFrom({ ...resume, place: { text: 'gone', ratio: 0.5 } }, repeated).cursor, 1);
 const view = Model.pieceFrom(results[0], { title: 'Hiring bar', judgment: { currentJudgment: 'Slope beats intercept.' },
   body: { type: 'doc', content: [
     { type: 'heading', content: [{ type: 'text', text: 'Why' }] },
@@ -171,6 +203,7 @@ for (const url of ['http://example.com', 'javascript:alert(1)', 'file:///etc/pas
 
 // What the shell loads is what the manifest names.
 const manifest = JSON.parse(fs.readFileSync(path.join(plugin, 'manifest.json'), 'utf8'));
+assert.strictEqual(manifest.barWidget.defaults.passage, false, 'desktop passage previews are opt-in');
 for (const entry of Object.values(manifest.entryPoints)) assert.ok(fs.existsSync(path.join(plugin, entry)), `${entry} exists`);
 for (const field of manifest.barWidget.schema) assert.strictEqual(manifest.barWidget.defaults[field.key], field.defaultValue, `${field.key} has one default`);
 
@@ -212,6 +245,16 @@ for (const file of ['bin/noeis-open', 'bin/noeis-setup']) {
 assert.doesNotMatch(read('Service.qml'), /setText\(/, 'the session is written only by its private writer');
 assert.match(read('Service.qml'), /umask 077 [^\n]*chmod 700 [^\n]*mktemp [^\n]*chmod 600 [^\n]*read -r[^\n]*mv -f /, 'the token goes into a new private file that replaces the session, never into the old one');
 
+// A stale notification or the read shortcut must never open a signed-out cache.
+{
+  const handoff = read('Service.qml').match(/function inApp\(ask, here\) \{[\s\S]*?\n  \}/)[0];
+  const actions = [];
+  const context = { signedIn: false, Model, connectAgain: ['connect'], notify: (...args) => actions.push(args) };
+  const open = vm.runInNewContext('(' + handoff + ')', context);
+  for (const ask of [['open'], ['read', 'a1'], null]) open(ask, () => assert.fail('signed-out fallback'));
+  assert.deepStrictEqual(actions, Array(3).fill([Model.problem(401), ['connect'], true]));
+}
+
 // noeis-open hands the app to omarchy-launch-or-focus, which evals it: the app
 // is a bare https origin, a page only a path, and the command is quoted.
 {
@@ -238,9 +281,32 @@ function inThrowawayHome(stubs, run) {
   const at = file => path.join(home, file);
   const write = (file, text, mode) => { fs.mkdirSync(path.dirname(at(file)), { recursive: true }); fs.writeFileSync(at(file), text, { mode }); };
   for (const [name, body] of Object.entries(stubs)) write(`stub/${name}`, `#!/bin/bash\n${body}\n`, 0o755);
-  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: at('.config'), PATH: `${at('stub')}:${process.env.PATH}` };
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: at('.config'), XDG_DATA_HOME: at('.local/share'), XDG_STATE_HOME: at('.local/state'), PATH: `${at('stub')}:${process.env.PATH}` };
   try { run({ at, write, env, home }); } finally { fs.rmSync(home, { recursive: true, force: true }); }
 }
+
+// A new native app accepts room numbers. Older versions would treat them as filenames.
+inThrowawayHome({
+  nightstand: 'echo "native $*"',
+  'omarchy-launch-webapp': 'echo "web $1"'
+}, ({ at, write, env }) => {
+  const open = (...args) => execFileSync('bash', [script('noeis-open'), '--web', ...args],
+    { env: { ...env, NOEIS_APP_URL: Model.APP }, encoding: 'utf8' }).trim();
+  write('.local/share/applications/nightstand.desktop', 'Exec=nightstand open %f\n');
+  assert.strictEqual(open('/books', '3'), 'web ' + Model.APP + '/books');
+  write('.local/share/applications/nightstand.desktop', 'X-Noeis-Rooms=true\n');
+  assert.strictEqual(open(), 'native');
+  const find = () => execFileSync('bash', [script('noeis-open'), '--find-reader'], { env, encoding: 'utf8' }).trim();
+  assert.strictEqual(find(), at('stub/nightstand'));
+  write('.local/bin/nightstand', '#!/bin/sh\necho "local $*"\n', 0o755);
+  assert.strictEqual(find(), at('.local/bin/nightstand'));
+  assert.strictEqual(open('/books', '3'), 'local room 3');
+  fs.unlinkSync(at('.local/bin/nightstand'));
+  for (const [, route] of Model.PLACES)
+    assert.strictEqual(open(route, String(Model.roomNumber(route))), 'native room ' + Model.roomNumber(route));
+  assert.strictEqual(open('/library?articleId=a1', '0'), 'web ' + Model.APP + '/library?articleId=a1');
+  assert.strictEqual(open('/books', '10'), 'web ' + Model.APP + '/books');
+});
 
 // A file's name is its own, never curl's syntax: curl is asked (--libcurl)
 // which files it would send, and a name with commas, semicolons, quotes and
@@ -284,7 +350,7 @@ for (const [what, slurp, tesseract, status, text] of [
 // never loads anything into the browser (and takes out the old bundled
 // extension), and --remove leaves every file as it found it.
 inThrowawayHome({
-  'omarchy-webapp-install': 'mkdir -p "$HOME/.local/share/applications" && : >"$HOME/.local/share/applications/$1.desktop"',
+  'omarchy-webapp-install': 'mkdir -p "$HOME/.local/share/applications" && echo "Exec=$4" >"$HOME/.local/share/applications/$1.desktop"',
   'omarchy-webapp-remove': 'rm -f "$HOME/.local/share/applications/$1.desktop"'
 }, ({ at, write, env, home }) => {
   const bindings = 'o.bind("SUPER + RETURN", "Terminal", "xdg-terminal-exec")\n';
@@ -303,9 +369,18 @@ inThrowawayHome({
   assert.match(share, /"trigger\.share\.noeis"[^\n]*\n}\n$/, 'Share → Noeis goes in before the closing brace');
   assert.strictEqual(flags, '--ozone-platform=wayland\n--load-extension=/mine\n', 'nothing of Noeis is loaded into Chromium; the rest is kept');
   assert.match(setup(), /nothing to change/, 'a second run changes nothing');
+  // The Noeis app has its own launcher entry, so setup's give way to it.
+  write('.local/bin/nightstand', '#!/bin/sh\n');
+  fs.chmodSync(at('.local/bin/nightstand'), 0o755);
+  const native = { ...env, PATH: `${at('.local/bin')}:${env.PATH}` };
+  execFileSync('bash', [script('noeis-setup')], { env: native });
+  assert.deepStrictEqual(fs.readdirSync(at('.local/share/applications')), [], 'one Noeis in the launcher');
+  write('.local/share/applications/Noeis.desktop', 'Exec=my-own-launcher\n');
+  execFileSync('bash', [script('noeis-setup')], { env: native });
+  assert.strictEqual(fs.readFileSync(at('.local/share/applications/Noeis.desktop'), 'utf8'), 'Exec=my-own-launcher\n');
   setup('--remove');
   assert.deepStrictEqual(files(), [bindings, menu, flags], '--remove undoes every change');
-  assert.ok(!fs.existsSync(at('.local/bin/noeis-open')) && fs.readdirSync(at('.local/share/applications')).length === 0, '--remove takes out the link and launcher entries');
+  assert.ok(!fs.existsSync(at('.local/bin/noeis-open')) && fs.readdirSync(at('.local/share/applications')).join() === 'Noeis.desktop', '--remove takes out the link and launcher entries');
 });
 
 console.log('omarchy plugin: ok');
