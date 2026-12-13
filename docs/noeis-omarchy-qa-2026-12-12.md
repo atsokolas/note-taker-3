@@ -62,6 +62,7 @@ rooms have their own site sign-in. The new reader cache is per desktop
 connection, so reconnecting starts fresh. Sync before disconnecting.
 
 The web build was tested locally. The hosted web app, live account sync and
-scheduled delivery were outside the verification run. Keep publication separate
-until the marketplace review referenced by #673 is resolved. Merging plugin
-changes into main triggers the independent plugin publishing workflow.
+scheduled delivery were outside the verification run. The [marketplace review](https://github.com/omacom/omarchy-plugin-marketplace/issues/12254)
+confirmed publication of the previous snapshot. Merging plugin changes into
+main publishes the new version to the plugin repository. Marketplace verification
+applies only to the reviewed snapshot.
