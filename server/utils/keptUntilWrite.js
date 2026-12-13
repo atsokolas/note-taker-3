@@ -42,8 +42,8 @@ const recall = (key, userId) => {
   return undefined;
 };
 
-/** @param {string} key @param {string} userId @param {number} generation @param {any} value @param {number} [bytes] */
-const keep = (key, userId, generation, value, bytes = 64) => {
+/** @param {string} key @param {string} userId @param {number} generation @param {any} value @param {number} bytes */
+const keep = (key, userId, generation, value, bytes) => {
   // An answer computed while the reader was writing is already out of date.
   if (generation !== generationOf(userId) || bytes > KEPT_BYTES / 8) return;
   forget(key);
@@ -55,18 +55,18 @@ const keep = (key, userId, generation, value, bytes = 64) => {
   }
 };
 
+/** @type {Map<string, Promise<any>>} */
+const asking = new Map();
+
 /**
- * What `work` answers for this reader, shared by every read until they next write:
- * reads that ask at the same moment wait on the one answer.
+ * Reads that ask the same thing at the same moment wait on one answer; the
+ * answer itself is not kept. A write by the reader starts a fresh question.
  * @template T @param {string} key @param {string} userId @param {() => Promise<T>} work @returns {Promise<T>}
  */
-const remembered = (key, userId, work) => {
-  const known = recall(key, userId);
-  if (known) return known;
-  const answer = work();
-  keep(key, userId, generationOf(userId), answer);
-  answer.catch(() => forget(key));
-  return answer;
+const together = (key, userId, work) => {
+  const question = `${userId} ${generationOf(userId)} ${key}`;
+  if (!asking.has(question)) asking.set(question, Promise.resolve().then(work).finally(() => asking.delete(question)));
+  return /** @type {Promise<T>} */ (asking.get(question));
 };
 
 /** Every finished write moves its reader's generation on, whoever signed it: a session, an agent token or a bridge. Mounted before any route. */
@@ -99,4 +99,4 @@ const keepRead = (req, res, next) => {
   return next();
 };
 
-module.exports = { forgetOnWrite, keepRead, remembered, wrote };
+module.exports = { forgetOnWrite, keepRead, together, wrote };

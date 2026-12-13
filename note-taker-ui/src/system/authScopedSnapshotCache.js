@@ -79,6 +79,8 @@ export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value =
     if (!force && current !== undefined) return current;
     const scopedSnapshot = snapshot;
     if (scopedSnapshot.pending) return scopedSnapshot.pending;
+    // Kept under the account that asked: a sign-in elsewhere meanwhile keeps nothing.
+    const keptAt = keep && currentAccountId() ? keptKey(keep) : '';
 
     scopedSnapshot.pending = Promise.resolve()
       .then(load)
@@ -87,7 +89,7 @@ export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value =
         if (snapshot === scopedSnapshot) {
           scopedSnapshot.value = value;
           scopedSnapshot.cachedAt = Date.now();
-          if (keep) try { window.localStorage.setItem(keptKey(keep), JSON.stringify(value)); } catch (_) { /* Only a head start. */ }
+          if (keptAt && keptAt === keptKey(keep)) try { window.localStorage.setItem(keptAt, JSON.stringify(value)); } catch (_) { /* Only a head start. */ }
         }
         return value;
       })

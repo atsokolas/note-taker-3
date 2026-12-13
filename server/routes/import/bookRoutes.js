@@ -1,5 +1,5 @@
 // Books: the shelf, the reading desk's lines, asking and arguing with a book, lending one.
-const { keepRead, remembered, wrote } = require('../../utils/keptUntilWrite');
+const { keepRead, together, wrote } = require('../../utils/keptUntilWrite');
 const { isValidObjectId } = require('mongoose');
 const { calendarDay, bookReturning } = require('../../services/closedBooks');
 const {
@@ -37,9 +37,9 @@ module.exports = (router, {
   toTrimmedString
 }) => {
   /* Every book with its marks: the shelf, the echo and the open questions all
-     read it, so one reading serves them until the reader next writes. */
-  const shelfOf = userId => remembered(`books ${userId}`, userId,
-    () => Promise.resolve(Article.find({ userId, url: BOOK_URL }).select(SHELF_BOOK).lean()));
+     ask for it as the page opens, and share the one reading. */
+  const shelfOf = userId => together('books', userId,
+    () => Article.find({ userId, url: BOOK_URL }).select(SHELF_BOOK).lean());
 
   /* The shelf of books, each with its marks, newest reading first. The page,
      the count and the last thing written are read from the marks by the
