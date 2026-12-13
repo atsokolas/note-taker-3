@@ -33,7 +33,8 @@ const buildConceptService = ({ Article, TagMeta, NotebookEntry, ReferenceEdge, m
     const owner = { userId: new mongoose.Types.ObjectId(userId) };
     const [tagCounts, meta] = await Promise.all([
       Article.aggregate([
-        { $match: owner },
+        { $match: { ...owner, 'highlights.tags.0': { $exists: true } } },
+        { $project: { 'highlights.tags': 1 } },
         { $unwind: '$highlights' },
         { $unwind: '$highlights.tags' },
         { $group: { _id: '$highlights.tags', count: { $sum: 1 } } },
