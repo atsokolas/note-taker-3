@@ -20,13 +20,16 @@ const countWords = (value = '') => {
   return text.split(/\s+/).filter(Boolean).length;
 };
 
+// A list row carries only its page's opening, so the database answers this one for the whole text (failedDraft).
+const FAILED_DRAFT_TEXT = /\bfailed to build\b|\bmissed quality gates\b/i;
+
 const isFailedDraftStub = ({ page, plainText }) => {
   const aiState = page?.aiState || {};
   const quality = aiState.quality || {};
   if (aiState.draftStatus === 'error') return true;
   if (aiState.lastError || aiState.errorCode) return true;
   if (quality.ok === false || quality.status === 'fail') return true;
-  return /\bfailed to build\b|\bmissed quality gates\b/i.test(plainText);
+  return page?.failedDraft ?? FAILED_DRAFT_TEXT.test(plainText);
 };
 
 const classifyWikiPageQuality = (page = {}) => {
@@ -86,6 +89,7 @@ const classifyWikiPageQuality = (page = {}) => {
 const isWikiPageSurfaceEligible = (page = {}) => classifyWikiPageQuality(page).surfaceEligible;
 
 module.exports = {
+  FAILED_DRAFT_TEXT,
   classifyWikiPageQuality,
   isWikiPageSurfaceEligible,
   __testables: {

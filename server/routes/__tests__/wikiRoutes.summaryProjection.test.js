@@ -120,6 +120,9 @@ assert.strictEqual(wikiPageSummaryProjection({ whole: true }).plainText, 1);
 const row = serializeWikiPage({ title: 'Long', plainText: 'An opening only.', wordCount: 1200, sourceRefs: [] });
 assert.strictEqual(row.wordCount, 1200);
 assert.strictEqual(row.qualityReview.status, 'ok', 'a long page with a short opening is not a sparse draft');
+assert.ok(list.failedDraft.$regexMatch, 'a failure named past the opening is still found, by the database');
+const failed = serializeWikiPage({ title: 'Stub', plainText: 'An opening only.', wordCount: 1200, failedDraft: true, sourceRefs: [] });
+assert.strictEqual(failed.qualityReview.severity, 'blocked');
 
 const judgmentFields = new Set(WIKI_JUDGMENT_INDEX_FIELDS);
 ['_id', 'title', 'visibility', 'evergreen', 'evergreenAt',
