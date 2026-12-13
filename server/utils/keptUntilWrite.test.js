@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
-const { forgetOnWrite, keepRead } = require('./keptUntilWrite');
+const { forgetOnWrite, keepRead, together } = require('./keptUntilWrite');
 
 const serve = (tokenSource = 'header') => {
   const app = express();
@@ -42,4 +42,12 @@ test('an agent token is always answered afresh', async () => {
     await call(); await call();
     assert.equal(reads(), 2);
   } finally { server.close(); }
+});
+
+test('reads asked together share one answer, and the next read asks again', async () => {
+  let asked = 0;
+  const work = () => new Promise(resolve => setTimeout(() => resolve(++asked), 5));
+  const [one, two] = await Promise.all([together('shelf', 'reader', work), together('shelf', 'reader', work)]);
+  assert.deepEqual([one, two], [1, 1]);
+  assert.equal(await together('shelf', 'reader', work), 2);
 });

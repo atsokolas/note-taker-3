@@ -22,9 +22,9 @@ const keptAs = held => ({
   source: held.book ? 'A book' : 'A source'
 }[held.kind]);
 
-const shelf = createReadingSnapshot(readHome);
+const shelf = createReadingSnapshot(readHome, 'home');
 export const useHome = () => {
-  const [home, setHome] = useState(() => currentAccountId() ? shelf.peek() : null);
+  const [home, setHome] = useState(() => currentAccountId() ? shelf.peek() ?? shelf.last() : null);
   const [failed, setFailed] = useState(false);
   // What you put aside stays aside on every device.
   const [aside, setAside] = useReaderState('home.not-now', [], LET_GO);

@@ -1,3 +1,5 @@
+import { currentAccountId, scopedKey } from '../utils/browserScope';
+
 const emptySnapshot = (scope = '') => ({
   scope,
   value: undefined,
@@ -55,8 +57,16 @@ export const recordLibraryWrite = ({ method, url = '' } = {}) => {
   forgetCovers();
 };
 
-export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value => value, getScope = getStoredAuthScope }) => {
+// A kept snapshot also paints the next visit at once, for this account only, while the server is asked again.
+const keptKey = name => scopedKey(`noeis.snapshot.${name}`);
+
+export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value => value, getScope = getStoredAuthScope, keep = '' }) => {
   let snapshot = emptySnapshot();
+
+  const last = () => {
+    if (!keep || !currentAccountId()) return undefined;
+    try { return JSON.parse(window.localStorage.getItem(keptKey(keep))) ?? undefined; } catch (_) { return undefined; }
+  };
 
   const peek = () => {
     const scope = getScope();
@@ -69,6 +79,8 @@ export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value =
     if (!force && current !== undefined) return current;
     const scopedSnapshot = snapshot;
     if (scopedSnapshot.pending) return scopedSnapshot.pending;
+    // Kept under the account that asked: a sign-in elsewhere meanwhile keeps nothing.
+    const keptAt = keep && currentAccountId() ? keptKey(keep) : '';
 
     scopedSnapshot.pending = Promise.resolve()
       .then(load)
@@ -77,6 +89,7 @@ export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value =
         if (snapshot === scopedSnapshot) {
           scopedSnapshot.value = value;
           scopedSnapshot.cachedAt = Date.now();
+          if (keptAt && keptAt === keptKey(keep)) try { window.localStorage.setItem(keptAt, JSON.stringify(value)); } catch (_) { /* Only a head start. */ }
         }
         return value;
       })
@@ -87,10 +100,11 @@ export const createAuthScopedSnapshotCache = ({ ttlMs, load, normalize = value =
   return Object.freeze({
     read,
     peek,
+    last,
     reset: () => { snapshot = emptySnapshot(); }
   });
 };
 
-export const createReadingSnapshot = load => createAuthScopedSnapshotCache({
-  ttlMs: 60_000, getScope: getReadingScope, load
+export const createReadingSnapshot = (load, keep) => createAuthScopedSnapshotCache({
+  ttlMs: 60_000, getScope: getReadingScope, load, keep
 });

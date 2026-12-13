@@ -116,6 +116,7 @@ const BROWSER_ONLY = {
   'hooks/integrations/useAgentBridge.js': 'whether this computer can reach the local agent bridge',
   'pages/reviewerFixtureSetup.js': 'test fixtures',
   'settings/omarchyColors.js': "this computer's Omarchy colours",
+  'system/authScopedSnapshotCache.js': 'a copy of Home and the shelf to paint before the server answers',
   'settings/uiPreferences.js': 'a copy of the saved theme to paint before the server answers',
   'tour/TourProvider.jsx': 'a copy of the tour to paint before the server answers',
   'utils/firstInsight.js': 'the import this browser just ran',
