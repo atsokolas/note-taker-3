@@ -2,7 +2,7 @@ import React from 'react';
 import WorkIcon from './WorkIcon';
 import { displayRange, weekDays } from './workPlannerModel';
 
-const views = { actions: 'Actions', panes: 'Panes', today: 'Today', review: 'Review' };
+const views = { panes: 'Panes', actions: 'Actions', today: 'Today', review: 'Review' };
 export const plannerViews = ['actions', 'today', 'review', 'week'];
 
 export function WorkNavigation({ view, onScope, unsorted }) {

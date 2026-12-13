@@ -72,8 +72,8 @@ function ItemVersion({ record, folders }) {
 }
 const viewKey = account => `noeis:work-view:${account}`;
 const actionLinks = { needs: 'new', outstanding: 'next', waiting: 'waiting', someday: 'someday', upcoming: 'upcoming' };
-// Work opens on Actions; a link that names a day opens that day.
-const viewOf = (value, date) => Object.hasOwn(actionLinks, value) ? 'actions' : value || (validDay(date) ? 'today' : 'actions');
+// Work opens on Panes; a link that names a day opens that day.
+const viewOf = (value, date) => Object.hasOwn(actionLinks, value) ? 'actions' : value || (validDay(date) ? 'today' : 'panes');
 const actionList = (value, view) => Object.hasOwn(ACTION_LISTS, value) ? value : actionLinks[view] || 'all';
 const viewOfKept = value => { try { if (!value || typeof value !== 'object' || Array.isArray(value)) return {}; if (value.timeZone) new Intl.DateTimeFormat('en', { timeZone: value.timeZone }).format(); return value; } catch (_) { return {}; } };
 

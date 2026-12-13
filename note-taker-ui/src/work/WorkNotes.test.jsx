@@ -434,10 +434,13 @@ test('a new page shows one original written date through save, edits and reload 
   expect(screen.getByLabelText('Work note writing')).toHaveValue('Only my words');
 });
 
-test('Work opens on Everything; Today keeps the schedule and notes, and each list opens alone', async () => {
+test('Work opens on Panes; Actions opens on Everything, Today keeps the schedule and notes, and each list opens alone', async () => {
   window.history.replaceState({}, '', '/work');
   render(<WorkNotes />);
-  await screen.findByRole('heading', { name: 'Actions' });
+  await screen.findByRole('region', { name: 'Projects, notes and actions' });
+  expect(screen.getByRole('button', { name: 'Panes' })).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(screen.getByRole('button', { name: /^Actions$/ }));
+  await screen.findByRole('heading', { name: 'Actions', level: 1 });
   expect(screen.getByRole('region', { name: 'Everything' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Today$/ }));
   await screen.findByRole('heading', { name: 'Today' });
