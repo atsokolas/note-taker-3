@@ -13,7 +13,7 @@ const {
   emptyDoc,
   serializeId
 } = require('../../services/wikiPageShape');
-const { wikiCollectionSearchClause, WIKI_CANON_FIELDS, WIKI_JUDGMENT_INDEX_FIELDS, WIKI_PAGE_SUMMARY_FIELDS } = require('../../services/wikiPageFields');
+const { wikiCollectionSearchClause, WIKI_CANON_FIELDS, WIKI_JUDGMENT_INDEX_FIELDS, wikiPageSummaryProjection } = require('../../services/wikiPageFields');
 const mongoose = require('mongoose');
 const { classifyWikiPageQuality } = require('../../services/wikiPageQualityGuard');
 const { reviewExpired } = require('../../services/reviewTriageService');
@@ -96,7 +96,7 @@ module.exports = (router, {
       if (qualityFilter) scanLimit = pagedReviewScan ? limit : 1000;
       else if (!includeLowQuality) scanLimit = Math.min(1000, Math.max(limit * 3, limit));
       // Summary mode keeps the same response shape and asks the database only
-      // for what a list actually renders. See WIKI_PAGE_SUMMARY_FIELDS for what
+      // for what a list actually renders. See wikiPageSummaryProjection for what
       // is in it and why. Callers that want whole pages simply do not pass it.
       const summaryOnly = ['1', 'true', 'yes'].includes(String(req.query.summary || '').toLowerCase());
       // Review scans use immutable ids rather than mutable updatedAt offsets,
@@ -111,7 +111,7 @@ module.exports = (router, {
         } else if (projection === 'judgment') {
           pagesQuery = pagesQuery.select(WIKI_JUDGMENT_INDEX_FIELDS.join(' '));
         } else if (summaryOnly) {
-          pagesQuery = pagesQuery.select(WIKI_PAGE_SUMMARY_FIELDS.join(' '));
+          pagesQuery = pagesQuery.select(wikiPageSummaryProjection({ whole: Boolean(searchClause) }));
         }
       }
       const pages = await pagesQuery.lean();

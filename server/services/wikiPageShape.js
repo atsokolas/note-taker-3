@@ -468,7 +468,9 @@ const serializeWikiPage = (page) => {
     if (id) claimIds.add(String(id));
   });
   const plainText = raw.plainText || docText(raw.body || emptyDoc());
-  const qualityReview = classifyWikiPageQuality({ ...raw, plainText });
+  // A list row carries its opening only, with the whole page's count beside it.
+  const wordCount = Number.isFinite(raw.wordCount) ? raw.wordCount : countWords(plainText);
+  const qualityReview = classifyWikiPageQuality({ ...raw, plainText, wordCount });
   const presentationTitle = canonicalWikiTitle(raw);
   return {
     ...raw,
@@ -485,7 +487,7 @@ const serializeWikiPage = (page) => {
     citations,
     sourceCount: sourceIds.size,
     claimCount: claimIds.size,
-    wordCount: countWords(plainText),
+    wordCount,
     bodyWordCount: countWords(docText(raw.body || emptyDoc())),
     qualityReview,
     discussions: Array.isArray(raw.discussions) ? raw.discussions : [],

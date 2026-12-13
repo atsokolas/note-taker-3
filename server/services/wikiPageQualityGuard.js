@@ -33,7 +33,7 @@ const classifyWikiPageQuality = (page = {}) => {
   const title = normalizeText(page.title || 'Untitled wiki page');
   const normalizedTitle = title.toLowerCase();
   const plainText = normalizeText(page.plainText || docText(page.body));
-  const wordCount = countWords(plainText);
+  const wordCount = Number.isFinite(page.wordCount) ? page.wordCount : countWords(plainText);
   const sourceCount = Array.isArray(page.sourceRefs) ? page.sourceRefs.length : 0;
   const reasons = [];
   const blockingReasons = [];

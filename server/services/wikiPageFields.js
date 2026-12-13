@@ -109,6 +109,18 @@ const WIKI_PAGE_SUMMARY_FIELDS = Object.freeze([
   'createdAt', 'updatedAt'
 ]);
 
+/* A list row shows the opening of a page and how long it is. Both are worked
+   out by the database, so a page's whole text never crosses the wire for a
+   list. A search sends whole texts: its hits can be anywhere in them. */
+const WIKI_PAGE_OPENING = 600;
+const wikiPageSummaryProjection = ({ whole = false } = {}) => ({
+  ...Object.fromEntries(WIKI_PAGE_SUMMARY_FIELDS.map(field => [field, 1])),
+  ...(whole ? {} : {
+    plainText: { $substrCP: [{ $ifNull: ['$plainText', ''] }, 0, WIKI_PAGE_OPENING] },
+    wordCount: { $size: { $regexFindAll: { input: { $ifNull: ['$plainText', ''] }, regex: '\\S+' } } }
+  })
+});
+
 const PUBLIC_WIKI_PAGE_SELECT = [
   '_id', 'userId', 'title', 'slug', 'pageType', 'status', 'visibility', 'createdFrom',
   'body', 'plainText',
@@ -135,5 +147,6 @@ module.exports = {
   WIKI_COLLECTION_SEARCH_FIELDS,
   wikiCollectionSearchClause,
   WIKI_PAGE_SUMMARY_FIELDS,
+  wikiPageSummaryProjection,
   PUBLIC_WIKI_PAGE_SELECT
 };

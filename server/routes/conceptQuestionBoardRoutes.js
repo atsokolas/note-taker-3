@@ -11,6 +11,7 @@ const questionShape = z.object({
 });
 const {
   buildWikiOpenQuestionRows,
+  HAS_OPEN_QUESTIONS,
   filterWikiOpenQuestions
 } = require('../services/wikiOpenQuestionsService');
 const { normalizeInquiry } = require('../utils/questionInquiry');
@@ -52,7 +53,8 @@ const buildConceptQuestionBoardRouter = ({
       status: { $ne: 'archived' },
       hiddenFromHome: { $ne: true },
       debugOnly: { $ne: true },
-      archived: { $ne: true }
+      archived: { $ne: true },
+      plainText: HAS_OPEN_QUESTIONS
     })
       .select('_id title body status hiddenFromHome debugOnly archived updatedAt createdAt')
       .sort({ updatedAt: -1, createdAt: -1 })

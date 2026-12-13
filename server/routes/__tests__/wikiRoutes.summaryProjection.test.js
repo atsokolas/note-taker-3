@@ -5,6 +5,7 @@ const {
   WIKI_JUDGMENT_INDEX_FIELDS,
   WIKI_PAGE_SUMMARY_FIELDS
 } = require('../wikiRoutes');
+const { wikiPageSummaryProjection } = require('../../services/wikiPageFields');
 
 /**
  * The projection a list of Wiki pages is served through.
@@ -109,6 +110,16 @@ assert.ok(!asksFor('citations.quote'), 'citation quotes are not read by any list
   ));
 
 assert.ok(Object.isFrozen(WIKI_PAGE_SUMMARY_FIELDS), 'the projection is shared across requests and must not be mutable');
+
+// A row gets the opening of its text and the whole page's word count, worked
+// out by the database; a search gets whole texts, since a hit can be anywhere.
+const list = wikiPageSummaryProjection();
+assert.deepStrictEqual(list.plainText.$substrCP.slice(1), [0, 600]);
+assert.ok(list.wordCount.$size.$regexFindAll, 'the count is the whole page, not the opening');
+assert.strictEqual(wikiPageSummaryProjection({ whole: true }).plainText, 1);
+const row = serializeWikiPage({ title: 'Long', plainText: 'An opening only.', wordCount: 1200, sourceRefs: [] });
+assert.strictEqual(row.wordCount, 1200);
+assert.strictEqual(row.qualityReview.status, 'ok', 'a long page with a short opening is not a sparse draft');
 
 const judgmentFields = new Set(WIKI_JUDGMENT_INDEX_FIELDS);
 ['_id', 'title', 'visibility', 'evergreen', 'evergreenAt',

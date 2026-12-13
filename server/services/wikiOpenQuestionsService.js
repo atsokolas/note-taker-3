@@ -13,6 +13,10 @@ const idString = (value) => {
   return String(value);
 };
 
+// Only a page whose text names the heading can hold one: the database asks this
+// first, so pages without it never send their body.
+const HAS_OPEN_QUESTIONS = /open\s+questions/i;
+
 const headingLabel = (node = {}) => normalizeText(docText(node.content || [])).toLowerCase();
 
 const cleanupQuestionText = (value = '') => normalizeText(value)
@@ -110,6 +114,7 @@ const filterWikiOpenQuestions = (questions = [], { tag = '', conceptName = '', s
 };
 
 module.exports = {
+  HAS_OPEN_QUESTIONS,
   extractOpenQuestionsFromBody,
   buildWikiOpenQuestionRows,
   filterWikiOpenQuestions,
