@@ -25,7 +25,7 @@ const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const source = fs.readFileSync(path.resolve(__dirname, '../../server.js'), 'utf8');
 const authSource = source.slice(source.indexOf('const readRequestToken ='), source.indexOf('const oauthTokenOptions ='));
 const jwtSecret = crypto.randomBytes(32).toString('hex');
-const humanAuth = vm.runInNewContext(`${authSource}\nauthenticateToken`, { jwt, process: { env: { JWT_SECRET: jwtSecret } }, console, User: require('../../models').User, remembered: require('../../utils/keptUntilWrite').remembered,
+const humanAuth = vm.runInNewContext(`${authSource}\nauthenticateToken`, { jwt, process: { env: { JWT_SECRET: jwtSecret } }, console, User: require('../../models').User,
   require: name => { assert.equal(name, './services/accountAccessService'); return require('../../services/accountAccessService'); } });
 const config = readChatgptOAuthConfig({ NOEIS_CHATGPT_OAUTH_ISSUER: 'https://api.integration.example', NOEIS_APP_URL: 'https://integration.example', NOEIS_CHATGPT_OAUTH_CLIENTS: JSON.stringify([{client_id:'integration',client_name:'ChatGPT integration',redirect_uris:['https://chatgpt.com/connector_platform_oauth_redirect']}]) });
 const verifier = 'integration-pkce-verifier-'.repeat(3);

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
-const { forgetOnWrite, keepRead, remembered } = require('./keptUntilWrite');
+const { forgetOnWrite, keepRead } = require('./keptUntilWrite');
 
 const serve = (tokenSource = 'header') => {
   const app = express();
@@ -42,12 +42,4 @@ test('an agent token is always answered afresh', async () => {
     await call(); await call();
     assert.equal(reads(), 2);
   } finally { server.close(); }
-});
-
-test('remembered answers, false included, are asked once', async () => {
-  let asked = 0;
-  const ask = async () => { asked += 1; return false; };
-  assert.equal(await remembered('account x 1', 'x', ask), false);
-  assert.equal(await remembered('account x 1', 'x', ask), false);
-  assert.equal(asked, 1);
 });

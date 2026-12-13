@@ -55,19 +55,6 @@ const keep = (key, userId, generation, value, bytes = 64) => {
   }
 };
 
-/**
- * The answer to `work`, remembered for this reader under `key`.
- * @template T @param {string} key @param {string} userId @param {() => Promise<T>} work @returns {Promise<T>}
- */
-const remembered = async (key, userId, work) => {
-  const known = recall(key, userId);
-  if (known !== undefined) return known;
-  const generation = generationOf(userId);
-  const value = await work();
-  keep(key, userId, generation, value);
-  return value;
-};
-
 /** Every finished write moves its reader's generation on, whoever signed it: a session, an agent token or a bridge. Mounted before any route. */
 /** @type {import('../types/request').Handler} */
 const forgetOnWrite = (req, res, next) => {
@@ -98,4 +85,4 @@ const keepRead = (req, res, next) => {
   return next();
 };
 
-module.exports = { forgetOnWrite, keepRead, remembered };
+module.exports = { forgetOnWrite, keepRead };

@@ -33,7 +33,7 @@ const {
 dotenv.config();
 
 const { onBehalfOf } = require('./ai/modelBudget');
-const { forgetOnWrite, remembered } = require('./utils/keptUntilWrite');
+const { forgetOnWrite } = require('./utils/keptUntilWrite');
 const { takeSharesDown } = require('./services/accountShares');
 const app = express();
 app.set('query parser', flatQuery);
@@ -493,10 +493,7 @@ const readRequestToken = (req) => {
 };
 
 const { buildAccountAccessCheck, buildBrowserAuthentication } = require('./services/accountAccessService');
-const accountIsActive = buildAccountAccessCheck({ User });
-// Each request asked the database whether its sign-in still stands. The answer now holds a
-// minute, or until that reader's next write (a new password, closing the account).
-const isAccountActive = (userId, issuedAt = null) => remembered(`account ${userId} ${issuedAt}`, String(userId), () => accountIsActive(userId, issuedAt));
+const isAccountActive = buildAccountAccessCheck({ User });
 const browserAuthenticationOptions = {
   readRequestToken,
   /* Every token names what it is for, and a token for anything else (an
