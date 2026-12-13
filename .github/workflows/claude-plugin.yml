@@ -1,0 +1,20 @@
+# The plugin directory can't download this whole repository, so it reads
+# the claude-plugin branch: plugins/claude alone, split out on every change.
+name: Claude plugin branch
+
+on:
+  push:
+    branches: [main]
+    paths: ['plugins/claude/**']
+
+permissions:
+  contents: write
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git push origin "$(git subtree split --prefix plugins/claude):refs/heads/claude-plugin"
