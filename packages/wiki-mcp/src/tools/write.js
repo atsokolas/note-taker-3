@@ -588,7 +588,7 @@ export const writeTools = [
   },
   {
     name: 'create_notebook_entry',
-    description: 'Write a new Notebook entry. A note is the reader\'s own thinking, not a saved source — save sources with create_article. Name a folder by folderId or folder (the name, resolved for you). Kind is claim, evidence or note; evidence may name the claim entry it supports.',
+    description: 'Write a new Notebook entry. A note is the reader\'s own thinking, not a saved source — save sources with create_article. Name a folder by folderId or folder (the name, resolved for you). Its type is claim, evidence or note; evidence may name the claim entry it supports.',
     inputSchema: {
       title: z.string().min(1).describe('The note\'s title.'),
       content: z.string().optional().describe('The note\'s text. Becomes a single paragraph block when blocks are not given.'),
