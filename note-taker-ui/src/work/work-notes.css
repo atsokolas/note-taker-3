@@ -768,3 +768,15 @@ body.noeis-editorial .work-notes .work-inspector input:not([type=checkbox]), bod
   .work-notes .work-mobile-views .work-primary-nav button { padding-inline: 2px; font-size: .82rem; }
   .work-actions-page .work-actions-toolbar nav { gap: 0 8px; }
 }
+
+/* Handwriting: a ruled sheet in the note. Pencil and mouse write on it; a finger scrolls past. */
+.work-ink { position: relative; margin: 14px 0 34px; padding: 0; border-top: 1px solid var(--noeis-rule); border-bottom: 1px solid var(--noeis-rule); background: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in srgb, var(--noeis-rule) 55%, transparent) 31px 32px); }
+.work-ink svg { display: block; width: 100%; height: auto; cursor: crosshair; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.work-ink path { fill: none; stroke: var(--noeis-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.work-ink figcaption { position: absolute; top: 8px; left: 0; color: var(--noeis-ink-muted); font-size: 13px; font-style: italic; pointer-events: none; }
+.work-ink:not([data-empty]) figcaption { display: none; }
+.work-ink-tools { position: absolute; right: 0; bottom: -26px; display: flex; gap: 14px; opacity: 0; transition: opacity 160ms; }
+.work-ink:hover .work-ink-tools, .work-ink:focus-within .work-ink-tools, .work-ink.ProseMirror-selectednode .work-ink-tools { opacity: 1; }
+@media (hover: none) { .work-ink-tools { opacity: 1; } }
+.work-ink-tools button { padding: 0; border: 0; background: none; color: var(--noeis-ink-muted); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.work-ink.ProseMirror-selectednode { outline: none; border-color: var(--noeis-rule-strong); }
