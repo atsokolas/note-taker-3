@@ -48,17 +48,19 @@ export const WorkInk = Node.create({
       svg.addEventListener('pointerdown', event => {
         if (event.pointerType === 'touch' || !editor.isEditable) return;
         event.preventDefault(); svg.setPointerCapture(event.pointerId);
-        live = { points: [at(event)], path: pathNode([at(event)]) }; svg.appendChild(live.path);
+        live = { id: event.pointerId, points: [at(event)], path: pathNode([at(event)]) }; svg.appendChild(live.path);
       });
+      // Only the pointer that began the stroke draws it: a palm resting on the glass never adds to or ends it.
+      const own = event => live?.id === event.pointerId;
       svg.addEventListener('pointermove', event => {
-        if (!live) return;
+        if (!own(event)) return;
         for (const sample of event.getCoalescedEvents?.() || [event]) {
           const [x, y] = at(sample), [px, py] = live.points[live.points.length - 1];
           if (Math.hypot(x - px, y - py) >= 2) live.points.push([x, y]);
         }
         live.path.setAttribute('d', strokePath(live.points));
       });
-      const lift = () => { if (!live) return; const { points } = live; live = null; save({ strokes: [...current.attrs.strokes, points], height: heightFor(current.attrs.height, points) }); };
+      const lift = event => { if (!own(event)) return; const { points } = live; live = null; save({ strokes: [...current.attrs.strokes, points], height: heightFor(current.attrs.height, points) }); };
       svg.addEventListener('pointerup', lift); svg.addEventListener('pointercancel', lift);
       const stylus = event => { if ([...event.touches].some(touch => touch.touchType === 'stylus')) event.preventDefault(); };
       svg.addEventListener('touchstart', stylus, { passive: false }); svg.addEventListener('touchmove', stylus, { passive: false });
