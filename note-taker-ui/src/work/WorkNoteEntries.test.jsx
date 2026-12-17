@@ -37,7 +37,18 @@ test('explicitly dates existing words without replacing their formatting or chan
   expect(Object.keys(saved).sort()).toEqual(['blocks', 'content']);
 });
 
-test('appends meetings and continues an existing date in its own section without duplicating headers', () => {
+test('puts the newest date on top, and a backdated entry where its date falls', () => {
+  render(<Journal initial={{ content: '<p>About the supplier.</p>' }} />);
+  date('2026-11-04'); add(); type('First call.');
+  date('2026-11-11'); add(); type('Second call.');
+  date('2026-11-18'); add(); type('Third call.');
+  date('2026-11-06'); add(); type('Remembered one.');
+  expect(writing().firstChild).toHaveTextContent('About the supplier.');
+  expect([...writing().querySelectorAll('h2')].map(h => h.dataset.entryDate)).toEqual(['2026-11-18', '2026-11-11', '2026-11-06', '2026-11-04']);
+  expect(writing().querySelector('h2 + p')).toHaveTextContent('Third call.');
+});
+
+test('adds meetings newest first and continues an existing date in its own section without duplicating headers', () => {
   render(<Journal />); add(); type('Supplier promised six weeks.');
   expect(writing().firstChild.tagName).toBe('H2');
   date('2026-11-11'); add(); type('Customer needs four weeks.');
@@ -45,8 +56,9 @@ test('appends meetings and continues an existing date in its own section without
   expect(dates.map(option => option.textContent)).toEqual(['11 November 2026', '4 November 2026']);
   date('2026-11-04'); fireEvent.click(screen.getByRole('button', { name: 'Continue this entry' })); type(' Ask about capacity.');
   expect(writing().querySelectorAll('h2')).toHaveLength(2);
-  expect(writing().querySelector('h2 + p')).toHaveTextContent('Supplier promised six weeks. Ask about capacity.');
-  expect(writing().lastChild).toHaveTextContent('Customer needs four weeks.');
+  expect(writing().querySelector('h2 + p')).toHaveTextContent('Customer needs four weeks.');
+  expect(writing().firstChild).toHaveTextContent('11 November 2026');
+  expect(writing().lastChild).toHaveTextContent('Supplier promised six weeks. Ask about capacity.');
   fireEvent.change(screen.getByLabelText('Go to meeting date'), { target: { value: '2026-11-11' } });
   expect(writing().editor.state.selection.$from.parent.textContent).toBe('11 November 2026');
 });
