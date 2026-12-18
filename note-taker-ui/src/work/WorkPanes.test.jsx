@@ -160,7 +160,7 @@ test('an action ticked here stays, crossed out, until you leave; unticking it pu
   expect(screen.queryByRole('checkbox', { name: 'Send the timeline to Ruth' })).toBeNull();
 });
 
-test('the foot of Actions is a blank line: Enter adds it to the chosen project and leaves the cursor for the next', async () => {
+test('the head of Actions is a blank line: Enter adds it to the chosen project and leaves the cursor for the next', async () => {
   localStorage.setItem('noeis:work-panes:a', JSON.stringify({ project: 'bms' }));
   render(<WorkPanes {...props} />);
   const blank = screen.getByRole('textbox', { name: 'Add an action' });

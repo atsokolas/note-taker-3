@@ -160,6 +160,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, session, load
       </ul>}
     </>,
     actions: <>
+      {open ? null : <WorkNextLine project={project?.name} onLine={text => onCapture(text, project?._id || null, false)} />}
       <div className="work-panes-notes-head">{Object.entries(BY).map(([by, label]) => <button key={by} aria-pressed={shape.by === by} onClick={() => reshape({ by })}>{label}</button>)}</div>
       {sortedBy(groups, shape.by, today, homeOf).map(({ key, label, lines }) => <section key={key} className={`work-panes-group is-${key === 'new' ? 'new' : 'placed'}${over === key ? ' is-over' : ''}`} aria-label={label} {...dropProps(key)}>
         <h3>{label}</h3>
@@ -167,7 +168,6 @@ export default function WorkPanes({ paper, open, onClose, onWrite, session, load
           actions={listOf.get(item.id) === 'new' ? <><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Next</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Someday</button></> : null} />)}
       </section>)}
       {groups.length ? null : <p className="work-panes-empty">Nothing open here.</p>}
-      {open ? null : <WorkNextLine project={project?.name} onLine={text => onCapture(text, project?._id || null, false)} />}
     </>
   };
 
@@ -222,7 +222,7 @@ function PaneEdge({ across, label, onSize }) {
     }} />;
 }
 
-// The next line of the list is always blank: type, press Enter, and the cursor waits on the line after.
+// The top line of Actions is always blank: type, press Enter, and the line drops into To sort just below while the cursor waits.
 // A line keeps its words if it fails to save.
 function WorkNextLine({ project, onLine }) {
   const [error, setError] = useState('');
