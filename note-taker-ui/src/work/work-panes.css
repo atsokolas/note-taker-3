@@ -82,3 +82,10 @@
 .work-notes .work-panes-fact > select { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .work-panes-group.is-over { box-shadow: inset 2px 0 var(--noeis-action); background: color-mix(in srgb, var(--noeis-paper) 92%, var(--noeis-ink)); }
 .work-panes-fact:focus-within > span { outline: 2px solid var(--noeis-focus, var(--noeis-action)); outline-offset: 2px; }
+
+/* The blank line at the foot of Actions: a faint box and the cursor, the same face as the lines above it. */
+.work-panes-next-line { position: relative; margin-top: 18px; }
+.work-panes-next-line::before { content: ''; position: absolute; top: 10px; left: 1px; width: 17px; height: 17px; box-sizing: border-box; border: 1.2px solid var(--noeis-rule-strong); border-radius: 3px; }
+.work-notes .work-panes-next-line input { width: 100%; padding: 6px 0 6px 30px; border: 0 !important; background: transparent !important; color: var(--noeis-ink) !important; font: italic 16.5px/1.45 var(--font-serif); outline: none; box-shadow: none; }
+.work-notes .work-panes-next-line input:focus { font-style: normal; }
+.work-panes-next-line p { margin: 4px 0 0 30px; color: var(--noeis-danger); font: 12.5px var(--font-sans); }

@@ -1,7 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { WorkTaskCards, WorkTaskRow, moveToList } from './WorkPlanItem';
 import { TASK_DRAG, acceptsTask } from './workTaskDrag';
-import { WorkLineComposer } from './WorkDayTasks';
 import { WORK_LISTS, sortTo } from './workOutstanding';
 import { displayDay, shiftDay, writtenDay } from './workPlannerModel';
 import { projectOfLine } from './workProjects';
@@ -65,7 +64,7 @@ export function withClosed(groups, closed) {
   }).filter(group => group.lines.length);
 }
 
-export default function WorkPanes({ paper, open, onClose, onWrite, session, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
+export default function WorkPanes({ paper, open, onClose, onWrite, session, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture }) {
   const account = session.account;
   const [kept, keepShape] = useReaderState('work.panes', SHAPE, shapeKey(account));
   const shape = { ...SHAPE, ...kept };
@@ -161,7 +160,6 @@ export default function WorkPanes({ paper, open, onClose, onWrite, session, load
       </ul>}
     </>,
     actions: <>
-      {shape.project && shape.project !== NO_PROJECT && !open ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
       <div className="work-panes-notes-head">{Object.entries(BY).map(([by, label]) => <button key={by} aria-pressed={shape.by === by} onClick={() => reshape({ by })}>{label}</button>)}</div>
       {sortedBy(groups, shape.by, today, homeOf).map(({ key, label, lines }) => <section key={key} className={`work-panes-group is-${key === 'new' ? 'new' : 'placed'}${over === key ? ' is-over' : ''}`} aria-label={label} {...dropProps(key)}>
         <h3>{label}</h3>
@@ -169,6 +167,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, session, load
           actions={listOf.get(item.id) === 'new' ? <><button onClick={() => onSort(item.clientId, sortTo(today, 'next'))}>Next</button><button onClick={() => onSort(item.clientId, sortTo(today, 'someday'))}>Someday</button></> : null} />)}
       </section>)}
       {groups.length ? null : <p className="work-panes-empty">Nothing open here.</p>}
+      {open ? null : <WorkNextLine project={project?.name} onLine={text => onCapture(text, project?._id || null, false)} />}
     </>
   };
 
@@ -221,4 +220,22 @@ function PaneEdge({ across, label, onSize }) {
       const grow = { ArrowRight: STEP, ArrowDown: STEP, ArrowLeft: -STEP, ArrowUp: -STEP }[event.key];
       if (grow) { event.preventDefault(); onSize(measure(event.currentTarget) + grow); }
     }} />;
+}
+
+// The next line of the list is always blank: type, press Enter, and the cursor waits on the line after.
+// A line keeps its words if it fails to save.
+function WorkNextLine({ project, onLine }) {
+  const [error, setError] = useState('');
+  const add = async event => {
+    event.preventDefault();
+    const input = event.currentTarget.elements.line, text = input.value.trim();
+    if (!text) return;
+    input.value = ''; setError('');
+    try { if (await onLine(text) === false) throw new Error(); }
+    catch (failure) { input.value = text; setError(failure?.message || 'That did not save. Your line is still here.'); }
+  };
+  return <form className="work-panes-next-line" onSubmit={add}>
+    <input name="line" autoComplete="off" aria-label="Add an action" placeholder={project ? `Add an action to ${project}` : 'Add an action'} title="Try ‘@Sam the deck’, ‘friday’ or ‘someday’." onKeyDown={event => { if (event.key === 'Escape') event.currentTarget.blur(); }} />
+    {error ? <p role="alert">{error}</p> : null}
+  </form>;
 }
