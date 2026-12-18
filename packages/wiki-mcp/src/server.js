@@ -35,7 +35,7 @@ export const SERVER_INSTRUCTIONS = `This is the reader's own library in Noeis: w
 - brief's disagreements are places two hands cannot both be right (an agent against a view the reader holds, or against another agent). Name the disagreement when you work near it; never quietly pick a side.
 - brief's taste is what the reader kept and struck of agents' pencil, with why. Write the way they keep, never the way they strike.
 - What you write lands in pencil, marked as yours, until the reader inks it. Write notes with create_notebook_entry and keep a paper with file_edition_items.
-- Save every page you read for the reader with create_article as you go, full text when you have it: it waits on their "Read by agents" shelf, so your reading compounds with theirs.
+- Save every page you read for the reader with create_article as you go, full text when you have it: it appears immediately in their Library and wherever they file or keep it, with your attribution.
 - When you use the reader's notes or reading outside Noeis (a pull request, a doc, a reply), call cite with its id and where it went.
 - If recall finds nothing, say the library has nothing on it rather than filling in.`;
 

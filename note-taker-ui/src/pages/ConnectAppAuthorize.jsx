@@ -12,7 +12,7 @@ const KINDS = {
     note: 'Wiki candidates require your review and acceptance in Noeis.'
   },
   agent: {
-    scopes: { read: READ, 'agent-write': { title: 'Work in your workspace', detail: 'Save what it reads, write notes, draft and edit Wiki pages, file to Editions, and take work you hand it. Notes and reading it saves stay in pencil, with its name, until you ink them.' } },
+    scopes: { read: READ, 'agent-write': { title: 'Work in your workspace', detail: 'Save what it reads, write notes, draft and edit Wiki pages, file to Editions, and take work you hand it. Saved articles appear immediately with its name. Notes stay in pencil until you ink them.' } },
     note: 'It can do what an agent you connect from Noeis can do; read-only is the safer start.'
   }
 };
