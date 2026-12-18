@@ -67,8 +67,8 @@ test('real Mongo: the nightstand is sized in minutes, and tonight is the longest
     assert.equal(items[1].placementReason, 'Sam sent this');
     assert.equal(new Date(items[0].placementAt).toISOString(), day(1).toISOString());
     assert.equal(items[0].content, undefined);
-    // What an agent read sits on its shelf, not among your own reading.
-    assert.deepEqual((await get('scope=all')).items.map(row => row.title).sort(), ['A Newer Short One', 'Already Read', 'The Long Read on Chips', 'The Shape of Attention']);
+    // Agent reading appears in the library as well as its attribution shelf.
+    assert.deepEqual((await get('scope=all')).items.map(row => row.title).sort(), ['A Newer Short One', 'Already Read', 'Docs Claude Read', 'The Long Read on Chips', 'The Shape of Attention']);
     assert.deepEqual((await get('scope=pencil')).items.map(row => [row.title, row.pencil.agent]), [['Docs Claude Read', 'Claude Code']]);
     // Search loads the text to match it and still sizes the row.
     const found = await get('scope=later&query=word');
@@ -144,7 +144,7 @@ test('real Mongo: browsing reads one page in one trip and joins only the readerâ
       { title: 'Archived', archived: true },
       { title: 'Hidden', hiddenFromHome: true },
       { title: 'Debug', debugOnly: true },
-      { title: 'Agent', pencil: { agent: 'Reader' } },
+      { title: 'Agent', content: 'Agent unique passage', pencil: { agent: 'Reader' }, folder: mine._id, evergreen: true, createdAt: new Date('2026-09-01T00:00:00Z') },
       { title: 'Foreign', userId: other }
     ].map((row, i) => ({
       _id: new mongoose.Types.ObjectId(), userId, createdAt, url: `https://x.example/${i}`,
@@ -179,21 +179,21 @@ test('real Mongo: browsing reads one page in one trip and joins only the readerâ
     assert.equal(item.content, undefined);
 
     const last = await get(`limit=1&includeTotal=0&offset=${first.nextOffset}`);
-    assert.equal(last.nextOffset, null);
+    assert.equal(last.nextOffset, 2);
     assert.deepEqual(last.items.map(row => row.title), ['A']);
     assert.equal(last.items[0].folder, null);
     assert.equal(last.items[0].readingState, null);
     const browse = await get('includeTotal=0&includeMinutes=0');
-    assert.deepEqual(browse.items.map(row => [row.title, row.hasHighlights]), [['B', false], ['A', true]]);
+    assert.deepEqual(browse.items.map(row => [row.title, row.hasHighlights]), [['B', false], ['A', true], ['Agent', false]]);
     assert.ok(browse.items.every(row => !('minutes' in row) && !('highlights' in row)));
     assert.equal(item.minutes, 1);
     const { minutes, ...withoutMinutes } = item;
     assert.deepEqual(browse.items[0], withoutMinutes);
     const exact = await get('limit=1');
-    assert.equal(exact.total, 2);
+    assert.equal(exact.total, 3);
     assert.equal(exact.nextOffset, 1);
     assert.deepEqual(exact.items, first.items);
-    assert.equal((await get('showSuppressed=1&includeTotal=0')).items.length, 5);
+    assert.equal((await get('showSuppressed=1&includeTotal=0')).items.length, 6);
     const search = await get('query=shared%20phrase&includeTotal=0&limit=1&sort=oldest');
     assert.equal(search.total, 2);
     assert.equal(search.nextOffset, 1);
@@ -204,6 +204,11 @@ test('real Mongo: browsing reads one page in one trip and joins only the readerâ
     assert.equal(next.nextOffset, null);
     assert.deepEqual(next.items[0].readingState, item.readingState);
     assert.deepEqual(next.items[0].folder, item.folder);
+    for (const scope of ['all', 'kept', `folder&folderId=${mine._id}`, 'pencil']) {
+      const agent = (await get(`scope=${scope}`)).items.find(row => row.title === 'Agent');
+      assert.equal(agent.pencil.agent, 'Reader', `attribution preserved in ${scope}`);
+    }
+    assert.equal((await get('scope=kept&query=unique%20passage')).items[0].title, 'Agent');
   } finally {
     server?.close();
     await mongoose.disconnect();

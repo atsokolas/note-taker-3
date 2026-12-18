@@ -5,8 +5,8 @@ Version: 2
 Noeis is one workspace a person shares with all of their agents. You read the
 same library they do (their books, highlights, saved articles, notes and wiki),
 you save what you read for them, you write notes beside theirs, and you take
-work they hand you. What you write stays in pencil, with your name, until they
-ink it. This guide holds no account identity, credential or private workspace
+work they hand you. Notes and highlights you write stay in pencil, with your name,
+until they ink them. Saved articles are visible in their Library immediately. This guide holds no account identity, credential or private workspace
 content. Public capabilities are also at
 `https://www.noeis.io/.well-known/noeis-agent.json`.
 
@@ -56,11 +56,11 @@ An agent that works in files can use `noeis sync ~/Noeis` instead: the reader's
 Think, Library and wiki as Markdown, both ways, with an `AGENTS.md` that says
 how the folder works.
 
-What an agent writes (notes, saved articles, highlights) lands in pencil,
-marked with the connection that wrote it, until the reader inks it. A recall
-hit with `pencil` names that agent: never present it as the reader's view.
-Save every page you read for the reader with `create_article`; it waits on
-their "Read by agents" shelf.
+Notes and highlights an agent writes land in pencil, marked with the connection
+that wrote them, until the reader inks them. A recall hit with `pencil` names
+that agent: never present it as the reader's view. Save every page you read
+with `create_article`; it is immediately visible in the Library and any folder
+or Kept shelf where it is filed, with agent attribution.
 
 ## Finish line
 

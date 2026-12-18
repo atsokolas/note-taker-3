@@ -204,10 +204,8 @@ const buildLibraryCollectionRouter = ({
       if (scope === 'for-now' || scope === 'underneath') {
         match._id = { [scope === 'for-now' ? '$in' : '$nin']: await forNowIds({ Article, ArticleReadingState, userId, now: Date.now() }) };
       }
-      // What agents read waits on its own shelf until you ink it; one they put
-      // on your nightstand is there for you to read.
+      // The agent shelf is an additional view; attribution does not hide articles.
       if (scope === 'pencil') match.pencil = { $ne: null };
-      else if (scope !== 'later') match.pencil = null;
       const needle = query.replace(/\s+/g, ' ').trim();
       const ordering =
         sort === 'title'
