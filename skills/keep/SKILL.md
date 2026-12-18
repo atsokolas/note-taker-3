@@ -8,4 +8,4 @@ Read `$ARGUMENTS` first (or the page just discussed), then save it with `create_
 
 Mark the passages that matter with `create_highlight`, each with a line on why.
 
-It lands in pencil on the reader's "Read by agents" shelf. Call `added` with its id and tell the reader what it echoes, answers or argues with, or that nothing yet.
+It appears immediately in the reader's Library and wherever it is filed or kept, with agent attribution. Call `added` with its id and tell the reader what it echoes, answers or argues with, or that nothing yet.
