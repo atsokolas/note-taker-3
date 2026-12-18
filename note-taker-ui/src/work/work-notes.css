@@ -747,12 +747,12 @@ body.noeis-editorial .work-notes .work-inspector input:not([type=checkbox]), bod
 /* The grip hangs in the margin and the menu at the edge, so only the words and their day share the line. */
 .work-notes :is(.work-action-lists, .work-panes-group) .work-rail-task > .work-task-grip { position: absolute; top: 9px; left: -20px; }
 .work-notes :is(.work-action-lists, .work-panes-group) .work-rail-task > .work-task-menu { position: absolute; top: 4px; right: 0; }
-:is(.work-action-lists, .work-panes-group) .work-rail-source { flex: 1 0 auto; max-width: 100%; margin-left: 30px; flex-wrap: nowrap; gap: 0 10px; color: var(--noeis-ink-muted); font-size: 12.5px; white-space: nowrap; }
+:is(.work-action-lists, .work-panes-group) .work-rail-source { flex: 1 0 auto; max-width: 100%; margin-left: 30px; flex-wrap: wrap; gap: 0 10px; color: var(--noeis-ink-muted); font-size: 12.5px; }
 :is(.work-action-lists, .work-panes-group) .work-rail-source:has(> :is(small, .work-panes-fact))::before { content: ''; order: 1; flex: 1; min-width: 24px; border-bottom: 1.5px dotted var(--noeis-rule-strong); transform: translateY(-4px); }
 :is(.work-action-lists, .work-panes-group) .work-rail-source > :is(small, .work-panes-fact) { order: 2; }
 .work-notes :is(.work-action-lists, .work-panes-group) .work-task-open { font: inherit; text-align: left; }
 /* Where a line came from is a quiet aside, cut short so the line keeps its words. */
-.work-notes :is(.work-action-lists, .work-panes-group) .work-rail-source > :is(button, span, .work-item-source):not(.work-panes-fact, .work-task-priority) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; color: var(--noeis-ink-subtle); text-decoration: none; }
+.work-notes :is(.work-action-lists, .work-panes-group) .work-rail-source > :is(button, span, .work-item-source):not(.work-panes-fact, .work-task-priority) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--noeis-ink-subtle); text-decoration: none; }
 .work-notes :is(.work-action-lists, .work-panes-group) .work-rail-source > button:hover { color: var(--noeis-ink); text-decoration: underline; }
 :is(.work-action-group, .work-panes-group).is-new > :is(h2, h3) { color: var(--noeis-thread); }
 :is(.work-action-group, .work-panes-group).is-new :is(.work-task-open, .work-task-title) { font-style: italic; }
