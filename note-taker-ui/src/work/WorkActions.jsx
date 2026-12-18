@@ -103,7 +103,7 @@ export default function WorkActions({ filter, onFilter, needs, items, notes, fol
         <h2><button onClick={onWeek}>{priority.title}</button></h2>
         {lines.length ? lines.map(row) : <p className="work-empty-line">Drag a to-do here.</p>}
       </section>)}
-      {everything ? GTD.map(key => [key, loose.filter(item => needs[key].includes(item))]).filter(([, lines]) => lines.length).map(([key, lines]) => <section key={key} aria-label={ACTION_LISTS[key]} className="work-action-group">
+      {everything ? GTD.map(key => [key, loose.filter(item => needs[key].includes(item))]).filter(([, lines]) => lines.length).map(([key, lines]) => <section key={key} aria-label={ACTION_LISTS[key]} className={`work-action-group is-${key}`}>
         <h2>{ACTION_LISTS[key]}</h2>{rows(lines, key)}
       </section>)
         : loose.length > 0 && nested.length > 0 ? <section aria-label="Everything else" className="work-action-group"><h2>Everything else</h2>{rows(loose, filter)}</section> : rows(loose, filter)}

@@ -729,17 +729,37 @@ body.noeis-editorial .work-notes .work-inspector input:not([type=checkbox]), bod
 .work-actions-toolbar small, .work-needs-rest summary small, .work-review-sort small { margin-inline-start: 5px; color: var(--noeis-ink-muted); }
 .work-empty-line, .work-action-undo, .work-upcoming-appointment > small { color: var(--noeis-ink-muted); font-size: .84rem; }
 .work-upcoming-appointment { border-bottom: 1px solid var(--noeis-rule); padding-block: 10px; }
-.work-action-group { margin-top: 28px; }
-.work-action-group > h2 { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--noeis-rule); color: var(--noeis-ink-muted); font: 500 .78rem/1.4 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; }
+/* Actions read like a book's contents page: each line runs on dots to its day, with no rules or boxes between.
+   Where the page has room the group's name hangs in the margin; a narrow pane sets it above its lines. */
+:is(.work-action-group, .work-panes-group) { margin-top: 26px; }
+.work-notes :is(.work-action-group, .work-panes-group) > :is(h2, h3) { margin: 0 0 4px; color: var(--noeis-ink-muted); font: 500 .7rem/1.4 var(--font-sans); letter-spacing: .12em; text-transform: uppercase; }
 .work-action-group.is-priority > h2 { color: var(--noeis-ink); font: 400 1.3rem/1.3 var(--font-serif); letter-spacing: -.01em; text-transform: none; }
 .work-notes .work-action-group.is-priority > h2 button { padding: 0; font: inherit; color: inherit; text-align: left; }
-/* A to-do under a priority hangs from it, like a sub-bullet. */
-.work-action-group.is-priority > :not(h2) { margin-left: 28px; }
+@container work-page (min-width: 720px) {
+  :is(.work-action-group, .work-panes-group) { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); column-gap: 2.25rem; align-items: start; }
+  :is(.work-action-group, .work-panes-group) > * { grid-column: 2; }
+  .work-notes :is(.work-action-group, .work-panes-group) > :is(h2, h3) { grid-column: 1; grid-row: 1 / span 99; padding-top: 6px; color: var(--noeis-ink); font: 350 1.2rem/1.3 var(--font-serif); letter-spacing: -.015em; text-transform: none; text-align: right; }
+  .work-notes .work-action-group.is-priority > h2 button { text-align: right; }
+}
+/* The dots and the day sit beside the words while they fit, and drop to the line below when they don't. */
+.work-notes :is(.work-action-lists, .work-panes-group) .work-planner-task.work-rail-task { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 6px 40px 6px 0; border-bottom: 0; font: 16.5px/1.45 var(--font-serif); }
+.work-notes :is(.work-action-lists, .work-panes-group) .work-planner-task.work-rail-task > label { flex: 0 1 auto; }
+/* The grip hangs in the margin and the menu at the edge, so only the words and their day share the line. */
+.work-notes :is(.work-action-lists, .work-panes-group) .work-rail-task > .work-task-grip { position: absolute; top: 9px; left: -20px; }
+.work-notes :is(.work-action-lists, .work-panes-group) .work-rail-task > .work-task-menu { position: absolute; top: 4px; right: 0; }
+:is(.work-action-lists, .work-panes-group) .work-rail-source { flex: 1 0 auto; max-width: 100%; margin-left: 30px; flex-wrap: nowrap; gap: 0 10px; color: var(--noeis-ink-muted); font-size: 12.5px; white-space: nowrap; }
+:is(.work-action-lists, .work-panes-group) .work-rail-source:has(> :is(small, .work-panes-fact))::before { content: ''; order: 1; flex: 1; min-width: 24px; border-bottom: 1.5px dotted var(--noeis-rule-strong); transform: translateY(-4px); }
+:is(.work-action-lists, .work-panes-group) .work-rail-source > :is(small, .work-panes-fact) { order: 2; }
+.work-notes :is(.work-action-lists, .work-panes-group) .work-task-open { font: inherit; text-align: left; }
+/* Where a line came from is a quiet aside, cut short so the line keeps its words. */
+.work-notes :is(.work-action-lists, .work-panes-group) .work-rail-source > :is(button, span, .work-item-source):not(.work-panes-fact, .work-task-priority) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; color: var(--noeis-ink-subtle); text-decoration: none; }
+.work-notes :is(.work-action-lists, .work-panes-group) .work-rail-source > button:hover { color: var(--noeis-ink); text-decoration: underline; }
+:is(.work-action-group, .work-panes-group).is-new > :is(h2, h3) { color: var(--noeis-thread); }
+:is(.work-action-group, .work-panes-group).is-new :is(.work-task-open, .work-task-title) { font-style: italic; }
 .work-action-group.is-drop-target { box-shadow: inset 2px 0 var(--noeis-action); }
 /* In place, a field reads as the words themselves; the rule under it appears only while it is being written. */
 .work-notes .work-task-title { flex: 1; min-width: 0; min-height: 0; padding: 0; resize: none; overflow: hidden; border: 0 !important; border-radius: 0; background: transparent; color: inherit !important; font: inherit; }
 .work-notes .work-task-title:focus { outline: 0; box-shadow: 0 1px var(--noeis-action); }
-@media (max-width: 600px) { .work-action-group.is-priority > :not(h2) { margin-left: 14px; } }
 .work-review-page .work-week-close { margin-block: 10px 0; border-top: 0; }
 .work-review-page .work-week-close > summary { font: 400 1.5rem/1.25 var(--font-serif); }
 .work-review-page .work-week-close h3 { font: 500 .95rem/1.5 var(--font-sans); }
