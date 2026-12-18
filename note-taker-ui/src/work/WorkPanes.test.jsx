@@ -18,6 +18,11 @@ const SHAPE = { order: ['projects', 'notes', 'actions'], sizes: {}, folded: {} }
 
 beforeEach(() => localStorage.clear());
 
+test('an action just added sits on top of its list', () => {
+  const added = { ...needs, next: [line('old', 'Older', { capturedAt: '2026-12-01T09:00:00Z' }), line('fresh', 'Just typed', { capturedAt: '2026-12-07T18:00:00Z' })] };
+  expect(linesIn({ project: '', note: '' }, added, notes).find(group => group.list === 'next').lines.map(item => item.id)).toEqual(['fresh', 'old']);
+});
+
 test('a pane two behind the one you are in folds, unless you sized it', () => {
   expect(isFolded('projects', { ...SHAPE, project: 'bms' }, '')).toBe(false);
   expect(isFolded('projects', { ...SHAPE, project: 'bms' }, 'n1')).toBe(true);
@@ -76,7 +81,7 @@ test('a phone stacks the panes, and a note keeps its own lines without a compose
   const { container } = render(<WorkPanes {...props} narrow open="n1" />);
   expect(container.querySelector('.work-panes')).toHaveClass('is-stacked');
   expect(screen.getByRole('button', { name: 'Side by side' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.queryByRole('button', { name: 'Add action' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Add an action' })).toBeNull();
 });
 
 test('with no project chosen the Notes pane is your own open board; Notes lists every note', async () => {
@@ -158,4 +163,17 @@ test('an action ticked here stays, crossed out, until you leave; unticking it pu
   expect(props.onAction).toHaveBeenLastCalledWith('t2', { type: 'reopen' });
   rerender(<WorkPanes {...props} needs={after} />);
   expect(screen.queryByRole('checkbox', { name: 'Send the timeline to Ruth' })).toBeNull();
+});
+
+test('the head of Actions is a blank line: Enter adds it to the chosen project and leaves the cursor for the next', async () => {
+  localStorage.setItem('noeis:work-panes:a', JSON.stringify({ project: 'bms' }));
+  render(<WorkPanes {...props} />);
+  const blank = screen.getByRole('textbox', { name: 'Add an action' });
+  expect(blank).toHaveAttribute('placeholder', 'Add an action to BMS 5.0');
+  blank.focus();
+  fireEvent.change(blank, { target: { value: 'Book the thermal chamber' } });
+  fireEvent.submit(blank.form);
+  expect(props.onCapture).toHaveBeenCalledWith('Book the thermal chamber', 'bms', false);
+  expect(blank).toHaveValue('');
+  expect(blank).toHaveFocus();
 });

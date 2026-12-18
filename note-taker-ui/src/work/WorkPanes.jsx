@@ -1,7 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { WorkTaskCards, WorkTaskRow, moveToList } from './WorkPlanItem';
 import { TASK_DRAG, acceptsTask } from './workTaskDrag';
-import { WorkLineComposer } from './WorkDayTasks';
 import { WORK_LISTS, sortTo } from './workOutstanding';
 import { displayDay, shiftDay, writtenDay } from './workPlannerModel';
 import { projectOfLine } from './workProjects';
@@ -34,11 +33,12 @@ export const isFolded = (kind, shape, note) => Boolean(shape.folded[kind]) || (!
 export const notesIn = (project, notes) => notes
   .filter(note => !project || idOf(note.project) === (project === NO_PROJECT ? '' : project))
   .sort((a, b) => writtenDay(b).localeCompare(writtenDay(a)));
+const takenAt = item => item.capturedAt || item.createdAt || '';
 export function linesIn({ project, note }, needs, notes) {
   const belongs = note ? item => [notes.find(entry => entry.clientId === note)?._id, note].includes(item.noteId)
     : project ? item => projectOfLine(item, notes) === (project === NO_PROJECT ? '' : project) : () => true;
-  // To sort comes first: a line nobody has placed yet rises above everything placed.
-  return Object.keys(WORK_LISTS).map(list => ({ list, lines: needs[list].filter(belongs) })).filter(group => group.lines.length);
+  // To sort comes first: a line nobody has placed yet rises above everything placed. Within a list the newest line is on top.
+  return Object.keys(WORK_LISTS).map(list => ({ list, lines: needs[list].filter(belongs).sort((a, b) => takenAt(b).localeCompare(takenAt(a))) })).filter(group => group.lines.length);
 }
 
 // Actions read by list, by day or by project. To sort stays on top whichever way: nobody has placed it yet.
@@ -65,7 +65,7 @@ export function withClosed(groups, closed) {
   }).filter(group => group.lines.length);
 }
 
-export default function WorkPanes({ paper, open, onClose, onWrite, session, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture, onNew }) {
+export default function WorkPanes({ paper, open, onClose, onWrite, session, loading, narrow, records, notes, needs, today, folders, onOpen, onAction, onEdit, onSort, onCapture }) {
   const account = session.account;
   const [kept, keepShape] = useReaderState('work.panes', SHAPE, shapeKey(account));
   const shape = { ...SHAPE, ...kept };
@@ -161,7 +161,7 @@ export default function WorkPanes({ paper, open, onClose, onWrite, session, load
       </ul>}
     </>,
     actions: <>
-      {shape.project && shape.project !== NO_PROJECT && !open ? <WorkLineComposer label="Add action" onLine={text => onCapture(text, shape.project)} onMore={title => onNew({ kind: 'task', project: shape.project, ...(title ? { title } : {}) })} /> : null}
+      {open ? null : <WorkNextLine project={project?.name} onLine={text => onCapture(text, project?._id || null, false)} />}
       <div className="work-panes-notes-head">{Object.entries(BY).map(([by, label]) => <button key={by} aria-pressed={shape.by === by} onClick={() => reshape({ by })}>{label}</button>)}</div>
       {sortedBy(groups, shape.by, today, homeOf).map(({ key, label, lines }) => <section key={key} className={`work-panes-group is-${key === 'new' ? 'new' : 'placed'}${over === key ? ' is-over' : ''}`} aria-label={label} {...dropProps(key)}>
         <h3>{label}</h3>
@@ -221,4 +221,22 @@ function PaneEdge({ across, label, onSize }) {
       const grow = { ArrowRight: STEP, ArrowDown: STEP, ArrowLeft: -STEP, ArrowUp: -STEP }[event.key];
       if (grow) { event.preventDefault(); onSize(measure(event.currentTarget) + grow); }
     }} />;
+}
+
+// The top line of Actions is always blank: type, press Enter, and the line drops into To sort just below while the cursor waits.
+// A line keeps its words if it fails to save.
+function WorkNextLine({ project, onLine }) {
+  const [error, setError] = useState('');
+  const add = async event => {
+    event.preventDefault();
+    const input = event.currentTarget.elements.line, text = input.value.trim();
+    if (!text) return;
+    input.value = ''; setError('');
+    try { if (await onLine(text) === false) throw new Error(); }
+    catch (failure) { input.value = text; setError(failure?.message || 'That did not save. Your line is still here.'); }
+  };
+  return <form className="work-panes-next-line" onSubmit={add}>
+    <input name="line" autoComplete="off" aria-label="Add an action" placeholder={project ? `Add an action to ${project}` : 'Add an action'} title="Try ‘@Sam the deck’, ‘friday’ or ‘someday’." onKeyDown={event => { if (event.key === 'Escape') event.currentTarget.blur(); }} />
+    {error ? <p role="alert">{error}</p> : null}
+  </form>;
 }
