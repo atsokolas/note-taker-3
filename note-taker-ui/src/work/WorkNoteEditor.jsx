@@ -185,7 +185,9 @@ export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = fal
     const existing = noteEntries(editor.state.doc).find(entry => entry.day === day);
     if (existing) { openEntry(existing, true); return; }
     const heading = { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: entryDateLabel(day) }] };
-    const position = existingWriting ? 0 : editor.isEmpty ? { from: 0, to: editor.state.doc.content.size } : editor.state.doc.content.size;
+    // Newest on top: a new date goes above the first older one, so a note reads back from today.
+    const below = noteEntries(editor.state.doc).find(entry => entry.day < day);
+    const position = existingWriting ? 0 : editor.isEmpty ? { from: 0, to: editor.state.doc.content.size } : below?.position ?? editor.state.doc.content.size;
     editor.chain().focus().insertContentAt(position, existingWriting ? heading : [heading, { type: 'paragraph' }]).run();
     const added = noteEntries(editor.state.doc).find(entry => entry.day === day);
     if (added) openEntry(added, !existingWriting);
