@@ -18,6 +18,11 @@ const SHAPE = { order: ['projects', 'notes', 'actions'], sizes: {}, folded: {} }
 
 beforeEach(() => localStorage.clear());
 
+test('an action just added sits on top of its list', () => {
+  const added = { ...needs, next: [line('old', 'Older', { capturedAt: '2026-12-01T09:00:00Z' }), line('fresh', 'Just typed', { capturedAt: '2026-12-07T18:00:00Z' })] };
+  expect(linesIn({ project: '', note: '' }, added, notes).find(group => group.list === 'next').lines.map(item => item.id)).toEqual(['fresh', 'old']);
+});
+
 test('a pane two behind the one you are in folds, unless you sized it', () => {
   expect(isFolded('projects', { ...SHAPE, project: 'bms' }, '')).toBe(false);
   expect(isFolded('projects', { ...SHAPE, project: 'bms' }, 'n1')).toBe(true);

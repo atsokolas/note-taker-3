@@ -33,11 +33,12 @@ export const isFolded = (kind, shape, note) => Boolean(shape.folded[kind]) || (!
 export const notesIn = (project, notes) => notes
   .filter(note => !project || idOf(note.project) === (project === NO_PROJECT ? '' : project))
   .sort((a, b) => writtenDay(b).localeCompare(writtenDay(a)));
+const takenAt = item => item.capturedAt || item.createdAt || '';
 export function linesIn({ project, note }, needs, notes) {
   const belongs = note ? item => [notes.find(entry => entry.clientId === note)?._id, note].includes(item.noteId)
     : project ? item => projectOfLine(item, notes) === (project === NO_PROJECT ? '' : project) : () => true;
-  // To sort comes first: a line nobody has placed yet rises above everything placed.
-  return Object.keys(WORK_LISTS).map(list => ({ list, lines: needs[list].filter(belongs) })).filter(group => group.lines.length);
+  // To sort comes first: a line nobody has placed yet rises above everything placed. Within a list the newest line is on top.
+  return Object.keys(WORK_LISTS).map(list => ({ list, lines: needs[list].filter(belongs).sort((a, b) => takenAt(b).localeCompare(takenAt(a))) })).filter(group => group.lines.length);
 }
 
 // Actions read by list, by day or by project. To sort stays on top whichever way: nobody has placed it yet.
