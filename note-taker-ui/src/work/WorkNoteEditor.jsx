@@ -16,10 +16,13 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import '../styles/think-writing.css';
 import WorkMenu from './WorkMenu';
 import { keep, readKept, settle } from '../utils/readerState';
+import { WorkInk } from './workInk';
 
 const scrollToWriting = (editor, position, block = 'start') => window.requestAnimationFrame(() => {
   if (!editor.isDestroyed) editor.view.nodeDOM(position)?.scrollIntoView?.({ block });
 });
+// "/draw" opens a page of paper for Apple Pencil in the middle of a note.
+const INK_COMMANDS = [{ id: 'ink', group: 'Blocks', label: 'Draw by hand', description: 'A page for Apple Pencil, a mouse or a trackpad.', keywords: ['draw', 'ink', 'pencil', 'sketch', 'handwriting'], apply: chain => chain.insertInk() }];
 const safeLink = value => /^https?:\/\//i.test(value || '') ? value : null;
 const WorkLink = Mark.create({
   name: 'workLink',
@@ -78,7 +81,7 @@ export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = fal
   const day = entryDate ?? today;
   const content = note.content || (note.blocks?.length ? buildDocFromBlocks(note.blocks) : '<p></p>');
   const editor = useEditor({
-    extensions: [...notebookWritingExtensions(), WorkLink, WorkEntryDates, WorkOutline],
+    extensions: [...notebookWritingExtensions(), WorkLink, WorkEntryDates, WorkOutline, WorkInk],
     content,
     autofocus: fresh ? 'end' : false,
     editorProps: {
@@ -192,7 +195,7 @@ export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = fal
     const added = noteEntries(editor.state.doc).find(entry => entry.day === day);
     if (added) openEntry(added, !existingWriting);
   };
-  const slash = useSlashCommands({ editor, containerRef: surface });
+  const slash = useSlashCommands({ editor, containerRef: surface, extraItems: INK_COMMANDS });
   slashKey.current = slash.onKeyDown;
   return <div className="work-writing">
     <header className="work-note-header">
@@ -209,7 +212,7 @@ export default function WorkNoteEditor({ note, onChange, onMakeOpen, fresh = fal
         {outline.length ? <details ref={contents} className="work-contents" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); const details = event.currentTarget; details.open = false; details.querySelector('summary').focus(); } }}><summary>Contents <small>{outline.length}</small></summary><nav aria-label="Table of contents"><div className="work-outline-levels"><label>Collapse level<select aria-label="Collapse heading level" defaultValue="" onChange={event => { if (event.target.value) editor.view.dispatch(editor.state.tr.setMeta(outlineKey, { type: 'level', level: Number(event.target.value) })); event.target.value = ''; }}><option value="">Choose…</option>{[1, 2, 3].map(level => <option value={level} key={level}>Heading {level}</option>)}</select></label><button type="button" onClick={() => editor.view.dispatch(editor.state.tr.setMeta(outlineKey, { type: 'expand' }))}>Expand all</button></div><ol>{outline.map(heading => <li key={heading.position} style={{ '--heading-level': heading.level }}><button type="button" aria-expanded={!folded.has(heading.position)} aria-label={`${folded.has(heading.position) ? 'Expand' : 'Collapse'} section ${heading.title}`} onClick={() => editor.view.dispatch(editor.state.tr.setMeta(outlineKey, { type: 'toggle', position: heading.position }))}>{folded.has(heading.position) ? '▸' : '▾'}</button><button type="button" onClick={() => openEntry(heading)}>{heading.title}</button></li>)}</ol></nav></details> : null}
         <p className="work-menu-group">Paragraph</p>
         <label className="work-heading-select"><span className="work-sr-only">Text style</span><select aria-label="Text style" value={editor?.isActive('heading') ? String(editor.getAttributes('heading').level) : 'paragraph'} onChange={event => { if (event.target.value === 'paragraph') editor.chain().focus().setParagraph().run(); else editor.chain().focus().setHeading({ level: Number(event.target.value) }).run(); }}><option value="paragraph">Body</option><option value="1">Heading 1</option><option value="2">Heading 2</option><option value="3">Heading 3</option></select></label>
-        {onMakeOpen ? <button type="button" onPointerDown={event => event.preventDefault()} onMouseDown={event => event.preventDefault()} onClick={event => { event.currentTarget.closest('details').open = false; makeOpen(); }}>Make Open</button> : null}<button onClick={() => moveCurrentBlock(editor, 'up')}>Move paragraph up</button><button onClick={() => moveCurrentBlock(editor, 'down')}>Move paragraph down</button>
+        {onMakeOpen ? <button type="button" onPointerDown={event => event.preventDefault()} onMouseDown={event => event.preventDefault()} onClick={event => { event.currentTarget.closest('details').open = false; makeOpen(); }}>Make Open</button> : null}<button onClick={() => editor.chain().focus().insertInk().run()}>Draw by hand</button><button onClick={() => moveCurrentBlock(editor, 'up')}>Move paragraph up</button><button onClick={() => moveCurrentBlock(editor, 'down')}>Move paragraph down</button>
         <p className="work-menu-group">Link</p>
         <form onSubmit={event => {
       event.preventDefault(); const href = safeLink(url.trim()); if (!href) return;

@@ -3,7 +3,7 @@ import WorkMenu from './WorkMenu';
 import { noteTitle } from './workSession';
 import WorkItemSource from './WorkItemSource';
 import WorkIcon from './WorkIcon';
-import { taskDragProps, WorkTaskGrip } from './workTaskDrag';
+import { WorkTaskGrip } from './workTaskDrag';
 import HandOff from '../components/handoff/HandOff';
 import { displayDay, validDay } from './workPlannerModel';
 import WorkDayPicker, { quickDays } from './WorkDayPicker';
@@ -60,7 +60,7 @@ export function WorkTaskRow({ item, today, folders = [], notes = [], onOpen, onA
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); moveFocus(event, event.key === 'ArrowDown' ? 1 : -1); }
     if ((event.metaKey || event.ctrlKey) && event.key === '.') { event.preventDefault(); done(); }
   };
-  return <div ref={place} data-work-row onKeyDown={keys} className={`work-task-place${opened ? ' is-open' : ''}`}><div {...taskDragProps(item)} data-ink={ink} className={`work-planner-task work-rail-task ${item.completed ? 'is-done' : ''}`}>
+  return <div ref={place} data-work-row onKeyDown={keys} className={`work-task-place${opened ? ' is-open' : ''}`}><div data-ink={ink} className={`work-planner-task work-rail-task ${item.completed ? 'is-done' : ''}`}>
     <WorkTaskGrip item={item} /><label><input type="checkbox" data-work-task={item.clientId} aria-label={item.title} checked={Boolean(item.completed)} onChange={done} />
       {opened ? <WorkTaskTitle autoFocus value={item.title} onCommit={title => cards.patch(item.clientId, { title })} /> : <button className="work-task-open" aria-expanded={false} onClick={open}>{item.title}</button>}</label>
     <div className="work-rail-source">{item.origin ? <WorkItemSource origin={item.origin} /> : note && onOpen ? <button onClick={() => onOpen(note.clientId)}>{noteTitle(note)}</button> : folder?.name ? <span>{folder.name}</span> : null}
