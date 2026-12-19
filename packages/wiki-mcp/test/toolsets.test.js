@@ -21,6 +21,10 @@ const noCalls = { getConnectionInfo: async () => ({ grant: { scopes: ['read'] } 
 const run = async () => {
   /* Every core name is a real tool, so a rename cannot shrink core silently. */
   const all = toolDefinitions.map(tool => tool.name);
+  assert.strictEqual(toolsetOf('list_work_actions'), 'work');
+  for (const tool of toolDefinitions.filter(tool => tool.inputSchema?.pageType)) {
+    assert.ok(tool.inputSchema.pageType.safeParse('repo').success, `${tool.name} accepts repo`);
+  }
   CORE_TOOLS.forEach(name => assert.ok(all.includes(name), `${name} is a tool`));
 
   /* By default an agent sees core and nothing else. */
@@ -63,6 +67,10 @@ const run = async () => {
   {
     const hosted = await connect({ client: noCalls, grantedScopes: ['read', 'work'] });
     assert.ok((await names(hosted)).includes('list_work'));
+    assert.ok((await names(hosted)).includes('list_work_actions'));
+    const actionsTool = toolDefinitions.find(tool => tool.name === 'list_work_actions');
+    assert.deepStrictEqual(await actionsTool.handler({ listWorkActions: async args => args }, { includeDone: true, list: 'next', limit: 2 }), { includeDone: true, list: 'next', limit: 2 });
+    assert.ok(!actionsTool.inputSchema.limit.safeParse(101).success);
     await hosted.close();
     const local = await connect({ client: { getConnectionInfo: async () => ({ grant: { scopes: ['read', 'work'] } }) } });
     assert.ok((await names(local)).includes('list_work'));

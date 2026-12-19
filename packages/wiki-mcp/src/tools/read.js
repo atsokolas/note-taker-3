@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const pageTypes = ['topic', 'concept', 'entity', 'source', 'question', 'comparison', 'overview', 'project', 'log'];
+const pageTypes = ['topic', 'concept', 'entity', 'source', 'question', 'comparison', 'overview', 'project', 'repo', 'log'];
 const statuses = ['draft', 'published', 'archived'];
 const visibilities = ['private', 'shared'];
 
@@ -354,9 +354,19 @@ export const readTools = [
   },
   {
     name: 'list_work',
-    description: 'Everything in Work, the reader\'s private work notebook: notes (meeting notes and the like, with an opening snippet), lines (follow-ups, questions, appointments and jots, each on Next, Waiting on or Someday, and whether it is done), folders and projects. Needs a connection approved with --work. Read a note in full with get_work_note.',
+    description: 'Return the full unfiltered Work dump: notes, mixed-kind lines, folders and projects, including trashed items. For to-dos use list_work_actions. Needs a connection approved with --work.',
     inputSchema: {},
     handler: (client) => client.listWork()
+  },
+  {
+    name: 'list_work_actions',
+    description: "List the reader's to-dos/tasks in Work: open, non-trashed tasks by default. Filter by list, include completed tasks, and limit results. plannedOn and dueOn are calendar dates; folder and project names are included when available. Requires --work.",
+    inputSchema: {
+      includeDone: z.boolean().optional().describe('Include completed tasks.'),
+      list: z.enum(['next', 'waiting', 'someday']).optional().describe('Filter by Work list.'),
+      limit: z.number().int().min(1).max(100).optional().describe('Maximum results (default 50, maximum 100).')
+    },
+    handler: (client, args) => client.listWorkActions(args)
   },
   {
     name: 'get_work_note',

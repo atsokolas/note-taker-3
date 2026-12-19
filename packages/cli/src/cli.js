@@ -65,7 +65,8 @@ Usage:
   noeis sync [folder] [--watch]   (your Noeis as Markdown, both ways; ~/Noeis by default)
   noeis hand "what to do" [--to noeis|any]   (hand work to Noeis's own agent, or to any agent)
   noeis handoffs [--status waiting|taken|done|cancelled] [--json]
-  noeis work [${Object.keys(LAUNCH).join('|')}] [--watch]   (work what you hand off, with that agent, on this machine)
+  noeis work actions [--all] [--json]   (list Work notebook tasks; requires --work)
+  noeis work [${Object.keys(LAUNCH).join('|')}] [--watch]   (run the handoff worker on this machine)
   noeis login [--token ntk_at_...] [--api-url https://note-taker-3-unrg.onrender.com]
   noeis pages list [--query text] [--status draft|published|archived] [--page-type type] [--limit n] [--json]
   noeis pages get <id> [--json]
@@ -112,7 +113,7 @@ const optionValue = (args, name, fallback = '') => {
 
 const hasFlag = (args, name) => args.includes(name);
 // Flags that take no value, so the word after one is still a positional.
-const SWITCHES = new Set(['--json', '--work', '--no-browser', '--no-config', '--print-token', '--later', '--hook', '--watch']);
+const SWITCHES = new Set(['--json', '--work', '--no-browser', '--no-config', '--print-token', '--later', '--hook', '--watch', '--all']);
 
 // A lone `-` is standard input, a positional like any other.
 const isFlag = arg => arg?.startsWith('-') && arg !== '-';
@@ -680,6 +681,26 @@ export const runCli = async (argv = [], context = {}) => {
     const { handoffs } = await client.request('/api/handoffs', { query: { status: optionValue(args, '--status') } });
     if (json) printJson(handoffs, io);
     else handoffs.forEach(h => io.stdout.write(`${h.status}\t${h.id}\t${h.ask}${h.takenBy ? `\t(${h.takenBy})` : ''}${h.did ? `\n    did: ${h.did}` : ''}${h.open ? `\n    open: ${h.open}` : ''}${h.next ? `\n    next: ${h.next}` : ''}\n`));
+    return;
+  } else if (command === 'work' && positional[1] === 'actions') {
+    const { items = [], folders = [] } = await client.request('/api/work-notes');
+    const names = new Map(folders.map(folder => [String(folder._id || folder.id), folder.name]));
+    const actions = items.filter(item => item.workItem?.kind === 'task' && !item.trashedAt).map(item => {
+      const line = item.workItem;
+      const history = line.history || [];
+      const undone = new Set();
+      for (const event of [...history].reverse()) if (event.type === 'undo' && !undone.has(event.operationId)) undone.add(event.undoOf);
+      const standing = history.filter(event => event.type !== 'undo' && !undone.has(event.operationId));
+      const tick = standing.filter(event => ['complete', 'reopen'].includes(event.type)).at(-1);
+      const plan = standing.filter(event => event.type === 'plan').at(-1);
+      const folderId = item.folder ? String(item.folder) : null;
+      const projectId = item.project ? String(item.project) : null;
+      return { id: String(item._id || item.id), title: item.title || 'Untitled', done: tick?.type === 'complete', list: line.list || null,
+        plannedOn: plan ? plan.plannedOn : line.plannedOn || null, dueOn: line.dueOn || null, revision: Number(item.revision || 0),
+        folderId, folderName: names.get(folderId) || null, projectId, projectName: names.get(projectId) || null };
+    }).filter(item => hasFlag(args, '--all') || !item.done);
+    if (json) printJson(actions, io);
+    else actions.forEach(item => io.stdout.write(`- [${item.done ? 'x' : ' '}] ${item.title}\n`));
     return;
   } else if (command === 'work') {
     const runtime = normalizeRuntime(positional[1] || 'claude-code');
