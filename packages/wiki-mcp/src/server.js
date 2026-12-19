@@ -27,7 +27,6 @@ export const SERVER_INSTRUCTIONS = `This is the reader's own library in Noeis: w
 
 - Start a session with brief, naming the topic if you know it: it says what the reader holds, wrote, marked and is still asking about it.
 - brief's kept is what the reader keeps for good: whole sources, single passages and threads they kept, oldest first. Start from it and quote it; never quietly argue it away.
-- For the reader's Work notebook to-dos, use list_work_actions (requires a connection approved with --work); handoffs are separate.
 - If brief lists anything under handedToYou, the reader handed it to you before stepping away: take_handoff, do it, then finish_handoff with what you did, what is open and what you would do next.
 - The questions in brief are the reader's standing work: when they ask you to work on their questions, take one, find what bears on it and what would settle it (its settledBy says), and write that up as a note naming the question.
 - Before answering about the reader's reading, notes or views, call recall in plain words, then read the hits you use. Quote their words and give each hit's link.
@@ -155,12 +154,16 @@ export const createMcpServer = ({ client, token, apiUrl, appUrl, grantedScopes, 
   const resolvedClient = client || new NoeisClient({ token, apiUrl, appUrl });
   const requestedSets = parseToolsets(toolsets);
   let listing;
-  // Bound validation work before Zod expands untrusted arrays and records.
-  const server = new McpServer(SERVER_INFO, { instructions: SERVER_INSTRUCTIONS, maxToolInputElements: 10_000 });
-
   const exposedTools = accessProfile === CHATGPT_ACCESS_PROFILE
     ? toolDefinitions.filter(tool => isChatgptToolAllowed(tool.name))
     : toolDefinitions;
+
+  const suggestWork = (!grantedScopes || grantedScopes.includes('work')) && exposedTools.some(tool => tool.name === 'list_work_actions');
+  const instructions = suggestWork
+    ? `${SERVER_INSTRUCTIONS}\n- For the reader's Work notebook to-dos, use list_work_actions (requires a connection approved with --work). Handoffs are separate.`
+    : SERVER_INSTRUCTIONS;
+  // Bound validation work before Zod expands untrusted arrays and records.
+  const server = new McpServer(SERVER_INFO, { instructions, maxToolInputElements: 10_000 });
 
   for (const tool of exposedTools) {
     server.registerTool(
