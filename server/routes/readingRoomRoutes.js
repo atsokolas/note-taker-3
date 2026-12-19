@@ -1,4 +1,5 @@
 const express = require('express');
+const { readingList, questionSources } = require('../services/readingList');
 const {
   buildReadingRoom,
   buildReadingContinuation,
@@ -20,11 +21,54 @@ const buildReadingRoomRouter = ({
   mongoose,
   Article,
   ArticleReadingState,
+  User, Writer, Question,
   room = { buildReadingRoom, buildReadingContinuation, loadWorthSaying, phraseWorthSaying, explainItBack, canExplainBack }
 }) => {
   const router = express.Router();
   const owner = (req) => new mongoose.Types.ObjectId(req.user.id);
-  const models = { Article, ArticleReadingState };
+  const models = { Article, ArticleReadingState, User, Writer, Question };
+  const idsOnly = ids => Array.isArray(ids) && ids.every(key => typeof key === 'string' && mongoose.isObjectIdOrHexString(key));
+
+  router.get('/api/library/reading', auth, humanOnly, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      res.json(await readingList(models, owner(req)));
+    } catch (error) {
+      console.error('Reading list:', error.message);
+      res.sendStatus(503);
+    }
+  });
+
+  router.get('/api/library/reading/questions', auth, humanOnly, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const ids = String(req.query.ids || '').split(',');
+    if (!idsOnly(ids) || ids.length > 50) return res.sendStatus(400);
+    try {
+      res.json(await questionSources(models, owner(req), ids));
+    } catch (_) { res.sendStatus(503); }
+  });
+
+  router.put('/api/library/reading/order', auth, humanOnly, async (req, res) => {
+    const ids = req.body?.ids;
+    if (!idsOnly(ids) || ids.length > 10000 || new Set(ids).size !== ids.length) return res.sendStatus(400);
+    const userId = owner(req);
+    try {
+      const match = { userId, _id: { $in: ids } };
+      const [sources, writers] = await Promise.all([Article.countDocuments(match), Writer.countDocuments(match)]);
+      if (sources + writers !== ids.length) return res.sendStatus(409);
+      await User.updateOne({ _id: userId }, { $set: { readingOrder: ids } });
+      res.sendStatus(204);
+    } catch (_) { res.sendStatus(503); }
+  });
+
+  router.put('/api/library/reading/decline', auth, humanOnly, async (req, res) => {
+    const site = req.body?.site;
+    if (typeof site !== 'string' || !/^[a-z0-9.-]{1,253}$/.test(site)) return res.sendStatus(400);
+    try {
+      await User.updateOne({ _id: owner(req) }, { $addToSet: { declinedWriterSites: site } });
+      res.sendStatus(204);
+    } catch (_) { res.sendStatus(503); }
+  });
 
   router.get('/api/library/reading-room', auth, humanOnly, async (req, res) => {
     res.set('Cache-Control', 'no-store');

@@ -92,8 +92,7 @@ export default function LibraryCollection({
   tools,
   shelves,
   capture,
-  readingRoom,
-  writers
+  readingRoom
 }) {
   const root = useRef(null),
     request = useRef(0),
@@ -418,10 +417,9 @@ export default function LibraryCollection({
         </div>
         <div className="library-catalogue-main">
           <div className="library-browse">
-            {writers}
             {readingRoom ? (
               <details className="library-catalogue-reading" open={readingRoomOpen} onToggle={event => setReadingRoomOpen(event.currentTarget.open)}>
-                <summary>Reading room</summary>
+                <summary>From your highlights</summary>
                 {readingRoomOpen ? readingRoom : null}
               </details>
             ) : null}

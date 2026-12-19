@@ -1,15 +1,14 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from './Home';
 import { endSession, recordReadingProgress } from '../system/authScopedSnapshotCache';
-import { getReadingContinuation } from '../api/readingRoom';
+import { getReadingList } from '../api/readingRoom';
 
-jest.mock('../api/readingRoom', () => ({ getReadingContinuation: jest.fn() }));
+jest.mock('../api/readingRoom', () => ({ getReadingList: jest.fn() }));
 import { answerThread, keepPassage, readHome } from '../api/home';
 import { readKept } from '../utils/readerState';
 
-jest.mock('../api/writers', () => ({ listWriters: async () => [] }));
 jest.mock('../api/home', () => ({ readHome: jest.fn(), keepPassage: jest.fn(), answerThread: jest.fn() }));
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -38,6 +37,8 @@ describe('Home', () => {
   beforeEach(() => {
     localStorage.clear();
     endSession();
+    localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id: 'reader' })) + '.test');
+    getReadingList.mockReset().mockResolvedValue({ reading: [], next: [], saw: [] });
     readHome.mockReset().mockResolvedValue(shelf);
     keepPassage.mockReset().mockResolvedValue({});
   });
@@ -56,17 +57,31 @@ describe('Home', () => {
   });
 
   it('shows the last reading position with a direct route back to that article', async () => {
-    localStorage.setItem('token', `test.${btoa(JSON.stringify({ id: 'reader' }))}.test`);
-    getReadingContinuation.mockResolvedValue({ articleId: 'harbor', title: 'The harbor', ratio: 0.317 });
+    getReadingList.mockResolvedValue({ reading: [{ id: 'harbor', title: 'The harbor', ratio: 0.317 }], next: [], saw: [] });
     renderHome();
     expect(await screen.findByText('32% through')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Resume reading' })).toHaveAttribute('href', expect.stringContaining('harbor'));
   });
 
+  it('keeps the first essay and only pairs it with a chosen piece that fits', async () => {
+    getReadingList.mockResolvedValue({
+      reading: [{ id: 'a', title: 'Now', ratio: .67, left: 7 }, { id: 'open', title: 'Another book', book: true, page: 212 }],
+      next: [{ id: 'b', title: 'Long', minutes: 14 }, { id: 'c', title: 'Short', minutes: 12 }],
+      saw: [{ id: 'd', title: 'Undecided', minutes: 1 }]
+    });
+    renderHome();
+    expect(await screen.findByText('Short')).toBeVisible();
+    expect(screen.getByRole('link', { name: /Another book/ })).toHaveAttribute('href', '/books/open');
+    expect(screen.queryByText('Long')).toBeNull();
+    expect(screen.queryByText('Undecided')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: '10' } });
+    expect(screen.getByText('Now')).toBeVisible();
+    expect(screen.queryByText('Short')).toBeNull();
+  });
+
   it('opens the last article independently of a slow shelf', async () => {
-    localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id: 'reader' })) + '.test');
     readHome.mockReturnValueOnce(new Promise(() => {}));
-    getReadingContinuation.mockResolvedValue({ articleId: 'harbor', ratio: 0.5 });
+    getReadingList.mockResolvedValue({ reading: [{ id: 'harbor', ratio: 0.5 }], next: [], saw: [] });
     renderHome();
     expect(screen.getByRole('link', { name: 'Browse Library' })).toHaveAttribute('href', '/library');
     expect(screen.queryByText('Save a source')).toBeNull();
@@ -75,13 +90,12 @@ describe('Home', () => {
   });
 
   it('returns immediately to the last shelf and forgets the old place after reading further', async () => {
-    localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id: 'reader' })) + '.test');
-    getReadingContinuation.mockResolvedValue({ articleId: 'harbor', ratio: 0.5 });
+    getReadingList.mockResolvedValue({ reading: [{ id: 'harbor', ratio: 0.5 }], next: [], saw: [] });
     const first = renderHome();
     await screen.findByText('50% through');
     await screen.findByText('Kept');
     first.unmount();
-    getReadingContinuation.mockReturnValueOnce(new Promise(() => {}));
+    getReadingList.mockReturnValueOnce(new Promise(() => {}));
     readHome.mockReturnValueOnce(new Promise(() => {}));
     const second = renderHome();
     expect(screen.getByText('50% through')).toBeVisible();
@@ -89,7 +103,7 @@ describe('Home', () => {
     await waitFor(() => expect(readHome).toHaveBeenCalledTimes(2));
     second.unmount();
     recordReadingProgress();
-    getReadingContinuation.mockResolvedValue({ articleId: 'harbor', ratio: 0.7 });
+    getReadingList.mockResolvedValue({ reading: [{ id: 'harbor', ratio: 0.7 }], next: [], saw: [] });
     renderHome();
     expect(screen.queryByText('50% through')).toBeNull();
     expect(await screen.findByText('70% through')).toBeVisible();
@@ -98,7 +112,7 @@ describe('Home', () => {
   it('offers capture without inventing progress for a new reader', async () => {
     readHome.mockResolvedValue({ ...shelf, forNow: [] });
     renderHome();
-    expect(await screen.findByRole('link', { name: 'Save a source' })).toHaveAttribute('href', '/library/save');
+    expect(await screen.findByRole('link', { name: 'Save a source' })).toHaveAttribute('href', '/library');
     expect(screen.queryByText(/% through/)).toBeNull();
   });
 
@@ -107,7 +121,7 @@ describe('Home', () => {
     expect(await screen.findByText('The best revenge is not to be like your enemy.')).toBeInTheDocument();
     expect(screen.getByText('The best revenge is not to be like your enemy.').closest('li').style.getPropertyValue('--held')).toBe('6');
     expect(screen.getByRole('link', { name: /Going Founder Mode On Cancer/ })).toBeInTheDocument();
-    expect(screen.getByText(/You’re reading/)).toHaveTextContent("You’re reading Poor Charlie's Almanack");
+    expect(screen.getByRole('link', { name: /Poor Charlie's Almanack/ })).toHaveAttribute('href', '/books/c1');
     expect(screen.getByText(/1,204 marks in 211 works, seven years of reading/)).toBeInTheDocument();
     expect(screen.getByRole('figure', { name: 'Came back today' })).toHaveTextContent('two years apart');
     expect(screen.getByRole('link', { name: /Competition is for losers/ })).toHaveAttribute('href', expect.stringContaining('/books/z1'));
@@ -126,7 +140,9 @@ describe('Home', () => {
 
   it('keeps the old mark that came back', async () => {
     renderHome();
-    fireEvent.click(await screen.findByRole('button', { name: 'Keep the old one' }));
+    const keep = await screen.findByRole('button', { name: 'Keep the old one' });
+    await act(async () => fireEvent.click(keep));
+    expect(readHome).toHaveBeenCalledTimes(2);
     expect(keepPassage).toHaveBeenCalledWith({ articleId: 'v1', highlightId: 'k9' });
   });
 
@@ -142,7 +158,7 @@ describe('Home', () => {
     renderHome();
     const forming = await screen.findByRole('region', { name: /Something’s forming/ });
     expect(forming).toHaveTextContent('Three things you read, four years apart, keep saying one thing.');
-    fireEvent.click(screen.getByRole('button', { name: 'Not a thing' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Not a thing' })));
     expect(answerThread).toHaveBeenCalledWith('t1', 'not a thing');
     await waitFor(() => expect(readHome).toHaveBeenCalledTimes(2));
   });

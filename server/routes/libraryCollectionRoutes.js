@@ -202,7 +202,9 @@ const buildLibraryCollectionRouter = ({
       if (scope === 'kept') match.evergreen = true;
       // For now is Home's fortnight; Underneath is everything that sank out of it.
       if (scope === 'for-now' || scope === 'underneath') {
-        match._id = { [scope === 'for-now' ? '$in' : '$nin']: await forNowIds({ Article, ArticleReadingState, userId, now: Date.now() }) };
+        const recent = await forNowIds({ Article, ArticleReadingState, userId, now: Date.now() });
+        if (scope === 'for-now') match._id = { $in: recent };
+        else match.$and = [{ $or: [{ _id: { $nin: recent } }, { readingClosedAt: { $ne: null } }] }];
       }
       // The agent shelf is an additional view; attribution does not hide articles.
       if (scope === 'pencil') match.pencil = { $ne: null };

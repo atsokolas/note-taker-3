@@ -895,6 +895,7 @@ const buildLegacyContentRouter = ({
         return res.status(404).json({ error: 'Article not found or you do not have permission to modify it.' });
       }
       article.placement = placement;
+      article.readingClosedAt = placement === 'stream' ? new Date() : null;
       if (placement === 'stream') {
         article.placementAt = null;
         article.placementReason = '';

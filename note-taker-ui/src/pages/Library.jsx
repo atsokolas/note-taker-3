@@ -41,7 +41,7 @@ import { takeFirstPaint } from '../motion/columnMotion';
 import { collectionRoute } from '../components/library/collectionPage';
 import LibraryCollection from '../components/library/LibraryCollection';
 import LibraryReadingRoom from '../components/library/LibraryReadingRoom';
-import { WriterShelf } from '../components/library/Writers';
+import Reading from '../components/library/Reading';
 import LibraryPasteLink from '../components/library/LibraryPasteLink';
 import { libraryReturnLink } from '../utils/sourceRoutes';
 import LibraryShelfNav from '../components/library/LibraryShelfNav';
@@ -251,6 +251,7 @@ const Library = () => {
 
   const handleSelectScope = useCallback((nextScope) => {
     const params = new URLSearchParams(searchParams);
+    if (nextScope === 'reading') { setSearchParams({}); return; }
     params.set('scope', nextScope);
     params.delete('folderId');
     params.delete('topic');
@@ -1089,10 +1090,9 @@ const Library = () => {
           )}
         </div> : null}
         <div className={`library-reader ${!isReadingView ? 'is-shelf' : ''}`} data-testid="library-main">
-          {catalogue ? <LibraryCollection
+          {catalogue && scope === 'reading' ? <Reading shelves={shelf} /> : catalogue ? <LibraryCollection
             shelves={shelf}
             readingRoom={scope === 'all' && !articleQuery ? <LibraryReadingRoom onOpen={handleSelectArticle} /> : null}
-            writers={scope === 'all' && !articleQuery ? <WriterShelf /> : null}
             capture={['all', 'later', 'folder'].includes(scope) ? (
               <LibraryPasteLink
                 key={folderId || scope} folders={folders} folderId={scope === 'folder' ? folderId : ''}

@@ -46,6 +46,9 @@ jest.mock('../components/think/ThinkEntryEditor', () => ({ target, onLoaded, onA
     <button onClick={() => onAsk('the exact passage')}>Ask about the selection</button></div>;
 });
 jest.mock('../api/concepts', () => ({ getConcepts: jest.fn(), updateConcept: jest.fn() }));
+jest.mock('../api/readingRoom', () => ({ questionSources: async () => ({
+  'q-new': [{ id: 'a1', title: 'Where I stopped', left: 4 }]
+}) }));
 jest.mock('../api/questions', () => ({ getQuestions: jest.fn(), createQuestion: jest.fn() }));
 jest.mock('../api/agent', () => ({ getAgentThread: jest.fn() }));
 jest.mock('../api/highlights', () => ({ getHighlights: jest.fn() }));
@@ -290,7 +293,7 @@ describe('ThinkNotes first paint', () => {
     expect(within(concepts).getByRole('button', { name: /just-a-tag/ })).toBeInTheDocument();
     expect(window.location.search).toBe('?view=concepts');
     fireEvent.click(within(bar).getByRole('button', { name: 'Questions 1' }));
-    expect(within(await screen.findByRole('region', { name: /^Questions/ })).getByRole('button', { name: /What would change my mind\?/ })).toHaveTextContent('settled');
+    expect(within(await screen.findByRole('region', { name: /^My questions/ })).getByRole('button', { name: /What would change my mind\?/ })).toHaveTextContent('Settled');
   });
 
   it('starts an idea from a line typed on the desk', async () => {
@@ -320,9 +323,10 @@ describe('ThinkNotes first paint', () => {
       { _id: 'q-new', text: 'Newer', updatedAt: '2026-02-01T00:00:00.000Z' }
     ]);
     render(<ThinkNotes />);
-    const questions = await screen.findByRole('region', { name: /^Questions/ });
-    await waitFor(() => expect(within(questions).getAllByRole('button').map(button => button.textContent.replace(/\d.*$/, ''))).toEqual(['Newer', 'Older']));
-    fireEvent.click(within(questions).getByRole('button', { name: /Newer/ }));
+    const questions = await screen.findByRole('region', { name: /^My questions/ });
+    await waitFor(() => expect(within(questions).getAllByRole('button', { name: /Newer|Older/ }).map(button => button.textContent.replace(/\d.*$/, ''))).toEqual(['Newer', 'Older']));
+    expect(await within(questions).findByRole('link', { name: /Where I stopped/ })).toHaveAttribute('href', expect.stringContaining('a1'));
+    fireEvent.click(within(questions).getAllByRole('button', { name: 'Add a thought' })[0]);
     await waitFor(() => expect(screen.getByTestId('open-entry')).toHaveTextContent('question:q-new'));
   });
 

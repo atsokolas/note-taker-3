@@ -235,7 +235,7 @@ const LibraryShelfNav = ({
     [folders]
   );
   const topics = (Array.isArray(feedTopics) ? feedTopics : []).filter((topic) => topic?.id && topic?.name);
-  const currentShelf = scope === 'all' ? 'All sources'
+  const currentShelf = scope === 'reading' ? 'Reading' : scope === 'all' ? 'All sources'
     : scope === 'folder' || scope === 'feed'
       ? folders.find(folder => folder._id === folderId)?.name || topics.find(topic => topic.id === folderId)?.name || 'Shelves'
       : SHELVES.find(([value]) => value === scope)?.[1]
@@ -284,6 +284,7 @@ const LibraryShelfNav = ({
         <summary><span className="sr-only">Library shelf, </span>{currentShelf}</summary>
         {articleDropIntent ? <span role="status" className="sr-only">{articleDropIntent}</span> : null}
         <RoomShelfList className="library-shelf__scopes">
+          <li><RoomShelfButton active={scope === 'reading'} onClick={() => onSelectScope?.('reading')}>Reading</RoomShelfButton></li>
           <li>
             <RoomShelfButton
               active={scope === 'all'}

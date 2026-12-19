@@ -1,0 +1,24 @@
+# Reading, This evening and My questions
+
+Use an isolated test account. This change reads article placements, reading positions, writer ribbons, and question references. It saves manual order and declined writer invitations on the account. A closed article remains in Library.
+
+## Selection
+
+- Home starts with the most recently visited open piece. With no open pieces it starts at the top of Up next. The second suggestion is the first chosen item whose measured duration fits the remaining time. No duration or no fit means no second suggestion. The time menu never changes order.
+- Reading omits hidden, archived, debug and finished sources. A writer has one ribbon. Choosing a different essay changes the ribbon, preserving earlier paragraph positions. A second deliberate save from the same site can offer a collection. Sites already collected or declined stay quiet.
+- Saw holds recent undecided material. An explicit pass puts it in Underneath. The 30-day window only applies to undecided arrivals. The clock never advances a writer.
+- Questions show sources linked through saved passages, blocks or highlights. Questions without a match still open in the same editor.
+
+## Browser checks
+
+1. With no saved items, paste an essay. Confirm it appears in Saw. Paste a writer’s homepage and verify the library reuses existing copies and places. Check an unavailable archive gives a recoverable message.
+2. Open a long article, scroll beyond the first screen, and note the first visible paragraph. Leave and sign in again in a new browser context at a different width. Resume from Reading or Home. Repeat leaving immediately after scrolling. A direct highlight link should take precedence.
+3. Switch the time menu between 10 and 20 minutes with seven minutes remaining and a 12-minute piece chosen. Swap the second suggestion and verify the order in Library is unchanged.
+4. Reorder Up next by dragging and by keyboard. Expand The rest and open the contents. Finish the current essay and verify the ribbon moves once. Reload after each action.
+5. Choose Want to read and Not for me on different Saw rows. Check the first in Up next, the second in Underneath and both in All sources. Check the fading treatment at four weeks and the archive after day 30.
+6. In Think, open Add a thought, write, leave and reopen. Confirm the note survived and each source opens the correct article. Check a second account cannot read those links or order another person’s articles.
+7. Check 1440, 1320 and 430 pixel widths for clipped paste text, covers, order controls, and horizontal overflow. Repeat on a physical iPad with touch and Safari when available.
+
+## Local evidence
+
+Chromium rendered the three screens at all three widths. Separate browser sessions restored the same paragraph after moving from desktop to phone width and back. Real imports, dragging, declining the invitation, both Saw decisions, Underneath retrieval, marking an essay read and a saved thought were exercised against a disposable Mongo replica set. The optimized UI build compiled successfully. Physical devices, production data, and outbound email were outside this run.

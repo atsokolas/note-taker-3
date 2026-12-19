@@ -13,7 +13,7 @@
 const { fetchPublicText } = require('../lib/publicUrlFetch');
 const { stripHtml, extractTitle, stripSiteSuffix } = require('./import/urlTextIngest');
 const { parseFeedItems } = require('./readingWatcherService');
-const { readingMinutes } = require('./nightstand');
+const { readingMinutes, lengthProjection } = require('./nightstand');
 
 const MOST_PIECES = 2000;
 // Fewer same-shaped links than this is a menu, not an archive.
@@ -35,6 +35,28 @@ const metaOf = (html, key) => {
   return '';
 };
 const bare = host => host.toLowerCase().replace(/^www\./, '');
+const siteOf = value => {
+  try { return bare(new URL(value).hostname); } catch { return ''; }
+};
+const pieceKey = url => url.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/#.*$/, '');
+
+// A site is a binding around existing copies. Keep their anchors and annotations.
+const attachSaved = async ({ writer, Article, ArticleReadingState, keepRibbon }) => {
+  const { userId, site, pieces } = writer;
+  const host = site.replace(/[.*+?^${}()[\]\\]/g, '\\$&');
+  const saved = await Article.find({ userId, url: new RegExp('^https?://(?:www\\.)?' + host + '/', 'i'),
+    hiddenFromHome: { $ne: true }, archived: { $ne: true }, debugOnly: { $ne: true } })
+    .select('url').lean();
+  const byUrl = new Map(saved.map(row => [pieceKey(row.url), row._id]));
+  for (const piece of pieces) {
+    piece.articleId ||= byUrl.get(pieceKey(piece.url)) || null;
+  }
+  if (keepRibbon || !saved.length) return;
+  const reading = await ArticleReadingState.find({ userId, articleId: { $in: pieces.map(p => p.articleId).filter(Boolean) },
+    ratio: { $gt: 0, $lt: FINISHED } }).sort({ visitedAt: -1 }).select('articleId').lean();
+  if (reading.length) writer.ribbon = pieces.findIndex(piece => String(piece.articleId) === String(reading[0].articleId));
+};
+
 const sameSite = (url, base) => bare(url.hostname) === bare(new URL(base).hostname);
 
 /* A link's shape is its path with the last part and every digit let go:
@@ -253,15 +275,15 @@ const howFar = ratio => (ratio < 0.25 ? 'just started' : ratio < 0.42 ? 'a third
 
 /* Your writers as you left them. A piece read to its last pages counts as
    read here, and the ribbon moves on; that is the only way it moves on its own. */
-const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = null }) => {
+const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = null, positions }) => {
   const writers = await Writer.find({ userId, ...(id ? { _id: id } : {}) }).sort({ updatedAt: -1 });
   const opened = writers.flatMap(writer => writer.pieces.map(piece => piece.articleId).filter(Boolean));
   const current = writers.map(writer => writer.pieces[writer.ribbon]?.articleId).filter(Boolean);
   const [readings, articles] = await Promise.all([
-    opened.length ? ArticleReadingState.find({ userId, articleId: { $in: opened } }).select('articleId ratio').lean() : [],
+    positions || (opened.length ? ArticleReadingState.find({ userId, articleId: { $in: opened } }).select('articleId ratio').lean() : []),
     current.length ? Article.aggregate([
       { $match: { _id: { $in: current }, userId: writers[0].userId } },
-      { $project: { length: { $strLenCP: { $ifNull: ['$content', ''] } } } }
+      { $project: { length: lengthProjection } }
     ]) : []
   ]);
   const places = new Map(readings.map(place => [String(place.articleId), place.ratio]));
@@ -314,6 +336,8 @@ const writerView = ({ writer, places, lengths }, { pieces = false } = {}) => {
 
 module.exports = {
   FINISHED,
+  siteOf,
+  attachSaved,
   findArchive,
   bindIn,
   finish,

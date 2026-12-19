@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { importPastedUrl, startBook } from '../../api/imports';
+import { addWriter } from '../../api/writers';
 import { setArticlePlacement } from '../../api/articles';
 import { savedPlacement } from '../../pages/placementModel';
 
@@ -41,25 +42,14 @@ const savedOn = value => {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 };
 
-/* Where a link goes, said as the sentence under the field; tapping the
-   phrase moves it to the other place. */
-
-/**
- * The nightstand: paste a link you mean to come back to, and it waits there;
- * one you have already read goes straight into the Library. Either way it can
- * be filed as it lands. Where it goes is one sentence under the field, set
- * before the paste, so saving stays one step: paste, and it is put away.
- * A link handed in from elsewhere (the share sheet, a bookmarklet) saves the
- * same way, as soon as the field is shown.
- */
-export default function LibraryPasteLink({ folders = [], folderId = '', link = '', onSaved, onOpen, onShowNightstand, children }) {
+export default function LibraryPasteLink({ folders = [], folderId = '', link = '', onSaved, onOpen, onShowNightstand, reading = false, children }) {
   const [value, setValue] = useState('');
   const [where, setWhere] = useState('later');
   const [folder, setFolder] = useState(folderId);
   const [state, setState] = useState({ phase: 'idle' });
   const [why, setWhy] = useState(null);
 
-  const saveOne = url => importPastedUrl({ url, placement: where, folderId: folder });
+  const saveOne = url => importPastedUrl({ url, placement: reading ? undefined : where, folderId: folder });
 
   const save = async (raw) => {
     const links = linksFrom(raw);
@@ -69,6 +59,13 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
     if (links.length > 1) return saveAll(links);
     setState({ phase: 'saving' });
     try {
+      const site = new URL(links[0]);
+      if (reading && site.pathname === '/' && !site.search) {
+        const writer = await addWriter(site.href);
+        setState({ phase: 'writer', writer });
+        onSaved?.();
+        return;
+      }
       const { article, existing } = await saveOne(links[0]);
       setState({ phase: existing ? 'existing' : 'saved', article });
       onSaved?.(article);
@@ -77,7 +74,7 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
       setValue(raw);
       setState({
         phase: 'problem',
-        line: status === 422 || status === 400
+        line: reading && error.response?.data?.error ? error.response.data.error : status === 422 || status === 400
           ? 'Noeis could not read that page. Some sites only show their text to a signed-in browser.'
           : error.response?.data?.error || 'That did not save. Try it again.'
       });
@@ -186,7 +183,7 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
           enterKeyHint="go"
           autoCapitalize="off"
           value={value}
-          placeholder="Paste a link, or name the book you’re reading"
+          placeholder={reading ? 'Paste a link or a writer’s site' : 'Paste a link, or name the book you’re reading'}
           disabled={phase === 'saving' || phase === 'starting' || (phase === 'many' && !state.done)}
           onChange={(event) => {
             setValue(event.target.value);
@@ -203,7 +200,7 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
           <button type="submit" className="library-paste-link__save">{phase === 'problem' || (phase === 'many' && state.missed) ? 'Retry' : book ? 'Start' : 'Save'}</button>
         ) : null}
       </div>
-      {book ? (
+      {reading ? null : book ? (
         <p className="library-paste-link__route">
           Opens <cite>{book.title}</cite>{book.author ? `, by ${book.author},` : ''} at its desk, where you type as you read.
         </p>
@@ -236,8 +233,9 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
       <p className="library-paste-link__receipt" role="status" aria-live="polite">
         {phase === 'saving' ? 'Reading the page…' : null}
         {phase === 'starting' ? 'Finding the book…' : null}
-        {phase === 'saved' ? <>Saved {place}: {titleOf(article)}{reason}{nightstand}</> : null}
-        {phase === 'existing' ? <>Already saved{since ? ` since ${since}` : ''}, {place}: {titleOf(article)}{reason}{nightstand}</> : null}
+        {phase === 'writer' && <>Collected {state.writer.name}. Open Contents to see the essays.</>}
+        {phase === 'saved' ? <>Saved {reading ? 'in Saw' : place}: {titleOf(article)}{reason}{nightstand}</> : null}
+        {phase === 'existing' ? <>Already saved{since ? ` since ${since}` : ''}{!reading && ', ' + place}: {titleOf(article)}{reason}{nightstand}</> : null}
         {many}
         {phase === 'problem' ? line : null}
       </p>

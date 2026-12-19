@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { questionSources } from '../../api/readingRoom';
+import { readPath, duration } from '../library/readingModel';
+import '../../styles/reading.css';
 import ThinkMark from './ThinkMark';
 import { STAGES, dayLabel, stageLine } from './notebook/notebookStages';
 
@@ -30,6 +34,23 @@ const ThinkIndex = ({ view, items, onOpen, onName, creating, restoring }) => {
   const [draft, setDraft] = useState('');
   const [saying, setSaying] = useState('');
 
+  const [sources, setSources] = useState({});
+  const [failed, setFailed] = useState(false);
+  const questions = view.mark === 'question';
+  const ids = questions ? items.slice(0, visible).map(item => item.id).join(',') : '';
+  useEffect(() => {
+    if (!ids) return undefined;
+    let live = true;
+    setFailed(false);
+    const batches = [];
+    const pending = ids.split(',');
+    while (pending.length) batches.push(questionSources(pending.splice(0, PAGE_SIZE)));
+    Promise.all(batches).then(results => {
+      if (live) setSources(Object.assign({}, ...results));
+    }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [ids]);
+
   const name = async (event) => {
     event.preventDefault();
     const words = draft.trim();
@@ -45,7 +66,7 @@ const ThinkIndex = ({ view, items, onOpen, onName, creating, restoring }) => {
   return (
     <section className="think-index" aria-labelledby="think-index-title">
       <header className="think-index__head">
-        <h1 id="think-index-title">{view.label} <small>{items.length}</small></h1>
+        <h1 id="think-index-title">{questions ? 'My questions' : <>{view.label} <small>{items.length}</small></>}</h1>
         <p>{SENSE[view.mark]}</p>
       </header>
       {naming ? (
@@ -54,7 +75,28 @@ const ThinkIndex = ({ view, items, onOpen, onName, creating, restoring }) => {
           {saying ? <p role="status">{saying}</p> : null}
         </form>
       ) : null}
-      {items.length ? (
+      {failed && <p role="status">The linked reading couldn’t be loaded.</p>}
+      {questions && items.length ? (
+        <ul className="question-reading">
+          {items.slice(0, visible).map(item => (
+            <li key={item.id}>
+              <button type="button" onClick={() => onOpen(item)}>{item.title}{item.settled && <small>Settled</small>}</button>
+              {!!sources[item.id]?.length && <div>
+                <svg className="question-brace" viewBox="0 0 36 140" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M35 1Q18 1 18 15V56Q18 70 1 70Q18 70 18 84V125Q18 139 35 139" fill="none" stroke="var(--noeis-thread)" vectorEffect="non-scaling-stroke" />
+                </svg>
+                {sources[item.id].map(source => (
+                  <Link key={source.id} to={readPath(source)} state={{ resumeReading: true }}>
+                    <span>{source.title}<small>{source.reason || source.by}</small></span>
+                    <small>{duration(source)}</small>
+                  </Link>
+                ))}
+                <button type="button" onClick={() => onOpen(item)}>Add a thought</button>
+              </div>}
+            </li>
+          ))}
+        </ul>
+      ) : items.length ? (
         <ul className="think-index__list">
           {items.slice(0, visible).map(item => (
             <li key={`${item.kind}:${item.id}`}>

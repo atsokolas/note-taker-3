@@ -246,7 +246,7 @@ const allSources = { folderId: '', showSuppressed: false };
 
 test('the first page starts before mount, is consumed once and refreshes on return', async () => {
   signIn('reader');
-  prepareCollection(new URLSearchParams());
+  prepareCollection(new URLSearchParams('scope=all'));
   expect(getLibraryCollection).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all', limit: 12, offset: 0 }));
   const { unmount } = renderCollection(allSources);
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
@@ -373,7 +373,7 @@ test.each([
 ])('a prepared page cannot cross a %s', async (_, change) => {
   signIn('reader');
   getLibraryCollection.mockResolvedValueOnce({ items: [{ ...row, title: 'Old private title' }], nextOffset: null });
-  prepareCollection(new URLSearchParams());
+  prepareCollection(new URLSearchParams('scope=all'));
   renderCollection({ ...allSources, ...change() });
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
   expect(screen.queryByText('Old private title')).toBeNull();
@@ -396,7 +396,7 @@ test('Retry on the next page preserves earlier sources and repeats only the fail
 test('a failed early request leaves the catalogue free to retry', async () => {
   signIn('reader');
   getLibraryCollection.mockRejectedValueOnce(new Error('disconnected'));
-  prepareCollection(new URLSearchParams());
+  prepareCollection(new URLSearchParams('scope=all'));
   renderCollection(allSources);
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
   expect(getLibraryCollection).toHaveBeenCalledTimes(2);

@@ -137,8 +137,8 @@ describe('LibraryShelfNav', () => {
 
     it('keeps placement and Kept directly available at every width', () => {
       renderNav({});
-      expect(screen.getByRole('button', { name: /^Nightstand/ })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /^On the desk/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Reading/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Nightstand|On the desk/ })).toBeNull();
       expect(screen.getByRole('button', { name: /^Kept$/ })).toBeInTheDocument();
     });
   });
@@ -153,7 +153,7 @@ describe('LibraryShelfNav', () => {
     it('offers collection scopes only once', () => {
       renderNav({});
       const labels = [...document.querySelectorAll('.library-shelf__scopes button')].map(b => b.textContent);
-      expect(labels).toEqual(['All sources', 'Kept', 'For now', 'Underneath', 'On the desk', 'Nightstand', 'Read by agents', 'Unfiled6', 'Passages']);
+      expect(labels).toEqual(['Reading', 'All sources', 'Kept', 'For now', 'Underneath', 'Read by agents', 'Unfiled6', 'Passages']);
     });
 
     it('leaves the cabinet to the shelves and the ways of narrowing', () => {
@@ -183,7 +183,7 @@ describe('LibraryShelfNav', () => {
         onSelectFolder
       });
       const labels = [...document.querySelectorAll('.library-shelf__scopes button')].map(b => b.textContent);
-      expect(labels[0]).toBe('All sources');
+      expect(labels.slice(0,2)).toEqual(['Reading', 'All sources']);
       expect(labels).toContain('Newsletters');
       expect(screen.queryByText(/^Feed/)).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Newsletters' }));
