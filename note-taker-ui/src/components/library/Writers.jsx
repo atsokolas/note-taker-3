@@ -1,9 +1,11 @@
 import RouteLoadingFallback from '../../layout/RouteLoadingFallback';
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { addWriter, listWriters, markPieceRead, openPiece, readWriter, removeWriter, turnWriter } from '../../api/writers';
+import LibraryLinks from './LibraryLinks';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { markPieceRead, openPiece, readWriter, removeWriter, turnWriter } from '../../api/writers';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import WriterCover from './WriterCover';
 import '../../styles/writers.css';
 
 /* A writer read through: a whole site's pieces bound as one volume in the
@@ -40,97 +42,8 @@ const useOpenPiece = (writerId) => {
   return { open, opening, failed };
 };
 
-/* Each writer's next piece, one line apiece, for Home. Nothing when you are
-   reading through no one. */
-export const WritersToday = () => {
-  const [writers, setWriters] = useState([]);
-  useEffect(() => {
-    let live = true;
-    listWriters().then(found => live && setWriters(found.filter(writer => writer.current && !writer.done)), () => {});
-    return () => { live = false; };
-  }, []);
-  if (!writers.length) return null;
-  return (
-    <section className="home__writers" aria-labelledby="home-writers">
-      <h2 id="home-writers">Today’s reading</h2>
-      <ol>
-        {writers.map(({ _id, name, count, current }) => (
-          <li key={_id}>
-            <span className="home__writers-from">{name} · No. {current.number} of {count}{current.minutes ? ` · ${current.minutes} min` : ''}</span>
-            <Link to={`/library/writers/${_id}?open=next`}>{current.title}</Link>
-            {current.stopped ? <span className="home__writers-far">You’re {current.stopped}.</span> : null}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-};
-
-/* At the top of the Library: the writers you are reading through, and a
-   field to paste another's site, folded away until you have one. */
-export const WriterShelf = () => {
-  const navigate = useNavigate();
-  const [writers, setWriters] = useState(null);
-  const [site, setSite] = useState('');
-  const [finding, setFinding] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let live = true;
-    listWriters().then(found => live && setWriters(found), () => live && setWriters([]));
-    return () => { live = false; };
-  }, []);
-  const find = async (event) => {
-    event.preventDefault();
-    setFinding(true);
-    setError('');
-    try {
-      const writer = await addWriter(site.trim());
-      navigate(`/library/writers/${writer._id}`);
-    } catch (failure) {
-      setFinding(false);
-      setError(failure.response?.data?.error || 'That site could not be read just now.');
-    }
-  };
-  if (!writers) return null;
-  return (
-    <section className="writers" aria-labelledby={writers.length ? 'writers-title' : undefined}>
-      {writers.length ? <>
-        <h2 id="writers-title">Writers <span>read through, one piece at a time</span></h2>
-        <ol className="writers__list">
-          {writers.map(writer => (
-            <li key={writer._id}>
-              <Link to={`/library/writers/${writer._id}`}>
-                <span className="writers__name">{writer.name}</span>
-                <span className="writers__where">
-                  {writer.done ? `All ${pieceCount(writer.count)} read` : `No. ${writer.current.number} of ${writer.count}: ${writer.current.title}`}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </> : null}
-      <details className="writers__more" open={Boolean(error) || undefined}>
-        <summary>{writers.length ? 'Read another writer through' : 'Read a writer’s whole site through, one piece a day'}</summary>
-        <form className="writers__add" onSubmit={find}>
-          <input
-            aria-label="A writer’s site"
-            value={site}
-            placeholder="Paste a writer’s site, like paulgraham.com"
-            inputMode="url"
-            autoCapitalize="none"
-            spellCheck={false}
-            onChange={event => setSite(event.target.value)}
-          />
-          <button type="submit" disabled={finding || !site.trim()}>{finding ? 'Reading their site…' : 'Find their pieces'}</button>
-        </form>
-        {error ? <p className="writer__quiet" role="alert">{error}</p> : null}
-      </details>
-    </section>
-  );
-};
-
 /* "At one a day" said as a month: the day the last unread piece comes up. */
-const lastDay = (unread) => {
+export const lastDay = (unread) => {
   if (!unread) return '';
   const day = new Date();
   day.setDate(day.getDate() + unread - 1);
@@ -146,7 +59,8 @@ export const Writer = ({ id }) => {
   const [error, setError] = useState('');
   const [leaving, setLeaving] = useState(false);
   const { open, opening, failed } = useOpenPiece(id);
-  const arrivingToOpen = searchParams.get('open') === 'next';
+  const requested = searchParams.get('piece');
+  const arrivingToOpen = searchParams.get('open') === 'next' || requested !== null;
   useDocumentTitle(writer?.name || 'A writer', 'Library');
 
   useEffect(() => {
@@ -160,8 +74,9 @@ export const Writer = ({ id }) => {
   useEffect(() => {
     if (!arrivingToOpen || !writer?.current || writer.done || opened.current) return;
     opened.current = true;
-    open(writer.current.index, { replace: true });
-  }, [arrivingToOpen, writer]); // eslint-disable-line react-hooks/exhaustive-deps
+    const piece = requested === null ? writer.current : writer.pieces[Number(requested)];
+    if (piece) open(piece.index, { replace: true });
+  }, [arrivingToOpen, writer, requested]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = promise => promise.then(found => found && setWriter(found), () => setError('That did not save. Try it again.'));
   const takeOff = async () => {
@@ -182,8 +97,9 @@ export const Writer = ({ id }) => {
   const dated = pieces.some(piece => piece.publishedAt);
   return (
     <main className="writer" aria-labelledby="writer-name">
-      <nav className="writer__tools" aria-label="Writer"><Link to="/library">← Library</Link></nav>
+      <nav className="writer__tools" aria-label="Writer"><LibraryLinks /></nav>
       <header className="writer__head">
+        <WriterCover name={writer.name} />
         <h1 id="writer-name">{writer.name}</h1>
         <p className="writer__quiet">
           {writer.site} · {pieceCount(writer.count)}, bound {FOUND_IN[writer.foundIn]} on {new Date(writer.foundAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}
@@ -207,9 +123,9 @@ export const Writer = ({ id }) => {
           </p>
           <div className="writer__actions">
             <button type="button" className="writer__open" disabled={opening !== null} onClick={() => open(current.index)}>
-              {opening === current.index ? 'Opening…' : current.stopped ? 'Open at the ribbon →' : 'Start reading →'}
+              {opening === current.index ? 'Opening…' : current.stopped ? 'Resume reading' : 'Start reading'}
             </button>
-            <button type="button" className="writer__quiet-button" onClick={() => change(markPieceRead(id, current.index))}>I’ve read it</button>
+            <button type="button" className="writer__quiet-button" onClick={() => change(markPieceRead(id, current.index))}>Mark as read</button>
           </div>
           {failed ? <p className="writer__quiet" role="alert">{failed}</p> : null}
         </section>

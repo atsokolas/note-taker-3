@@ -44,6 +44,29 @@ describe('LibraryShelfNav', () => {
       expect(screen.queryByRole('button', { name: /shelves$/ })).not.toBeInTheDocument();
     });
 
+    it('links to both Reading sections under Reading from another shelf', () => {
+      renderNav({ scope: 'kept' });
+      const reading = screen.getByRole('button', { name: 'Reading' }).closest('li');
+      const links = within(reading).getAllByRole('link');
+      expect(links.map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+        ['Up next', '/library#up-next'], ['Inbox', '/library#inbox']
+      ]);
+      expect(screen.getByRole('button', { name: 'Kept' })).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('marks just the selected link when returning to a Reading section', () => {
+      const router = require('react-router-dom');
+      const location = jest.spyOn(router, 'useLocation').mockReturnValue({ hash: '#inbox' });
+      try {
+        renderNav({ scope: 'reading' });
+        expect(screen.getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-current', 'location');
+        expect(screen.getByRole('link', { name: 'Up next' })).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('button', { name: 'Reading' })).not.toHaveAttribute('aria-current');
+      } finally {
+        location.mockRestore();
+      }
+    });
+
     it('keeps every existing shelf in the cabinet, even for a large library', () => {
       const manyFolders = Array.from({ length: 32 }, (_, index) => ({
         _id: `folder-${index}`,
@@ -112,6 +135,14 @@ describe('LibraryShelfNav', () => {
       expect(summary.parentElement.open).toBe(false);
     });
 
+    it('closes the phone menu after choosing a Reading section', () => {
+      const { container } = renderNav({ scope: 'folder', folderId: 'f1' });
+      const summary = container.querySelector('summary');
+      fireEvent.click(summary);
+      fireEvent.click(screen.getByRole('link', { name: 'Inbox' }));
+      expect(summary.parentElement.open).toBe(false);
+    });
+
     it('names the active folder while the shelf is closed', () => {
       const { container } = renderNav({ scope: 'folder', folderId: 'f1' });
       const summary = container.querySelector('summary');
@@ -137,8 +168,8 @@ describe('LibraryShelfNav', () => {
 
     it('keeps placement and Kept directly available at every width', () => {
       renderNav({});
-      expect(screen.getByRole('button', { name: /^Nightstand/ })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /^On the desk/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Reading/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Nightstand|On the desk/ })).toBeNull();
       expect(screen.getByRole('button', { name: /^Kept$/ })).toBeInTheDocument();
     });
   });
@@ -153,7 +184,7 @@ describe('LibraryShelfNav', () => {
     it('offers collection scopes only once', () => {
       renderNav({});
       const labels = [...document.querySelectorAll('.library-shelf__scopes button')].map(b => b.textContent);
-      expect(labels).toEqual(['All sources', 'Kept', 'For now', 'Underneath', 'On the desk', 'Nightstand', 'Read by agents', 'Unfiled6', 'Passages']);
+      expect(labels).toEqual(['Reading', 'All sources', 'Kept', 'For now', 'Underneath', 'Read by agents', 'Unfiled6', 'Passages']);
     });
 
     it('leaves the cabinet to the shelves and the ways of narrowing', () => {
@@ -183,7 +214,7 @@ describe('LibraryShelfNav', () => {
         onSelectFolder
       });
       const labels = [...document.querySelectorAll('.library-shelf__scopes button')].map(b => b.textContent);
-      expect(labels[0]).toBe('All sources');
+      expect(labels.slice(0,2)).toEqual(['Reading', 'All sources']);
       expect(labels).toContain('Newsletters');
       expect(screen.queryByText(/^Feed/)).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Newsletters' }));
@@ -455,6 +486,17 @@ describe('filing pieces from the cabinet', () => {
 
   const branchOf = (name) => [...document.querySelectorAll('.library-shelf__branch')]
     .find(row => row.querySelector('.room-shelf__item')?.textContent.includes(name));
+
+  it.each([['Reading', 'reading'], ['Up next', 'later'], ['Inbox', 'inbox']])('accepts article drops on %s', (name, placement) => {
+    const onPlaceArticle = jest.fn();
+    renderNav({ onPlaceArticle });
+    const destination = screen.getByRole(name === 'Reading' ? 'button' : 'link', { name });
+    fireEvent.dragOver(destination, piece());
+    expect(destination).toHaveAttribute('data-receiving');
+    fireEvent.drop(destination, piece());
+    expect(onPlaceArticle).toHaveBeenCalledWith('a9', placement);
+    expect(destination).not.toHaveAttribute('data-receiving');
+  });
 
   it('files a piece dropped onto a drawer, and inks the landing', () => {
     const onFileArticle = jest.fn();

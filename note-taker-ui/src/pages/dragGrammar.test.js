@@ -2,6 +2,7 @@ import {
   ARTICLE_DRAG_KEY,
   beginArticleDrag,
   carriesArticleDrag,
+  carriesReadingArticle,
   DROP_KINDS,
   dropIntent,
   readArticleDragId,
@@ -9,6 +10,16 @@ import {
 } from './dragGrammar';
 
 describe('one drag grammar', () => {
+  it('accepts books for filing only and articles for both filing and reading', () => {
+    const types = [];
+    const event = { dataTransfer: { types, setData: key => types.push(key) } };
+    beginArticleDrag(event, 'article');
+    expect(carriesReadingArticle(event)).toBe(true);
+    beginArticleDrag(event, 'book', true);
+    expect(carriesReadingArticle(event)).toBe(false);
+    expect(carriesArticleDrag(event)).toBe(true);
+  });
+
   it('files a piece dropped onto a folder', () => {
     expect(readDrop({ kind: DROP_KINDS.FOLDER, targetId: 'investing' }))
       .toEqual({ action: 'file', folderId: 'investing' });

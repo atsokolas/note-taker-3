@@ -1,3 +1,4 @@
+import LibraryLinks from '../components/library/LibraryLinks';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getLibraryTrail } from '../api/libraryCollection';
@@ -132,7 +133,7 @@ const LibraryTrail = () => {
     <main className="library-trail" aria-labelledby="library-trail-title" aria-busy={Boolean(subject && !trail && !error)}>
       <PageHeader
         className={step(1)}
-        eyebrow={<Link to="/library">← Library</Link>}
+        eyebrow={<LibraryLinks />}
         titleId="library-trail-title"
         title={subject ? `A trail through ${subject}` : 'A trail'}
         lede={error ? null : ledeFor({ subject, trail })}

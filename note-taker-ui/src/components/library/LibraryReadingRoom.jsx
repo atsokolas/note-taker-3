@@ -3,8 +3,7 @@ import { getReadingRoom, getWorthSayingPhrasing } from '../../api/readingRoom';
 import { fetchLately } from '../../api/retrieval';
 import { LEADS, Says } from '../added/WhatItAdded';
 import { scopedKey } from '../../utils/browserScope';
-import { pickLine, progressPhrase, showsWeather, weekKey } from './libraryReadingRoomModel';
-import { clothOf } from '../../utils/cloth';
+import { showsWeather, weekKey } from './libraryReadingRoomModel';
 import { CameBack, Kept, Outside, Underneath, roomOf, useHome } from '../home/Depths';
 import '../../styles/library-reading-room.css';
 
@@ -34,54 +33,6 @@ const Title = ({ id, title, onOpen, options }) => (
   <button type="button" className="reading-room__title" onClick={() => onOpen?.(id, options)}>
     {title || 'Untitled'}
   </button>
-);
-
-/* A spine on the nightstand: longer the more you marked in it, in the
-   cloth of its shelf, with a ribbon where you stopped. */
-const Spine = ({ row, pulled = false, children }) => (
-  <li
-    className="nightstand__spine"
-    data-pulled={pulled || undefined}
-    data-ribbon={row.ratio > 0 || undefined}
-    style={{ '--marks': row.marks || 0, '--cloth': clothOf(row.shelf), '--ribbon': row.ratio }}
-  >
-    {children}
-    <span className="nightstand__about">
-      {row.shelf ? <span>{row.shelf}</span> : null}
-      {row.minutes ? <span>{row.minutes} min</span> : null}
-      {pulled ? null : <span className="sr-only">{progressPhrase(row.ratio) || 'marked recently'}</span>}
-    </span>
-  </li>
-);
-
-/* What you are partway through, stacked like books by the bed, and today's
-   pick pulled out of the stack to lie beside it with its note. */
-const Nightstand = ({ pick, stillReading, onOpen }) => (
-  <div className="nightstand">
-    {stillReading.length ? (
-      <div className="nightstand__stack" data-testid="reading-room-still">
-        <h2 className="reading-room__eyebrow">For now</h2>
-        <ul>
-          {stillReading.map((row) => (
-            <Spine key={row.articleId} row={row}><Title id={row.articleId} title={row.title} onOpen={onOpen} /></Spine>
-          ))}
-        </ul>
-        <p className="reading-room__rule">The longer the spine, the more you marked in it. The ribbon is where you stopped. It sinks underneath in a couple of weeks.</p>
-      </div>
-    ) : null}
-    {pick ? (
-      <div className="reading-room__pick" data-testid="reading-room-pick">
-        <h2 className="reading-room__eyebrow">For today</h2>
-        <ul>
-          <Spine row={pick} pulled><Title id={pick.articleId} title={pick.title} onOpen={onOpen} /></Spine>
-        </ul>
-        <p className="reading-room__detail">
-          {[pickLine(pick), pick.siteName || pick.author].filter(Boolean).join(' · ')}
-        </p>
-        <p className="reading-room__rule">One a day, from the oldest things you saved.</p>
-      </div>
-    ) : null}
-  </div>
 );
 
 /**
@@ -128,10 +79,7 @@ export default function LibraryReadingRoom({ onOpen }) {
 
   if (!room) return null;
   const weather = weatherVisible ? room.weather?.line : '';
-  const pick = room.pick?.articleId ? room.pick : null;
-  const stillReading = Array.isArray(room.stillReading) ? room.stillReading : [];
-  const arrivals = Array.isArray(room.newFromSources) ? room.newFromSources : [];
-  if (!weather && !pick && !stillReading.length && !arrivals.length && !worthSaying.length && !connected.length && !home) return null;
+  if (!weather && !worthSaying.length && !connected.length && !home) return null;
 
   return (
     <section className="reading-room" aria-label="Reading room" data-testid="library-reading-room">
@@ -141,8 +89,6 @@ export default function LibraryReadingRoom({ onOpen }) {
           {weather}
         </p>
       ) : null}
-
-      {pick || stillReading.length ? <Nightstand pick={pick} stillReading={stillReading} onOpen={onOpen} /> : null}
 
       {home || connected.length ? (
         <div className="home home--band home__depths">
@@ -162,8 +108,8 @@ export default function LibraryReadingRoom({ onOpen }) {
             {home?.cameBack ? <CameBack pair={home.cameBack} onKeep={keep} /> : null}
             {connected.length ? (
               <ul className="reading-room__connected">
-                {connected.map(({ articleId, title, ...connection }) => (
-                  <li key={articleId}>
+                {connected.map(({ articleId, title, key, ...connection }) => (
+                  <li key={key || articleId}>
                     <Title id={articleId} title={title} onOpen={onOpen} /> {LEADS[connection.kind].toLowerCase()} <Says {...connection} />.
                   </li>
                 ))}
@@ -172,20 +118,6 @@ export default function LibraryReadingRoom({ onOpen }) {
             {home?.forming ? <Outside about={home.forming.marks.at(-1).text}>from outside, for a thread that is forming</Outside> : null}
             {!home?.cameBack && !connected.length ? <p className="home__quiet">Quiet this week. When something new meets something old, it shows here.</p> : null}
           </section>
-        </div>
-      ) : null}
-
-      {arrivals.length ? (
-        <div className="reading-room__shelf" data-testid="reading-room-arrivals">
-          <h2 className="reading-room__eyebrow">New from your sources</h2>
-          <ul>
-            {arrivals.map((row) => (
-              <li key={row.articleId}>
-                <Title id={row.articleId} title={row.title} onOpen={onOpen} />
-                {row.sourceName ? <span>{row.sourceName}</span> : null}
-              </li>
-            ))}
-          </ul>
         </div>
       ) : null}
 

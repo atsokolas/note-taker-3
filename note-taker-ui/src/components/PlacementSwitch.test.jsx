@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import PlacementSwitch from './PlacementSwitch';
 import {
   createReturnQueueEntry,
@@ -31,8 +31,8 @@ describe('the switch', () => {
      option, which is why home had to be drawn as one — and a control claiming
      a selection when nothing is selected tells a screen reader the piece is
      nowhere. Neither pressed is a state, and it means home. */
-  it('is two toggles, with at most one pressed', () => {
-    parked();
+  it('is two toggles, with at most one pressed', async () => {
+    await act(async () => { parked(); });
     const group = screen.getByRole('group', { name: 'Where this sits' });
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     const toggles = within(group).getAllByRole('button').filter(b => b.hasAttribute('aria-pressed'));
@@ -49,13 +49,13 @@ describe('the switch', () => {
 
   /* Pressing the lit pile has always sent a piece home. Nothing ever said so,
      which is why it needed a second control to spell it out. */
-  it('says the way back on the pile the piece is already in', () => {
-    parked({ folderName: 'Costco', asFeed: true });
+  it('says the way back on the pile the piece is already in', async () => {
+    await act(async () => { parked({ folderName: 'Costco', asFeed: true }); });
     expect(screen.getByRole('button', { name: 'Take it back to Costco' })).toBeInTheDocument();
   });
 
-  it('says simply home when the folder was never screened', () => {
-    parked({ folderName: 'Investing', asFeed: false });
+  it('says simply home when the folder was never screened', async () => {
+    await act(async () => { parked({ folderName: 'Investing', asFeed: false }); });
     expect(screen.getByRole('button', { name: 'Take it back home' })).toBeInTheDocument();
   });
 });
@@ -68,16 +68,16 @@ describe('the clock cap and its strip', () => {
     updateReturnQueueEntry.mockResolvedValue({ _id: 'q1', status: 'completed' });
   });
 
-  it('grows a cap only while the piece is parked', () => {
+  it('grows a cap only while the piece is parked', async () => {
     const { rerender } = parked({ placement: 'stream' });
     expect(document.querySelector('.placement-switch__cap')).toBeNull();
 
-    rerender(<PlacementSwitch articleId="a1" placement="later" onChange={jest.fn()} now={NOW} />);
+    await act(async () => { rerender(<PlacementSwitch articleId="a1" placement="later" onChange={jest.fn()} now={NOW} />); });
     expect(document.querySelector('.placement-switch__cap')).not.toBeNull();
   });
 
-  it('unfolds a strip rather than opening a modal', () => {
-    parked();
+  it('unfolds a strip rather than opening a modal', async () => {
+    await act(async () => { parked(); });
     fireEvent.click(document.querySelector('.placement-switch__cap'));
 
     expect(screen.getByLabelText('When to bring it back')).toBeInTheDocument();

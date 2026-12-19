@@ -11,7 +11,7 @@ export const PLACEMENT_STREAM = 'stream';
 export const PLACEMENT_LATER = 'later';
 export const PLACEMENT_SET_ASIDE = 'setAside';
 
-const PLACEMENTS = new Set([PLACEMENT_STREAM, PLACEMENT_LATER, PLACEMENT_SET_ASIDE]);
+const PLACEMENTS = new Set([PLACEMENT_STREAM, PLACEMENT_LATER, PLACEMENT_SET_ASIDE, 'reading', 'inbox']);
 
 export const normalizePlacement = (value) => {
   const candidate = clean(value);
@@ -27,6 +27,8 @@ export const placementOf = (article = {}) => {
 export const savedPlacement = article => ({
   [PLACEMENT_LATER]: 'on your nightstand',
   [PLACEMENT_SET_ASIDE]: 'on your desk',
+  reading: 'in Reading now',
+  inbox: 'in your Inbox',
   [PLACEMENT_STREAM]: 'in your Library'
 }[placementOf(article)]);
 

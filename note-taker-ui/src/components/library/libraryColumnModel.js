@@ -8,8 +8,6 @@ export const SHELVES = [
   ['kept', 'Kept'],
   ['for-now', 'For now'],
   ['underneath', 'Underneath'],
-  ['set-aside', 'On the desk'],
-  ['later', 'Nightstand'],
   ['pencil', 'Read by agents']
 ];
 

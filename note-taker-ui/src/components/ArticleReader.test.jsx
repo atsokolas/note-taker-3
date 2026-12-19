@@ -57,7 +57,7 @@ jest.mock('./reader/SelectionMenu', () => ({ onAsk, onWorkWithPassage, onThought
     {onThought ? <button type="button" onClick={onThought}>Leave a thought</button> : null}
   </>
 ));
-jest.mock('./reader/MagneticReadingRail', () => () => <div data-testid="magnetic-reading-rail" />);
+jest.mock('./reader/MagneticReadingRail', () => ({ action }) => <div data-testid="magnetic-reading-rail">{action}</div>);
 jest.mock('./reader/useTextSelection', () => jest.fn());
 jest.mock('../tour/useTourSignal', () => () => jest.fn());
 jest.mock('../hooks/useMotionPreferences', () => ({
@@ -987,7 +987,7 @@ describe('keeping a source for life', () => {
   });
 });
 
-describe('Later and Set aside', () => {
+describe('Reading destinations', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     resetFirstPaint();
@@ -998,15 +998,7 @@ describe('Later and Set aside', () => {
     });
   });
 
-  /* Rewritten for the switch. These three used to assert two separate words
-     and a Remind me beside them; the fact they were protecting — exclusivity,
-     pressing the active position sends it home, and the vow sits outside the
-     mechanics — is what is asserted here instead. */
-
-  /* An unparked source is offered the two piles and nothing else. Home used to
-     sit there as a permanently lit third position that did nothing when
-     pressed — which, on an ordinary source, was the whole control. */
-  it('offers a source at home the two piles it could go to', async () => {
+  it('moves an article directly from the visible header and still offers reminders under actions', async () => {
     const onTogglePlacement = jest.fn().mockResolvedValue({ placement: 'later' });
     await render(
       <ArticleReader
@@ -1019,17 +1011,16 @@ describe('Later and Set aside', () => {
 
     expect(listReturnQueue).not.toHaveBeenCalled();
     expect(readOwnMuseum).not.toHaveBeenCalled();
+    const move = within(document.querySelector('.article-reader-decisions')).getByRole('button', { name: /Move A source/ });
+    expect(move).toHaveTextContent('Move');
+    fireEvent.click(move);
+    expect(screen.getAllByRole('menuitem').map(o => o.textContent)).toEqual(['Up next', 'Reading now', 'Inbox']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Up next' }));
+    await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'later'));
     await openArticleActions();
     expect(listReturnQueue).toHaveBeenCalledWith({ filter: 'all', itemType: 'article', itemId: 'a1' });
     expect(readOwnMuseum).toHaveBeenCalledTimes(1);
-    const group = screen.getByRole('group', { name: 'Where this sits' });
-    const later = within(group).getByRole('button', { name: 'Put it on the nightstand' });
-    const toggles = within(group).getAllByRole('button').filter(b => b.hasAttribute('aria-pressed'));
-    expect(toggles).toHaveLength(2);
-    expect(toggles.every(b => b.getAttribute('aria-pressed') === 'false')).toBe(true);
-
-    fireEvent.click(later);
-    await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'later'));
+    expect(screen.getByRole('button', { name: 'Set a morning' })).toBeVisible();
   });
 
   it('keeps the vow outside the switch, because a vow is not a position', async () => {
@@ -1044,13 +1035,12 @@ describe('Later and Set aside', () => {
 
     await openArticleActions();
     const keep = within(document.querySelector('.article-reader-decisions')).getByRole('button', { name: 'Keep for good' });
-    const group = screen.getByRole('group', { name: 'Where this sits' });
-    expect(group.contains(keep)).toBe(false);
+    expect(keep.closest('.reading-move')).toBeNull();
   });
 
   it('closes a piece at its end in one line, and writes what was chosen into the record', async () => {
     const onToggleEvergreen = jest.fn().mockResolvedValue({ evergreen: true });
-    const onTogglePlacement = jest.fn().mockResolvedValue({ placement: 'setAside' });
+    const onTogglePlacement = jest.fn().mockResolvedValue({ placement: 'inbox' });
     await render(
       <MemoryRouter>
         <ArticleReader
@@ -1071,8 +1061,9 @@ describe('Later and Set aside', () => {
     expect(within(screen.getByRole('list', { name: 'Where this piece went' })).getByText(/^Kept for good on /)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    fireEvent.click(within(done).getByRole('button', { name: 'Set aside' }));
-    await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'setAside'));
+    fireEvent.click(within(done).getByRole('button', { name: /Move A source/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Inbox' }));
+    await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'inbox'));
   });
 
   it('a nightstand piece read to its end moves into the Library, with one step back', async () => {
@@ -1114,7 +1105,7 @@ describe('Later and Set aside', () => {
     }
   });
 
-  it('returns home when the position it already sits in is pressed again', async () => {
+  it('moves a legacy set-aside article into Reading now from the reading bar', async () => {
     const onTogglePlacement = jest.fn().mockResolvedValue({ placement: 'stream' });
     await render(
       <ArticleReader
@@ -1124,15 +1115,10 @@ describe('Later and Set aside', () => {
       />
     );
 
-    /* The pile you are in is the way out of it, and now the button says so
-       rather than leaving the reader to discover it by pressing a lit
-       control and seeing what happens. */
-    await openArticleActions();
-    const aside = screen.getByRole('button', { name: 'Take it back home' });
-    expect(aside).toHaveAttribute('aria-pressed', 'true');
-    expect(aside).toHaveTextContent('SET ASIDE');
-    fireEvent.click(aside);
-    await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'stream'));
+    const rail = screen.getByTestId('magnetic-reading-rail');
+    fireEvent.click(within(rail).getByRole('button', { name: /Move A source/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reading now' }));
+    await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'reading'));
   });
 
   it('grows a clock cap only once something is parked', async () => {

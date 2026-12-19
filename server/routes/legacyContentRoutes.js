@@ -15,7 +15,7 @@ const { isGoneStatus } = require('../lib/publicUrlFetch');
 const { applyDefaultArticleVisibility } = require('../utils/articleVisibility');
 const { sameName } = require('../utils/sameName');
 
-const ARTICLE_PLACEMENTS = new Set(['stream', 'later', 'setAside']);
+const ARTICLE_PLACEMENTS = new Set(['stream', 'later', 'setAside', 'reading', 'inbox']);
 
 const noteShape = z.object({
   title: z.string().max(500).optional(),
@@ -889,13 +889,14 @@ const buildLegacyContentRouter = ({
     try {
       const placement = normalizeArticlePlacement(req.body?.placement);
       if (!placement) {
-        return res.status(400).json({ error: 'placement must be stream, later, or setAside.' });
+        return res.status(400).json({ error: 'Unknown article placement.' });
       }
       const article = await Article.findOne({ _id: req.params.id, userId: req.user.id });
       if (!article) {
         return res.status(404).json({ error: 'Article not found or you do not have permission to modify it.' });
       }
       article.placement = placement;
+      article.readingClosedAt = placement === 'stream' ? new Date() : null;
       if (placement === 'stream') {
         article.placementAt = null;
         article.placementReason = '';

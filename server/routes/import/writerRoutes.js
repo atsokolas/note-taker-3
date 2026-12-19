@@ -1,6 +1,6 @@
 // Writers: a whole site's pieces on the Books shelf, read one at a time with a ribbon at your place.
 const { isValidObjectId } = require('mongoose');
-const { findArchive, bindIn, finish, readWriters, writerView } = require('../../services/writerArchive');
+const { findArchive, attachSaved, bindIn, finish, readWriters, writerView } = require('../../services/writerArchive');
 
 module.exports = (router, { Article, ArticleReadingState, Writer, authenticateToken, saveLink, toTrimmedString, fetchImpl }) => {
   if (!Writer) return;
@@ -33,6 +33,7 @@ module.exports = (router, { Article, ArticleReadingState, Writer, authenticateTo
     try {
       const held = await Writer.findOne({ userId: req.user.id, site: found.site });
       const writer = held ? bindIn(held, found) : new Writer({ userId: req.user.id, ...found });
+      await attachSaved({ writer, Article, ArticleReadingState, keepRibbon: Boolean(held) });
       await writer.save();
       const [view] = await read(req, writer._id);
       res.status(held ? 200 : 201).json({ writer: writerView(view) });

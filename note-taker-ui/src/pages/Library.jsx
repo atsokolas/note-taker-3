@@ -41,7 +41,7 @@ import { takeFirstPaint } from '../motion/columnMotion';
 import { collectionRoute } from '../components/library/collectionPage';
 import LibraryCollection from '../components/library/LibraryCollection';
 import LibraryReadingRoom from '../components/library/LibraryReadingRoom';
-import { WriterShelf } from '../components/library/Writers';
+import Reading from '../components/library/Reading';
 import LibraryPasteLink from '../components/library/LibraryPasteLink';
 import { libraryReturnLink } from '../utils/sourceRoutes';
 import LibraryShelfNav from '../components/library/LibraryShelfNav';
@@ -250,6 +250,11 @@ const Library = () => {
   }, [selectedArticleId]);
 
   const handleSelectScope = useCallback((nextScope) => {
+    if (nextScope === 'reading') {
+      setSearchParams({});
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
     const params = new URLSearchParams(searchParams);
     params.set('scope', nextScope);
     params.delete('folderId');
@@ -460,23 +465,6 @@ const Library = () => {
       setMoving(false);
     }
   }, [articleToMove, closeMoveModal, fileArticle, folderId, handleSelectArticle, scope, selectedArticleId]);
-
-  const handleFileArticle = useCallback(async (articleId, folderId) => {
-    const id = String(articleId || '').trim();
-    const target = String(folderId || '').trim();
-    if (!id || !target) return;
-    systemStatus.clearRecoverableFailure();
-    try {
-      await fileArticle(id, target);
-    } catch (err) {
-      systemStatus.setRecoverableFailure({
-        stage: 'Library',
-        message: err.response?.data?.error || err?.message || 'That did not save.',
-        retryable: true,
-        retry: () => { handleFileArticle(id, target); }
-      });
-    }
-  }, [fileArticle, systemStatus]);
 
   const handleHighlightClick = useCallback((highlight) => {
     setSourceContext({ articleId: selectedArticleId, highlightId: highlight._id });
@@ -1054,6 +1042,23 @@ const Library = () => {
     </div>
   ) : null;
 
+  const dropArticle = action => async function saveDrop(articleId, destination) {
+    const id = String(articleId || '').trim();
+    const target = String(destination || '').trim();
+    if (!id || !target) return;
+    systemStatus.clearRecoverableFailure();
+    try {
+      await action(id, target);
+    } catch (err) {
+      systemStatus.setRecoverableFailure({
+        stage: 'Library',
+        message: err.response?.data?.error || err?.message || 'That did not save.',
+        retryable: true,
+        retry: () => saveDrop(id, target)
+      });
+    }
+  };
+
   const shelf = (
     <LibraryShelfNav
       landedFolderId={landedFolderId}
@@ -1069,7 +1074,8 @@ const Library = () => {
       onSelectScope={handleSelectScope}
       onSelectFolder={handleSelectFolder}
       onMoveFolder={handleMoveFolder}
-      onFileArticle={handleFileArticle}
+      onFileArticle={dropArticle(fileArticle)}
+      onPlaceArticle={dropArticle(handleTogglePlacement)}
       onReviewFiling={handleReviewFiling}
       filingLaunching={filingLaunching}
       className={columnEntering ? 'wfp-anim wfp-anim--1' : ''}
@@ -1089,10 +1095,9 @@ const Library = () => {
           )}
         </div> : null}
         <div className={`library-reader ${!isReadingView ? 'is-shelf' : ''}`} data-testid="library-main">
-          {catalogue ? <LibraryCollection
+          {catalogue && scope === 'reading' ? <Reading shelves={shelf} /> : catalogue ? <LibraryCollection
             shelves={shelf}
             readingRoom={scope === 'all' && !articleQuery ? <LibraryReadingRoom onOpen={handleSelectArticle} /> : null}
-            writers={scope === 'all' && !articleQuery ? <WriterShelf /> : null}
             capture={['all', 'later', 'folder'].includes(scope) ? (
               <LibraryPasteLink
                 key={folderId || scope} folders={folders} folderId={scope === 'folder' ? folderId : ''}

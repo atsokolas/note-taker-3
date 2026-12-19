@@ -3,6 +3,8 @@ const { stripTags, visibleFragment } = require('../services/readableArticle');
 const plainTextFrom = (value) => stripTags(value).replace(/\s+/g, ' ').trim();
 const { projectReadingPlace } = require('./articleReadingStateRoutes');
 const { readingMinutes, lengthProjection } = require('../services/nightstand');
+const { manualPlacement } = require('../services/readingList');
+const { BOOK_URL } = require('../services/import/exportFiles');
 const { forNowIds } = require('../services/home');
 const PREVIEW_LENGTH = 280;
 const MATCH_CONTEXT = 70;
@@ -202,7 +204,9 @@ const buildLibraryCollectionRouter = ({
       if (scope === 'kept') match.evergreen = true;
       // For now is Home's fortnight; Underneath is everything that sank out of it.
       if (scope === 'for-now' || scope === 'underneath') {
-        match._id = { [scope === 'for-now' ? '$in' : '$nin']: await forNowIds({ Article, ArticleReadingState, userId, now: Date.now() }) };
+        const recent = await forNowIds({ Article, ArticleReadingState, userId, now: Date.now() });
+        if (scope === 'for-now') match._id = { $in: recent };
+        else match.$and = [{ $or: [{ _id: { $nin: recent } }, { readingClosedAt: { $ne: null } }] }];
       }
       // The agent shelf is an additional view; attribution does not hide articles.
       if (scope === 'pencil') match.pencil = { $ne: null };
@@ -289,12 +293,14 @@ const buildLibraryCollectionRouter = ({
           _id: String(row._id),
           title: row.title,
           url: row.url,
+          book: BOOK_URL.test(row.url),
           author: row.author,
           siteName: row.siteName,
           createdAt: row.createdAt,
           folder: row.folder || null,
           evergreen: Boolean(row.evergreen),
           placement: row.placement || 'stream',
+          readingPlacement: manualPlacement(row, readingState),
           placementAt: row.placementAt || null,
           placementReason: row.placementReason || '',
           pencil: row.pencil || null,
