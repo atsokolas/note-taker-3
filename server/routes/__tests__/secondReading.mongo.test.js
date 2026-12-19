@@ -111,6 +111,30 @@ test('a second reading is private, grounded in one saved article and reviewable 
   await workHandoff({ handoffId: jobs[0], models: { Handoff, AgentToken }, apiUrl, chat });
   assert.equal(calls, 1);
   assert.equal((await call('/api/handoffs/' + builtIn.id)).reading.summary, 'Hours were cut.');
+  await call(ask, { to, detailed: 'yes' }, 'reader', 400);
+  const long = 'A'.repeat(2999) + '\n\n' + '"'.repeat(2999);
+  const report = JSON.stringify({ ...JSON.parse(output), summary: long });
+  assert.ok(report.length > 8000);
+  const detailed = await call(ask, { to, detailed: true }, 'reader', 201);
+  assert.equal(detailed.ask, (await call('/api/handoffs/readers')).detailedAsk);
+  const pickup = await client.takeHandoff({ handoffId: detailed.id });
+  assert.match(pickup.handoff.ask, /several paragraphs/);
+  assert.match(pickup.handoff.ask, /6000 characters/);
+  await client.finishHandoff({ handoffId: detailed.id, did: report });
+  assert.equal((await call('/api/handoffs/' + detailed.id)).reading.summary, long);
+  const own = await call(ask, { to: 'noeis', detailed: true }, 'reader', 201);
+  await workHandoff({ handoffId: own.id, models: { Handoff, AgentToken }, apiUrl, chat: async input => {
+    assert.match(input.messages[0].content, /several paragraphs/);
+    assert.ok(input.maxTokens > 1400);
+    return { text: report };
+  } });
+  assert.equal((await call('/api/handoffs/' + own.id)).reading.summary, long);
+  for (const [detailed, length] of [[true, 6001], [false, 601]]) {
+    const { id } = await call(ask, { to, detailed }, 'reader', 201);
+    await client.takeHandoff({ handoffId: id });
+    await client.finishHandoff({ handoffId: id, did: JSON.stringify({ ...JSON.parse(output), summary: 'b'.repeat(length) }) });
+    assert.equal((await call('/api/handoffs/' + id)).reading.summary, undefined);
+  }
   const invalid = await again();
   await call(invalid + '/take', {}, 'agent');
   await call(invalid + '/finish', { did: output.replace(quote, 'This was never in the article.') }, 'agent');

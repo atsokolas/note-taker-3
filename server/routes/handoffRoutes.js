@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { pencilOf } = require('../services/agentTokenService');
-const { ASK, FORMAT, MAX_CHARS, MAX_TAKEAWAYS, sourceOf, fingerprint, readResult } = require('../services/secondReading');
+const { askFor, formatFor, MAX_CHARS, MAX_TAKEAWAYS, sourceOf, fingerprint, readResult } = require('../services/secondReading');
 const { isTextGenerationConfigured } = require('../ai/hfTextClient');
 const { BUILT_IN, runtimeLabel } = require('../services/agentRuntime');
 const { pencilled } = require('../services/pencilled');
@@ -95,7 +95,7 @@ const buildHandoffRouter = ({
   };
 
   router.get('/api/handoffs/readers', authenticateToken, humanOnly, handle(async (req, res) => {
-    res.json({ ask: ASK, readers: await readers(req.user.id) });
+    res.json({ ask: askFor(false), detailedAsk: askFor(true), readers: await readers(req.user.id) });
   }));
 
   // A second reading belongs to this one piece. Only its owner may invite a reader
@@ -105,6 +105,8 @@ const buildHandoffRouter = ({
     const id = req.params.id;
     const to = String(req.body?.to || '');
     if (!valid(id)) return res.sendStatus(404);
+    const { detailed = false } = req.body || {};
+    if (typeof detailed !== 'boolean') return res.status(400).json({ error: 'Choose a short or detailed summary.' });
     const [reader] = to === BUILT_IN || valid(to) ? await readers(userId, to) : [];
     if (!reader) return res.status(400).json({ error: 'Choose an active connection with write access.' });
     const article = await Article.findOne({ _id: id, userId }).select('title content readingHandoff').lean();
@@ -116,8 +118,8 @@ const buildHandoffRouter = ({
     if (previous && await Handoff.exists({ _id: previous, userId, finishedAt: null, cancelledAt: null })) {
       return res.status(409).json({ error: 'An agent already has this article. Reload to see its progress.' });
     }
-    const h = await Handoff.create({ userId, ask: ASK, to, context: { kind: 'article', id, title: article.title },
-      reading: { source: fingerprint(source), previous, recipient: reader.label } });
+    const h = await Handoff.create({ userId, ask: askFor(detailed), to, context: { kind: 'article', id, title: article.title },
+      reading: { detailed, source: fingerprint(source), previous, recipient: reader.label } });
     // Only the request that wins this comparison can supply the article to a worker.
     const linked = await Article.updateOne({ _id: id, userId, readingHandoff: previous },
       { $set: { readingHandoff: h._id } }, { timestamps: false });
@@ -221,7 +223,7 @@ const buildHandoffRouter = ({
     if (handoff.reading) {
       const source = await currentSource(handoff);
       return res.json({ ...shown(handoff), source, ask: source
-        ? FORMAT + ' If source is absent, read the supplied article ID. Pass that JSON string as did to finish_handoff. Do not write a separate note.'
+        ? formatFor(handoff.reading.detailed) + ' If source is absent, read the supplied article ID. Pass that JSON string as did to finish_handoff. Do not write a separate note.'
         : 'The source changed. Call finish_handoff with did set to unavailable.' });
     }
     return res.json(shown(handoff));
@@ -244,7 +246,7 @@ const buildHandoffRouter = ({
     const changes = { did, open: text(req.body?.open, 4000), next: text(req.body?.next, 4000), finishedAt: new Date() };
     if (pending?.reading) {
       const source = await currentSource(pending);
-      const result = source && readResult(text(req.body.did, 8000), source);
+      const result = source && readResult(req.body.did, source, pending.reading.detailed);
       if (result) {
         changes['reading.summary'] = result.summary;
         changes['reading.takeaways'] = result.takeaways;

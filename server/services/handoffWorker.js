@@ -1,4 +1,4 @@
-const { FORMAT } = require('./secondReading');
+const { formatFor } = require('./secondReading');
 const { chatComplete } = require('../ai/hfTextClient');
 const { BUILT_IN, runtimeLabel } = require('./agentRuntime');
 const { createAgentTokenSecret, hashAgentTokenSecret } = require('./agentTokenService');
@@ -111,8 +111,9 @@ const workHandoff = async ({ handoffId, models: { Handoff, AgentToken }, apiUrl,
     const taken = await api(`/api/handoffs/${handoff._id}/take`, { method: 'POST', body: {} });
     if (handoff.reading) {
       if (!taken.source) return await finish({ did: 'unavailable' });
-      const answer = await chat({ route: 'artifact_draft', responseFormat: { type: 'json_object' }, messages: [
-        { role: 'system', content: FORMAT },
+      const { detailed } = handoff.reading;
+      const answer = await chat({ route: 'artifact_draft', maxTokens: detailed ? 4096 : undefined, responseFormat: { type: 'json_object' }, messages: [
+        { role: 'system', content: formatFor(detailed) },
         { role: 'user', content: taken.source }
       ] });
       return await finish({ did: answer?.text || 'unavailable' });

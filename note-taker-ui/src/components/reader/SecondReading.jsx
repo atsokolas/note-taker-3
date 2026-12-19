@@ -38,7 +38,7 @@ export function AskForReading({ articleId, again, onRequested }) {
     setError('');
     try {
       if (!choices) return setChoices(await readingAgents());
-      const handoff = await requestReading(articleId, to);
+      const handoff = await requestReading(articleId, to, Boolean(choices.detailed));
       setChoices(null);
       onRequested(handoff);
     } catch (err) {
@@ -51,10 +51,17 @@ export function AskForReading({ articleId, again, onRequested }) {
   return (
     <form className="reading-request" data-reader-control onSubmit={ask}>
       {choices && <>
-        <p>{choices.ask}</p>
-        {choices.readers.length ? <label>With <select name="agent" disabled={busy}>
-          {readerOptions(choices.readers)}
-        </select></label> : <Link to="/connections">Connect an agent with write access</Link>}
+        {choices.readers.length ? <>
+          <div className="reading-options">
+            <label>With <select name="agent" disabled={busy}>{readerOptions(choices.readers)}</select></label>
+            {choices.detailedAsk && <label>Summary <select disabled={busy} onChange={event =>
+              setChoices({ ...choices, detailed: event.target.value === 'detailed' })}>
+              <option value="short">Brief</option>
+              <option value="detailed">Detailed</option>
+            </select></label>}
+          </div>
+          <p>{choices.detailed ? choices.detailedAsk : choices.ask}</p>
+        </> : <Link to="/connections">Connect an agent with write access</Link>}
       </>}
       {choices?.readers.length !== 0 && <button disabled={busy} type="submit">
         {choices ? 'Request reading' : again ? 'Ask again' : 'Ask my agent'}
@@ -90,7 +97,7 @@ function Takeaways({ handoff, save, busy }) {
         ))}
       </ol>
       <h2>Summary</h2>
-      <p>{reading.summary}</p>
+      <p className="reading-summary">{reading.summary}</p>
       <button disabled={busy} onClick={() => save({ decision: inked ? null : 'ink' })}>{inked ? 'Undo ink' : 'Ink it'}</button>
       <button disabled={busy} onClick={() => save({ decision: 'strike' })}>Strike it</button>
       <span role="status">{reading.takeaways.some(item => item.kept) && 'Bookmarked on this article'}</span>

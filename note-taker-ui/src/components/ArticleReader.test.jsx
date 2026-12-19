@@ -137,7 +137,7 @@ describe('ArticleReader', () => {
     fireEvent.click(screen.getByText('Ask my agent'));
     fireEvent.click(await screen.findByText('Request reading'));
     expect(await screen.findByText(/Waiting for Codex/)).toBeVisible();
-    expect(requestReading).toHaveBeenCalledWith(article._id, 'c1');
+    expect(requestReading).toHaveBeenCalledWith(article._id, 'c1', false);
     fireEvent.click(screen.getByText('Check now'));
     const title = await screen.findByText('Codex’s takeaways');
     expect(title.compareDocumentPosition(screen.getByText('Four people came in.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -161,7 +161,7 @@ describe('ArticleReader', () => {
   });
 
   it('distinguishes same-name connections and submits the selected grant', async () => {
-    readingAgents.mockResolvedValue({ readers: [
+    readingAgents.mockResolvedValue({ ask: 'A brief summary.', detailedAsk: 'A detailed summary.', readers: [
       { id: 'a', label: 'Muse', work: true, lastUsedAt: new Date().toISOString() },
       { id: 'b', label: 'Muse' }, { id: 'c', label: 'Muse' }, { id: 'd', label: 'Codex' }
     ] });
@@ -173,9 +173,12 @@ describe('ArticleReader', () => {
       'Muse · Work · last used just now', 'Muse · unused', 'Muse · unused (2)', 'Codex'
     ]);
     fireEvent.change(chooser, { target: { value: 'c' } });
+    expect(screen.getByText('A brief summary.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Summary'), { target: { value: 'detailed' } });
+    expect(screen.getByText('A detailed summary.')).toBeVisible();
     fireEvent.click(screen.getByText('Request reading'));
     expect(await screen.findByText(/Could not reach your agent/)).toBeVisible();
-    expect(requestReading).toHaveBeenCalledWith('a1', 'c');
+    expect(requestReading).toHaveBeenCalledWith('a1', 'c', true);
   });
 
   it('reopens a prior reading and never reports an unconfirmed bookmark as saved', async () => {
