@@ -263,6 +263,17 @@ describe('Home', () => {
     expect(getReadingList).toHaveBeenCalledTimes(2);
   });
 
+  it('replaces the pending list with a retry and leaves the shelf available', async () => {
+    getReadingList.mockRejectedValueOnce(new Error('offline'));
+    renderHome();
+    expect(screen.getByText('Opening your reading list')).toBeInTheDocument();
+    const retry = await screen.findByRole('button', { name: /load Reading.*Retry/ });
+    expect(screen.queryByText('Opening your reading list')).toBeNull();
+    expect(await screen.findByText('Kept')).toBeVisible();
+    fireEvent.click(retry);
+    expect(await screen.findByText('Add a link')).toBeVisible();
+  });
+
   it('opens the last article independently of a slow shelf', async () => {
     readHome.mockReturnValueOnce(new Promise(() => {}));
     getReadingList.mockResolvedValue({ reading: [{ id: 'harbor', ratio: 0.5 }], next: [], saw: [] });

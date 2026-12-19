@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import RouteLoadingFallback from '../../layout/RouteLoadingFallback';
 import FirstReading from './FirstReading';
 import { ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from '../library/ReadingDrag';
 import { duration, eveningChoices, readPath } from '../library/readingModel';
@@ -106,11 +107,12 @@ export default function Evening({ shortReads, kept, children }) {
         {[10, 20, 30, 45, 60].map(time => <option key={time} value={time}>{time} min</option>)}
       </select>}
     </div>
+    {!list && !failed && <RouteLoadingFallback label="Opening your reading list" />}
     {first && <picture>
       <source media="(max-width: 600px)" srcSet={phoneLake} />
       <img className="evening__sky" src={lake} width="1002" height="223" alt="" />
     </picture>}
-    <ReadingDrag drop={drop} autoScroll={edgeScroll}>
+    {list && <ReadingDrag drop={drop} autoScroll={edgeScroll}>
       <div className="evening__page" aria-busy={busy} inert={busy}>
         {first && <div className="evening__targets">
           {lanes.map(lane => (
@@ -139,7 +141,7 @@ export default function Evening({ shortReads, kept, children }) {
           </div>
         </>}
       </div>
-    </ReadingDrag>
+    </ReadingDrag>}
     <div className="evening__receipt" role="status">{busy ? 'Saving…' : message}</div>
     <div className="reading-line evening__foot">
       <Link to="/library">Browse Library</Link>

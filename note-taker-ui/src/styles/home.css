@@ -37,17 +37,20 @@
   max-width: var(--home-column);
   margin-inline: auto;
 }
-.home--today:has(.evening__choice) .home__masthead {
+.home--today:has(.evening__choice, .evening .page-loading) .home__masthead {
   padding: 0;
   border: 0;
 }
-.home--today:has(.evening__choice) .home__masthead h1 {
+.home--today:has(.evening__choice, .evening .page-loading) .home__masthead h1 {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* Keep the shelf below the fold while the reading list takes its place. */
+.evening .page-loading { min-height: calc(100svh - var(--noeis-topbar-height)); }
+.evening:has(.page-loading) ~ .page-loading { display: none; }
 .home--today .home__masthead {
   align-items: center;
   padding-bottom: 14px;
