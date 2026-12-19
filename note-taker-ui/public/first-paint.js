@@ -7,7 +7,7 @@
       document.documentElement.setAttribute('data-app-entry', '');
     }
     var defaults = {
-      theme: 'light',
+      theme: 'omarchy',
       density: 'comfortable',
       typographyScale: 'default'
     };
@@ -60,7 +60,7 @@
     root.setAttribute('data-ui-density', density);
     root.setAttribute('data-ui-typography', typography);
   } catch (error) {
-    document.documentElement.setAttribute('data-ui-theme', 'light');
-    document.documentElement.setAttribute('data-ui-theme-pref', 'auto');
+    document.documentElement.setAttribute('data-ui-theme', 'omarchy');
+    document.documentElement.setAttribute('data-ui-theme-pref', 'omarchy');
   }
 }());

@@ -119,7 +119,7 @@ const uiSettingsSchema = new mongoose.Schema({
       'omarchy'
     ],
     // Matches note-taker-ui/src/settings/uiPreferences.js.
-    default: 'light'
+    default: 'omarchy'
   },
   accent: {
     type: String,
@@ -129,7 +129,7 @@ const uiSettingsSchema = new mongoose.Schema({
   brandEnergy: { type: Boolean, default: true },
   motion: { type: String, enum: ['system', 'reduced'], default: 'system' },
   // What hangs around the page (note-taker-ui/src/settings/backdrops.js).
-  backdrop: { type: String, default: '', trim: true },
+  backdrop: { type: String, default: 'road/base', trim: true },
   workspaceType: { type: String, default: 'global', trim: true },
   workspaceId: { type: String, default: '', trim: true },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
