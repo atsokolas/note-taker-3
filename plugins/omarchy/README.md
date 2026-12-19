@@ -180,21 +180,19 @@ text in, search and read what you keep, and see your nightstand, and nothing
 else. It lasts until you sign out in the panel or revoke it under Connected
 agents on noeis.io; then the panel asks to connect again.
 
-Every request goes to Noeis's API over https only, with a deadline, and an
-answer past a size ceiling is dropped before it is read. Requests are made
-from QML with `XMLHttpRequest`, and `noeis-open` hands the token to `curl` on
-stdin, so it never appears in a process's arguments. Titles, articles and
-anything else the server sends are drawn as plain text, clipped, with
-control characters removed; nothing loads a remote image.
+API requests use HTTPS with a timeout and a byte limit. curl enforces the
+reply limit as data arrives, including when no Content-Length is available.
+The token travels on stdin. The shell draws server content as clipped plain
+text, removes control characters and never loads remote images from a reply.
 
 `NOEIS_API_URL` and `NOEIS_APP_URL` point it at another Noeis server, as they
 do for the CLI, as long as it speaks https.
 
 ## What it needs
 
-Omarchy 4, which brings all of these:
+Omarchy 4, which brings these dependencies:
 
-- `curl`, for `noeis-open`'s file uploads;
+- `curl` 8.4 or later, for API requests and file uploads;
 - `jq`, to read the session in `noeis-open`;
 - `wl-paste` (from `wl-clipboard`), for the clipboard and highlighted text;
 - `slurp`, `grim`, `hyprpicker` and `tesseract`, for saving text off the screen;
