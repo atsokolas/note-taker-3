@@ -48,7 +48,7 @@
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
     <title>Noeis: reading that compounds</title>
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Noeis","url":"https://www.noeis.io","logo":"https://www.noeis.io/logo512.png"},{"@type":"WebSite","name":"Noeis","url":"https://www.noeis.io"},{"@type":"SoftwareApplication","name":"Noeis","applicationCategory":"ProductivityApplication","operatingSystem":"Web","url":"https://www.noeis.io","image":"https://www.noeis.io/og-image.png","description":"Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source.","featureList":["Bring it in. Start with saved articles, Kindle highlights, Readwise, or a passage from a book on your desk.","Find it again. See where a new passage agrees or disagrees with something you read before.","Build from it. Bring related passages into a draft or a Wiki with their citations attached. Claude Code, Codex and other agents can read it too."]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Noeis","url":"https://www.noeis.io","logo":"https://www.noeis.io/logo512.png"},{"@type":"WebSite","name":"Noeis","url":"https://www.noeis.io"},{"@type":"SoftwareApplication","name":"Noeis","applicationCategory":"ProductivityApplication","operatingSystem":"Web","url":"https://www.noeis.io","image":"https://www.noeis.io/og-image.png","description":"Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source.","featureList":["Save a passage. Start with a book, a saved article or a Kindle highlight.","Find a connection. Compare it with a passage you’ve saved before.","Try your own words. Write a draft with citations back to both passages."]}]}</script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
@@ -61,30 +61,49 @@
   <nav aria-label="Public navigation"><a href="/proof">Evidence</a><a href="/guides">Guides</a><a href="/examples">Examples</a></nav>
   <div class="public-site__mast-actions"><a class="public-site__signin" href="/login">Sign in</a><a class="public-site__button" data-cta="masthead" data-target="/register" href="/register?via=marketing&amp;entry=home&amp;cta=masthead&amp;page_type=home">Get started</a></div>
 </div></header>
-<main id="public-main" tabindex="-1">
-<div class="public-site__wrap public-site__home-hero">
-  <div class="public-site__home-intro">
-  <h1>Build on what you read.</h1>
-  <p class="public-site__deck">Bring your books, highlights and saved articles together. Find the passages that matter and turn them into a Wiki you can trace back to the source.</p>
-  <div class="public-site__actions"><a class="public-site__button" data-cta="hero" data-target="/register" href="/register?via=marketing&amp;entry=home&amp;cta=hero&amp;page_type=home">Get started</a><a class="public-site__action" href="/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking">See a sourced example</a></div></div>
-  <figure class="public-site__specimen">
-  <figcaption class="public-site__fine public-site__specimen-head"><img class="public-site__mark" src="/public-site/mark.svg" alt="">
-    <span>Public Wiki</span>
-  </figcaption>
-  <h2>First Principles Thinking</h2>
-  <a class="public-site__action public-site__specimen-link" href="/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking">Read the public Wiki<span aria-hidden="true">↗</span></a></figure>
+<main id="public-main" tabindex="-1"><div class="public-site__wrap garden">
+  <div class="garden__hero">
+    <div>
+      <h1>Make something of what you read.</h1>
+      <p class="public-site__deck">A private place to compare passages, try out a thought and decide what you believe.</p>
+      <div class="public-site__actions"><a class="public-site__button" data-cta="hero" data-target="/register" href="/register?via=marketing&amp;entry=home&amp;cta=hero&amp;page_type=home">Get started</a><a class="public-site__action" href="/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking">See a sourced example</a></div>
+    </div>
+  </div>
+  <div class="garden__walk" id="how-it-works">
+    <svg aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none" fill="none">
+      <path d="M698 0C930 76 620 127 538 221S511 327 366 403S-61 511 344 617S733 742 615 811Q550 850 642 851" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <section class="garden__passage" id="passage-1" tabindex="-1">
+      <h2>Save a passage.</h2>
+      <blockquote>“<mark>A bend in the path hides the end of the garden.</mark>”</blockquote>
+      <p>From <cite>The Long Garden</cite> by Mina Vale</p>
+    </section>
+<section class="garden__passage" id="passage-2" tabindex="-1">
+      <h2>Find a connection.</h2>
+      <blockquote>“<mark>We slow down where the view changes.</mark>”</blockquote>
+      <p>From <cite>On Walking</cite> by Theo Ames</p>
+    </section>
+    <section class="garden__writing">
+      <h2>Try your own words.</h2>
+      <p class="garden__draft">A winding path makes a small garden feel larger.&#8288;<sup><a href="#passage-1" aria-label="Return to The Long Garden">1</a></sup> Or does it just make me walk more slowly?&#8288;<sup><a href="#passage-2" aria-label="Return to On Walking">2</a></sup></p>
+      <ol><li><cite><a class="" href="#passage-1">The Long Garden</a></cite> by Mina Vale</li><li><cite><a class="" href="#passage-2">On Walking</a></cite> by Theo Ames</li></ol>
+      <small>Illustrative draft with fictional sources</small>
+    </section>
+  </div>
+  <section class="garden__close">
+    <h2>Keep the words you trust.</h2>
+    <p class="public-site__deck">Every citation takes you back to the passage.</p>
+    <a class="public-site__button" data-cta="closing" data-target="/register" href="/register?via=marketing&amp;entry=home&amp;cta=closing&amp;page_type=home">Get started</a>
+  </section>
 </div>
-
-<section id="how-it-works" class="public-site__wrap public-site__section steps">
-  <h2>From reading to writing</h2>
-  <div class="public-site__steps-grid"><div><h3>Bring it in.</h3><p>Start with saved articles, Kindle highlights, Readwise, or a passage from a book on your desk.</p></div><div><h3>Find it again.</h3><p>See where a new passage agrees or disagrees with something you read before.</p></div><div><h3>Build from it.</h3><p>Bring related passages into a draft or a Wiki with their citations attached. Claude Code, Codex and other agents can read it too.</p></div></div>
-  <a class="public-site__action" href="/guides">Browse the guides<span aria-hidden="true">→</span></a>
-</section>
-<section class="public-site__wrap public-site__section public-site__examples">
-  <div class="public-site__section-head"><h2>Wikis you can open</h2><a class="public-site__action" href="/examples">All public examples<span aria-hidden="true">↗</span></a></div>
-  <p>Read a public Wiki, follow its sources, or use <strong>Add to my library</strong> to copy it into your Library.</p>
-  <div class="public-site__examples-grid"><a class="public-site__example-link" href="/share/wiki/collection/mental-models">Mental Models<span aria-hidden="true">↗</span></a><a class="public-site__example-link" href="/share/wiki/collection/behavioral-economics">Behavioral Economics<span aria-hidden="true">↗</span></a><a class="public-site__example-link" href="/share/wiki/collection/how-to-think-about-ai">How to Think About AI<span aria-hidden="true">↗</span></a><a class="public-site__example-link" href="/share/wiki/collection/value-investing">Value Investing<span aria-hidden="true">↗</span></a></div>
-</section></main>
+<details class="public-site__wrap garden__examples">
+  <summary>Explore public Wikis</summary>
+  <div>
+  <h2>First Principles Thinking</h2>
+  <a class="public-site__action" href="/share/wiki/collection/mental-models/starter%3Amental-models%3Afirst-principles-thinking">Read the public Wiki<span aria-hidden="true">↗</span></a>
+  <p>Use <strong>Add to my library</strong> to copy a public Wiki into your Library. You can choose to connect your library so Claude Code, Codex and other agents can read it too.</p>
+  <div class="public-site__actions"><a class="public-site__action" href="/share/wiki/collection/mental-models">Mental Models<span aria-hidden="true">↗</span></a><a class="public-site__action" href="/share/wiki/collection/behavioral-economics">Behavioral Economics<span aria-hidden="true">↗</span></a><a class="public-site__action" href="/share/wiki/collection/how-to-think-about-ai">How to Think About AI<span aria-hidden="true">↗</span></a><a class="public-site__action" href="/share/wiki/collection/value-investing">Value Investing<span aria-hidden="true">↗</span></a><a class="public-site__action" href="/guides">Browse the guides<span aria-hidden="true">→</span></a></div></div>
+</details></main>
 <footer class="public-site__wrap public-site__footer"><a href="/" class="public-site__brand" aria-label="Noeis home"><img class="public-site__mark" src="/public-site/mark.svg" alt="">Noeis</a><nav aria-label="Footer"><a class="" href="/proof">Evidence</a><a class="" href="/guides">Guides</a><a class="" href="/examples">Examples</a><a class="" href="/skill.md">Connect an agent</a><a class="" href="/changelog">What changed</a><a class="" href="/manifesto">No unread counts</a><a class="" href="/privacy">Privacy</a><a class="" href="/terms">Terms</a><a class="" href="/support">Support</a></nav></footer>
 </div>
     <!-- SEO_HOME_FALLBACK_END -->

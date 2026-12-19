@@ -61,9 +61,11 @@ describe('Landing', () => {
     expect(screen.getByRole('heading', { level: 1, name: HOME.headline })).toBeInTheDocument();
     expect(screen.getByText(HOME.lede)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: HOME.evidenceCta.title })).toBeInTheDocument();
-    HOME.statements.forEach(({ title, copy }) => {
-      expect(screen.getByText(title)).toBeInTheDocument();
-      expect(screen.getByText(copy)).toBeInTheDocument();
+    HOME.statements.forEach(({ title }) => expect(screen.getByText(title)).toBeInTheDocument());
+    HOME.sources.forEach(({ title, passage }, index) => {
+      const id = 'passage-' + (index + 1);
+      expect(screen.getByText(passage).closest('section')).toHaveAttribute('id', id);
+      expect(screen.getByRole('link', { name: 'Return to ' + title })).toHaveAttribute('href', '#' + id);
     });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
@@ -88,6 +90,8 @@ describe('Landing', () => {
       }] }
     });
     open();
+    expect(getPublicWikiCollection).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(HOME.more));
     expect(await screen.findByText(claim)).toBeInTheDocument();
     expect(screen.getByText(`“${snippet}”`)).toBeInTheDocument();
     expect(screen.queryByText('Uncited text.')).not.toBeInTheDocument();
@@ -96,7 +100,8 @@ describe('Landing', () => {
 
   it('opens account setup straight from Get started', () => {
     open();
-    const start = within(screen.getByRole('main')).getByRole('link', { name: HOME.primaryCta.label });
+    const [start, closing] = within(screen.getByRole('main')).getAllByRole('link', { name: HOME.primaryCta.label });
+    expect(closing.getAttribute('href')).toMatch(/^\/register\?via=marketing&entry=home&cta=closing/);
     expect(start.getAttribute('href')).toMatch(/^\/register\?via=marketing&entry=home&cta=hero/);
     fireEvent.click(start);
     expect(trackMarketingCta).toHaveBeenCalledWith(expect.objectContaining({ page: 'home', cta: 'hero' }));

@@ -1,8 +1,8 @@
 {
   "title": "Noeis: reading that compounds",
   "description": "Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source.",
-  "headline": "Build on what you read.",
-  "lede": "Bring your books, highlights and saved articles together. Find the passages that matter and turn them into a Wiki you can trace back to the source.",
+  "headline": "Make something of what you read.",
+  "lede": "A private place to compare passages, try out a thought and decide what you believe.",
   "primaryCta": {
     "label": "Get started",
     "href": "/register"
@@ -14,16 +14,16 @@
   },
   "statements": [
     {
-      "title": "Bring it in.",
-      "copy": "Start with saved articles, Kindle highlights, Readwise, or a passage from a book on your desk."
+      "title": "Save a passage.",
+      "copy": "Start with a book, a saved article or a Kindle highlight."
     },
     {
-      "title": "Find it again.",
-      "copy": "See where a new passage agrees or disagrees with something you read before."
+      "title": "Find a connection.",
+      "copy": "Compare it with a passage you’ve saved before."
     },
     {
-      "title": "Build from it.",
-      "copy": "Bring related passages into a draft or a Wiki with their citations attached. Claude Code, Codex and other agents can read it too."
+      "title": "Try your own words.",
+      "copy": "Write a draft with citations back to both passages."
     }
   ],
   "guideLinks": [
@@ -39,5 +39,22 @@
       "label": "Connect an agent",
       "href": "/skill.md"
     }
-  ]
+  ],
+  "sources": [
+    {
+      "title": "The Long Garden",
+      "author": "Mina Vale",
+      "passage": "A bend in the path hides the end of the garden.",
+      "thought": "A winding path makes a small garden feel larger."
+    },
+    {
+      "title": "On Walking",
+      "author": "Theo Ames",
+      "passage": "We slow down where the view changes.",
+      "thought": "Or does it just make me walk more slowly?"
+    }
+  ],
+  "closing": "Keep the words you trust.",
+  "citation": "Every citation takes you back to the passage.",
+  "more": "Explore public Wikis"
 }
