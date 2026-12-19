@@ -28,7 +28,26 @@
   letter-spacing: -0.01em;
 }
 
-.home--today { width: min(100%, 1160px); }
+.home--today {
+  --home-column: 51.25rem;
+  width: min(100%, 1200px);
+  padding-top: 0;
+}
+.home--today > :is(.home__review, .home__depths, .home__quiet) {
+  max-width: var(--home-column);
+  margin-inline: auto;
+}
+.home--today:has(.evening__choice) .home__masthead {
+  padding: 0;
+  border: 0;
+}
+.home--today:has(.evening__choice) .home__masthead h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .home--today .home__masthead {
   align-items: center;
   padding-bottom: 14px;
