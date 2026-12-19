@@ -275,7 +275,7 @@ const howFar = ratio => (ratio < 0.25 ? 'just started' : ratio < 0.42 ? 'a third
 
 /* Your writers as you left them. A piece read to its last pages counts as
    read here, and the ribbon moves on; that is the only way it moves on its own. */
-const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = null, positions }) => {
+const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = null, positions = null }) => {
   const writers = await Writer.find({ userId, ...(id ? { _id: id } : {}) }).sort({ updatedAt: -1 });
   const opened = writers.flatMap(writer => writer.pieces.map(piece => piece.articleId).filter(Boolean));
   const current = writers.map(writer => writer.pieces[writer.ribbon]?.articleId).filter(Boolean);
