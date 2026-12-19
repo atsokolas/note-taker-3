@@ -41,19 +41,48 @@ describe('AgentConnectAuthorize', () => {
       </BrowserRouter>
     );
 
-    expect(await screen.findByText('Hermes, as it describes itself')).toBeInTheDocument();
-    expect(screen.queryByText('ABCD-1234')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('The code your agent shows'), { target: { value: 'ABCD-1234' } });
+    expect(await screen.findByText('(Hermes, as it describes itself)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Connect Hermes local' })).toBeInTheDocument();
+    expect(screen.getByText('Enter the code shown in the terminal where you started Hermes local.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Agent code')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Approve and connect' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Agent code'), { target: { value: 'ABCD-1234' } });
     expect(screen.getByText('Read and search everything you have saved and written')).toBeInTheDocument();
     expect(screen.getByText('https://api.noeis.example')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and connect' }));
 
     await waitFor(() => {
       expect(approveAgentConnectSession).toHaveBeenCalledWith('nac_123', { deviceCode: 'ABCD-1234' });
     });
-    expect(await screen.findByText('Approved.')).toBeInTheDocument();
+    expect(await screen.findByText(/approved.*Return to your terminal to finish connecting/)).toBeInTheDocument();
+  });
+
+
+  it('normalizes a code and only enables approval for the complete format', async () => {
+    render(<BrowserRouter><AgentConnectAuthorize searchOverride="?session=nac_123" /></BrowserRouter>);
+    const input = await screen.findByLabelText('Agent code');
+    const approve = screen.getByRole('button', { name: 'Approve and connect' });
+    fireEvent.change(input, { target: { value: 'yhk4' } });
+    expect(input).toHaveValue('YHK4');
+    expect(approve).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'yhk4j84a' } });
+    expect(input).toHaveValue('YHK4-J84A');
+    expect(approve).toBeEnabled();
+    fireEvent.change(input, { target: { value: 'YHK4-J84!' } });
+    expect(approve).toBeDisabled();
+  });
+
+  it('keeps the code and displays an accessible inline error when it does not match', async () => {
+    approveAgentConnectSession.mockRejectedValueOnce({ response: { status: 403, data: { error: 'That is not the code your agent shows.' } } });
+    render(<BrowserRouter><AgentConnectAuthorize searchOverride="?session=nac_123" /></BrowserRouter>);
+    const input = await screen.findByLabelText('Agent code');
+    fireEvent.change(input, { target: { value: 'YHK4-J84A' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and connect' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("That code doesn't match. Check your terminal and try again.");
+    expect(input).toHaveValue('YHK4-J84A');
+    expect(input.getAttribute('aria-describedby').split(' ')).toContain(alert.id);
   });
 
   it('offers the agent and Connections as ways forward when no request is supplied', async () => {
@@ -69,17 +98,17 @@ describe('AgentConnectAuthorize', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This connection request has expired.');
     expect(screen.getByRole('link', { name: 'Open Connections' })).toBeInTheDocument();
     expect(screen.queryByText(/Type the code it shows you/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('The code your agent shows')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Agent code')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve and connect' })).not.toBeInTheDocument();
   });
 
   it('shows recovery when the request expires while approval is being submitted', async () => {
     approveAgentConnectSession.mockRejectedValueOnce({ response: { status: 409, data: { session: { status: 'expired' } } } });
     render(<BrowserRouter><AgentConnectAuthorize searchOverride="?session=nac_123" /></BrowserRouter>);
-    fireEvent.change(await screen.findByLabelText('The code your agent shows'), { target: { value: 'ABCD-1234' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.change(await screen.findByLabelText('Agent code'), { target: { value: 'ABCD-1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and connect' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This connection request has expired.');
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve and connect' })).not.toBeInTheDocument();
     expect(approveAgentConnectSession).toHaveBeenCalledTimes(1);
   });
 
@@ -87,26 +116,26 @@ describe('AgentConnectAuthorize', () => {
     getAgentConnectApprovalSession.mockRejectedValueOnce(new Error('offline'));
     render(<BrowserRouter><AgentConnectAuthorize searchOverride="?session=nac_123" /></BrowserRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Try loading again' }));
-    expect(await screen.findByLabelText('The code your agent shows')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Agent code')).toBeInTheDocument();
     expect(approveAgentConnectSession).not.toHaveBeenCalled();
   });
 
   it('shows the existing approval when the server says the request is already approved', async () => {
     approveAgentConnectSession.mockRejectedValueOnce({ response: { status: 409, data: { session: { status: 'approved' } } } });
     render(<BrowserRouter><AgentConnectAuthorize searchOverride="?session=nac_123" /></BrowserRouter>);
-    fireEvent.change(await screen.findByLabelText('The code your agent shows'), { target: { value: 'ABCD-1234' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText('Approved.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText('Agent code'), { target: { value: 'ABCD-1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and connect' }));
+    expect(await screen.findByText(/approved.*Return to your terminal to finish connecting/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve and connect' })).not.toBeInTheDocument();
   });
 
   it('asks the user to check the agent when approval could not be confirmed', async () => {
     approveAgentConnectSession.mockRejectedValueOnce(new Error('offline'));
     render(<BrowserRouter><AgentConnectAuthorize searchOverride="?session=nac_123" /></BrowserRouter>);
-    fireEvent.change(await screen.findByLabelText('The code your agent shows'), { target: { value: 'ABCD-1234' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.change(await screen.findByLabelText('Agent code'), { target: { value: 'ABCD-1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and connect' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Return to your agent and check the connection.');
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve and connect' })).not.toBeInTheDocument();
     expect(approveAgentConnectSession).toHaveBeenCalledTimes(1);
   });
 });
