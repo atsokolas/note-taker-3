@@ -1,5 +1,6 @@
 import { act, fireEvent, render as renderSync, screen, waitFor, within } from '@testing-library/react';
 import ArticleReader from './ArticleReader';
+import SecondReading from './reader/SecondReading';
 import { getHandoff, readingAgents, requestReading, reviewReading } from '../api/handoffs';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import * as Router from 'react-router-dom';
@@ -137,7 +138,7 @@ describe('ArticleReader', () => {
     fireEvent.click(screen.getByText('Ask my agent'));
     fireEvent.click(await screen.findByText('Request reading'));
     expect(await screen.findByText(/Waiting for Codex/)).toBeVisible();
-    expect(requestReading).toHaveBeenCalledWith(article._id, 'c1');
+    expect(requestReading).toHaveBeenCalledWith(article._id, 'c1', false);
     fireEvent.click(screen.getByText('Check now'));
     const title = await screen.findByText('Codex’s takeaways');
     expect(title.compareDocumentPosition(screen.getByText('Four people came in.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -158,6 +159,52 @@ describe('ArticleReader', () => {
     expect(screen.queryByText('Ask again')).toBeNull();
     await view.rerender(page({ ...article, _id: 'other' }));
     expect(screen.queryByText('The board voted.')).toBeNull();
+  });
+
+  it('distinguishes same-name connections and submits the selected grant', async () => {
+    readingAgents.mockResolvedValue({ ask: 'A brief summary.', detailedAsk: 'A detailed summary.', readers: [
+      { id: 'a', label: 'Muse', work: true, lastUsedAt: new Date().toISOString() },
+      { id: 'b', label: 'Muse' }, { id: 'c', label: 'Muse' }, { id: 'd', label: 'Codex' }
+    ] });
+    requestReading.mockRejectedValueOnce(new Error('Offline'));
+    await render(<MemoryRouter><ArticleReader article={{ _id: 'a1', title: 'Hours', content: '<p>Four people.</p>' }} highlights={[]} /></MemoryRouter>);
+    fireEvent.click(screen.getByText('Ask my agent'));
+    const chooser = await screen.findByLabelText('With');
+    expect(Array.from(chooser.options, item => item.text)).toEqual([
+      'Muse · Work · last used just now', 'Muse · unused', 'Muse · unused (2)', 'Codex'
+    ]);
+    fireEvent.change(chooser, { target: { value: 'c' } });
+    expect(screen.getByText('A brief summary.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Summary'), { target: { value: 'detailed' } });
+    expect(screen.getByText('A detailed summary.')).toBeVisible();
+    fireEvent.click(screen.getByText('Request reading'));
+    expect(await screen.findByText(/Could not reach your agent/)).toBeVisible();
+    expect(requestReading).toHaveBeenCalledWith('a1', 'c', true);
+  });
+
+  it('stays responsive across a three-minute pickup without exhausting the request budget', async () => {
+    jest.useFakeTimers();
+    const waiting = { id: 'h1', to: 'a', context: { id: 'a1' }, status: 'waiting', reading: { recipient: 'Muse' } };
+    getHandoff.mockResolvedValue(waiting);
+    const view = renderSync(<SecondReading articleId="a1" initial={waiting} latest="h1" />);
+    const advance = ms => act(async () => { jest.advanceTimersByTime(ms); });
+    try {
+      await advance(5000);
+      for (let i = 0; i < 5; i++) await advance(30000);
+      await advance(25000);
+      expect(getHandoff).toHaveBeenCalledTimes(6);
+      getHandoff.mockResolvedValueOnce({ ...waiting, status: 'taken', takenBy: 'Muse' });
+      await advance(5000);
+      expect(screen.getByText(/Muse is reading/)).toBeVisible();
+      getHandoff.mockResolvedValue({ ...waiting, status: 'done', takenBy: 'Muse', reading: { summary: 'Two paragraphs.', takeaways: [] } });
+      await advance(5000);
+      expect(screen.getByText('Two paragraphs.')).toBeVisible();
+      await advance(60000);
+      expect(getHandoff).toHaveBeenCalledTimes(8);
+    } finally {
+      view.unmount();
+      jest.useRealTimers();
+    }
   });
 
   it('reopens a prior reading and never reports an unconfirmed bookmark as saved', async () => {
