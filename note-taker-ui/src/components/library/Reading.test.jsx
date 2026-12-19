@@ -13,7 +13,7 @@ jest.mock('./readingModel', () => ({ ...jest.requireActual('./readingModel'), us
 const show = data => {
   const refresh = jest.fn();
   const list = { reading: [], next: [], saw: [], finished: [], shortMinutes: 15, sawDays: 30, ...data };
-  useReading.mockReturnValue({ list, refresh });
+  useReading.mockReturnValue({ list, refresh, applyOrder: jest.fn() });
   render(<MemoryRouter><Reading /></MemoryRouter>);
   return refresh;
 };
@@ -87,7 +87,7 @@ test('a failed move can be retried from the same row', async () => {
 async function dragArticle(title, destination, cancel = false) {
   const handle = screen.getByText(title).closest('li').querySelector('.reading-grip');
   const previous = document.elementFromPoint;
-  document.elementFromPoint = () => screen.getByRole('heading', { name: destination });
+  document.elementFromPoint = () => screen.queryByRole('heading', { name: destination }) || screen.getByText(destination);
   const pointer = (type, y) => Object.assign(new MouseEvent(type, {
     bubbles: true, clientX: 25, clientY: y, button: 0
   }), { isPrimary: true, pointerType: 'touch', pointerId: 1 });
@@ -95,7 +95,7 @@ async function dragArticle(title, destination, cancel = false) {
     fireEvent(handle, pointer('pointerdown', 300));
     fireEvent(document, pointer('pointermove', 275));
     fireEvent(document, pointer('pointermove', 100));
-    await waitFor(() => expect(document.querySelector('[data-receiving]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('[data-receiving], [data-insert]')).toBeTruthy());
     // The pointer sensor suppresses clicks briefly after release.
     jest.useFakeTimers();
     await act(async () => {
@@ -116,10 +116,39 @@ test.each(['saw', 'next'])('a single article from %s can be dragged into empty R
   expect(setArticlePlacement).toHaveBeenLastCalledWith('a', 'reading');
 });
 
+test.each(['reading', 'next'])('reorders %s without moving articles or downloading the whole list again', async lane => {
+  const rows = [{ id: 'a', title: 'First' }, { id: 'b', title: 'Second' }, { id: 'c', title: 'Third' }];
+  const refresh = show({ [lane]: rows });
+  const { applyOrder } = useReading();
+  setArticlePlacement.mockClear();
+  await dragArticle('Third', 'Second');
+  expect(orderReading).toHaveBeenLastCalledWith(lane, ['a', 'c', 'b']);
+  expect(applyOrder).toHaveBeenCalledWith(lane, [rows[0], rows[2], rows[1]]);
+  expect(setArticlePlacement).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+test('Reading now keeps the server order after a failed reorder', async () => {
+  orderReading.mockRejectedValueOnce(new Error('offline'));
+  const refresh = show({ reading: [{ id: 'b', title: 'Book', book: true }, { id: 'a', title: 'Essay' }] });
+  fireEvent.click(screen.getByRole('button', { name: 'Reorder Essay' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Up' }));
+  expect(await screen.findByText(/didn’t save/)).toBeVisible();
+  expect(useReading().applyOrder).not.toHaveBeenCalled();
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+test('a writer moves from an Up next volume to an article in Reading now', async () => {
+  const writer = { _id: 'writer', name: 'Author', current: { articleId: 'article', index: 0, number: 1 }, count: 5 };
+  show({ reading: [{ id: 'a', title: 'First' }], next: [{ id: 'writer', title: 'Essay', writer }] });
+  await dragArticle('Essay', 'Reading now');
+  expect(orderReading).toHaveBeenLastCalledWith('reading', ['article', 'a']);
+});
+
 test('a drop on the Up next heading inserts before the first item', async () => {
   show({ next: [{ id: 'a', title: 'Essay' }], saw: [{ id: 'b', title: 'Story' }] });
   await dragArticle('Story', 'Up next');
-  await waitFor(() => expect(orderReading).toHaveBeenCalledWith(['b', 'a']));
+  await waitFor(() => expect(orderReading).toHaveBeenCalledWith('next', ['b', 'a']));
   expect(setArticlePlacement).toHaveBeenLastCalledWith('b', 'later');
 });
 
@@ -145,7 +174,7 @@ test('keyboard reordering persists the whole order, without changing length labe
   expect(screen.getByText('Long').closest('li')).toHaveTextContent('this weekend');
   fireEvent.click(screen.getByRole('button', { name: 'Reorder Long' }));
   fireEvent.click(screen.getByRole('button', { name: 'Up' }));
-  await waitFor(() => expect(orderReading).toHaveBeenCalledWith(['b','a']));
+  await waitFor(() => expect(orderReading).toHaveBeenCalledWith('next', ['b','a']));
 });
 
 test('Up next and Inbox stay reachable even when the queue is empty', () => {

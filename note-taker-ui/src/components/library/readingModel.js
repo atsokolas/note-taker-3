@@ -19,7 +19,12 @@ export const useReading = () => {
     });
     return () => { live = false; };
   }, [account, revision]);
-  return { ...(account === result.account ? result : {}), refresh };
+  const applyOrder = (lane, rows) => {
+    setResult(previous => previous.account === account
+      ? { account, list: { ...previous.list, [lane]: rows, hasOrder: true } }
+      : previous);
+  };
+  return { ...(account === result.account ? result : {}), refresh, applyOrder };
 };
 
 export const readPath = item => {
@@ -38,6 +43,7 @@ export const eveningChoices = (list, budget) => {
   const first = list.reading[0] || list.next[0];
   if (!first) return [];
   const time = item => item.left || item.minutes || Infinity;
+  if (budget === 'order') return [first, ...list.next.filter(item => item !== first)];
   const available = budget - time(first);
   const rest = list.next.filter(item => item !== first && time(item) <= available);
   return [first, ...rest];

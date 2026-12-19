@@ -49,14 +49,19 @@ const buildReadingRoomRouter = ({
   });
 
   router.put('/api/library/reading/order', auth, humanOnly, async (req, res) => {
-    const ids = req.body?.ids;
-    if (!idsOnly(ids) || ids.length > 10000 || new Set(ids).size !== ids.length) return res.sendStatus(400);
+    const { ids, lane = 'next' } = req.body || {};
+    if (lane !== 'reading' && lane !== 'next') return res.sendStatus(400);
+    if (!idsOnly(ids) || ids.length > 10000 || new Set(ids.map(id => id.toLowerCase())).size !== ids.length) return res.sendStatus(400);
     const userId = owner(req);
     try {
       const match = { userId, _id: { $in: ids } };
-      const [sources, writers] = await Promise.all([Article.countDocuments(match), Writer.countDocuments(match)]);
+      // Reading now always uses the open article ID, including a writer's current essay.
+      const [sources, writers] = await Promise.all([
+        Article.countDocuments(match), lane === 'next' ? Writer.countDocuments(match) : 0
+      ]);
       if (sources + writers !== ids.length) return res.sendStatus(409);
-      await User.updateOne({ _id: userId }, { $set: { readingOrder: ids } });
+      const field = lane === 'reading' ? 'readingNowOrder' : 'readingOrder';
+      await User.updateOne({ _id: userId }, { $set: { [field]: ids } });
       res.sendStatus(204);
     } catch (_) { res.sendStatus(503); }
   });

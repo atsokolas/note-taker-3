@@ -45,6 +45,7 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     assert.deepEqual(initial.reading.map(item => item.title), ['Halfway through']);
     assert.deepEqual(initial.saw.map(item => item.via), ['New from Stratechery']);
     assert.deepEqual(initial.next, []);
+    assert.equal(initial.hasOrder, false);
     assert.equal(initial.invitation, null);
     const room = await (await fetch(`${base}/api/library/reading-room?tz=0`)).json();
     assert.equal(room.pick.articleId, String(oldest._id));
@@ -103,6 +104,25 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     const ordered = await read();
     assert.deepEqual(ordered.next.map(item => item.title), ['B','A']);
     assert.ok(!ordered.reading.some(item => item.title === 'Halfway through'));
+    assert.equal(ordered.hasOrder, true);
+    const [lead, other] = await Article.create(['My lead', 'More recent'].map((title, index) => ({
+      title, url: 'https://order.test/' + index, userId, placement: 'reading', placementAt: new Date(), content: body
+    })));
+    const nowOrder = ids => put('/order', { lane: 'reading', ids });
+    assert.equal((await put('/order', { lane: 'inbox', ids: [] })).status, 400);
+    assert.equal((await nowOrder([lead._id, lead._id])).status, 400);
+    assert.equal((await nowOrder([lead._id, excluded[4]._id])).status, 409);
+    assert.equal((await nowOrder([lead._id, other._id])).status, 204);
+    await ArticleReadingState.create({ userId, articleId: other._id, ratio: .55,
+      anchor: { text: 'still here', startOffsetApprox: 9 }, visitedAt: new Date(Date.now() + 10000) });
+    const reopened = await read();
+    assert.deepEqual(reopened.reading.slice(0, 2).map(row => row.title), ['My lead', 'More recent']);
+    assert.equal(reopened.reading[1].ratio, .55);
+    assert.deepEqual(reopened.next.map(row => row.title), ['B', 'A']);
+    assert.equal((await put('/order', { lane: 'next', ids: [a._id, b._id] })).status, 204);
+    assert.equal((await read()).reading[0].title, 'My lead');
+    await Article.updateOne({ _id: lead._id }, { $set: { readingClosedAt: new Date(), placement: 'stream' } });
+    assert.equal((await read()).reading[0].title, 'More recent');
     const q = await Question.create({ userId, text: 'Why?', inquiry: { run: { passages: [
       { articleId: String(a._id) }, { articleId: String(excluded[4]._id) }
     ] } } });
@@ -132,6 +152,9 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     await require('../../services/writerArchive').attachSaved({ writer, Article, ArticleReadingState });
     await writer.save();
     assert.equal(writer.ribbon, 1);
+    assert.equal((await nowOrder([writer._id])).status, 409);
+    assert.equal((await nowOrder([b._id, other._id])).status, 204);
+    assert.equal((await read()).reading[0].title, 'B');
     assert.equal((await read()).reading.find(item => item.title === 'B').writer.name, 'Writer');
     const parked = await choose(b, 'later');
     assert.equal(parked.next.filter(item => item.title === 'B').length, 1);

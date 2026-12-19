@@ -74,6 +74,7 @@ const userSchema = new mongoose.Schema({
   signedInSince: { type: Date, default: null },
   agentProfile: { type: userAgentProfileSchema, default: () => ({}) },
   agentProtocolPolicy: { type: userAgentProtocolPolicySchema, default: () => ({}) },
+  readingNowOrder: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
   readingOrder: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
   declinedWriterSites: { type: [String], default: undefined },
   morningPaper: { type: morningPaperSettingsSchema, default: () => ({}) }

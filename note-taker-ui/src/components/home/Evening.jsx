@@ -53,7 +53,8 @@ function Choice({ item, resume, alternate, onSwap, refresh }) {
 
 export default function Evening() {
   const { list, failed, refresh } = useReading();
-  const [budget, setBudget] = useState(20);
+  const [time, setTime] = useState(null);
+  const budget = time ?? (list?.hasOrder ? 'order' : 20);
   const [choice, choose] = useState(0);
   const [first, ...others] = list ? eveningChoices(list, budget) : [];
   const next = others.length ? others[choice % others.length] : null;
@@ -62,7 +63,8 @@ export default function Evening() {
   return <section className="evening" aria-label="Continue reading">
     <div className="reading-line">
       <h2>This evening</h2>
-      {first && <select aria-label="Reading time" value={budget} onChange={e => { setBudget(Number(e.target.value)); choose(0); }}>
+      {first && <select aria-label="Reading time" value={budget} onChange={e => { setTime(e.target.value); choose(0); }}>
+        {list.hasOrder && <option value="order">My order</option>}
         {[10, 20, 30, 45, 60].map(time => <option key={time} value={time}>About {time} minutes</option>)}
       </select>}
     </div>

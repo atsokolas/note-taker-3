@@ -12,6 +12,7 @@ export async function moveReadingItem({ id, writer }, placement) {
     ? writer.current.articleId || await openPiece(id, writer.current.index)
     : id;
   await setArticlePlacement(articleId, placement);
+  return articleId;
 }
 
 export function ReadingItemMove({ item, current, onMoved }) {

@@ -4,7 +4,8 @@ Use an isolated test account. This change reads article placements, reading posi
 
 ## Selection
 
-- Home starts with the most recently visited open piece. With no open pieces it starts at the top of Up next. The second suggestion is the first chosen item whose measured duration fits the remaining time. No duration or no fit means no second suggestion. The time menu never changes order.
+- Reading now and Up next each keep a separate order. New arrivals follow the ranked items, most recently visited first in Reading now and oldest choice first in Up next. Only visible items count. When the first article leaves, the next one takes its place.
+- Home leads with the first item in Reading now, falling back to Up next. With a saved order, My order pairs it with the first remaining Up next item regardless of length. Choosing a time limit filters that second slot by the remaining minutes without changing either list. With no saved order, the initial time limit is 20 minutes. An empty queue leaves the second slot empty.
 - Reading omits hidden, archived, debug and finished sources. A writer has one ribbon. Choosing a different essay changes the ribbon, preserving earlier paragraph positions. A second deliberate save from the same site can offer a collection. Sites already collected or declined stay quiet.
 - An explicit choice takes precedence over previous reading progress. The next saved paragraph brings the article back to Reading now. Moving to Inbox starts a new 30-day window, including for older articles.
 - Inbox holds recent undecided material. Archive moves an item to Underneath. The 30-day window only applies to undecided arrivals. The clock never advances a writer.
@@ -24,6 +25,14 @@ Use an isolated test account. This change reads article placements, reading posi
 9. Choose Move on a search result and its preview. Verify the horizontal choices stay in view near each screen edge. Check arrow keys, Escape, an outside tap and scrolling. Keep the reader closed. Reload and verify the chosen list appears on the row. Check the same choice from Home and My questions. A move on a writer applies to the current essay and preserves its place in the sequence.
 
 10. Drag a title or its grip from Up next and Inbox to Reading now, including when the destination is empty. Check the blue rule, reload and confirm the article is first. Drag onto the Up next heading to put a piece first, or onto a queued title to reorder. Escape and dropping outside a list must leave the order alone. Try the sidebar Reading target from All sources, and check that books can still be filed into folders.
+
+11. Move a book and a partly read essay up and down in Reading now, then reorder a writer in Up next. Reload and verify the first items on Home. Read further in a lower article and verify it keeps its position. Check a failed save restores the server order. Try My order with a long essay, set a time limit, and return to My order.
+
+## Reorder request check
+
+Use a local production UI build in Chromium with a disposable account. Compare the same workflow against commit 0715eb07. Supply deterministic lists of 4 and 200 articles in Up next. Count Reading API requests between moving the second article up one place and the new first row settling. Capture the first move after load and three more on each list. Verify the saved ID order and rendered titles after every move. On failure or a move between lists, refresh from the server.
+
+On all eight trials the original UI sent one order write and fetched the entire Reading list. The changed UI sent one write and reused the displayed rows after success. The generated list responses were 429 and 17,967 bytes respectively. This measures network work only. It establishes no latency improvement on a physical device.
 
 ## Local evidence
 

@@ -40,13 +40,21 @@ const byPlace = rows => new Map(rows.map(place => [id(place.articleId), place]))
 const placesFor = (ArticleReadingState, userId, filter = {}) =>
   ArticleReadingState.find({ userId, ...filter }).select('articleId ratio visitedAt').lean().exec();
 
+// Keep the chosen order. Unranked arrivals follow in each list's usual order.
+const arrange = (rows, saved, direction) => {
+  const order = new Map((saved || []).map((key, index) => [id(key), index]));
+  const rank = item => order.get(item.id) ?? order.size;
+  rows.sort((a, b) => rank(a) - rank(b) || direction * (date(a.at) - date(b.at)) || a.id.localeCompare(b.id));
+  return order.has(rows[0]?.id);
+};
+
 const readingList = async ({ Article, ArticleReadingState, Writer, User }, userId, now = Date.now()) => {
   const since = new Date(now - SAW_DAYS * DAY);
   const positions = placesFor(ArticleReadingState, userId, { ratio: { $gt: 0 } });
   const [places, volumes, account] = await Promise.all([
     positions,
     readWriters({ Writer, Article, ArticleReadingState, userId, positions }),
-    User.findById(userId).select('readingOrder declinedWriterSites').lean()
+    User.findById(userId).select('readingOrder readingNowOrder declinedWriterSites').lean()
   ]);
   const ribbonIds = volumes.map(({ writer }) => writer.pieces[writer.ribbon]?.articleId).filter(Boolean);
   const rows = await Article.aggregate([
@@ -111,13 +119,11 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
     const piece = writer.current;
     next.push({ id: id(writer._id), title: piece.title, minutes: piece.minutes, by: writer.name, writer, at: writer.foundAt });
   }
-  const order = new Map((account?.readingOrder || []).map((key, i) => [id(key), i]));
-  const rank = item => order.get(item.id) ?? order.size;
-  next.sort((a, b) => rank(a) - rank(b) || date(a.at) - date(b.at) || a.id.localeCompare(b.id));
-  reading.sort((a, b) => date(b.at) - date(a.at));
+  const orderedReading = arrange(reading, account?.readingNowOrder, -1);
+  const orderedNext = arrange(next, account?.readingOrder, 1);
   saw.sort((a, b) => date(b.at) - date(a.at));
   const invitation = secondSave(rows, saw[0], current, [...(account?.declinedWriterSites || []), ...volumes.map(v => v.writer.site)]);
-  return { reading, next, saw, finished, invitation, shortMinutes: TONIGHT_MINUTES, sawDays: SAW_DAYS };
+  return { reading, next, saw, finished, invitation, hasOrder: orderedReading || orderedNext, shortMinutes: TONIGHT_MINUTES, sawDays: SAW_DAYS };
 };
 
 // Only deliberate saves count. Two posts from a feed or a batch of agent finds are not a request.

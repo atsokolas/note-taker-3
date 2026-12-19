@@ -83,6 +83,23 @@ describe('Home', () => {
     expect(screen.getByRole('link', { name: 'View Up next' })).toHaveAttribute('href', '/library#up-next');
   });
 
+  it('leads with both chosen rows until the reader asks for a time limit', async () => {
+    getReadingList.mockResolvedValue({
+      hasOrder: true,
+      reading: [{ id: 'a', title: 'My first choice', left: 8 }, { id: 'b', title: 'More recent', left: 1 }],
+      next: [{ id: 'c', title: 'A long essay', minutes: 50 }, { id: 'd', title: 'Brief', minutes: 5 }],
+      saw: []
+    });
+    renderHome();
+    expect(await screen.findByText('A long essay')).toBeVisible();
+    const choices = () => [...document.querySelectorAll('.evening__choice h3')].map(node => node.textContent);
+    expect(choices()).toEqual(['My first choice', 'A long essay']);
+    fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: '20' } });
+    expect(choices()).toEqual(['My first choice', 'Brief']);
+    fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: 'order' } });
+    expect(choices()).toEqual(['My first choice', 'A long essay']);
+  });
+
   it('opens the last article independently of a slow shelf', async () => {
     readHome.mockReturnValueOnce(new Promise(() => {}));
     getReadingList.mockResolvedValue({ reading: [{ id: 'harbor', ratio: 0.5 }], next: [], saw: [] });

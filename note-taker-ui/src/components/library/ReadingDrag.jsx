@@ -7,7 +7,7 @@ import {
 import { readingSections } from './LibraryLinks';
 
 // The heading, shelf shortcut and section all point to the same destination.
-// Only Up next has positions. Reading now and Inbox put a moved piece first.
+// Rows in both ordered lists are insertion targets. Inbox stays chronological.
 function readingTarget({ active, pointerCoordinates }) {
   if (!pointerCoordinates) return [];
   const { x, y } = pointerCoordinates;
@@ -15,7 +15,8 @@ function readingTarget({ active, pointerCoordinates }) {
   const target = hit?.closest('[data-reading-drop]');
   if (!target || hit.closest('[data-dragging]')) return [];
   const id = target.dataset.readingDrop;
-  const { lane, index } = active.data.current;
+  const { lane, index, item } = active.data.current;
+  if (item.book && id !== readingSections.reading.placement && !target.closest('.is-reading')) return [];
   if (id === readingSections[lane].placement && (lane === 'saw' || index === 0)) return [];
   if (id === active.id) return [];
   return [{ id }];
@@ -32,7 +33,7 @@ export function ReadingDrag({ children, drop }) {
   const [dragged, setDragged] = useState(null);
   const finish = ({ active, over }) => {
     setDragged(null);
-    if (over) drop(active.data.current, over.data.current.destination, over.data.current.index);
+    if (over) drop(active.data.current, over.data.current.lane, over.data.current.index);
   };
   return <DndContext sensors={sensors} collisionDetection={readingTarget}
     onDragStart={({ active }) => setDragged(active.data.current.item)}
@@ -46,7 +47,7 @@ export function ReadingDrag({ children, drop }) {
 
 export function ReadingSection({ lane, children }) {
   const destination = readingSections[lane];
-  const { setNodeRef, isOver } = useDroppable({ id: destination.placement, data: { destination } });
+  const { setNodeRef, isOver } = useDroppable({ id: destination.placement, data: { lane } });
   return <section ref={setNodeRef} className={'reading-section is-' + lane} aria-labelledby={destination.id}
     data-reading-drop={destination.placement} data-receiving={isOver || undefined}>{children}</section>;
 }
@@ -60,9 +61,9 @@ function Grip({ source, count, drop }) {
   const { lane, item, index } = source;
   const step = offset => {
     show(false);
-    drop(source, readingSections.next, index + offset);
+    drop(source, lane, index + offset);
   };
-  if (lane !== 'next' || count < 2) return <span className="reading-grip" aria-hidden="true">{dots}</span>;
+  if (lane === 'saw' || count < 2) return <span className="reading-grip" aria-hidden="true">{dots}</span>;
   return <div className="reading-grip">
     <button type="button" aria-expanded={menu} aria-label={'Reorder ' + item.title}
       onClick={() => show(!menu)}>{dots}</button>
@@ -75,10 +76,10 @@ function Grip({ source, count, drop }) {
 
 export function ReadingRow({ item, lane, index, count, fading, children, drop }) {
   const source = { item, lane, index };
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.id, data: source, disabled: item.book });
-  const queued = lane === 'next';
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.id, data: source });
+  const ordered = lane !== 'saw';
   const { setNodeRef: setTarget, isOver, active } = useDroppable({
-    id: item.id, disabled: !queued, data: { destination: readingSections.next, index }
+    id: item.id, disabled: !ordered, data: { lane, index }
   });
   const rowRef = useCombinedRefs(setNodeRef, setTarget);
   const start = event => {
@@ -87,13 +88,12 @@ export function ReadingRow({ item, lane, index, count, fading, children, drop })
     if (event.target.closest('.reading-grip div')) return;
     listeners?.onPointerDown(event);
   };
-  const after = active?.data.current.lane === 'next' && active.data.current.index < index;
+  const after = active?.data.current.lane === lane && active.data.current.index < index;
   return <li ref={rowRef} className="reading-row"
     data-fading={fading || undefined} data-dragging={isDragging || undefined}
-    data-reading-drop={queued ? item.id : undefined} data-insert={isOver ? after ? 'after' : 'before' : undefined}
-    onPointerDown={item.book ? undefined : start}
-    onDragStart={event => { if (!item.book) event.preventDefault(); }}>
-    {!item.book && <Grip source={source} count={count} drop={drop} />}
+    data-reading-drop={ordered ? item.id : undefined} data-insert={isOver ? after ? 'after' : 'before' : undefined}
+    onPointerDown={start} onDragStart={event => event.preventDefault()}>
+    <Grip source={source} count={count} drop={drop} />
     {children}
   </li>;
 }
