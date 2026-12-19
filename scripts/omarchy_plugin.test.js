@@ -245,6 +245,25 @@ for (const file of ['bin/noeis-open', 'bin/noeis-setup']) {
 assert.doesNotMatch(read('Service.qml'), /setText\(/, 'the session is written only by its private writer');
 assert.match(read('Service.qml'), /umask 077 [^\n]*chmod 700 [^\n]*mktemp [^\n]*chmod 600 [^\n]*read -r[^\n]*mv -f /, 'the token goes into a new private file that replaces the session, never into the old one');
 
+// Keep the curl response limit on the transport, and credentials off its args.
+{
+  const service = read('Service.qml');
+  assert.doesNotMatch(service, /XMLHttpRequest/);
+  assert.match(service, /"curl", "-q", "--silent", "--globoff", "--proto", "=https"/);
+  assert.match(service, /"--max-time", String\(Model.REQUEST_MS \/ 1000\), "--max-filesize", String\(Model.REPLY_BYTES\)/);
+  assert.match(service, /write\(input\)[\s\S]*?stdinEnabled = false/);
+  assert.strictEqual(Model.apiInput('t\r\n', null), null);
+  assert.strictEqual(Model.apiInput('t\n', null), null);
+  assert.strictEqual(Model.apiInput('', null), 'header = "Accept: application/json"\n');
+  const config = Model.apiInput('token.a-_b', { text: 'A "quote", a \\ and a newline\n日本語' });
+  assert.match(config, /^header = "Authorization: Bearer token\.a-_b"$/m);
+  const data = config.match(/^data-binary = (".*")$/m)[1];
+  assert.deepStrictEqual(JSON.parse(JSON.parse(data)), { text: 'A "quote", a \\ and a newline\n日本語' });
+  assert.deepStrictEqual(plain(Model.apiResult(0, '{"items":[1]}\n200')), { status: 200, body: { items: [1] } });
+  assert.deepStrictEqual(plain(Model.apiResult(0, '\n401')), { status: 401, body: null });
+  assert.deepStrictEqual(plain(Model.apiResult(63, '{"items":[1]}\n200')), { status: 0, body: null });
+}
+
 // A stale notification or the read shortcut must never open a signed-out cache.
 {
   const handoff = read('Service.qml').match(/function inApp\(ask, here\) \{[\s\S]*?\n  \}/)[0];
@@ -370,6 +389,9 @@ inThrowawayHome({
   assert.strictEqual(flags, '--ozone-platform=wayland\n--load-extension=/mine\n', 'nothing of Noeis is loaded into Chromium; the rest is kept');
   assert.match(setup(), /nothing to change/, 'a second run changes nothing');
   // The Noeis app has its own launcher entry, so setup's give way to it.
+  // Seed the older entries even when Nightstand is installed on the test host.
+  write('.local/share/applications/Noeis.desktop', 'Exec=noeis-open --web\n');
+  write('.local/share/applications/Noeis reader.desktop', 'Exec=noeis-open %U\n');
   write('.local/bin/nightstand', '#!/bin/sh\n');
   fs.chmodSync(at('.local/bin/nightstand'), 0o755);
   const native = { ...env, PATH: `${at('.local/bin')}:${env.PATH}` };

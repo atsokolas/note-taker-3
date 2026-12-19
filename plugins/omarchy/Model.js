@@ -10,13 +10,34 @@ var APP = "https://www.noeis.io"
 var API = "https://note-taker-3-unrg.onrender.com"
 
 // Ceilings on what the server can make the shell hold: a request is given
-// up after REQUEST_MS, an answer longer than REPLY_CHARS is refused before
+// up after REQUEST_MS, an answer longer than REPLY_BYTES is refused before
 // it is parsed, and text is clipped before a Text item shows it.
 var REQUEST_MS = 60000
-var REPLY_CHARS = 16 * 1024 * 1024
+var REPLY_BYTES = 16 * 1024 * 1024
 var TITLE_CHARS = 300
 var BLOCK_CHARS = 20000
 var MAX_BLOCKS = 10000
+
+// curl's config parser reads the JSON payload and bearer header from stdin.
+function apiInput(token, body) {
+  if (token && /[^A-Za-z0-9._~+\/=-]/.test(token)) return null
+  var config = 'header = "Accept: application/json"\n'
+  if (token) config += 'header = "Authorization: Bearer ' + token + '"\n'
+  if (body !== null) {
+    var json = JSON.stringify(body).replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+    config += 'header = "Content-Type: application/json"\ndata-binary = "' + json + '"\n'
+  }
+  return config
+}
+
+function apiResult(code, output) {
+  var result = { status: 0, body: null }
+  // The last line is curl's HTTP status. Discard partial bodies on any error.
+  if (code !== 0 || !/\n[1-5]\d\d$/.test(output)) return result
+  result.status = Number(output.slice(-3))
+  try { result.body = JSON.parse(output.slice(0, -4)) } catch (e) {}
+  return result
+}
 
 // A server named in the environment is used only over https; anything else
 // falls back to noeis.io's own.

@@ -13,8 +13,7 @@ import "Model.js" as Model
 // ~/.config/noeis/omarchy.json, a 0600 file in a 0700 directory. It can
 // bring links, files and text in, search, read, and see the nightstand,
 // nothing more, and lasts until you sign out here or revoke it under
-// Connected agents. Requests go through XMLHttpRequest, over https only, so
-// the token never sits in a process's arguments.
+// Connected agents. Requests use curl over HTTPS, with the token and request body on stdin.
 Item {
   id: root
 
@@ -46,35 +45,44 @@ Item {
   //      request past its deadline, or an answer past the ceiling, is given
   //      up and answers as status 0, unreachable.
   function request(method, path, body, done) {
-    var seq = sessionSeq
-    var xhr = new XMLHttpRequest()
-    var deadline = deadlineTimer.createObject(root, { xhr: xhr })
-    xhr.onreadystatechange = function() {
-      if (xhr.readyState === XMLHttpRequest.HEADERS_RECEIVED && Number(xhr.getResponseHeader("Content-Length")) > Model.REPLY_CHARS) return xhr.abort()
-      if (xhr.readyState !== XMLHttpRequest.DONE) return
-      deadline.destroy()
-      if (seq !== root.sessionSeq) return
-      var status = xhr.responseText.length > Model.REPLY_CHARS ? 0 : xhr.status
-      var reply = null
-      if (status) try { reply = JSON.parse(xhr.responseText) } catch (e) { reply = null }
-      if (status === 401 && root.signedIn) return root.forget(true)
-      if (done) done(status, reply)
+    var input = Model.apiInput(sessionKey, body)
+    if (input === null) {
+      if (done) done(0, null)
+      return
     }
-    xhr.open(method, apiUrl + path)
-    xhr.setRequestHeader("Accept", "application/json")
-    if (signedIn) xhr.setRequestHeader("Authorization", "Bearer " + session.token)
-    if (body !== null) xhr.setRequestHeader("Content-Type", "application/json")
-    xhr.send(body === null ? null : JSON.stringify(body))
+    apiRequest.createObject(root, { method: method, url: apiUrl + path, input: input, seq: sessionSeq, done: done })
   }
 
-  // XMLHttpRequest has no timeout of its own; aborting finishes the request.
   Component {
-    id: deadlineTimer
-    Timer {
-      property var xhr
-      interval: Model.REQUEST_MS
+    id: apiRequest
+    Process {
+      required property string method
+      required property string url
+      required property string input
+      required property int seq
+      required property var done
+
+      // curl bounds the download even when the server omits Content-Length.
+      // Ignore curlrc and URL globbing. Do not opt into redirects or decompression.
+      command: ["curl", "-q", "--silent", "--globoff", "--proto", "=https",
+        "--max-time", String(Model.REQUEST_MS / 1000), "--max-filesize", String(Model.REPLY_BYTES),
+        "--write-out", "\n%{http_code}", "--config", "-", "--request", method, "--url", url]
+      stdinEnabled: true
       running: true
-      onTriggered: xhr.abort()
+      onStarted: {
+        write(input)
+        input = ""
+        stdinEnabled = false
+      }
+      stdout: StdioCollector { id: response; waitForEnd: true }
+      onExited: function(code) {
+        if (seq === root.sessionSeq) {
+          var result = Model.apiResult(code, response.text)
+          if (result.status === 401 && root.signedIn) root.forget(true)
+          else if (done) done(result.status, result.body)
+        }
+        destroy()
+      }
     }
   }
 
