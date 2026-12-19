@@ -361,8 +361,12 @@ connection that was not approved with `noeis connect … --work`. With it, the
 connection's own read or read-write access applies to Work too, so the last
 four need read-write:
 
-- `list_work` (full unfiltered notes, mixed-kind lines and folders)
-- `list_work_actions` (open tasks; optional list, includeDone and limit filters)
+`list_work` is the full unfiltered dump (notes, mixed-kind lines, folders);
+`list_work_actions` is the to-do list (open tasks; optional list, includeDone
+and limit filters).
+
+- `list_work`
+- `list_work_actions`
 - `get_work_note`
 - `create_work_note`
 - `update_work_note`
