@@ -34,7 +34,7 @@ export const labelOf = (id) => {
   return { title: hung.label, by: hung.credit };
 };
 
-const WallWalk = ({ settings, onHang, onCancel }) => {
+const WallWalk = ({ settings, onHang, onCancel, weather, onPreviewSky }) => {
   const [trying, setTrying] = useState(settings.backdrop);
   const [style, setStyle] = useState(backdropById(settings.backdrop)?.style || SKY_STYLES[0].id);
   const dialog = useRef(null);
@@ -61,6 +61,7 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
   const walk = (by) => setTrying(at(STOPS[(stopOf(trying) + by + STOPS.length) % STOPS.length]));
   const cancel = () => {
     applyUiSettingsToRoot(document.documentElement, settings);
+    weather?.cancel();
     onCancel();
   };
   const restyle = (next) => {
@@ -71,6 +72,13 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
   const { title, by } = labelOf(trying);
   const here = STOPS[stopOf(trying)];
   const sky = backdropById(trying)?.landscape;
+
+  useLayoutEffect(() => { onPreviewSky?.(Boolean(sky)); }, [sky, onPreviewSky]);
+  const hang = () => {
+    if (sky) weather?.save();
+    else weather?.cancel();
+    onHang(trying);
+  };
 
   // Outside #root, which is the page that steps back.
   return createPortal(
@@ -102,11 +110,11 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
       <div className="wall-walk__actions">
         <button type="button" onClick={cancel}>Cancel</button>
         {/* eslint-disable-next-line jsx-a11y/no-autofocus -- Avlio's walk lands on Hang it */}
-        <button type="button" className="wall-walk__hang" autoFocus onClick={() => onHang(trying)}>Hang it</button>
+        <button type="button" className="wall-walk__hang" autoFocus onClick={hang}>Hang it</button>
       </div>
       <div className="wall-walk__plaque">
         <button type="button" className="wall-walk__step" aria-label="Previous" onClick={() => walk(-1)}>‹</button>
-        <p aria-live="polite"><b>{title}</b><small>{by}</small></p>
+        <p aria-live="polite"><b>{title}</b><small>{sky && weather?.enabled ? weather.status || by : by}</small></p>
         <button type="button" className="wall-walk__step" aria-label="Next" onClick={() => walk(1)}>›</button>
         {sky ? (
           <div className="wall-walk__styles" role="group" aria-label="Painting style">
@@ -115,6 +123,12 @@ const WallWalk = ({ settings, onHang, onCancel }) => {
                 {option.label}
               </button>
             ))}
+          </div>
+        ) : null}
+        {sky && weather ? (
+          <div className="wall-walk__weather">
+            <button type="button" aria-pressed={weather.enabled} onClick={weather.toggle} aria-describedby="sky-provider">Local weather</button>
+            <small id="sky-provider">Shares approximate location with <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
           </div>
         ) : null}
       </div>

@@ -115,6 +115,7 @@ const BROWSER_ONLY = {
   'components/wiki/wikiVisitTracker.js': 'what this screen showed on its last visit',
   'hooks/integrations/useAgentBridge.js': 'whether this computer can reach the local agent bridge',
   'pages/reviewerFixtureSetup.js': 'test fixtures',
+  'settings/wallWeather.js': "consent to use this browser's location must not enable location sharing on another device",
   'settings/omarchyColors.js': "this computer's Omarchy colours",
   'system/authScopedSnapshotCache.js': 'a copy of Home and the shelf to paint before the server answers',
   'settings/uiPreferences.js': 'a copy of the saved theme to paint before the server answers',

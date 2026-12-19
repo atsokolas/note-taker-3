@@ -150,10 +150,32 @@ html[data-hour='lamplight'] body::after {
 html[data-ui-wall] { --noeis-wall: var(--wall-golden); background: var(--noeis-canvas); }
 html[data-ui-wall][data-light='day'] { --noeis-wall: var(--wall-day); }
 html[data-ui-wall][data-light='night'] { --noeis-wall: var(--wall-night); }
+html[data-ui-sky][data-sky-light='day'] { --noeis-wall: var(--wall-day); }
+html[data-ui-sky][data-sky-light='golden'] { --noeis-wall: var(--wall-golden); }
+html[data-ui-sky][data-sky-light='night'] { --noeis-wall: var(--wall-night); }
+html[data-ui-sky][data-sky-weather='rain'],
+html[data-ui-sky][data-sky-weather='storm'] { --noeis-wall: var(--wall-rain); }
+html[data-ui-sky][data-sky-weather='snow'] { --noeis-wall: var(--wall-snow); }
+html[data-ui-sky][data-sky-weather='cloud'] { --sky-grade: saturate(.8) brightness(.96); }
+html[data-ui-sky][data-sky-weather='overcast'] { --sky-grade: saturate(.55) brightness(.87); }
+html[data-ui-sky][data-sky-weather='fog'] { --sky-grade: saturate(.35) contrast(.72); }
+html[data-ui-sky][data-sky-weather='storm'] { --sky-grade: brightness(.62); }
+html[data-ui-sky][data-sky-light='night']:is([data-sky-weather='rain'], [data-sky-weather='snow'], [data-sky-weather='storm']) { --sky-grade: brightness(.46) saturate(.8); }
+html[data-ui-sky][data-sky-light='golden']:is([data-sky-weather='rain'], [data-sky-weather='snow']) { --sky-grade: sepia(.19) brightness(.9); }
+
+/* Keep the windmill inside the frame. Portrait crops follow one landmark. */
+html[data-painted-sky='prairie'] { --wall-position: 84% center; }
+@media (max-aspect-ratio: 4/3) {
+  html[data-painted-sky='city'] { --wall-position: 76% center; }
+  html[data-painted-sky='dusklake'] { --wall-position: 71% center; }
+  html[data-painted-sky='desert'],
+  html[data-painted-sky='rural'] { --wall-position: 20% center; }
+}
 
 /* While stepping back (styles/wall-walk.css) the miniature page wears it too. */
 html[data-ui-wall]::before,
 html[data-walking][data-ui-wall] #root::before {
+  filter: var(--sky-grade, none);
   --wall-reach: max(0px, calc((100vw - var(--sub-page-wide)) / 2));
   --wall-ground: color-mix(in srgb, var(--noeis-canvas) 72%, transparent);
   content: '';
@@ -161,7 +183,7 @@ html[data-walking][data-ui-wall] #root::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(var(--wall-ground), var(--wall-ground)), var(--noeis-wall) center / cover no-repeat;
+  background: linear-gradient(var(--wall-ground), var(--wall-ground)), var(--noeis-wall) var(--wall-position, center) / cover no-repeat;
   -webkit-mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
   mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
 }

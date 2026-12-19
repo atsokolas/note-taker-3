@@ -111,10 +111,15 @@ export const applyUiSettingsToRoot = (root, settings) => {
   // window paints the desktop's background (the Noeis app for Omarchy), a
   // plain wall is left clear for it.
   const backdrop = backdropById(normalized.backdrop);
+  if (backdrop?.style === 'base') root.setAttribute('data-painted-sky', backdrop.landscape);
+  else root.removeAttribute('data-painted-sky');
   if (backdrop) root.setAttribute('data-ui-wall', '');
   else if (hasDesktopBackground()) root.setAttribute('data-ui-wall', 'desktop');
   else root.removeAttribute('data-ui-wall');
-  Object.entries(backdrop?.light || { day: null, golden: null, night: null }).forEach(([light, src]) => {
+  if (backdrop?.landscape) root.setAttribute('data-ui-sky', '');
+  else root.removeAttribute('data-ui-sky');
+  ['day', 'golden', 'night', 'rain', 'snow'].forEach((light) => {
+    const src = backdrop?.light[light];
     if (src) root.style.setProperty(`--wall-${light}`, `url("${src}")`);
     else root.style.removeProperty(`--wall-${light}`);
   });

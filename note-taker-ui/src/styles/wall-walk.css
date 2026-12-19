@@ -30,8 +30,8 @@ html[data-walking] body #root {
 /* The room: the whole wall, unmasked behind the miniature. */
 html[data-walking][data-ui-wall]::before {
   inset: 0;
-  background: var(--noeis-wall) center / cover no-repeat;
-  filter: brightness(0.82);
+  background: var(--noeis-wall) var(--wall-position, center) / cover no-repeat;
+  filter: brightness(0.82) var(--sky-grade,);
   -webkit-mask-image: none;
   mask-image: none;
 }
@@ -172,6 +172,17 @@ html[data-walking][data-ui-wall='desktop']::before {
   flex-wrap: wrap;
 }
 
+.wall-walk__weather {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  background: var(--noeis-paper);
+}
+.wall-walk__weather button { flex: none; }
+.wall-walk__weather small { margin: 0; padding: 4px 12px; }
+.wall-walk__weather a { color: inherit; text-decoration: underline; }
+
 /* A small sample sits in the margin. Its full credit unfolds on focus. */
 .wall-label {
   position: fixed;
@@ -192,7 +203,7 @@ html[data-walking][data-ui-wall='desktop']::before {
   width: 32px;
   height: 42px;
   padding: 0;
-  background: var(--noeis-wall) center / cover;
+  background: var(--noeis-wall) var(--wall-position, center) / cover;
   border: 2px solid var(--noeis-paper);
 }
 .wall-label:not(:hover, :focus-visible) > * { display: none; }

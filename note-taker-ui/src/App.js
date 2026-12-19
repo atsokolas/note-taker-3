@@ -21,6 +21,8 @@ import {
   persistUiSettingsToStorage
 } from './settings/uiPreferences';
 import { formatAppearanceValue } from './settings/appearanceFieldModel';
+import { useWallWeather } from './settings/wallWeather';
+import { backdropById } from './settings/backdrops';
 import { useRoomHours } from './settings/roomHours';
 import { Page } from './components/ui';
 import { EDITIONS_ROUTE, roomModules, prepareNavigation, prepareRoom } from './navigation/roomModules';
@@ -460,6 +462,8 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
   const [uiSettings, setUiSettings] = useState(() => loadUiSettingsFromStorage());
   const [trying, setTrying] = useState({});
   const wearing = useMemo(() => ({ ...uiSettings, ...trying }), [uiSettings, trying]);
+  const [previewSky, setPreviewSky] = useState(false);
+  const weather = useWallWeather(Boolean(isAuthenticated && (walking ? previewSky : backdropById(wearing.backdrop)?.landscape)));
   const systemStatus = useSystemStatus();
   const {
     setBackgroundWork: setSystemBackgroundWork,
@@ -877,6 +881,8 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
       {walking ? (
         <WallWalk
           settings={wearing}
+          weather={weather}
+          onPreviewSky={setPreviewSky}
           onHang={(backdrop) => { chooseAppearance({ backdrop }); setWalking(false); }}
           onCancel={() => setWalking(false)}
         />
