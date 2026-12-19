@@ -1472,9 +1472,10 @@ const buildImportRouter = ({
       if (received <= EXPORT_LIMITS.bytes) return;
       req.off('data', meter);
       req.unpipe();
-      res.set('Connection', 'close');
-      tooLarge();
+      // Keep the socket writable until the browser receives the 413. A forced
+      // close while it is still uploading can turn the response into a reset.
       req.resume();
+      tooLarge();
     };
     req.on('data', meter);
     return upload.array('files', EXPORT_LIMITS.files)(req, res, (error) => {
