@@ -497,7 +497,7 @@ export const writeTools = [
   },
   {
     name: 'take_handoff',
-    description: 'Take work the reader handed to you (brief lists it under handedToYou). Returns their one line, where they were when they handed it off (the page, the passage they were in), and the brief on it. Do the work in pencil as usual, then call finish_handoff. Only one agent can take a handoff.',
+    description: 'Take work the reader handed to you (brief lists it under handedToYou). Returns their one line, where they were when they handed it off (the page, the passage they were in), and the brief on it. For a second reading, use the returned source and follow its ask for the finish_handoff format. Otherwise work in pencil as usual, then call finish_handoff. Only one agent can take a handoff.',
     inputSchema: {
       handoffId: z.string().min(1).describe('The id from handedToYou.')
     },
@@ -508,7 +508,7 @@ export const writeTools = [
     description: 'Finish a handoff you took, for the reader to find when they come back: what you did, what is still open, and what you would do next. Plain sentences. Everything you wrote while you had it is listed with it.',
     inputSchema: {
       handoffId: z.string().min(1),
-      did: z.string().min(1).describe('What you did.'),
+      did: z.string().min(1).describe('What you did, or the JSON string requested for a second reading.'),
       open: z.string().optional().describe('What is still open or unsure.'),
       next: z.string().optional().describe('What you would do next.')
     },

@@ -21,6 +21,7 @@ import FootnotePeek from './reader/FootnotePeek';
 import OpenSource from './reader/OpenSource';
 import usePassageOpens from './reader/usePassageOpens';
 import { sourceKind } from './reader/readerDress';
+import SecondReading, { AskForReading } from './reader/SecondReading';
 import ExplainItBack, { useModelReads } from './reader/ExplainItBack';
 import PassageDoor from './reader/PassageDoorView';
 import { ArticleMargins, paragraphAt } from './margins/LibraryMargins';
@@ -202,6 +203,9 @@ const ArticleReader = ({
   const thoughtRequest = useRef('');
   useEffect(() => { setThought(null); }, [article?._id]);
   const articleId = article?._id;
+  const [requested, setRequested] = useState(null);
+  const request = requested?.context.id === articleId ? requested : null;
+  const latest = request?.id || article?.readingHandoff;
   const readerReturn = libraryReturnLink(location.state, articleId);
   const focusEvidence = Boolean(readerReturn && location.state?.evidenceOrigin);
   const modelReads = useModelReads(articleId);
@@ -665,6 +669,7 @@ const ArticleReader = ({
           </ReaderDetails>
         </div>
       </div>
+      {latest && <SecondReading key={latest} articleId={articleId} latest={latest} initial={request} hidden={reading.readFresh} />}
       {new URLSearchParams(location.search).has('searchMissing') ? <p role="status">The matching text could not be located in the readable source. Your source record is still here.</p> : null}
       {passageReturnStatus ? (
         <p className="status-message" role="status">{passageReturnStatus}</p>
@@ -729,6 +734,12 @@ const ArticleReader = ({
           <button type="button" aria-pressed={placement === 'setAside'} onClick={() => park(placement === 'setAside' ? 'stream' : 'setAside')}>Set aside</button>
         </p>
       ) : null}
+      {articleId && article.content && !reading.readFresh && (
+        <AskForReading key={articleId} articleId={articleId} again={Boolean(latest)} onRequested={handoff => {
+          setRequested(handoff);
+          titleRef.current?.scrollIntoView?.({ block: 'start' });
+        }} />
+      )}
       <WhatItAdded articleId={articleId} contentKey={highlights.length} hidden={Boolean(reading.readFresh)} />
       <ExplainItBack articleId={articleId} available={modelReads} />
       {sourceTrace}

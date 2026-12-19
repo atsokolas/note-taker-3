@@ -1,0 +1,160 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { cancelHandoff, getHandoff, readingAgents, requestReading, reviewReading } from '../../api/handoffs';
+import ReaderDetails from './ReaderDetails';
+
+const CHECK_INTERVAL = 5000;
+const CHECK_LIMIT = 12;
+const isPending = handoff => ['waiting', 'taken'].includes(handoff?.status);
+
+export function AskForReading({ articleId, again, onRequested }) {
+  const [choices, setChoices] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const ask = async event => {
+    event.preventDefault();
+    const to = event.currentTarget.elements.agent?.value;
+    setBusy(true);
+    setError('');
+    try {
+      if (!choices) return setChoices(await readingAgents());
+      const handoff = await requestReading(articleId, to);
+      setChoices(null);
+      onRequested(handoff);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not reach your agent. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="reading-request" data-reader-control onSubmit={ask}>
+      {choices && <>
+        <p>{choices.ask}</p>
+        {choices.readers.length ? <label>With <select name="agent" disabled={busy}>
+          {choices.readers.map(reader => <option key={reader.id} value={reader.id}>{reader.label}</option>)}
+        </select></label> : <Link to="/connections">Connect an agent with write access</Link>}
+      </>}
+      {choices?.readers.length !== 0 && <button disabled={busy} type="submit">
+        {choices ? 'Request reading' : again ? 'Ask again' : 'Ask my agent'}
+      </button>}
+      {choices && <button type="button" disabled={busy} onClick={() => { setChoices(null); setError(''); }}>Cancel</button>}
+      {choices && choices.readers.length > 0 && <small>Connected agents pick this up the next time they check their handoffs.</small>}
+      {error && <span role="alert">{error}</span>}
+    </form>
+  );
+}
+
+function Takeaways({ handoff, save, busy }) {
+  const { reading, takenBy } = handoff;
+  if (reading.decision === 'strike') return <p>Reading struck. <button disabled={busy} onClick={() => save({ decision: null })}>Undo</button></p>;
+  const inked = reading.decision === 'ink';
+  return (
+    <ReaderDetails defaultOpen summary={<>
+      <strong>{takenBy}’s takeaways</strong><small>{inked ? 'Inked' : 'In pencil'}</small>
+      <span className="reading-fold" aria-hidden="true" />
+    </>}>
+      <ol>
+        {reading.takeaways.map(({ text, quote, kept }, index) => (
+          <li key={quote}>
+            <button type="button" className="takeaway-keep" aria-label={`Keep takeaway ${index + 1}`}
+              aria-pressed={Boolean(kept)} disabled={busy} onClick={() => save({ index, kept: !kept })}>
+              <svg width="16" height="20" viewBox="0 0 18 22" aria-hidden="true">
+                <path d="M3 2.5h12V20l-6-4.3L3 20Z" fill={kept ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+            {text}
+            <ReaderDetails summary="Passage"><blockquote>{quote}</blockquote></ReaderDetails>
+          </li>
+        ))}
+      </ol>
+      <h2>Summary</h2>
+      <p>{reading.summary}</p>
+      <button disabled={busy} onClick={() => save({ decision: inked ? null : 'ink' })}>{inked ? 'Undo ink' : 'Ink it'}</button>
+      <button disabled={busy} onClick={() => save({ decision: 'strike' })}>Strike it</button>
+      <span role="status">{reading.takeaways.some(item => item.kept) && 'Bookmarked on this article'}</span>
+    </ReaderDetails>
+  );
+}
+
+export default function SecondReading({ articleId, latest, initial, hidden }) {
+  const [handoff, setHandoff] = useState(initial);
+  const [id, setId] = useState(latest);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const loaded = Boolean(handoff);
+  const pending = isPending(handoff);
+
+  useEffect(() => {
+    if (hidden || busy || error || (loaded && !pending)) return undefined;
+    let live = true;
+    let timer;
+    // External agents may not connect until tomorrow. Check on return and
+    // briefly while the reader waits, never in a background tab.
+    let attempts = 0;
+    let checking = false;
+    const refresh = async () => {
+      clearTimeout(timer);
+      if (document.hidden || checking) return;
+      checking = true;
+      try {
+        const next = await getHandoff(id);
+        if (!live) return;
+        if (!next.reading || next.context.id !== articleId) throw new Error();
+        setHandoff(next);
+        if (isPending(next) && ++attempts < CHECK_LIMIT) {
+          timer = setTimeout(refresh, CHECK_INTERVAL);
+        }
+      } catch (_) {
+        if (live) setError('Could not load the second reading.');
+      } finally {
+        checking = false;
+      }
+    };
+    if (!loaded) refresh();
+    else timer = setTimeout(refresh, CHECK_INTERVAL);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [id, articleId, hidden, busy, error, pending, loaded]);
+
+  const load = target => {
+    setError('');
+    setHandoff(null);
+    setId(target);
+  };
+  const save = async change => {
+    setBusy(true);
+    setError('');
+    try {
+      if (change) setHandoff(await reviewReading(id, change));
+      else { await cancelHandoff(id); load(id); }
+    } catch (_) {
+      setError('That change was not confirmed. Check the current reading.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="second-reading" data-reader-control hidden={hidden} aria-label="Second reading">
+      {!loaded && !error && <p role="status">Opening the second reading…</p>}
+      {handoff?.reading.summary && <Takeaways handoff={handoff} save={save} busy={busy} />}
+      {pending && <p role="status">
+        {handoff.status === 'taken' ? `${handoff.takenBy} is reading.` : `Waiting for ${handoff.reading.recipient} to pick this up.`}
+        <button disabled={busy} onClick={() => load(id)}>Check now</button>
+        <button disabled={busy} onClick={() => save()}>Call it off</button>
+      </p>}
+      {handoff?.status === 'cancelled' && <p>Reading cancelled.</p>}
+      {handoff?.status === 'done' && !handoff.reading.summary && <p role="status">{handoff.did}</p>}
+      {error && <p role="alert">{error} <button disabled={busy} onClick={() => load(id)}>Reload</button></p>}
+      {handoff?.reading.previous && <button disabled={busy} onClick={() => load(handoff.reading.previous)}>Earlier reading</button>}
+      {id !== latest && <button disabled={busy} onClick={() => load(latest)}>Latest reading</button>}
+    </section>
+  );
+}

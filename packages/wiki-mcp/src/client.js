@@ -1255,6 +1255,8 @@ export class NoeisClient {
 
   async takeHandoff({ handoffId } = {}) {
     const handoff = await this.request(`/api/handoffs/${encodeURIComponent(handoffId)}/take`, { method: 'POST', body: {} });
+    // A second reading already carries the entire source. No wider library search.
+    if ('source' in handoff) return { handoff: { ...handoff, link: this.linkFor(handoff) } };
     const { handedToYou, ...brief } = await this.brief({ topic: [handoff.context?.title, handoff.ask].filter(Boolean).join(': ') });
     return { handoff: { ...handoff, link: this.linkFor(handoff) }, brief };
   }
