@@ -11,7 +11,6 @@ jest.mock('../../api/account', () => ({
   closeAccount: jest.fn()
 }));
 jest.mock('./SystemInventoryCard', () => () => <div>System registry</div>);
-jest.mock('../../api/tourApi', () => ({ resetTourState: jest.fn() }));
 
 describe('Account', () => {
   beforeEach(() => {

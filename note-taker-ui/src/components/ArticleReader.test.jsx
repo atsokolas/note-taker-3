@@ -58,7 +58,6 @@ jest.mock('./reader/SelectionMenu', () => ({ onAsk, onWorkWithPassage, onThought
 ));
 jest.mock('./reader/MagneticReadingRail', () => () => <div data-testid="magnetic-reading-rail" />);
 jest.mock('./reader/useTextSelection', () => jest.fn());
-jest.mock('../tour/useTourSignal', () => () => jest.fn());
 jest.mock('../hooks/useMotionPreferences', () => ({
   usePrefersReducedMotion: jest.fn(() => false),
   useFinePointer: jest.fn(() => true)

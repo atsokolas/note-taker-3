@@ -1,3 +1,4 @@
+import TourContext from '../tour/TourContext';
 import { useFirstContent } from '../navigation/firstContent';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -88,6 +89,7 @@ const ThinkContent = ({ ready }) => {
 };
 
 const ThinkNotes = () => {
+  const tour = React.useContext(TourContext);
   const [searchParams, setSearchParams] = useSearchParams();
   const target = readThinkTarget(searchParams);
   const view = readThinkView(searchParams);
@@ -531,8 +533,12 @@ const ThinkNotes = () => {
     setCreationError('');
     try {
       if (await saveCurrent.current?.() === false) return false;
+      const source = title && tour?.step === 1 && tour.source;
+      const blocks = source ? [{
+        type: 'article_ref', articleId: source._id, articleTitle: source.title, text: source.title
+      }] : [];
       let { data: created } = await api.post('/api/notebook', {
-        title, content: '', blocks: [], type: 'note', source: 'think'
+        title, content: '', blocks, type: 'note', source: 'think'
       }, getAuthHeaders());
       if (!created?._id) throw new Error('Missing note identity');
       if (mark?._id) {

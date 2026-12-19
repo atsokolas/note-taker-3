@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, buttonClass } from '../ui';
-import { TOUR_EXTENSION_URL } from '../../tour/tourConfig';
+import { EXTENSION_URL } from '../../onboarding/extensionUrl';
 import {
   formatLibraryCorpusCount,
   formatLibrarySuppressedCount,
@@ -91,7 +91,7 @@ export default function LibraryEmptyState({
         actions={(
           <>
             <Link className={primary} to="/connections#sources">Connect a source</Link>
-            <a className={quietLink} href={TOUR_EXTENSION_URL} target="_blank" rel="noopener noreferrer">
+            <a className={quietLink} href={EXTENSION_URL} target="_blank" rel="noopener noreferrer">
               Install browser extension
             </a>
             <Link className={quietLink} to="/how-to-use">What each room is for</Link>

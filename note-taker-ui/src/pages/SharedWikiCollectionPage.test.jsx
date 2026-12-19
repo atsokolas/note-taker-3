@@ -171,7 +171,7 @@ describe('SharedWikiCollectionPage', () => {
     expect(navigate).toHaveBeenCalledWith('/wiki/workspace?page=adopted-1', { replace: true });
   });
 
-  it('auto-adopts into onboarding after auth redirects back with adopt state', async () => {
+  it('opens the adopted wiki after auth redirects back with adopt state', async () => {
     localStorage.setItem('token', 'test-token');
     jest.spyOn(router, 'useLocation').mockReturnValue({
       pathname: '/share/wiki/collection/thinking-foundations',
@@ -187,7 +187,7 @@ describe('SharedWikiCollectionPage', () => {
     render(<SharedWikiCollectionPage />);
 
     await waitFor(() => expect(adoptPublicWikiCollection).toHaveBeenCalledWith('thinking-foundations'));
-    expect(navigate).toHaveBeenCalledWith('/welcome?took=adopted-2', { replace: true });
+    expect(navigate).toHaveBeenCalledWith('/wiki/read/adopted-2', { replace: true });
   });
 
   it('marks unavailable collections noindex', async () => {

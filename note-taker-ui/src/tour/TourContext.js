@@ -1,11 +1,10 @@
-import { createContext } from 'react';
+import React, { createContext, useContext } from 'react';
 
-/**
- * TourContext lives apart from TourProvider so that consumers which only need to
- * read it — useTourSignal, mounted at action sites all over the app — do not pull
- * the tour API layer (and axios) in through the import graph.
- */
 const TourContext = createContext(null);
-
 export default TourContext;
-export { TourContext };
+
+export function TourButton({ source, children = 'Quick tour' }) {
+  const tour = useContext(TourContext);
+  if (!tour || tour.step != null) return null;
+  return <button type="button" className="tour-link" onClick={() => tour.start(source)}>{children}</button>;
+}

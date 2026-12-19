@@ -97,10 +97,7 @@ const run = async () => {
     assert.strictEqual(trackCalls[0].properties.utmSource, 'google');
     assert.strictEqual(trackCalls[0].properties.utmMedium, 'organic');
     assert.strictEqual(trackCalls[0].properties.visitorId, 'visitor-1');
-    assert.deepStrictEqual(tourWrites[0].slice(0, 2), [
-      { userId: 'user-1' },
-      { $set: { 'onboarding.status': 'pending' } }
-    ], 'A new account should start first run pending.');
+    assert.deepStrictEqual(tourWrites, [], 'Signup must not enroll a reader in a tour.');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

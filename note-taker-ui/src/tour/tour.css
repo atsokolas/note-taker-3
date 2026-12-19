@@ -1,0 +1,29 @@
+.home .tour-link, .tour-link, .tour-bar button {
+  text-decoration: none;
+  border: 0;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--noeis-action);
+  cursor: pointer;
+  font: 550 .9rem/1.4 var(--font-sans);
+  min-height: 40px;
+}
+.tour-bar {
+  flex: none;
+  margin: 0 auto 14px;
+  width: min(100%, 760px);
+  box-sizing: border-box;
+  border-left: 3px solid var(--noeis-thread);
+  padding: 6px 16px 12px;
+  background: color-mix(in srgb, var(--text) 5%, var(--noeis-paper));
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.tour-bar h2 { margin: 0; font: 500 1.5rem/1.15 var(--font-serif); }
+.tour-bar p { margin: 8px 0 10px; font-size: .94rem; }
+.tour-bar small { color: var(--noeis-thread-strong); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.tour-row, .tour-saved { display: flex; gap: 6px 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.tour-bar .tour-next { background: var(--noeis-action); color: var(--noeis-paper); margin-left: auto; padding: 10px 16px; border-radius: 6px; }
+.tour-saved { font-size: .9rem; padding-block: 2px; }
+.tour-saved span { margin-right: auto; }
+.tour-saved button:last-child { font-size: 1.3rem; width: 32px; }

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adoptWikiStarterPack, listWikiStarterPacks } from '../api/wiki';
-import { tookPath } from '../pages/welcomeModel';
+import { wikiReadPath } from '../utils/wikiFeatureFlags';
 
 /**
  * ForkableWikis — public wikis you can copy into your own workspace.
@@ -55,7 +55,7 @@ const ForkableWikis = () => {
       const result = await adoptWikiStarterPack(pack.id);
       const first = (Array.isArray(result?.pages) ? result.pages : [])[0] || {};
       const pageId = first._id || first.id || '';
-      navigate(pageId ? tookPath(pageId, result.library) : '/wiki', { replace: true });
+      navigate(pageId ? wikiReadPath(pageId) : '/wiki', { replace: true });
     } catch (err) {
       setError(err?.response?.data?.error || err?.message || 'Could not copy that wiki. Try again.');
     } finally {

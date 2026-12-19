@@ -9,10 +9,6 @@ jest.mock('../api/dailyLoop', () => ({
   updateMorningPaperSettings: jest.fn()
 }));
 
-jest.mock('../api/tourApi', () => ({
-  resetTourState: jest.fn().mockResolvedValue({})
-}));
-
 const renderSettings = (props = {}) => render(
   <MemoryRouter>
     <Settings

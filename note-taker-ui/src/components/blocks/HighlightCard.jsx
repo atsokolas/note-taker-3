@@ -246,7 +246,6 @@ const HighlightCard = ({
             {onAddConcept && (
               <Button variant="quiet"
                 onClick={() => onAddConcept(highlight)}
-                data-tour-anchor="highlight-add-concept"
               >
                 Add to Concept
               </Button>

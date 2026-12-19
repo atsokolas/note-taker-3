@@ -15,6 +15,8 @@ import { buildCanonicalArticlePath } from '../utils/sourceRoutes';
 import { createReadingSnapshot } from '../system/authScopedSnapshotCache';
 import { currentAccountId } from '../utils/browserScope';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import FirstReading from '../components/home/FirstReading';
+import { TourButton } from '../tour/TourContext';
 
 const continuation = createReadingSnapshot(getReadingContinuation);
 
@@ -41,9 +43,11 @@ export default function Home() {
 
   const { home, failed, read, keep, putAside } = useHome();
   useFirstContent(home || failed);
-  const reading = home?.forNow.find(work => work.book);
+  const reading = home?.forNow[0];
   const pending = account && (resume.account !== account || resume.place === undefined);
   const place = resume.account === account && resume.place?.articleId ? resume.place : null;
+  const first = !place && home?.shortReads;
+  const recent = place || reading;
   const progress = Number.isFinite(place?.ratio) && place.ratio > 0 && place.ratio < 1
     ? Math.min(99, Math.max(1, Math.round(place.ratio * 100))) : null;
   return (
@@ -51,36 +55,40 @@ export default function Home() {
       <header className="home__masthead">
         <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
         <p className="home__round" role="status">{cameRound ? 'You’ve come back to where you started.' : ''}</p>
+        <TourButton source={recent && { _id: recent.articleId, title: recent.title }} />
       </header>
-      <WritersToday />
-      <section className="home__reading" aria-label="Continue reading">
-        <div className="home__lead">
-          {place ? <>
-            <h2>Continue reading</h2>
-            <p>{place.title || 'Your last source'}</p>
-            {progress !== null && (
-              <div className="home__place">
-                <span aria-hidden="true"><i style={{ width: `${progress}%` }} /></span>
-                {progress}% through
-              </div>
-            )}
-          </> : !pending && reading ? <p>You’re reading <Link to={pathOf(reading)}>{reading.title}</Link></p>
-            : <p>Your reading table</p>}
-          <div className="home__reading-actions">
-            {place ? <Link className="home__resume" to={buildCanonicalArticlePath(place.articleId)} state={{ resumeReading: true }}>Resume reading <span aria-hidden="true">→</span></Link>
-              : !pending && <Link className="home__resume" to="/library/save">Save a source <span aria-hidden="true">→</span></Link>}
-            <Link to="/library">Browse Library <span aria-hidden="true">→</span></Link>
+      {first ? <FirstReading reads={first} /> : <>
+        {home && <WritersToday />}
+        <section className="home__reading" aria-label="Continue reading">
+          <div className="home__lead">
+            {place ? <>
+              <h2>Continue reading</h2>
+              <p>{place.title || 'Your last source'}</p>
+              {progress !== null && (
+                <div className="home__place">
+                  <span aria-hidden="true"><i style={{ width: `${progress}%` }} /></span>
+                  {progress}% through
+                </div>
+              )}
+            </> : !pending && reading ? <p>{reading.book ? 'You’re reading ' : 'Recent reading '}<Link to={pathOf(reading)}>{reading.title}</Link></p>
+              : home && <p>Your reading table</p>}
+            <div className="home__reading-actions">
+              {place ? <Link className="home__resume" to={buildCanonicalArticlePath(place.articleId)} state={{ resumeReading: true }}>Resume reading <span aria-hidden="true">→</span></Link>
+                : !pending && (home || failed) && <Link className="home__resume" to="/library/save">Save a source <span aria-hidden="true">→</span></Link>}
+              <Link to="/library/import">Import</Link>
+              <Link to="/library">Browse Library <span aria-hidden="true">→</span></Link>
+            </div>
           </div>
-        </div>
-        <img className="home__print" src="/public-site/archipelago.svg" width="640" height="426" alt="" />
-      </section>
+          <img className="home__print" src="/public-site/archipelago.svg" width="640" height="426" alt="" />
+        </section>
 
-      {home?.review && <MorningReview review={home.review} />}
-      {home ? <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
-        failed ? <p className="home__quiet" role="alert">Home could not be read just now. <button type="button" onClick={read}>Retry</button></p>
-          : <RouteLoadingFallback label="Loading your reading" />
-      )}
-      {home && <EscherStair onClimb={() => setCameRound(true)} />}
+        {home?.review && <MorningReview review={home.review} />}
+        {home ? <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
+          failed ? <p className="home__quiet" role="alert">Home could not be read just now. <button type="button" onClick={read}>Retry</button></p>
+            : <RouteLoadingFallback label="Loading your reading" />
+        )}
+        {home && <EscherStair onClimb={() => setCameRound(true)} />}
+      </>}
     </main>
   );
 }

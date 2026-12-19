@@ -128,6 +128,7 @@ describe('Home', () => {
     renderHome();
     fireEvent.click(await screen.findByRole('button', { name: 'Keep the old one' }));
     expect(keepPassage).toHaveBeenCalledWith({ articleId: 'v1', highlightId: 'k9' });
+    await waitFor(() => expect(readHome).toHaveBeenCalledTimes(2));
   });
 
   it('shows something forming, rarely, and takes the reader’s answer', async () => {
@@ -145,6 +146,14 @@ describe('Home', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Not a thing' }));
     expect(answerThread).toHaveBeenCalledWith('t1', 'not a thing');
     await waitFor(() => expect(readHome).toHaveBeenCalledTimes(2));
+  });
+
+  it('offers one starting point on an empty shelf without the three empty sections', async () => {
+    readHome.mockResolvedValue({ kept: [], forNow: [], shortReads: [{ id: 'one', title: 'Read me', minutes: 1 }] });
+    renderHome();
+    expect(await screen.findByRole('heading', { name: 'What are you reading?' })).toBeVisible();
+    expect(screen.getByText('Read me')).toBeVisible();
+    expect(screen.queryByText('Kept')).toBeNull();
   });
 
   it('says plainly when there is nothing yet', async () => {
