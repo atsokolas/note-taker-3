@@ -28,7 +28,29 @@
   letter-spacing: -0.01em;
 }
 
-.home--today { width: min(100%, 1160px); }
+.home--today {
+  --home-column: 51.25rem;
+  width: min(100%, 1200px);
+  padding-top: 0;
+}
+.home--today > :is(.home__review, .home__depths, .home__quiet) {
+  max-width: var(--home-column);
+  margin-inline: auto;
+}
+.home--today:has(.evening__choice, .evening .page-loading) .home__masthead {
+  padding: 0;
+  border: 0;
+}
+.home--today:has(.evening__choice, .evening .page-loading) .home__masthead h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Keep the shelf below the fold while the reading list takes its place. */
+.evening .page-loading { min-height: calc(100svh - var(--noeis-topbar-height)); }
+.evening:has(.page-loading) ~ .page-loading { display: none; }
 .home--today .home__masthead {
   align-items: center;
   padding-bottom: 14px;
@@ -90,64 +112,6 @@
 .home__now { grid-area: now; }
 .home__under { grid-area: under; }
 
-.home__reading {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  align-items: center;
-  gap: clamp(18px, 4vw, 64px);
-  padding: clamp(18px, 2vw, 28px) 0;
-  border-bottom: 1px solid var(--noeis-rule-strong);
-}
-.home__lead { min-width: 0; padding-block: 12px; }
-.home--today .home__lead h2 {
-  color: var(--noeis-thread-strong);
-  font: 650 .75rem/1.5 var(--font-sans);
-  letter-spacing: .15em;
-}
-body.noeis-editorial .home__lead > p {
-  margin: 0 0 var(--space-5);
-  font: 475 clamp(2.65rem, 5.3vw, 5rem)/.99 var(--font-serif);
-  color: var(--noeis-ink) !important;
-  letter-spacing: -.045em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.home__print { display: block; width: 100%; height: auto; }
-.home__place {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 26px;
-  font: .82rem/1.4 var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  color: var(--noeis-ink-muted);
-}
-.home__place > span { width: min(40%, 156px); height: 3px; background: var(--noeis-rule); }
-.home__place i { display: block; height: 100%; position: relative; background: var(--noeis-action); }
-.home__place i::after {
-  content: "";
-  position: absolute;
-  right: -4px;
-  top: -4px;
-  width: 8px;
-  height: 14px;
-  background: var(--noeis-thread);
-  clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);
-}
-@media (max-width: 680px) {
-  .home--today { padding-top: 16px; }
-  .home__reading { grid-template-columns: minmax(0,1fr); gap: 4px; }
-  .home__print { width: min(72%, 255px); justify-self: center; grid-row: 1; }
-  .home__lead { padding-bottom: 2px; }
-  .home__lead .home__reading-actions { gap: 10px 16px; }
-  .home__lead .home__reading-actions a { font-size: .83rem; }
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  html[data-ui-motion='system'] .home__resume span { transition: transform 180ms ease-out; }
-  html[data-ui-motion='system'] .home__resume:hover span { transform: translateX(4px); }
-}
-
-.home__reading-actions,
 .home__section-head {
   display: flex;
   align-items: baseline;
@@ -157,22 +121,9 @@ body.noeis-editorial .home__lead > p {
 
 .home__section-head { justify-content: space-between; }
 .home__section-head > a,
-.home__reading-actions > a,
 .home__forming-actions > a,
 .home__under > a {
   font: 500 .875rem/1.4 var(--font-sans);
-}
-
-.home a.home__resume {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  padding-inline: var(--space-4);
-  background: var(--noeis-action);
-  color: var(--noeis-paper);
-  border-radius: 7px;
-  text-decoration: none;
 }
 
 .home__forming-actions {
@@ -549,7 +500,6 @@ body.noeis-editorial .home__lead > p {
   .home__sinking { animation: none; opacity: 0.6; }
 }
 
-/* Today's reading: the next piece from each writer you are reading through. */
 .home__review {
   padding-block: var(--space-4);
   border-top: 1px solid var(--border-subtle-2);
@@ -557,12 +507,7 @@ body.noeis-editorial .home__lead > p {
 }
 .home__review p { margin: .4rem 0 0; font-size: 1rem; line-height: 1.5; }
 .home__review a { text-decoration: underline; text-underline-offset: .18em; }
-.home__review h2,
-.home__writers h2 { margin: 0 0 var(--space-2); font: 500 .875rem/1.4 var(--font-sans); }
-.home__writers ol { margin: 0; padding: 0; list-style: none; }
-.home__writers li { display: grid; gap: 2px; padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle-2); }
-.home__writers-from, .home__writers-far { color: var(--muted); font: .875rem/1.4 var(--font-sans); }
-.home__writers a { font: 400 clamp(1.4rem, 2.6vw, 1.9rem)/1.15 var(--font-serif); }
+.home__review h2 { margin: 0 0 var(--space-2); font: 500 .875rem/1.4 var(--font-sans); }
 
 /* Escher's staircase: below Underneath, a flight that closes on itself.
    Taking it brings you out at the top, where the masthead says so. */

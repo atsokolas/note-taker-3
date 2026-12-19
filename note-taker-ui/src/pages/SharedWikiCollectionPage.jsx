@@ -5,11 +5,10 @@ import renderTiptapDoc, { firstParagraphText, omitRepeatedWikiTitle } from '../c
 import PublicWikiReferences, { usePublicCitationReturn } from '../components/wiki/PublicWikiReferences';
 import { PublicWikiMasthead, PublicWikiUnavailable, usePublicShareScrollSurface } from '../components/wiki/PublicWikiChrome';
 import { countWikiClaims, countWikiPageWords, countWikiSources } from '../components/wiki/wikiPageMetrics';
-import { wikiPagePath } from '../utils/wikiFeatureFlags';
+import { wikiPagePath, wikiReadPath } from '../utils/wikiFeatureFlags';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import { CANONICAL_HOST, SITE_NAME, buildCanonicalUrl } from '../seo/siteMetadata';
 import { normalizeSpaces } from '../utils/editorialText';
-import { tookPath } from './welcomeModel';
 
 const hasAuthToken = () => {
   if (typeof window === 'undefined') return false;
@@ -180,7 +179,7 @@ const SharedWikiCollectionPage = () => {
       const firstPage = adoptedPages[0] || result.page || {};
       const adoptedId = pageIdFor(firstPage);
       if (adoptedId && shouldAutoAdopt) {
-        navigate(tookPath(adoptedId, result.library), { replace: true });
+        navigate(wikiReadPath(adoptedId), { replace: true });
         return;
       }
       if (adoptedId) {

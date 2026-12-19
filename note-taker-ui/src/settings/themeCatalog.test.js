@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { DEFAULT_UI_SETTINGS } from './uiPreferences';
 import { THEME_CATALOG } from './themeCatalog';
 
 const uiRoot = path.join(__dirname, '..', '..');
@@ -51,6 +52,7 @@ describe('theme catalog', () => {
 
   it('keeps the first-paint script and the saved-settings schema in step with the catalog', () => {
     const html = fs.readFileSync(path.join(uiRoot, 'public', 'first-paint.js'), 'utf8');
+    expect(html).toContain("theme: '" + DEFAULT_UI_SETTINGS.theme + "'");
     const models = fs.readFileSync(path.join(uiRoot, '..', 'server', 'models', 'account.js'), 'utf8');
     THEME_CATALOG.forEach(({ id, scheme, family }) => {
       expect(html).toContain(`'${id}': ['${scheme}', '${family}', `);

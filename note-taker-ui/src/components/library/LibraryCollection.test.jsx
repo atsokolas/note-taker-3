@@ -16,6 +16,7 @@ const row = {
   _id: 'a',
   title: 'A quiet reading',
   placement: 'later',
+  readingPlacement: 'later',
   evergreen: true,
   opening: 'The real passage that the reader can return to.'
 };
@@ -41,6 +42,22 @@ beforeEach(() => {
   });
   getLibraryCollectionTraces.mockResolvedValue([]);
 });
+test.each(['row', 'preview'])('moves an article from its %s without opening the reader', async surface => {
+  const onPlace = jest.fn().mockResolvedValue({ placement: 'reading' });
+  const onSelectArticle = jest.fn();
+  renderCollection({ onPlace, onSelectArticle });
+  const title = await screen.findByRole('button', { name: row.title });
+  const area = surface === 'row' ? title.closest('li') : screen.getByRole('complementary', { name: row.title });
+  const trigger = within(area).getByRole('button', { name: /Move A quiet reading/ });
+  expect(trigger).toHaveTextContent('Up next');
+  fireEvent.click(trigger);
+  expect(screen.queryByRole('menuitem', { name: 'Up next' })).toBeNull();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Reading now' }));
+  await waitFor(() => expect(onPlace).toHaveBeenCalledWith('a', 'reading'));
+  expect(onSelectArticle).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: /Close Peek/ })).toBeInTheDocument();
+});
+
 afterEach(() => {
   clearCached();
   localStorage.removeItem('token');
@@ -246,7 +263,7 @@ const allSources = { folderId: '', showSuppressed: false };
 
 test('the first page starts before mount, is consumed once and refreshes on return', async () => {
   signIn('reader');
-  prepareCollection(new URLSearchParams());
+  prepareCollection(new URLSearchParams('scope=all'));
   expect(getLibraryCollection).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all', limit: 12, offset: 0 }));
   const { unmount } = renderCollection(allSources);
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
@@ -373,7 +390,7 @@ test.each([
 ])('a prepared page cannot cross a %s', async (_, change) => {
   signIn('reader');
   getLibraryCollection.mockResolvedValueOnce({ items: [{ ...row, title: 'Old private title' }], nextOffset: null });
-  prepareCollection(new URLSearchParams());
+  prepareCollection(new URLSearchParams('scope=all'));
   renderCollection({ ...allSources, ...change() });
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
   expect(screen.queryByText('Old private title')).toBeNull();
@@ -396,7 +413,7 @@ test('Retry on the next page preserves earlier sources and repeats only the fail
 test('a failed early request leaves the catalogue free to retry', async () => {
   signIn('reader');
   getLibraryCollection.mockRejectedValueOnce(new Error('disconnected'));
-  prepareCollection(new URLSearchParams());
+  prepareCollection(new URLSearchParams('scope=all'));
   renderCollection(allSources);
   expect(await screen.findByRole('button', { name: row.title })).toBeVisible();
   expect(getLibraryCollection).toHaveBeenCalledTimes(2);

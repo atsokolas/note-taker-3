@@ -1,11 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cancelHandoff, getHandoff, readingAgents, requestReading, reviewReading } from '../../api/handoffs';
+import { formatSurfaceDate } from '../../utils/dateDisplay';
 import ReaderDetails from './ReaderDetails';
 
 const CHECK_INTERVAL = 5000;
 const CHECK_LIMIT = 12;
+const PICKUP_INTERVAL = 30000;
 const isPending = handoff => ['waiting', 'taken'].includes(handoff?.status);
+
+function readerOptions(readers) {
+  const counts = new Map();
+  for (const { label } of readers) counts.set(label, (counts.get(label) || 0) + 1);
+  const seen = new Map();
+  return readers.map(({ id, label, work, lastUsedAt }) => {
+    let name = label;
+    if (counts.get(label) > 1) {
+      const used = lastUsedAt ? 'last used ' + formatSurfaceDate(lastUsedAt) : 'unused';
+      const detail = id === 'noeis' ? 'built in' : [work && 'Work', used].filter(Boolean).join(' · ');
+      name += ' · ' + detail;
+      const number = (seen.get(name) || 0) + 1;
+      seen.set(name, number);
+      if (number > 1) name += ' (' + number + ')';
+    }
+    return <option key={id} value={id}>{name}</option>;
+  });
+}
 
 export function AskForReading({ articleId, again, onRequested }) {
   const [choices, setChoices] = useState(null);
@@ -19,7 +39,7 @@ export function AskForReading({ articleId, again, onRequested }) {
     setError('');
     try {
       if (!choices) return setChoices(await readingAgents());
-      const handoff = await requestReading(articleId, to);
+      const handoff = await requestReading(articleId, to, Boolean(choices.detailed));
       setChoices(null);
       onRequested(handoff);
     } catch (err) {
@@ -32,10 +52,17 @@ export function AskForReading({ articleId, again, onRequested }) {
   return (
     <form className="reading-request" data-reader-control onSubmit={ask}>
       {choices && <>
-        <p>{choices.ask}</p>
-        {choices.readers.length ? <label>With <select name="agent" disabled={busy}>
-          {choices.readers.map(reader => <option key={reader.id} value={reader.id}>{reader.label}</option>)}
-        </select></label> : <Link to="/connections">Connect an agent with write access</Link>}
+        {choices.readers.length ? <>
+          <div className="reading-options">
+            <label>With <select name="agent" disabled={busy}>{readerOptions(choices.readers)}</select></label>
+            {choices.detailedAsk && <label>Summary <select disabled={busy} onChange={event =>
+              setChoices({ ...choices, detailed: event.target.value === 'detailed' })}>
+              <option value="short">Brief</option>
+              <option value="detailed">Detailed</option>
+            </select></label>}
+          </div>
+          <p>{choices.detailed ? choices.detailedAsk : choices.ask}</p>
+        </> : <Link to="/connections">Connect an agent with write access</Link>}
       </>}
       {choices?.readers.length !== 0 && <button disabled={busy} type="submit">
         {choices ? 'Request reading' : again ? 'Ask again' : 'Ask my agent'}
@@ -71,7 +98,7 @@ function Takeaways({ handoff, save, busy }) {
         ))}
       </ol>
       <h2>Summary</h2>
-      <p>{reading.summary}</p>
+      <p className="reading-summary">{reading.summary}</p>
       <button disabled={busy} onClick={() => save({ decision: inked ? null : 'ink' })}>{inked ? 'Undo ink' : 'Ink it'}</button>
       <button disabled={busy} onClick={() => save({ decision: 'strike' })}>Strike it</button>
       <span role="status">{reading.takeaways.some(item => item.kept) && 'Bookmarked on this article'}</span>
@@ -91,8 +118,7 @@ export default function SecondReading({ articleId, latest, initial, hidden }) {
     if (hidden || busy || error || (loaded && !pending)) return undefined;
     let live = true;
     let timer;
-    // External agents may not connect until tomorrow. Check on return and
-    // briefly while the reader waits, never in a background tab.
+    // Spread the same check budget over a connected agent's pickup window.
     let attempts = 0;
     let checking = false;
     const refresh = async () => {
@@ -105,7 +131,8 @@ export default function SecondReading({ articleId, latest, initial, hidden }) {
         if (!next.reading || next.context.id !== articleId) throw new Error();
         setHandoff(next);
         if (isPending(next) && ++attempts < CHECK_LIMIT) {
-          timer = setTimeout(refresh, CHECK_INTERVAL);
+          const waiting = next.status === 'waiting' && next.to !== 'noeis';
+          timer = setTimeout(refresh, waiting ? PICKUP_INTERVAL : CHECK_INTERVAL);
         }
       } catch (_) {
         if (live) setError('Could not load the second reading.');

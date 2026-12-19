@@ -3,7 +3,6 @@ import { getAuthHeaders } from '../hooks/useAuthHeaders';
 
 const at = id => `/api/writers/${encodeURIComponent(id)}`;
 
-export const listWriters = async () => (await api.get('/api/writers', getAuthHeaders())).data?.writers || [];
 export const readWriter = async id => (await api.get(at(id), getAuthHeaders())).data?.writer || null;
 // Reading a whole site can take a few seconds; a site already on the shelf binds in what is new.
 export const addWriter = async url => (await api.post('/api/writers', { url }, { ...getAuthHeaders(), timeout: 90000 })).data?.writer || null;

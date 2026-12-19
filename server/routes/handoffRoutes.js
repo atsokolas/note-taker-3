@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { pencilOf } = require('../services/agentTokenService');
-const { ASK, FORMAT, MAX_CHARS, MAX_TAKEAWAYS, sourceOf, fingerprint, readResult } = require('../services/secondReading');
+const { askFor, formatFor, MAX_CHARS, MAX_TAKEAWAYS, sourceOf, fingerprint, readResult } = require('../services/secondReading');
 const { isTextGenerationConfigured } = require('../ai/hfTextClient');
 const { BUILT_IN, runtimeLabel } = require('../services/agentRuntime');
 const { pencilled } = require('../services/pencilled');
@@ -32,6 +32,7 @@ const contextOf = (context = {}) => ({
 
 const shown = h => ({
   kind: 'handoff',
+  ...(h.reading && { secondReading: true }),
   id: String(h._id),
   ask: h.ask,
   context: h.context,
@@ -63,7 +64,7 @@ const forWhom = ({ agentToken }) => {
 
 // What is waiting for whoever is asking, oldest first: the brief opens with it.
 const waitingFor = async ({ Handoff, req }) => (
-  await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).select('-reading').sort({ createdAt: 1 }).limit(10).lean()
+  await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).select('-reading.source').sort({ createdAt: 1 }).limit(10).lean()
 ).map(shown);
 
 const handle = fn => (req, res, next) => fn(req, res).catch(next);
@@ -86,14 +87,16 @@ const buildHandoffRouter = ({
       userId, status: 'active', revokedAt: null, scopes: 'agent-write', runtime: { $ne: BUILT_IN },
       $nor: [{ runtime: 'chatgpt', oauthFamilyId: { $gt: '' } }],
       $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }]
-    }).select('label').sort({ lastUsedAt: -1 }).lean();
-    const choices = tokens.map(token => ({ id: String(token._id), label: token.label }));
+    }).select('label lastUsedAt scopes').sort({ lastUsedAt: -1, _id: -1 }).lean();
+    const choices = tokens.map(({ _id, label, lastUsedAt, scopes }) => ({
+      id: String(_id), label, lastUsedAt, work: scopes.includes('work')
+    }));
     if ((!to || to === BUILT_IN) && canRead()) choices.unshift({ id: BUILT_IN, label: runtimeLabel(BUILT_IN) });
     return choices;
   };
 
   router.get('/api/handoffs/readers', authenticateToken, humanOnly, handle(async (req, res) => {
-    res.json({ ask: ASK, readers: await readers(req.user.id) });
+    res.json({ ask: askFor(false), detailedAsk: askFor(true), readers: await readers(req.user.id) });
   }));
 
   // A second reading belongs to this one piece. Only its owner may invite a reader
@@ -103,6 +106,8 @@ const buildHandoffRouter = ({
     const id = req.params.id;
     const to = String(req.body?.to || '');
     if (!valid(id)) return res.sendStatus(404);
+    const { detailed = false } = req.body || {};
+    if (typeof detailed !== 'boolean') return res.status(400).json({ error: 'Choose a short or detailed summary.' });
     const [reader] = to === BUILT_IN || valid(to) ? await readers(userId, to) : [];
     if (!reader) return res.status(400).json({ error: 'Choose an active connection with write access.' });
     const article = await Article.findOne({ _id: id, userId }).select('title content readingHandoff').lean();
@@ -114,8 +119,8 @@ const buildHandoffRouter = ({
     if (previous && await Handoff.exists({ _id: previous, userId, finishedAt: null, cancelledAt: null })) {
       return res.status(409).json({ error: 'An agent already has this article. Reload to see its progress.' });
     }
-    const h = await Handoff.create({ userId, ask: ASK, to, context: { kind: 'article', id, title: article.title },
-      reading: { source: fingerprint(source), previous, recipient: reader.label } });
+    const h = await Handoff.create({ userId, ask: askFor(detailed), to, context: { kind: 'article', id, title: article.title },
+      reading: { detailed, source: fingerprint(source), previous, recipient: reader.label } });
     // Only the request that wins this comparison can supply the article to a worker.
     const linked = await Article.updateOne({ _id: id, userId, readingHandoff: previous },
       { $set: { readingHandoff: h._id } }, { timestamps: false });
@@ -184,7 +189,7 @@ const buildHandoffRouter = ({
     const status = String(req.query.status || '');
     if (status && !STATUS[status]) return res.status(400).json({ error: `status is one of ${Object.keys(STATUS).join(', ')}.` });
     try {
-      const rows = await Handoff.find({ userId: req.user.id, ...(STATUS[status] || {}), ...forWhom(req) }).select('-reading').sort({ createdAt: -1 }).limit(50).lean();
+      const rows = await Handoff.find({ userId: req.user.id, ...(STATUS[status] || {}), ...forWhom(req) }).select(status === 'waiting' ? '-reading.source' : '-reading').sort({ createdAt: -1 }).limit(50).lean();
       return res.json({ handoffs: rows.map(shown) });
     } catch (error) {
       console.error('[handoffs] list failed', error.message);
@@ -219,7 +224,7 @@ const buildHandoffRouter = ({
     if (handoff.reading) {
       const source = await currentSource(handoff);
       return res.json({ ...shown(handoff), source, ask: source
-        ? FORMAT + ' If source is absent, read the supplied article ID. Pass that JSON string as did to finish_handoff. Do not write a separate note.'
+        ? formatFor(handoff.reading.detailed) + ' If source is absent, read the supplied article ID. Pass that JSON string as did to finish_handoff. Do not write a separate note.'
         : 'The source changed. Call finish_handoff with did set to unavailable.' });
     }
     return res.json(shown(handoff));
@@ -242,7 +247,7 @@ const buildHandoffRouter = ({
     const changes = { did, open: text(req.body?.open, 4000), next: text(req.body?.next, 4000), finishedAt: new Date() };
     if (pending?.reading) {
       const source = await currentSource(pending);
-      const result = source && readResult(text(req.body.did, 8000), source);
+      const result = source && readResult(req.body.did, source, pending.reading.detailed);
       if (result) {
         changes['reading.summary'] = result.summary;
         changes['reading.takeaways'] = result.takeaways;

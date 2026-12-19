@@ -118,7 +118,6 @@ const BROWSER_ONLY = {
   'settings/omarchyColors.js': "this computer's Omarchy colours",
   'system/authScopedSnapshotCache.js': 'a copy of Home and the shelf to paint before the server answers',
   'settings/uiPreferences.js': 'a copy of the saved theme to paint before the server answers',
-  'tour/TourProvider.jsx': 'a copy of the tour to paint before the server answers',
   'utils/firstInsight.js': 'the import this browser just ran',
   'utils/marketingAttribution.js': 'where this visitor came from',
   'utils/readerState.js': 'a copy to paint before the server answers',

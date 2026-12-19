@@ -2,9 +2,11 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import LibraryPasteLink, { bookFrom, linkFrom, linksFrom } from './LibraryPasteLink';
 import { importPastedUrl, startBook } from '../../api/imports';
+import { addWriter } from '../../api/writers';
 import { setArticlePlacement } from '../../api/articles';
 
 jest.mock('../../api/imports', () => ({ importPastedUrl: jest.fn(), startBook: jest.fn() }));
+jest.mock('../../api/writers', () => ({ addWriter: jest.fn() }));
 jest.mock('../../api/articles', () => ({ setArticlePlacement: jest.fn() }));
 
 const field = () => screen.getByLabelText('Paste a link to save');
@@ -152,4 +154,19 @@ test('a link handed in from a share sheet saves as soon as the field shows', asy
   await screen.findByRole('button', { name: 'Shared' });
   expect(importPastedUrl).toHaveBeenCalledTimes(1);
   expect(importPastedUrl).toHaveBeenCalledWith({ url: 'https://example.com/shared', placement: 'later', folderId: '' });
+});
+
+test('Reading puts a pasted essay in Inbox and collects a site under one cover', async () => {
+  importPastedUrl.mockResolvedValue({ article: { _id: 'essay', title: 'A new essay' } });
+  addWriter.mockResolvedValue({ name: 'A writer' });
+  const onSaved = jest.fn();
+  render(<LibraryPasteLink reading onSaved={onSaved} />);
+  paste('example.org/essay');
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved in Inbox'));
+  expect(importPastedUrl).toHaveBeenCalledWith({ url: 'https://example.org/essay', placement: undefined, folderId: '' });
+  paste('example.org');
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Added A writer to Reading'));
+  expect(addWriter).toHaveBeenCalledWith('https://example.org/');
+  expect(importPastedUrl).toHaveBeenCalledTimes(1);
+  expect(onSaved).toHaveBeenCalledTimes(2);
 });

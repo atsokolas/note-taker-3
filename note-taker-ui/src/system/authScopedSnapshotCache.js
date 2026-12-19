@@ -51,7 +51,7 @@ export const recordLibraryWrite = ({ method, url = '' } = {}) => {
   // Opening or dismissing a finding only changes the paper. Keep and Later change both.
   if (/^\/api\/editions\/[^/]+\/items\/[^/]+\/state$/.test(url)) editionRevision += 1;
   else if (/^\/(?:api\/)?articles\/[^/]+\/(?:reading-state|highlights\/[^/]+\/opened)(?:\?|$)/.test(url)) return;
-  else if (/^\/(?:api\/)?(?:articles?|library|folders|import|kept|threads|books|highlights|ink|strike)(?:[/?]|$)/.test(url)
+  else if (/^\/(?:api\/)?(?:articles?|writers|library|folders|import|kept|threads|books|highlights|ink|strike)(?:[/?]|$)/.test(url)
     || /^\/api\/editions\/[^/]+\/items\/[^/]+\/(?:save|later)$/.test(url)) libraryRevision += 1;
   else return;
   forgetCovers();

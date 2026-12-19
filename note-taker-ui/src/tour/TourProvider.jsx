@@ -1,277 +1,88 @@
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useReducer,
-  useState
-} from 'react';
-import { scopedKey } from '../utils/browserScope';
-import { fetchTourState, postTourEvent, updateTourState } from '../api/tourApi';
-import {
-  TOUR_CACHE_KEY,
-  TOUR_STATUS,
-  TOUR_STEP_IDS,
-  TOUR_STEPS
-} from './tourConfig';
-import tourReducer, { createInitialTourState, tourActionTypes } from './tourReducer';
-
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import TourContext from './TourContext';
+import { AGENT_CONNECTIONS } from '../components/connections/ConnectionRecovery';
 
-export { TourContext };
-
-const safeParse = (value) => {
-  try {
-    return JSON.parse(value);
-  } catch (error) {
-    return null;
+export const stops = [
+  {
+    name: 'Appearance', path: '/', title: 'Choose your colors and background',
+    detail: 'A theme changes the colors. The wall is the picture behind the page.'
+  },
+  {
+    name: 'Library', path: '/library', title: 'Save something to read later',
+    detail: <>Paste an article link to save it in your <b>Inbox</b>. Move it to <b>Up next</b> when you’re ready to read it.</>,
+    withSource: title => '“' + title + '” is in your Library. Search for a few words from it to find it again.'
+  },
+  {
+    name: 'Think', path: '/think', title: 'Start a note',
+    detail: <>Write a sentence in <b>New idea</b>. Choose <b>Keep</b> to open it as a note.</>,
+    withSource: title => <>What stood out in “{title}”? Write it in <b>New idea</b> and choose <b>Keep</b>. Your note will link back to what you read.</>
+  },
+  {
+    name: 'Agents', path: AGENT_CONNECTIONS, title: 'Ask an agent about your reading',
+    detail: <>With <b>Read</b> access, an agent can search your Library without changing it. You can remove access under <b>Manage</b>.</>
+  },
+  {
+    name: 'Editions', path: '/editions', title: 'Get updates on a topic',
+    detail: <>Enter a topic and pick how often you want updates. <b>Create paper</b> gives you instructions to share with your agent.</>
+  },
+  {
+    name: 'Books', path: '/books', title: 'Keep quotes from a book',
+    detail: <>Enter the title and choose <b>Open</b>. You can save a quote and its page number, even from a paper book.</>
+  },
+  {
+    name: 'Wiki', path: '/wiki', title: 'Make a wiki page from your reading',
+    detail: <>Enter a topic and choose <b>Build page</b>. Noeis writes the page and links to the sources it used.</>
+  },
+  {
+    name: 'Judgment', path: '/judgment', title: 'Test a hunch',
+    detail: <>Write down something you believe. Choose <b>Hold it</b> and Noeis will look through your Library for evidence on both sides.</>
+  },
+  {
+    name: 'Work', path: '/work', title: 'Plan your day',
+    detail: <>Open <b>Today</b> to see your tasks. Use <b>Review</b> at the end of the week to plan the next one.</>
+  },
+  {
+    name: 'Museum', path: '/museum', title: 'Put your favorites on the wall',
+    detail: <>Add a quote or a page you’ve written. In <b>Wall settings</b>, you can keep your wall private or open it to visitors.</>
+  },
+  {
+    name: 'Home', path: '/', title: 'Pick up where you left off',
+    detail: 'Start with a link or a short read. Home remembers where you stopped.',
+    withSource: title => 'Come back here to continue reading “' + title + '”.'
   }
-};
+];
 
-const readCachedState = (key) => {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = safeParse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    return parsed;
-  } catch (error) {
-    return null;
-  }
-};
-
-const getStepIndex = (stepId) => TOUR_STEP_IDS.findIndex(id => id === stepId);
-
-const getNextStepId = (stepId) => {
-  const currentIndex = getStepIndex(stepId);
-  if (currentIndex < 0) return TOUR_STEP_IDS[0] || null;
-  return TOUR_STEP_IDS[currentIndex + 1] || null;
-};
-
-const getPrevStepId = (stepId) => {
-  const currentIndex = getStepIndex(stepId);
-  if (currentIndex <= 0) return null;
-  return TOUR_STEP_IDS[currentIndex - 1] || null;
-};
-
-const getFirstIncompleteStepId = (completedStepIds = []) => {
-  const completed = new Set((completedStepIds || []).map(value => String(value || '').trim()));
-  return TOUR_STEP_IDS.find(stepId => !completed.has(stepId)) || null;
-};
-
-const TourProvider = ({ children }) => {
-  const [cacheKey] = useState(() => scopedKey(TOUR_CACHE_KEY));
-  const [cached] = useState(() => readCachedState(cacheKey));
-  const [state, dispatch] = useReducer(
-    tourReducer,
-    createInitialTourState(),
-    initial => ({ ...initial, ...cached, loading: false, open: Boolean(cached?.open) })
-  );
-
-  const hydrateRemote = useCallback((remote) => {
-    dispatch({ type: tourActionTypes.HYDRATE_REMOTE, payload: remote });
-  }, []);
-
-  const setOpen = useCallback((open) => {
-    dispatch({ type: tourActionTypes.SET_OPEN, payload: Boolean(open) });
-  }, []);
-
-  const refreshState = useCallback(async () => {
-    try {
-      const remote = await fetchTourState();
-      hydrateRemote(remote);
-      return remote;
-    } catch (error) {
-      dispatch({ type: tourActionTypes.SET_LOADING, payload: false });
-      throw error;
-    }
-  }, [hydrateRemote]);
-
-  const pushPatch = useCallback(async (patch) => {
-    const remote = await updateTourState(patch);
-    hydrateRemote(remote);
-    return remote;
-  }, [hydrateRemote]);
-
-  const startTour = useCallback(async ({ restart = false } = {}) => {
-    let base = state;
-    if (restart) {
-      base = await pushPatch({ reset: true });
-    }
-    const firstStep = getFirstIncompleteStepId(base.completedStepIds || []) || TOUR_STEP_IDS[0] || null;
-    const remote = await pushPatch({
-      status: TOUR_STATUS.IN_PROGRESS,
-      currentStepId: firstStep
-    });
-    setOpen(true);
-    return remote;
-  }, [pushPatch, setOpen, state]);
-
-  const resumeTour = useCallback(async () => {
-    // A closed guide has no startup read. Resume from the latest step on any device.
-    const remote = await refreshState();
-    if (remote.status === TOUR_STATUS.COMPLETED) return startTour({ restart: true });
-    const currentStepId = remote.currentStepId || getFirstIncompleteStepId(remote.completedStepIds);
-    await pushPatch({ status: TOUR_STATUS.IN_PROGRESS, currentStepId });
-    setOpen(true);
-  }, [pushPatch, refreshState, setOpen, startTour]);
-
-  const pauseTour = useCallback(async () => {
-    if (state.status !== TOUR_STATUS.COMPLETED) {
-      await pushPatch({
-        status: TOUR_STATUS.PAUSED,
-        currentStepId: state.currentStepId
-      });
-    }
-    setOpen(false);
-  }, [pushPatch, setOpen, state.currentStepId, state.status]);
-
-  const completeTour = useCallback(async () => {
-    await pushPatch({
-      status: TOUR_STATUS.COMPLETED,
-      currentStepId: null,
-      completedStepIds: TOUR_STEP_IDS
-    });
-    setOpen(false);
-  }, [pushPatch, setOpen]);
-
-  const nextStep = useCallback(async () => {
-    const activeStepId = state.currentStepId || getFirstIncompleteStepId(state.completedStepIds || []) || TOUR_STEP_IDS[0] || null;
-    const next = getNextStepId(activeStepId);
-    if (!next) {
-      await completeTour();
-      return;
-    }
-    await pushPatch({
-      status: TOUR_STATUS.IN_PROGRESS,
-      currentStepId: next
-    });
-    setOpen(true);
-  }, [completeTour, pushPatch, setOpen, state.completedStepIds, state.currentStepId]);
-
-  const prevStep = useCallback(async () => {
-    const activeStepId = state.currentStepId || TOUR_STEP_IDS[0] || null;
-    const prev = getPrevStepId(activeStepId);
-    if (!prev) return;
-    await pushPatch({
-      status: TOUR_STATUS.IN_PROGRESS,
-      currentStepId: prev
-    });
-    setOpen(true);
-  }, [pushPatch, setOpen, state.currentStepId]);
-
-  const goToStep = useCallback(async (stepId) => {
-    const safeStepId = TOUR_STEP_IDS.includes(stepId) ? stepId : null;
-    if (!safeStepId) return;
-    await pushPatch({
-      status: TOUR_STATUS.IN_PROGRESS,
-      currentStepId: safeStepId
-    });
-    setOpen(true);
-  }, [pushPatch, setOpen]);
-
-  const skipTour = useCallback(async () => {
-    await pauseTour();
-  }, [pauseTour]);
-
-  const restartTour = useCallback(async () => {
-    await startTour({ restart: true });
-  }, [startTour]);
-
-  const recordEvent = useCallback(async ({ eventType, metadata = {} } = {}) => {
-    const result = await postTourEvent({ eventType, metadata });
-    if (result?.state) {
-      hydrateRemote(result.state);
-      return result.state;
-    }
-    const remote = await refreshState();
-    return remote;
-  }, [hydrateRemote, refreshState]);
+// One history entry for the whole visit. Back, reload and leaving the
+// current stop all end it. Nothing can start a tour on a later sign-in.
+export default function TourProvider({ children }) {
+  const navigate = useNavigate();
+  const { state, key: locationKey } = useLocation();
+  const sequence = useRef(0);
+  const [visit, setVisit] = useState(null);
+  const active = visit && visit.key === state?.guide ? visit : null;
 
   useEffect(() => {
-    if (cached?.open) refreshState().catch(() => {});
-  }, [cached, refreshState]);
+    if (visit && !active && locationKey !== visit.from) setVisit(null);
+  }, [active, visit, locationKey]);
 
-  useEffect(() => {
-    if (state.loading || (!state.open && !state.updatedAt)) return;
-    try {
-      const payload = {
-        status: state.status,
-        currentStepId: state.currentStepId,
-        completedStepIds: state.completedStepIds,
-        isFirstTimeVisitor: state.isFirstTimeVisitor,
-        signals: state.signals,
-        startedAt: state.startedAt,
-        completedAt: state.completedAt,
-        updatedAt: state.updatedAt,
-        open: state.open
-      };
-      localStorage.setItem(cacheKey, JSON.stringify(payload));
-    } catch (error) {
-      // ignore cache write errors
-    }
-  }, [cacheKey, state]);
-
-  const currentIndex = useMemo(() => {
-    if (!state.currentStepId) return 0;
-    const index = getStepIndex(state.currentStepId);
-    return index >= 0 ? index : 0;
-  }, [state.currentStepId]);
-
-  const currentStep = useMemo(
-    () => TOUR_STEPS.find(step => step.id === state.currentStepId) || TOUR_STEPS[currentIndex] || null,
-    [currentIndex, state.currentStepId]
-  );
-
-  const value = useMemo(() => ({
-    state,
-    steps: TOUR_STEPS,
-    currentStep,
-    currentIndex,
-    totalSteps: TOUR_STEPS.length,
-    startTour,
-    resumeTour,
-    pauseTour,
-    skipTour,
-    restartTour,
-    completeTour,
-    nextStep,
-    prevStep,
-    goToStep,
-    setOpen,
-    refreshState,
-    recordEvent
-  }), [
-    completeTour,
-    currentIndex,
-    currentStep,
-    goToStep,
-    nextStep,
-    pauseTour,
-    prevStep,
-    recordEvent,
-    refreshState,
-    restartTour,
-    resumeTour,
-    setOpen,
-    skipTour,
-    startTour,
-    state
-  ]);
-
-  return (
-    <TourContext.Provider value={value}>
-      {children}
-    </TourContext.Provider>
-  );
-};
-
-export const useTour = () => {
-  const context = useContext(TourContext);
-  if (!context) {
-    throw new Error('useTour must be used within a TourProvider');
+  function show(path, next, replace = false) {
+    const key = ++sequence.current;
+    setVisit({ ...next, key, from: locationKey });
+    navigate(path, { replace, state: { guide: key } });
   }
-  return context;
-};
 
-export default TourProvider;
+  const tour = {
+    ...active,
+    stop: stops[active?.step],
+    saved: (path, source, message) => show(path, { source, message }),
+    dismiss: () => setVisit(null),
+    start: source => show(stops[0].path, { source, step: 0, reading: !!active?.message }),
+    go: step => show(stops[step].path, { ...active, step }, true),
+    end: () => {
+      setVisit(null);
+      navigate(-1);
+    }
+  };
+  return <TourContext.Provider value={tour}>{children}</TourContext.Provider>;
+}

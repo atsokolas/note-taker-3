@@ -9,6 +9,7 @@ const MagneticReadingRail = ({
   rootRef,
   contentRef,
   returnLink,
+  action,
   enabled = true
 }) => {
   const railRef = useRef(null);
@@ -21,6 +22,7 @@ const MagneticReadingRail = ({
 
   const motionOk = enabled && !reducedMotion && finePointer;
   const returning = Boolean(returnLink);
+  const hasAction = Boolean(action);
 
   const updateProgress = useCallback(() => {
     const content = contentRef?.current;
@@ -31,10 +33,10 @@ const MagneticReadingRail = ({
     const total = rect.height + vh * 0.35;
     const seen = clamp01((vh - rect.top) / Math.max(total, 1));
     bar.style.setProperty('--reading-progress', String(seen));
-    /* Out of the way until the reading is under way: a fifth of the piece. */
-    railRef.current?.classList.toggle('is-shown', returning || seen >= 0.2);
+    /* Keep the move menu reachable once the article header scrolls away. */
+    railRef.current?.classList.toggle('is-shown', returning || seen >= 0.2 || (hasAction && rect.top < 80));
     setTimeLeft(timeLeftLine(words.current, seen));
-  }, [contentRef, returning]);
+  }, [contentRef, returning, hasAction]);
 
   const handlePointerMove = useCallback((event) => {
     if (!motionOk) return;
@@ -128,6 +130,7 @@ const MagneticReadingRail = ({
             Top
           </button>}
           <span className="magnetic-reading-rail__hint">{timeLeft || 'Reading'}</span>
+          {action}
         </div>
       </div>
     </div>

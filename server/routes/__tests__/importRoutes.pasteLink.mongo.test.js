@@ -105,6 +105,30 @@ test('real Mongo: a pasted link saves once, and a link already saved opens the c
     const refused = await paste('http://93.184.216.35/other', { folderId: String(theirs._id) });
     assert.equal(refused.status, 400);
     assert.equal(fetches, before);
+
+    const text = async payload => {
+      const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/import/text', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      return { status: response.status, ...await response.json() };
+    };
+    const { shelf } = require('../../services/shortReads');
+    assert.equal(shelf.length, 6);
+    for (const { id, title } of shelf) {
+      const read = await text({ shortReadId: id });
+      assert.equal(read.article.title, title);
+      const copy = await Article.findById(read.article._id).lean();
+      assert.match(copy.content, /Sources[\s\S]*https:\/\//);
+      assert.doesNotMatch(copy.content, /\{\d/);
+    }
+    assert.equal((await text({ shortReadId: 'missing' })).status, 404);
+    const passage = { captureId: require('node:crypto').randomUUID(), text: 'My own words and https://example.com/' };
+    const saved = await text(passage);
+    assert.equal(saved.existing, false);
+    const retry = await text({ ...passage, text: 'Do not overwrite my copy.' });
+    assert.equal(retry.article._id, saved.article._id);
+    assert.equal(retry.existing, true);
+    assert.equal((await Article.findById(saved.article._id)).content, passage.text);
   } finally {
     server?.close();
     await mongoose.disconnect();

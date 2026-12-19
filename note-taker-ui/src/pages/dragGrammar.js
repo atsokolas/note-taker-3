@@ -25,6 +25,7 @@ export const DROP_KINDS = Object.freeze({
    one component can land in a pile in another without either knowing the
    other exists. */
 export const ARTICLE_DRAG_KEY = 'application/x-noeis-article-id';
+const BOOK_DRAG_KEY = 'application/x-noeis-book';
 
 const clean = (value = '') => String(value || '').trim();
 
@@ -47,12 +48,16 @@ export const carriesArticleDrag = (event) => {
   }
 };
 
+export const carriesReadingArticle = event =>
+  carriesArticleDrag(event) && !event.dataTransfer.types.includes(BOOK_DRAG_KEY);
+
 /** Names the dragged piece on the gesture. False when there is nothing to name. */
-export const beginArticleDrag = (event, articleId) => {
+export const beginArticleDrag = (event, articleId, book = false) => {
   const id = clean(articleId);
   if (!id) return false;
   if (event?.dataTransfer?.setData) {
     event.dataTransfer.setData(ARTICLE_DRAG_KEY, id);
+    if (book) event.dataTransfer.setData(BOOK_DRAG_KEY, 'true');
     event.dataTransfer.effectAllowed = 'move';
   }
   return true;

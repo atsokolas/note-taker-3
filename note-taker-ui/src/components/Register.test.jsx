@@ -101,7 +101,12 @@ describe('Register', () => {
     expect(sessionStorage.getItem('registration_notice')).toBeNull();
   });
 
-  it('lands a new account on first run, not the home page', async () => {
+  it.each([
+    ['', '/'],
+    ['/share/wiki/harbor?from=book', '/share/wiki/harbor?from=book'],
+    ['//other.example', '/']
+  ])('lands on Home or returns to a safe destination (%s)', async (requested, destination) => {
+    sessionStorage.setItem('auth_return_to', requested);
     api.post.mockImplementation((path) => (
       path === '/api/auth/register'
         ? Promise.resolve({ data: { message: 'ok' } })
@@ -118,7 +123,8 @@ describe('Register', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
-    await waitFor(() => expect(useNavigate()).toHaveBeenCalledWith('/welcome', { replace: true }));
+    await waitFor(() => expect(useNavigate()).toHaveBeenCalledWith(destination, { replace: true }));
+    expect(sessionStorage.getItem('auth_return_to')).toBeNull();
   });
 
   it('lets you read the password you typed', () => {

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import ReadingMove from './ReadingMove';
 import { sourceTitle } from '../../utils/sourceDisplayText';
 import { sourceLabel } from './libraryColumnModel';
 
@@ -13,8 +14,6 @@ export const sourceDestination = (target) => {
 
 export default function LibrarySourcePeek({ row, onRead, onPlace, onMove, onClose }) {
   const { _id } = row;
-  const [receipt, setReceipt] = useState(null);
-  const [busy, setBusy] = useState(false);
   const target = row.match?.kind === 'body' || row.match?.highlightId ? row.match : row.trace;
   const marked = target?.highlightId;
   const thought = target?.kind === 'thought' ? target.text : '';
@@ -26,19 +25,6 @@ export default function LibrarySourcePeek({ row, onRead, onPlace, onMove, onClos
     ? sourceDestination(target)
     : { resumeReading: true };
   const label = sourceLabel(row);
-  const place = async (next) => {
-    setBusy(true);
-    try {
-      await onPlace(row._id, next);
-      setReceipt(
-        receipt?.previous === next ? null : { previous: row.placement, next }
-      );
-    } catch (_) {
-      setReceipt({ error: 'That did not move. Please retry.' });
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <aside className="library-catalogue-preview" id={`peek-${_id}`} tabIndex={-1} aria-labelledby={`peek-title-${_id}`}>
       <header>
@@ -60,27 +46,9 @@ export default function LibrarySourcePeek({ row, onRead, onPlace, onMove, onClos
         <button onClick={() => onRead(row, destination)}>
           {marked ? 'Open mark →' : passage ? 'Read from here →' : 'Details →'}
         </button>
-        <button disabled={busy} onClick={() => place('later')}>
-          Nightstand
-        </button>
+        {onPlace && !row.book && <ReadingMove title={sourceTitle(row)} placement={row.readingPlacement} onMove={value => onPlace(row._id, value)} />}
         <button onClick={() => onMove(row)}>File on a shelf…</button>
       </div>
-      {receipt ? (
-        <p className="library-placement-receipt" role="status">
-          {receipt.error ||
-            (receipt.next === 'later'
-              ? 'On your nightstand. Still in your collection.'
-              : 'Back in your collection.')}
-          {!receipt.error ? (
-            <button
-              disabled={busy}
-              onClick={() => place(receipt.previous || 'stream')}
-            >
-              Undo
-            </button>
-          ) : null}
-        </p>
-      ) : null}
     </aside>
   );
 }

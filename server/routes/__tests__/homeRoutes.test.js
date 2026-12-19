@@ -75,6 +75,7 @@ test('home: kept, for now, underneath, and what came back', async () => {
 
   try {
     const { body } = await call('/api/home?today=2026-11-25');
+    assert.equal(body.shortReads, undefined, 'an established library never carries starter content');
     assert.deepEqual(body.kept.map(item => [item.kind, item.title]), [['mark', 'Meditations'], ['source', 'Going Founder Mode On Cancer']], 'Kept reads in the order it was kept');
     assert.equal(body.kept[0].since, ago(800).toISOString(), 'a kept passage says how long you have carried it: since you marked it');
     assert.deepEqual(body.asks.map(ask => ask.highlightId), [id(12)], 'a passage opened again and again is asked about');
@@ -122,6 +123,11 @@ test('home: kept, for now, underneath, and what came back', async () => {
     meditations.highlights.splice(0, 1);
     assert.equal((await call('/api/home?today=2026-11-25')).body.cameBack, null, 'a passage let go of does not come back');
     assert.equal((await call(`/articles/${id(1)}/highlights/${id(99)}/kept`, { method: 'PATCH', body: JSON.stringify({ kept: true }) })).status, 404);
+
+    articles.length = 0;
+    const empty = (await call('/api/home?today=2026-11-25')).body;
+    assert.equal(empty.shortReads.length, 6);
+    assert.deepEqual(Object.keys(empty.shortReads[0]).sort(), ['id', 'minutes', 'title', 'topic']);
   } finally {
     server.close();
   }

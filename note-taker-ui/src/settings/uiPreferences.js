@@ -9,9 +9,9 @@ export const UI_SETTINGS_STORAGE_KEY = 'ui-settings.v1';
 export const DEFAULT_UI_SETTINGS = {
   typographyScale: 'default',
   density: 'comfortable',
-  theme: 'light',
+  theme: 'omarchy',
   motion: 'system',
-  backdrop: ''
+  backdrop: 'road/base'
 };
 
 const TYPOGRAPHY_VALUES = new Set(['small', 'default', 'large']);

@@ -27,9 +27,10 @@ import { EDITIONS_ROUTE, roomModules, prepareNavigation, prepareRoom } from './n
 import RouteLoadingFallback from './layout/RouteLoadingFallback';
 import AppShell from './layout/AppShell';
 import TopBar from './layout/TopBar';
+import { EXTENSION_URL } from './onboarding/extensionUrl';
 import TourProvider from './tour/TourProvider';
 import TourManager from './tour/TourManager';
-import FirstRunGate from './onboarding/FirstRunGate';
+import { wikiReadPath } from './utils/wikiFeatureFlags';
 import { buildCanonicalHighlightPath } from './utils/sourceRoutes';
 import {
   adjacentRoom,
@@ -80,7 +81,13 @@ const MuseumEditor = lazy(roomModules['/museum']);
 const Judgment = lazy(roomModules['/judgment']);
 const JudgmentMirror = lazy(() => import('./pages/JudgmentMirror'));
 const WikiIngestRun = lazy(() => import('./pages/WikiIngestRun'));
-const Welcome = lazy(() => import('./pages/Welcome'));
+const ImportReading = lazy(() => import('./pages/ImportReading'));
+
+function LegacyWelcome() {
+  const params = new URLSearchParams(useLocation().search);
+  const page = params.get('took') || params.get('page');
+  return <Navigate replace to={page ? wikiReadPath(page) : '/'} />;
+}
 const ReviewerFixtures = lazy(() => import('./pages/ReviewerFixtures'));
 const HowToUse = lazy(() => import('./pages/HowToUse'));
 const Integrations = lazy(() => import('./pages/Integrations'));
@@ -493,9 +500,6 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
     systemStatus.recoverableFailure
   ]);
 
-  // Your existing Chrome Store link
-  const chromeStoreLink = "https://chromewebstore.google.com/detail/note-taker/bekllegjmjbnamphjnkifpijkhoiepaa?hl=en-US&utm_source=ext_sidebar";
-
   useLayoutEffect(() => {
     persistUiSettingsToStorage(uiSettings);
   }, [uiSettings]);
@@ -687,7 +691,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
       },
       {
         label: 'Chrome extension',
-        href: chromeStoreLink,
+        href: EXTENSION_URL,
         external: true
       },
       {
@@ -704,9 +708,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
         <KeyboardShortcutOverlay open={shortcutOverlayOpen} onClose={() => setShortcutOverlayOpen(false)} />
         <ProductFeedbackModal open={productFeedbackOpen} onClose={() => setProductFeedbackOpen(false)} />
 
-        <TourManager />
-        {/* A new account starts at the beginning, wherever it enters. */}
-        <FirstRunGate />
+        <TourManager theme={wearing.theme} backdrop={wearing.backdrop} onTheme={openThemePicker} onWall={openWall} />
         <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             {/* One front page. The Paper is the top of the wiki now, so every
@@ -722,6 +724,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
             <Route path="/library" element={<Library />} />
             <Route path="/library/trail" element={<LibraryTrail />} />
             <Route path="/library/writers/:writerId" element={<WriterPage />} />
+            <Route path="/library/import" element={<ImportReading />} />
             <Route path="/library/save" element={<SaveLink />} />
             <Route path="/library/map" element={<ReadingMap />} />
             <Route path="/library/book" element={<CommonplaceBook />} />
@@ -762,7 +765,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
             <Route path="/wiki/read/:id" element={<WikiArticle />} />
             <Route path="/wiki/workspace" element={<Wiki />} />
             <Route path="/wiki/activity/:runId" element={<WikiIngestRun />} />
-            <Route path="/welcome" element={<Welcome />} />
+            <Route path="/welcome" element={<LegacyWelcome />} />
             <Route path="/reviewer-fixtures" element={<ReviewerFixtures />} />
             <Route path="/wiki/:id" element={<LegacyWikiPageRedirect />} />
             <Route
@@ -823,8 +826,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
         surface={surface}
         /* One Partner, the same in every room: ⌘J or its button opens it. */
         partner={hasPartnerPanel(shellLocation.pathname) ? <PartnerPanel /> : null}
-        /* First run is one column and a way out; the rooms come after. */
-        topBar={shellLocation.pathname === '/welcome' ? null : (
+        topBar={(
           <TopBar
             routeLocation={shellLocation}
             primaryNav={primaryNavItems}

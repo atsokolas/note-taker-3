@@ -1,13 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { getPublicWikiCollection } from '../api/wiki';
 import PublicSite from '../components/public/PublicSite';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import HOME from '../seo/homeCopy.json';
-import { renderLandingIntro, renderLandingSections, renderLandingSpecimen } from '../seo/publicLayout';
+import { renderLandingPath, renderLandingExamples } from '../seo/publicLayout';
 
 const [collectionSlug, entryId] = HOME.evidenceCta.href.split('/').slice(-2).map(decodeURIComponent);
-const intro = { __html: renderLandingIntro() };
-const sections = { __html: renderLandingSections() };
+const path = { __html: renderLandingPath() };
 
 const readSpecimen = collection => {
   const page = collection?.pages?.find(item => item._id === entryId || item.slug === entryId);
@@ -17,7 +16,7 @@ const readSpecimen = collection => {
     for (const sourceNumber of citations) {
       const source = page.sourceRefs?.[sourceNumber - 1];
       if (claim.text && source?.title && source?.snippet && /^https?:\/\//i.test(source.url || '')) {
-        return { title: page.title, collectionName: collection.name, claim: claim.text, source, sourceNumber };
+        return { title: page.title, claim: claim.text, source };
       }
     }
   }
@@ -33,21 +32,21 @@ export default function Landing() {
     ogType: 'website'
   });
 
-  useEffect(() => {
-    let active = true;
+  const openExamples = event => {
+    if (!event.currentTarget.open || specimen !== null) return;
+    setSpecimen(false);
     getPublicWikiCollection(collectionSlug).then(({ collection }) => {
-      if (active) setSpecimen(readSpecimen(collection));
-    }).catch(() => {});
-    return () => { active = false; };
-  }, []);
+      setSpecimen(readSpecimen(collection) || false);
+    }).catch(() => setSpecimen(null));
+  };
 
   return (
     <PublicSite entry="home" pageType="home">
-      <div className="public-site__wrap public-site__home-hero">
-        <div className="public-site__home-intro" dangerouslySetInnerHTML={intro} />
-        <figure className="public-site__specimen" dangerouslySetInnerHTML={{ __html: renderLandingSpecimen(HOME, specimen) }} />
-      </div>
-      <div dangerouslySetInnerHTML={sections} />
+      <div dangerouslySetInnerHTML={path} />
+      <details className="public-site__wrap garden__examples" onToggle={openExamples}>
+        <summary>{HOME.more}</summary>
+        <div dangerouslySetInnerHTML={{ __html: renderLandingExamples(HOME, specimen) }} />
+      </details>
     </PublicSite>
   );
 }

@@ -19,3 +19,10 @@ export const canExplainBack = async (articleId) =>
 
 export const explainBack = async (articleId, text) =>
   (await api.post(explainPath(articleId), { text }, getAuthHeaders())).data;
+
+const reading = '/api/library/reading';
+export const getReadingList = async () => (await api.get(reading, getAuthHeaders())).data;
+export const orderReading = (lane, ids) => api.put(reading + '/order', { lane, ids }, getAuthHeaders());
+export const declineWriter = site => api.put(reading + '/decline', { site }, getAuthHeaders());
+export const questionSources = async ids =>
+  (await api.get(reading + '/questions?ids=' + ids.join(','), getAuthHeaders())).data;

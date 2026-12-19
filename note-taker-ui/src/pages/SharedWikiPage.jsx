@@ -19,7 +19,7 @@ import {
   repoDossierShouldCollapseSections,
   repoSectionIdForHeading
 } from '../components/wiki/wikiRepoDossierModel';
-import { wikiPagePath } from '../utils/wikiFeatureFlags';
+import { wikiPagePath, wikiReadPath } from '../utils/wikiFeatureFlags';
 import { buildSharePreviewReceipt } from '../utils/connectionMagicMoment';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import { CANONICAL_HOST, SITE_NAME, buildCanonicalUrl } from '../seo/siteMetadata';
@@ -33,7 +33,6 @@ import PublicCasebook from './PublicCasebook';
 import '../styles/maintenance-proof-stamp.css';
 import '../styles/shared-page-column.css';
 import { normalizeSpaces } from '../utils/editorialText';
-import { tookPath } from './welcomeModel';
 
 const reviewedDateFor = (page = {}) => reviewedDateForPublicPage(page);
 
@@ -421,7 +420,7 @@ const SharedWikiPage = () => {
       const adoptedId = adoptedPage._id || adoptedPage.id;
       if (adoptedId) {
         if (shouldAutoAdopt) {
-          navigate(tookPath(adoptedId, result.library), { replace: true });
+          navigate(wikiReadPath(adoptedId), { replace: true });
           return;
         }
         navigate(wikiPagePath(adoptedId), { replace: true });

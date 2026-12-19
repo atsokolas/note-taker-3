@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { resetTourState } from '../../api/tourApi';
-import { scopedKey } from '../../utils/browserScope';
-import { TOUR_CACHE_KEY } from '../../tour/tourConfig';
+import { TourButton } from '../../tour/TourContext';
 import SystemInventoryCard from './SystemInventoryCard';
 import { Button, Card } from '../ui';
 import { SettingsBlock, SettingsSection } from './SettingsShell';
@@ -12,7 +10,6 @@ import { getAccount } from '../../api/account';
 const AdvancedSection = ({ uiSettings = {}, section = 'advanced' }) => {
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
-  const [status, setStatus] = useState('');
   /* Operator tools are for the admin list only; a reader never sees them. */
   const [admin, setAdmin] = useState(false);
 
@@ -45,20 +42,7 @@ const AdvancedSection = ({ uiSettings = {}, section = 'advanced' }) => {
       </SettingsBlock>
 
       <SettingsBlock title="The guide" help="Walk through Noeis again. Nothing you have written or brought in changes.">
-        <Button
-          onClick={async () => {
-            try {
-              await resetTourState();
-            } catch (error) {
-              console.error('Failed to reset tour state:', error);
-            }
-            localStorage.removeItem(scopedKey(TOUR_CACHE_KEY));
-            setStatus('The guide starts again next time you open a room.');
-          }}
-        >
-          Show the guide again
-        </Button>
-        {status ? <p className="settings-redesign__receipt" role="status">{status}</p> : null}
+        <TourButton />
       </SettingsBlock>
 
       {admin ? (

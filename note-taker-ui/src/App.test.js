@@ -45,7 +45,6 @@ jest.mock('@vercel/analytics', () => ({
   track: jest.fn()
 }), { virtual: true });
 
-jest.mock('./onboarding/FirstRunGate', () => () => null);
 jest.mock('./pages/Integrations', () => () => <h1>Connections fixture</h1>);
 jest.mock('./pages/SharedWikiPage', () => () => <h1>Shared wiki fixture</h1>);
 jest.mock('./pages/SharedQuestion', () => () => <h1>Shared question fixture</h1>);

@@ -1,7 +1,6 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import useExtensionPresence, { EXTENSION_STATE } from './useExtensionPresence';
-import useTourSignal from '../tour/useTourSignal';
-import { TOUR_EXTENSION_URL } from '../tour/tourConfig';
+import { EXTENSION_URL } from './extensionUrl';
 
 /**
  * ExtensionCaptureCard — the one place in the product that asks for the browser
@@ -13,14 +12,6 @@ import { TOUR_EXTENSION_URL } from '../tour/tourConfig';
  */
 const ExtensionCaptureCard = ({ compact = false, heading = '' }) => {
   const { state, isConnected } = useExtensionPresence();
-  const fireTourSignal = useTourSignal();
-
-  useEffect(() => {
-    // Detection is a real connection signal. Previously this only fired when the
-    // user happened to open the extension popup while signed in.
-    if (isConnected) fireTourSignal('extension_connected', { via: 'presence_detection' });
-  }, [fireTourSignal, isConnected]);
-
   const body = (() => {
     switch (state) {
       case EXTENSION_STATE.CONNECTED:
@@ -39,7 +30,7 @@ const ExtensionCaptureCard = ({ compact = false, heading = '' }) => {
         return {
           title: 'Save from any page.',
           detail: 'Add the browser extension and save or highlight from any article in one click.',
-          action: { label: 'Add the extension', href: TOUR_EXTENSION_URL }
+          action: { label: 'Add the extension', href: EXTENSION_URL }
         };
       default:
         return {
@@ -54,7 +45,6 @@ const ExtensionCaptureCard = ({ compact = false, heading = '' }) => {
     <section
       id="capture"
       className={`extension-capture-card${compact ? ' is-compact' : ''}${isConnected ? ' is-connected' : ''}`}
-      data-tour-anchor="install-extension"
       data-extension-state={state}
       aria-label="Browser capture setup"
     >

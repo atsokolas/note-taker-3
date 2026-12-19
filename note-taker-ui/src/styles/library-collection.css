@@ -11,7 +11,8 @@
   margin-inline: auto;
   grid-template-columns: 180px minmax(0, 800px);
   gap: clamp(32px, 5vw, 72px);
-  padding: 48px 28px 100px;
+  --library-bottom: 100px;
+  padding: 48px 28px var(--library-bottom);
 }
 .library-page-shell.is-catalogue {
   display: block;
@@ -562,8 +563,16 @@
     flex: 0 0 auto;
   }
   .library-page-shell.is-reading .library-shelf {
-    display: none;
+    padding: 0;
+    margin: 0;
   }
+  .library-shelf__scopes > .library-shelf__reading {
+    display: flex;
+    align-items: center;
+    flex-basis: 100%;
+  }
+  .library-shelf__reading > .room-shelf__item { width: auto; }
+  .library-shelf__reading .room-shelf__item { min-height: 44px; align-items: center; }
 }
 @media (max-width: 480px) {
   .library-page-shell {
@@ -596,7 +605,14 @@ body.noeis-editorial .library-collection-search input {
 .library-page-shell .library-shelf {
   padding: 8px 0 32px;
   border-right: 0;
-  top: 24px;
+}
+@media (min-width: 901px) {
+  /* Leave room for the page and shell padding when a jump reaches the bottom. */
+  .library-page-shell .library-shelf {
+    --shelf-top: 88px;
+    top: var(--shelf-top);
+    max-height: calc(100dvh - var(--shelf-top) - var(--library-bottom) - 40px);
+  }
 }
 .library-collection-row.is-retired .library-source-title {
   text-decoration: line-through;

@@ -5,9 +5,9 @@ import { Button } from './ui';
 import { createHighlight } from '../api/highlights';
 import { fileReadingProposal, getPushesAgainst } from '../api/judgmentResolution';
 import EvergreenToggle from './EvergreenToggle';
+import ReadingMove from './library/ReadingMove';
 import PlacementSwitch from './PlacementSwitch';
 import ReaderDetails from './reader/ReaderDetails';
-import useTourSignal from '../tour/useTourSignal';
 import useTextSelection from './reader/useTextSelection';
 import SelectionMenu from './reader/SelectionMenu';
 import PassageThought from './reader/PassageThought';
@@ -232,7 +232,6 @@ const ArticleReader = ({
     setPlacement(placementOf({ placement: articlePlacement }));
   }, [articleId, articlePlacement]);
   const { pages: folioPages, whereabouts, held: heldPassages } = useSourceWhereabouts(articleId, highlights);
-  const fireTourSignal = useTourSignal();
   const inkedHighlights = usePassageOpens({ articleId, highlightId: focusedHighlightId, highlights });
   const html = useMemo(
     () => renderArticleContentWithHighlights(article, inkedHighlights, focusedHighlightId),
@@ -319,6 +318,7 @@ const ArticleReader = ({
     setClosedOn(new Date());
   };
 
+  const flushReadingPlace = useRef(null);
   const park = async (next) => {
     if (next === 'later' || next === 'setAside') {
       const origin = titleRef.current;
@@ -459,6 +459,7 @@ const ArticleReader = ({
 
   const arrival = useArticleReadingPlace({
     articleId, contentRef, contentKey: article?.content,
+    flushRef: flushReadingPlace,
     focusOnArrival: Boolean(location.state?.resumeReading || location.state?.fromWikiReading),
     explicitDestination: Boolean(focusedHighlightId || passageQuery || location.hash || new URLSearchParams(location.search).has('searchMissing') || location.state?.explicitPassage),
     enabled: Boolean(articleId && hasReadableContent(article?.content))
@@ -485,6 +486,12 @@ const ArticleReader = ({
     );
   }
 
+  const moveReading = onTogglePlacement && (
+    <ReadingMove key={'move-' + articleId} title={article.title} onMove={async next => {
+      await flushReadingPlace.current?.();
+      await park(next);
+    }} />
+  );
   const published = formatCalendarDate(article.publicationDate);
   const closedDate = (at) => formatCalendarDate(closedOn || at);
   const closingLine = finished && placement === 'stream'
@@ -549,7 +556,6 @@ const ArticleReader = ({
         };
         onHighlightReplace?.(tempId, normalizedCreated);
         afterSave?.(normalizedCreated);
-        fireTourSignal('highlight_captured', { highlightId: created._id });
       } else {
         onHighlightRemove?.(tempId);
       }
@@ -642,6 +648,7 @@ const ArticleReader = ({
           {folioLine ? <ArticleFolioLine line={folioLine} articleId={article._id} /> : null}
         </div>
         <div className="article-reader-decisions">
+          {moveReading}
           <ReadFresh {...reading} />
           <ReaderDetails key={articleId} summary="Article actions" className="article-source-actions" data-reader-control>
             <div className="article-source-actions__items">
@@ -649,7 +656,7 @@ const ArticleReader = ({
               <AddToProject kind="article" id={article._id} title={article.title} />
               <HangInMuseum kind="article" id={article._id} />
               {onTogglePlacement ? (
-                <PlacementSwitch
+                <PlacementSwitch reminderOnly
                   articleId={article?._id}
                   placement={placement}
                   folderName={article?.folder?.name}
@@ -730,8 +737,7 @@ const ArticleReader = ({
         /* Done reading: what this piece is now, in one line. No modal. */
         <p ref={doneRef} className={`article-done${kept || placement === 'setAside' ? ' is-settled' : ''}`} data-reader-control>
           <button type="button" aria-pressed={kept} onClick={() => keep(!kept)}>Keep for good</button>
-          <span aria-hidden="true"> · </span>
-          <button type="button" aria-pressed={placement === 'setAside'} onClick={() => park(placement === 'setAside' ? 'stream' : 'setAside')}>Set aside</button>
+          {moveReading}
         </p>
       ) : null}
       {articleId && article.content && !reading.readFresh && (
@@ -756,6 +762,7 @@ const ArticleReader = ({
       <MagneticReadingRail
         rootRef={readerRootRef}
         contentRef={contentRef}
+        action={moveReading}
         returnLink={readerReturn ? (
           <Link
             className="magnetic-reading-rail__btn"
