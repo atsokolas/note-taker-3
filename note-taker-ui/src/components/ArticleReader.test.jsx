@@ -1,5 +1,6 @@
 import { act, fireEvent, render as renderSync, screen, waitFor, within } from '@testing-library/react';
 import ArticleReader from './ArticleReader';
+import { getHandoff, readingAgents, requestReading, reviewReading } from '../api/handoffs';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import * as Router from 'react-router-dom';
 import { writeReturnTicket } from './wiki/open-sentence/openSentenceJourney';
@@ -26,6 +27,7 @@ jest.mock('../api/authoredExplorations', () => ({
   ...jest.requireActual('../api/authoredExplorations'),
   libraryExplorations: { load: jest.fn(), save: jest.fn(), keep: jest.fn(), discard: jest.fn() }
 }));
+jest.mock('../api/handoffs');
 jest.mock('../api/articleReadingState', () => ({ getArticleReadingState: jest.fn(async () => null), saveArticleReadingState: jest.fn(async () => {}), markPassageOpened: jest.fn(async () => {}), checkOriginalSource: jest.fn(async () => null) }));
 jest.mock('../api/highlights', () => ({
   createHighlight: jest.fn(),
@@ -118,6 +120,56 @@ describe('ArticleReader', () => {
       },
       clearSelection: jest.fn()
     });
+  });
+
+  it('only asks on request and opens verified takeaways above the intact article', async () => {
+    const article = { _id: 'article-1', title: 'Hours', content: '<p>Four people came in.</p>' };
+    const page = source => <MemoryRouter><ArticleReader article={source} highlights={[]} /></MemoryRouter>;
+    const view = await render(page(article));
+    expect(readingAgents).not.toHaveBeenCalled();
+    expect(getHandoff).not.toHaveBeenCalled();
+    const pending = { id: 'h1', context: { id: article._id }, status: 'waiting', reading: { recipient: 'Codex' } };
+    const done = { ...pending, status: 'done', takenBy: 'Codex',
+      reading: { summary: 'The board voted.', takeaways: [{ text: 'Count who stayed.', quote: 'Four people came in.' }] } };
+    readingAgents.mockResolvedValue({ readers: [{ id: 'c1', label: 'Codex' }], ask: 'Read the article.' });
+    requestReading.mockResolvedValue(pending);
+    getHandoff.mockResolvedValue(done);
+    fireEvent.click(screen.getByText('Ask my agent'));
+    fireEvent.click(await screen.findByText('Request reading'));
+    expect(await screen.findByText(/Waiting for Codex/)).toBeVisible();
+    expect(requestReading).toHaveBeenCalledWith(article._id, 'c1');
+    fireEvent.click(screen.getByText('Check now'));
+    const title = await screen.findByText('Codex’s takeaways');
+    expect(title.compareDocumentPosition(screen.getByText('Four people came in.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const notes = screen.getByRole('region', { name: 'Second reading' });
+    fireEvent.click(within(notes).getByText('Passage'));
+    expect(await within(notes).findByText('Four people came in.')).toBeVisible();
+    fireEvent.click(title);
+    expect(screen.getByText('The board voted.')).not.toBeVisible();
+    fireEvent.click(title);
+    expect(screen.getByText('The board voted.')).toBeVisible();
+    expect(getHandoff).toHaveBeenCalledTimes(1);
+    reviewReading.mockResolvedValue({ ...done, reading: { ...done.reading, decision: 'ink' } });
+    fireEvent.click(screen.getByText('Ink it'));
+    expect(await screen.findByText('Inked')).toBeVisible();
+    expect(reviewReading).toHaveBeenCalledWith('h1', { decision: 'ink' });
+    fireEvent.click(screen.getByText('Read fresh'));
+    expect(notes).not.toBeVisible();
+    expect(screen.queryByText('Ask again')).toBeNull();
+    await view.rerender(page({ ...article, _id: 'other' }));
+    expect(screen.queryByText('The board voted.')).toBeNull();
+  });
+
+  it('reopens a prior reading and never reports an unconfirmed bookmark as saved', async () => {
+    getHandoff.mockResolvedValue({ id: 'past', context: { id: 'article-1' }, status: 'done', takenBy: 'Claude',
+      reading: { summary: 'A measured claim.', takeaways: [{ text: 'A thought.', quote: 'A real source.' }] } });
+    reviewReading.mockRejectedValueOnce(new Error('Offline'));
+    await render(<MemoryRouter><ArticleReader article={{ _id: 'article-1', title: 'Hours', content: '<p>A real source.</p>', readingHandoff: 'past' }} highlights={[]} /></MemoryRouter>);
+    const keep = screen.getByRole('button', { name: 'Keep takeaway 1' });
+    fireEvent.click(keep);
+    expect(await screen.findByText(/not confirmed/)).toBeVisible();
+    expect(keep).toHaveAttribute('aria-pressed', 'false');
+    expect(getHandoff).toHaveBeenCalledWith('past');
   });
 
   it('keeps the visible passage in place when a highlight rewrites the article', async () => {
