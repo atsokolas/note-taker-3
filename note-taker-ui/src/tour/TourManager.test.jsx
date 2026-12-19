@@ -66,7 +66,7 @@ it('opens the existing theme and wall pickers and offers both agent connection p
   expect(screen.getByText('Copy address')).toBeVisible();
   click('By instructions');
   expect(screen.getByText('Connect an agent')).toBeVisible();
-  expect(screen.getByText(/Match the code/)).toBeVisible();
+  expect(screen.getByText(/Check that the codes match before you approve/)).toBeVisible();
   click('Another question ↻');
   expect(screen.getByText(/forgotten/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Copy question' })).toBeEnabled();

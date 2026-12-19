@@ -26,10 +26,10 @@ function AgentGuide({ source }) {
   const [idea, setIdea] = useState(0);
   const questions = [
     source?.title
-      ? 'What’s the most surprising claim in “' + source.title + '”? Show me the passage.'
-      : 'Which two things I’ve saved disagree? Show me both passages.',
-    'Find a passage I might have forgotten. What made you pick that one?',
-    'What question keeps coming up in my reading? Give me three examples with links.'
+      ? 'What’s the main point of “' + source.title + '”? Show me where the author says it.'
+      : 'Find two authors in my Library who disagree. What does each one say?',
+    'Show me a quote I’ve probably forgotten.',
+    'What do I keep reading about? Show me three examples.'
   ];
   const [instructions, setInstructions] = useState(false);
   return (
@@ -39,8 +39,8 @@ function AgentGuide({ source }) {
         <button type="button" aria-pressed={instructions} onClick={() => setInstructions(true)}>By instructions</button>
       </div>
       {instructions
-        ? <p>Choose <b>Connect an agent</b> below. Pick your app, start with Read and copy the instructions into your agent. Match the code it returns before you approve.</p>
-        : <p>Choose <b>Copy address</b> below. Paste it into the connector setup in ChatGPT or Claude. Follow the link back to Noeis and check the permissions before you approve.</p>}
+        ? <p>Choose <b>Connect an agent</b>. Pick your app and paste the instructions into it. Check that the codes match before you approve.</p>
+        : <p>Choose <b>Copy address</b>. Paste it into the connector settings in ChatGPT or Claude. Review the permissions when you return to Noeis.</p>}
       <div className="tour-prompt">
         <p aria-live="polite">{questions[idea]}</p>
         <button type="button" onClick={() => setIdea((idea + 1) % questions.length)}>Another question ↻</button>
