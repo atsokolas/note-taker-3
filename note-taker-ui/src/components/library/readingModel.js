@@ -4,12 +4,6 @@ import { createReadingSnapshot } from '../../system/authScopedSnapshotCache';
 import { currentAccountId } from '../../utils/browserScope';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 
-export const readingSections = {
-  reading: { id: 'reading-now', label: 'Reading now' },
-  next: { id: 'up-next', label: 'Up next' },
-  saw: { id: 'inbox', label: 'Inbox' }
-};
-
 const snapshot = createReadingSnapshot(getReadingList);
 export const useReading = () => {
   const account = currentAccountId();

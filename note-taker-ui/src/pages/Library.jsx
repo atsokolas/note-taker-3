@@ -250,8 +250,12 @@ const Library = () => {
   }, [selectedArticleId]);
 
   const handleSelectScope = useCallback((nextScope) => {
+    if (nextScope === 'reading') {
+      setSearchParams({});
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
     const params = new URLSearchParams(searchParams);
-    if (nextScope === 'reading') { setSearchParams({}); return; }
     params.set('scope', nextScope);
     params.delete('folderId');
     params.delete('topic');

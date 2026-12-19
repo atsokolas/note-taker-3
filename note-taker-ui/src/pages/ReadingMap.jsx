@@ -1,3 +1,4 @@
+import LibraryLinks from '../components/library/LibraryLinks';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getReadingMap } from '../api/library';
@@ -402,7 +403,7 @@ const ReadingMap = () => {
   return (
     <main className={`reading-map${narrow ? ' is-narrow' : ''}`} aria-labelledby="reading-map-title" aria-busy={loading || undefined}>
       <PageHeader
-        eyebrow={<Link to="/library">← Library</Link>}
+        eyebrow={<LibraryLinks />}
         titleId="reading-map-title"
         title="Your reading, as a map"
         lede={lede}

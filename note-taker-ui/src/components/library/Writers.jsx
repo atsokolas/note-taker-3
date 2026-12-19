@@ -1,6 +1,7 @@
 import RouteLoadingFallback from '../../layout/RouteLoadingFallback';
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import LibraryLinks from './LibraryLinks';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { markPieceRead, openPiece, readWriter, removeWriter, turnWriter } from '../../api/writers';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
@@ -96,7 +97,7 @@ export const Writer = ({ id }) => {
   const dated = pieces.some(piece => piece.publishedAt);
   return (
     <main className="writer" aria-labelledby="writer-name">
-      <nav className="writer__tools" aria-label="Writer"><Link to="/library">← Library</Link></nav>
+      <nav className="writer__tools" aria-label="Writer"><LibraryLinks /></nav>
       <header className="writer__head">
         <WriterCover name={writer.name} />
         <h1 id="writer-name">{writer.name}</h1>

@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { readingShortcuts } from './LibraryLinks';
 import {
   RoomShelf,
   RoomShelfButton,
@@ -235,7 +236,9 @@ const LibraryShelfNav = ({
     [folders]
   );
   const topics = (Array.isArray(feedTopics) ? feedTopics : []).filter((topic) => topic?.id && topic?.name);
-  const currentShelf = scope === 'reading' ? 'Reading' : scope === 'all' ? 'All sources'
+  const { hash } = useLocation();
+  const shortcut = scope === 'reading' && readingShortcuts.find(item => '#' + item.id === hash);
+  const currentShelf = scope === 'reading' ? shortcut?.label || 'Reading' : scope === 'all' ? 'All sources'
     : scope === 'folder' || scope === 'feed'
       ? folders.find(folder => folder._id === folderId)?.name || topics.find(topic => topic.id === folderId)?.name || 'Shelves'
       : SHELVES.find(([value]) => value === scope)?.[1]
@@ -284,7 +287,20 @@ const LibraryShelfNav = ({
         <summary><span className="sr-only">Library shelf, </span>{currentShelf}</summary>
         {articleDropIntent ? <span role="status" className="sr-only">{articleDropIntent}</span> : null}
         <RoomShelfList className="library-shelf__scopes">
-          <li><RoomShelfButton active={scope === 'reading'} onClick={() => onSelectScope?.('reading')}>Reading</RoomShelfButton></li>
+          <li className="library-shelf__reading">
+            <RoomShelfButton active={scope === 'reading' && !shortcut} onClick={() => onSelectScope?.('reading')}>Reading</RoomShelfButton>
+            <RoomShelfList aria-label="Reading sections">
+              {readingShortcuts.map(item => (
+                <li key={item.id}>
+                  <Link to={'/library#' + item.id}
+                    className={roomShelfItemClass({ nested: true, active: item === shortcut })}
+                    aria-current={item === shortcut ? 'location' : undefined}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </RoomShelfList>
+          </li>
           <li>
             <RoomShelfButton
               active={scope === 'all'}

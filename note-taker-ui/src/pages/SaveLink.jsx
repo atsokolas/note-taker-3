@@ -1,3 +1,4 @@
+import LibraryLinks from '../components/library/LibraryLinks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getFolders } from '../api/folders';
@@ -54,6 +55,7 @@ export default function SaveLink() {
   return (
     <main className="save-link" aria-labelledby="save-link-title">
       <PageHeader
+        eyebrow={<LibraryLinks />}
         titleId="save-link-title"
         title={link ? 'Saving a link' : 'Save from anywhere'}
         lede={link ? null : 'Set this up once, and anything you find goes on your nightstand in one tap.'}

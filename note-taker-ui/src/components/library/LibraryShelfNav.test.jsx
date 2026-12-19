@@ -44,6 +44,29 @@ describe('LibraryShelfNav', () => {
       expect(screen.queryByRole('button', { name: /shelves$/ })).not.toBeInTheDocument();
     });
 
+    it('links to both Reading sections under Reading from another shelf', () => {
+      renderNav({ scope: 'kept' });
+      const reading = screen.getByRole('button', { name: 'Reading' }).closest('li');
+      const links = within(reading).getAllByRole('link');
+      expect(links.map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+        ['Up next', '/library#up-next'], ['Inbox', '/library#inbox']
+      ]);
+      expect(screen.getByRole('button', { name: 'Kept' })).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('marks just the selected link when returning to a Reading section', () => {
+      const router = require('react-router-dom');
+      const location = jest.spyOn(router, 'useLocation').mockReturnValue({ hash: '#inbox' });
+      try {
+        renderNav({ scope: 'reading' });
+        expect(screen.getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-current', 'location');
+        expect(screen.getByRole('link', { name: 'Up next' })).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('button', { name: 'Reading' })).not.toHaveAttribute('aria-current');
+      } finally {
+        location.mockRestore();
+      }
+    });
+
     it('keeps every existing shelf in the cabinet, even for a large library', () => {
       const manyFolders = Array.from({ length: 32 }, (_, index) => ({
         _id: `folder-${index}`,
@@ -109,6 +132,14 @@ describe('LibraryShelfNav', () => {
       expect(screen.getByRole('button', { name: 'Investing' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Review filing' })).toBeInTheDocument();
       fireEvent.click(summary);
+      expect(summary.parentElement.open).toBe(false);
+    });
+
+    it('closes the phone menu after choosing a Reading section', () => {
+      const { container } = renderNav({ scope: 'folder', folderId: 'f1' });
+      const summary = container.querySelector('summary');
+      fireEvent.click(summary);
+      fireEvent.click(screen.getByRole('link', { name: 'Inbox' }));
       expect(summary.parentElement.open).toBe(false);
     });
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { duration, eveningChoices, readingSections, readPath, useReading } from '../library/readingModel';
-import '../../styles/reading.css';
+import { duration, eveningChoices, readPath, useReading } from '../library/readingModel';
+import { readingSections } from '../library/LibraryLinks';
 
 const lines = (count, draw) => Array.from({ length: count }, (_, i) => draw(i / count, i));
 

@@ -74,8 +74,8 @@
 .writer__head { display: flow-root; }
 .reading-list { grid-area: controls / controls / results / results; min-width: 0; container: reading / inline-size; }
 .reading-list header { padding-bottom: var(--space-5); }
-.reading-list header nav { display: flex; gap: var(--space-4); margin-left: var(--space-3); }
-.reading-list header nav a { display: inline-flex; align-items: center; }
+.library-links { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-4); }
+.library-links a { display: inline-flex; align-items: center; min-height: 40px; }
 .reading-hint { color: var(--muted-reading); margin: var(--space-6) 0 0; }
 .reading-section h2:target { color: var(--noeis-action); }
 .reading-list .library-paste-link { width: min(100%, 420px); margin: 0; }
