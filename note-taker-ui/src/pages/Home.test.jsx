@@ -80,11 +80,14 @@ describe('Home', () => {
     expect(screen.getByRole('link', { name: 'Reading now' })).toHaveAttribute('href', '/library#reading-now');
     expect(screen.getByRole('link', { name: 'View Inbox' })).toHaveAttribute('href', '/library#inbox');
     expect(screen.getByRole('link', { name: /Another book/ })).toHaveAttribute('href', '/books/open');
-    expect(screen.queryByText('Long')).toBeNull();
+    expect(screen.getByText('Long').closest('li')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Short' })).toBeVisible();
     expect(screen.queryByText('Undecided')).toBeNull();
     fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: '10' } });
     expect(screen.getByText('Now')).toBeVisible();
-    expect(screen.queryByText('Short')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Short' })).toBeNull();
+    expect(screen.getByText('Short').closest('li')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Up next' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'View Up next' })).toHaveAttribute('href', '/library#up-next');
   });
 
@@ -105,6 +108,40 @@ describe('Home', () => {
     expect(choices()).toEqual(['My first choice', 'A long essay']);
   });
 
+  it('moves a lower Up next title directly to Reading now after Show another', async () => {
+    const lead = { id: 'lead', title: 'Lead', left: 7 };
+    const next = ['Short', 'Long', 'Last'].map((title, i) => ({ id: title, title, minutes: i === 1 ? 40 : 5 }));
+    getReadingList.mockResolvedValueOnce({ reading: [lead], next, saw: [] })
+      .mockResolvedValue({ reading: [next[1], lead], next: [next[0], next[2]], saw: [], hasOrder: true });
+    renderHome();
+    fireEvent.click(await screen.findByText('Show another'));
+    expect(screen.getByRole('heading', { name: 'Last' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Also up next' })).toBeVisible();
+    expect(screen.getAllByText('Last')).toHaveLength(1);
+    expect(screen.getByText('Short').closest('li')).toBeVisible();
+    expect(getReadingList).toHaveBeenCalledTimes(1);
+    await dragArticle('Long', 'Lead');
+    expect(await screen.findByRole('heading', { name: 'Long' })).toBeVisible();
+    expect(setArticlePlacement).toHaveBeenCalledWith('Long', 'reading');
+    expect(orderReading).toHaveBeenCalledWith('reading', ['Long', 'lead']);
+    expect(screen.getAllByText('Long')).toHaveLength(1);
+    expect(screen.getByText('Last').closest('li')).toBeVisible();
+  });
+
+  it('keeps both featured picks out of the remaining queue when Reading now is empty', async () => {
+    const next = ['One', 'Two', 'Three'].map(title => ({ id: title, title }));
+    getReadingList.mockResolvedValue({ reading: [], next, saw: [], hasOrder: true });
+    renderHome();
+    await screen.findByText('Three');
+    expect(screen.getAllByText('One')).toHaveLength(1);
+    expect(screen.getAllByText('Two')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder Three' }));
+    fireEvent.click(screen.getByText('Up'));
+    await screen.findByText('Reading order saved.');
+    expect(orderReading).toHaveBeenCalledWith('next', ['One', 'Three', 'Two']);
+    expect(screen.getByText('Two').closest('li')).toBeVisible();
+  });
+
   it('reorders the visible reading list and the full queue without refetching either', async () => {
     getReadingList.mockResolvedValue({
       reading: [{ id: 'a', title: 'Lead', left: 7 }, { id: 'b', title: 'Other', book: true }],
@@ -115,7 +152,7 @@ describe('Home', () => {
     const click = name => fireEvent.click(screen.getByRole('button', { name }));
     const choices = () => [...document.querySelectorAll('.evening__choice h3')].map(node => node.textContent);
     expect(await screen.findByText('Brief')).toBeVisible();
-    expect(screen.queryByText('Long')).toBeNull();
+    expect(screen.getByText('Long').closest('li')).toBeVisible();
     click('Reorder Other');
     click('Up');
     await waitFor(() => expect(choices()).toEqual(['Other', 'Brief']));

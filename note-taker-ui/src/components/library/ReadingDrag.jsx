@@ -91,7 +91,7 @@ function atPointer({ transform, activatorEvent, activeNodeRect, overlayNodeRect,
   };
 }
 
-export function ReadingDrag({ children, drop }) {
+export function ReadingDrag({ children, drop, autoScroll }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const [dragged, setDragged] = useState(null);
   const finish = ({ active, over }) => {
@@ -102,7 +102,7 @@ export function ReadingDrag({ children, drop }) {
     // A featured pick may be several rows down when Home is filtered by time.
     drop(source, lane, featured && source.lane !== lane ? 0 : index);
   };
-  return <DndContext sensors={sensors} collisionDetection={readingTarget}
+  return <DndContext sensors={sensors} collisionDetection={readingTarget} autoScroll={autoScroll}
     onDragStart={({ active }) => setDragged(active.data.current.item)}
     onDragEnd={finish} onDragCancel={() => setDragged(null)}>
     {children}
@@ -115,7 +115,7 @@ export function ReadingDrag({ children, drop }) {
 export function ReadingSection({ lane, children, className = 'reading-section', duringDrag }) {
   const destination = readingSections[lane];
   const { setNodeRef, isOver, active } = useDroppable({ id: destination.placement, data: { lane } });
-  if (duringDrag && (!active || active.data.current.item.book)) return null;
+  if (duringDrag && (!active || active.data.current.item.book || active.data.current.lane === lane)) return null;
   return <section ref={setNodeRef} className={className + ' is-' + lane} aria-labelledby={destination.id}
     data-reading-drop={destination.placement} data-receiving={isOver || undefined}>{children}</section>;
 }

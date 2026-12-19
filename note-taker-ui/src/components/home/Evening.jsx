@@ -53,18 +53,33 @@ function Choice({ item, lane, rows, alternate, onSwap, refresh, drop }) {
   </ReadingRow>;
 }
 
-function HomeRows({ rows, lane, start = 0, drop, refresh }) {
-  return <ol>
-    {rows.map((item, index) => index >= start && (
-      <ReadingRow key={item.id} className="reading-line" item={item} lane={lane}
-        index={index} count={rows.length} drop={drop}>
-        <Link to={readPath(item)} state={{ resumeReading: true }}>
-          <span>{item.title}</span><span>{item.book ? 'Book' : item.by}</span><span>{duration(item)}</span>
-        </Link>
-        <ReadingItemMove item={item} current={readingSections[lane]} onMoved={refresh} />
-      </ReadingRow>
-    ))}
-  </ol>;
+const lanes = ['reading', 'next'];
+// Keep edge scrolling clear of the pinned drop target below the navigation.
+const edgeScroll = { threshold: { x: 0, y: 0.05 } };
+
+function HomeRows({ rows, lane, first, next, arranging, drop, refresh }) {
+  const section = readingSections[lane];
+  // Keep the original index even when a later title is featured.
+  const remaining = rows.map((item, index) => item !== first && item !== next && (
+    <ReadingRow key={item.id} className="reading-line" item={item} lane={lane}
+      index={index} count={rows.length} drop={drop}>
+      <Link to={readPath(item)} state={{ resumeReading: true }}>
+        <span>{item.title}</span><span>{item.book ? 'Book' : item.by}</span><span>{duration(item)}</span>
+      </Link>
+      <ReadingItemMove item={item} current={section} onMoved={refresh} />
+    </ReadingRow>
+  ));
+  if (arranging) return <ReadingSection lane={lane} className="evening__open">
+    <h3 id={section.id}>{section.label}</h3>
+    {rows.length ? <ol>{remaining}</ol> : <p className="reading-hint">Drag an article here.</p>}
+  </ReadingSection>;
+  if (!remaining.some(Boolean)) return null;
+  const heading = lane === 'reading' ? 'Also reading'
+    : next || first === rows[0] ? 'Also up next' : section.label;
+  return <div className="evening__open">
+    <h3>{heading}</h3>
+    <ol>{remaining}</ol>
+  </div>;
 }
 
 export default function Evening() {
@@ -79,8 +94,7 @@ export default function Evening() {
   const [first, ...others] = list && !arranging ? eveningChoices(list, budget) : [];
   const next = others.length ? others[choice % others.length] : null;
   const lead = list?.reading.length ? 'reading' : 'next';
-  const missing = lead === 'next' ? 'reading' : !next ? 'next' : null;
-  const shortcut = missing === 'next' && list.next.length ? readingSections.next : readingSections.saw;
+  const shortcut = lead === 'reading' && list.next.length && !next ? readingSections.next : readingSections.saw;
   const canArrange = list && list.reading.length + list.next.length > 1;
   const actions = { drop, refresh };
 
@@ -97,28 +111,23 @@ export default function Evening() {
       </div>
     </div>
     {!arranging && landscape}
-    <ReadingDrag drop={drop}>
+    <ReadingDrag drop={drop} autoScroll={edgeScroll}>
       <div aria-busy={busy} inert={busy}>
-        {arranging && list && ['reading', 'next'].map(lane => (
-          <ReadingSection lane={lane} className="evening__open" key={lane}>
-            <h3 id={readingSections[lane].id}>{readingSections[lane].label}</h3>
-            {list[lane].length
-              ? <HomeRows rows={list[lane]} lane={lane} {...actions} />
-              : <p className="reading-hint">Drag an article here.</p>}
-          </ReadingSection>
-        ))}
+        {first && <div className="evening__targets">
+          {lanes.map(lane => (
+            <ReadingSection key={lane} lane={lane} className="evening__target" duringDrag>
+              <span id={readingSections[lane].id}>Move to {readingSections[lane].label}</span>
+            </ReadingSection>
+          ))}
+        </div>}
         {first && <div className="evening__pair">
-          {missing && <ReadingSection lane={missing} className="evening__target" duringDrag>
-            <span id={readingSections[missing].id}>Move to {readingSections[missing].label}</span>
-          </ReadingSection>}
           <Choice key={first.id} item={first} lane={lead} rows={list[lead]} {...actions} />
           {next && <Choice key={next.id} item={next} lane="next" rows={list.next} alternate={lead === 'next'}
             onSwap={others.length > 1 ? () => choose(choice + 1) : null} {...actions} />}
         </div>}
-        {!arranging && list?.reading.length > 1 && <div className="evening__open">
-          <h3>Also reading</h3>
-          <HomeRows rows={list.reading} lane="reading" start={1} {...actions} />
-        </div>}
+        {list && lanes.map(lane => (
+          <HomeRows key={lane} lane={lane} rows={list[lane]} first={first} next={next} arranging={arranging} {...actions} />
+        ))}
       </div>
     </ReadingDrag>
     <div className="evening__receipt" role="status">{busy ? 'Saving…' : message}</div>
