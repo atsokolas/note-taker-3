@@ -2,6 +2,23 @@
 
 Releases of `@noeis/noeis-cli` on npm.
 
+## 0.1.15 (2026-12-18)
+
+### Added
+
+- `noeis work actions [--all] [--json]`: your open Work to-dos as a
+  checkbox list. `noeis work actions add '<title>'`, `complete <id>` and
+  `reopen <id>` manage them. (Note: `noeis work` alone is still the
+  handoff worker; `noeis work actions` is your Work notebook list.)
+- `noeis connect --work` is now documented in help and skill.md, with the
+  to-do recipe for agents.
+
+### Fixed
+
+- A missing Work grant now surfaces the server's actionable
+  "reconnect with --work" message instead of a generic auth error.
+- Trashed tasks no longer appear as active actions.
+
 ## 0.1.14 (2026-12-03)
 
 ### Added

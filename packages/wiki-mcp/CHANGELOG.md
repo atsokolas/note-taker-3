@@ -4,6 +4,23 @@ Releases of `@noeis/wiki-mcp` on npm. The hosted endpoint at `<api>/mcp` runs
 the source in this folder and updates when the API redeploys; this file tracks
 what reaches `noeis mcp` and `noeis-wiki-mcp` through npm.
 
+## 0.5.3 (2026-12-18)
+
+### Added
+
+- `list_work_actions`: open Work to-dos by default (non-trashed tasks,
+  checkbox-ready, folder/project names resolved), with `includeDone`,
+  `list` and `limit` options. `list_work` remains the full dump and its
+  description now points here for to-dos.
+- Optional `limit` on `list_questions` and `list_concepts`.
+- Caller-supplied `operationId` on `create_work_note` for safe retries.
+
+### Fixed
+
+- Trashed tasks excluded from actions; `trashedAt` carried in `list_work`
+  lines. Work grant discovery retries after a timeout instead of caching
+  "no grant" for the session. Actionable `--work` 403 preserved.
+
 ## 0.5.2 (2026-12-03)
 
 ### Added
