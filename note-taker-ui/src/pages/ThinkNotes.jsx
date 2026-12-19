@@ -533,7 +533,7 @@ const ThinkNotes = () => {
     setCreationError('');
     try {
       if (await saveCurrent.current?.() === false) return false;
-      const source = title && tour?.step === 1 && tour.source;
+      const source = title && tour?.stop?.path === '/think' && tour.source;
       const blocks = source ? [{
         type: 'article_ref', articleId: source._id, articleTitle: source.title, text: source.title
       }] : [];

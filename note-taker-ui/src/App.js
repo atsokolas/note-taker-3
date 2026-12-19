@@ -708,7 +708,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
         <KeyboardShortcutOverlay open={shortcutOverlayOpen} onClose={() => setShortcutOverlayOpen(false)} />
         <ProductFeedbackModal open={productFeedbackOpen} onClose={() => setProductFeedbackOpen(false)} />
 
-        <TourManager />
+        <TourManager theme={wearing.theme} backdrop={wearing.backdrop} onTheme={openThemePicker} onWall={openWall} />
         <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             {/* One front page. The Paper is the top of the wiki now, so every
