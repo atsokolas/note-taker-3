@@ -151,6 +151,15 @@ html[data-ui-wall] { --noeis-wall: var(--wall-golden); background: var(--noeis-c
 html[data-ui-wall][data-light='day'] { --noeis-wall: var(--wall-day); }
 html[data-ui-wall][data-light='night'] { --noeis-wall: var(--wall-night); }
 
+/* Keep the windmill inside the frame. Portrait crops follow one landmark. */
+html[data-painted-sky='prairie'] { --wall-position: 84% center; }
+@media (max-aspect-ratio: 4/3) {
+  html[data-painted-sky='city'] { --wall-position: 76% center; }
+  html[data-painted-sky='dusklake'] { --wall-position: 71% center; }
+  html[data-painted-sky='desert'],
+  html[data-painted-sky='rural'] { --wall-position: 20% center; }
+}
+
 /* While stepping back (styles/wall-walk.css) the miniature page wears it too. */
 html[data-ui-wall]::before,
 html[data-walking][data-ui-wall] #root::before {
@@ -161,7 +170,7 @@ html[data-walking][data-ui-wall] #root::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(var(--wall-ground), var(--wall-ground)), var(--noeis-wall) center / cover no-repeat;
+  background: linear-gradient(var(--wall-ground), var(--wall-ground)), var(--noeis-wall) var(--wall-position, center) / cover no-repeat;
   -webkit-mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
   mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
 }

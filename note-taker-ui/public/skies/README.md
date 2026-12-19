@@ -1,10 +1,13 @@
 # Skies
 
-Avlio's painted landscapes, copied as they are: eight places
-(src/settings/backdrops.js) in five styles, each painted by day
-(`<style>-day.webp`), at golden hour (`<style>.webp`) and at night
-(`<style>-night.webp`). The wall shows the one for the reader's hour.
+Noeis and Avlio share eight landscapes in five styles. Each has a daytime
+(`<style>-day.webp`), golden-hour (`<style>.webp`) and nighttime
+(`<style>-night.webp`) image. Noeis follows the reader’s local hour.
+Avlio also has weather paintings and animation masks.
 
-Avlio keeps rain and snow paintings too; Noeis does not read the weather, so
-they were left behind. Avlio records no source for these paintings; confirm
-where they came from before this ships.
+The Painted style (`base`) uses original compositions generated with OpenAI
+ImageGen in December 2026. Each time and weather variant uses its own
+scene’s golden-hour painting as a reference. The other four styles retain
+the earlier Avlio assets. Their original sources still need verification.
+
+See `docs/painted-skies-2026-12-19.md` for the design and checks.

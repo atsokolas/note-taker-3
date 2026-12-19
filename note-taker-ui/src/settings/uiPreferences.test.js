@@ -39,6 +39,16 @@ describe('uiPreferences', () => {
     expect(document.documentElement.getAttribute('data-ui-typography')).toBe('large');
   });
 
+  it('resets the Painted crop when switching styles or clearing the wall', () => {
+    const root = document.documentElement;
+    for (const backdrop of ['prairie/oil', 'great-wave', '']) {
+      applyUiSettingsToRoot(root, { backdrop: 'prairie/base' });
+      expect(root.dataset.paintedSky).toBe('prairie');
+      applyUiSettingsToRoot(root, { backdrop });
+      expect(root.hasAttribute('data-painted-sky')).toBe(false);
+    }
+  });
+
   it('hangs a sky in three lights and a painting in one, whatever the theme', () => {
     const root = document.documentElement;
     applyUiSettingsToRoot(root, { theme: 'dracula', backdrop: 'coast/oil' });

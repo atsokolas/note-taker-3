@@ -30,7 +30,7 @@ html[data-walking] body #root {
 /* The room: the whole wall, unmasked behind the miniature. */
 html[data-walking][data-ui-wall]::before {
   inset: 0;
-  background: var(--noeis-wall) center / cover no-repeat;
+  background: var(--noeis-wall) var(--wall-position, center) / cover no-repeat;
   filter: brightness(0.82);
   -webkit-mask-image: none;
   mask-image: none;
@@ -192,7 +192,7 @@ html[data-walking][data-ui-wall='desktop']::before {
   width: 32px;
   height: 42px;
   padding: 0;
-  background: var(--noeis-wall) center / cover;
+  background: var(--noeis-wall) var(--wall-position, center) / cover;
   border: 2px solid var(--noeis-paper);
 }
 .wall-label:not(:hover, :focus-visible) > * { display: none; }

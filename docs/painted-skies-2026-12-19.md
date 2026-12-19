@@ -1,16 +1,26 @@
 # Painted skies • December 19, 2026
 
-The previous Painted collection often gave the most contrast to the same banks of clouds. The road, mountain lake and coast now have different silhouettes and smaller details worth finding. The winding pass reflects violet light over islands. A sail and a lit boathouse give the mountain scale. A ferry crosses beneath the Golden Gate.
+All eight Painted scenes have new compositions. Each began with an original golden-hour painting generated with OpenAI ImageGen. That painting supplied the reference for each change of light and weather. The violet road curve draws on [Omarchy Quattro](https://github.com/basecamp/omarchy/blob/v4.0.0/themes/tokyo-night/backgrounds/0-winding-road.jpg). The saved Dreamer weather tile inspired the Golden Gate composition. Neither reference image is distributed in the apps.
 
-The artwork was generated from new compositions. Omarchy Quattro’s [Tokyo Night road](https://github.com/basecamp/omarchy/blob/v4.0.0/themes/tokyo-night/backgrounds/0-winding-road.jpg) informed the colors and curve. The San Francisco tile in the saved Dreamer dashboard informed the landmark and the weather framing. No screenshot or wallpaper pixels were shipped.
+| Saved landscape | What to look for |
+| --- | --- |
+| city | A commuter train rounds a bend opposite the illuminated Tokyo Tower. |
+| dusklake | Red canoe at the pier, mirrored pines and northern lights after dark. |
+| desert | Sandstone arch framing distant mesas, with a juniper on the far rim. |
+| prairie | Windpump and tallgrass, opposite a cloud bank and swallows. |
+| rural | A winding track connects an olive grove to a farmhouse with a lit window. |
+| road | A violet pass above a chain of islands. |
+| lake | A sail beneath the peak and a boathouse on the right. |
+| coast | Golden Gate Bridge and a ferry crossing the bay. |
 
-## Selection and review
+## Integration and test plan
 
-- Preserve the saved IDs for Painted in road, lake and coast. Noeis uses the same nine day, golden-hour and night WebPs as Avlio. Avlio adds rain, snow and RGB masks for the living layers. Each image measures 1881 × 836.
-- The other styles retain their original compositions. Keep Sunset lake as a reflection study. Keep Desert, Prairie and Rural for their low horizons and open space. Tokyo at night is the next candidate for a new composition. Its long generic skyline lacks a recognizable street-level subject.
-- In Noeis, choose Painted and walk the three skies with Tokyo Midnight. Check the margins, then open the wall preview and cancel. Verify day, golden hour and night follow local time. The reading surface stays opaque.
-- In Avlio, choose each Painted sky and compare clear midday, golden hour, after dark, rain and snow. Check the road, mountain peak and bridge framing in both wide and narrow views. Water should move off the sail and ferry, and wet reflections should stay on asphalt. The three hand-traced masks use separate compositions and are excluded from the multi-style estimator.
+- Preserve the existing landscape and style IDs. The other four styles and the museum paintings retain their previous artwork. All 24 Painted WebPs shared with Avlio match byte for byte at 1881 × 836. Avlio adds rain, snow and a hand-traced RGB mask per scene. Its segmentation script skips Painted because the compositions differ from the other styles.
+- In Noeis choose Painted and walk the skies with Tokyo Midnight. Check the Library margins, wall preview and Cancel at 1440, 1320 and 430 CSS pixels. Try day, golden hour and night. Check that the windpump stays inside the preview. Switch styles, choose a museum painting and clear the wall to verify that the previous crop does not carry over.
+- In Avlio’s Local Sky weather studio, compare midday, golden hour, night, rain and snow. Check the tower and canoe against phone labels. Watch water around the canoe, wet tracks in Rural and sky motion around the towers. Select a different style to check the original framing.
 
-## Local checks
+## Local results
 
-Noeis built with source maps disabled. WallWalk and uiPreferences passed 18 tests. Avlio built with a chunk-size warning and passed 37 Local Sky tests. Chromium previews used a mocked Noeis Library and illustrative Avlio weather studio data at 1440, 1320 and 430 CSS pixels. The Noeis wall walk was captured at golden hour on desktop. Avlio loaded all five variants per scene with its living canvas ready under reduced motion. The nine common images matched byte for byte. Full-motion transitions, live accounts, physical devices and production remain unverified.
+Noeis built with source maps disabled. The wall, theme and preference suites passed 37 tests. Avlio built with a chunk-size warning and passed 37 Local Sky tests. Local Chromium used an empty mocked Library and illustrative Avlio weather data. The five new scenes loaded across three viewport widths. The Noeis wall walk was captured on desktop. Avlio’s living layer reported ready for each weather variant. Tokyo and Sunset lake also rendered with motion enabled during rain. The comparison gallery decoded all 128 views across the eight scenes.
+
+The first three scenes retained their approved files. The five additional scenes replaced 2.55 MB with 3.63 MB in Noeis and 4.03 MB with 5.94 MB in Avlio, excluding masks. Live accounts, physical devices and production remain unverified.
