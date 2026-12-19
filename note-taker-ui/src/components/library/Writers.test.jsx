@@ -37,7 +37,7 @@ test('a writer opens at the ribbon: where you stopped, and every piece in order'
   expect(screen.getByText(/You’re halfway through\. It opens at the paragraph you last touched\./)).toBeInTheDocument();
   expect(screen.getByText(/· the ribbon is here/).closest('li')).toHaveAttribute('data-ribbon', 'true');
   expect(screen.getByRole('button', { name: 'Essay 0' }).closest('li')).toHaveAttribute('data-read', 'true');
-  await userEvent.click(screen.getByRole('button', { name: 'Open at the ribbon →' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Resume reading' }));
   expect(openPiece).toHaveBeenCalledWith('w1', 1);
   await waitFor(() => expect(navigate).toHaveBeenCalledWith('/library?articleId=a1', { replace: false, state: { resumeReading: true } }));
 });
@@ -54,7 +54,7 @@ test('saying you read it moves to what the server says is next', async () => {
   readWriter.mockResolvedValue(volume);
   markPieceRead.mockResolvedValue({ ...volume, read: 2, current: piece(2), pieces: [piece(0, { read: true }), piece(1, { read: true }), piece(2)] });
   at(<Writer id="w1" />);
-  const read = await screen.findByRole('button', { name: 'I’ve read it' });
+  const read = await screen.findByRole('button', { name: 'Mark as read' });
   await act(async () => userEvent.click(read));
   expect(markPieceRead).toHaveBeenCalledWith('w1', 1);
   expect(await screen.findByRole('heading', { name: 'Essay 2' })).toBeInTheDocument();

@@ -233,8 +233,8 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
       <p className="library-paste-link__receipt" role="status" aria-live="polite">
         {phase === 'saving' ? 'Reading the page…' : null}
         {phase === 'starting' ? 'Finding the book…' : null}
-        {phase === 'writer' && <>Collected {state.writer.name}. Open Contents to see the essays.</>}
-        {phase === 'saved' ? <>Saved {reading ? 'in Saw' : place}: {titleOf(article)}{reason}{nightstand}</> : null}
+        {phase === 'writer' && <>Added {state.writer.name} to Reading.</>}
+        {phase === 'saved' ? <>Saved {reading ? 'in Inbox' : place}: {titleOf(article)}{reason}{nightstand}</> : null}
         {phase === 'existing' ? <>Already saved{since ? ` since ${since}` : ''}{!reading && ', ' + place}: {titleOf(article)}{reason}{nightstand}</> : null}
         {many}
         {phase === 'problem' ? line : null}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { duration, eveningChoices, readPath, useReading } from '../library/readingModel';
+import { duration, eveningChoices, readingSections, readPath, useReading } from '../library/readingModel';
 import '../../styles/reading.css';
 
 const lines = (count, draw) => Array.from({ length: count }, (_, i) => draw(i / count, i));
@@ -29,18 +29,21 @@ const landscape = (
   </svg>
 );
 
-function Choice({ item, first, onSwap }) {
-  const resume = first && (item.ratio || item.book);
+function Choice({ item, resume, alternate, onSwap }) {
+  const section = resume ? readingSections.reading : readingSections.next;
   return <div className="evening__choice">
-    <div className="reading-line"><span>{first ? resume ? 'Pick up here' : 'Start here' : 'Then, if you like'}</span><span>{duration(item)}</span></div>
+    <div className="reading-line">
+      <Link to={'/library#' + section.id}>{alternate ? 'Also in ' : ''}{section.label}</Link>
+      <span>{duration(item)}</span>
+    </div>
     <h3><Link to={readPath(item)} state={{ resumeReading: true }}>{item.title}</Link></h3>
     <div className="reading-line"><span>{item.writer?.name || item.by}</span>
       {item.writer && <span>No. {item.writer.current.number} of {item.writer.count}</span>}
       {item.ratio > 0 && <span>{Math.round(item.ratio * 100)}% through</span>}
     </div>
     <div className="reading-line">
-      <Link to={readPath(item)} state={{ resumeReading: true }}>{resume ? 'Resume reading' : first ? 'Begin reading' : 'Read this first'}</Link>
-      {onSwap && <button type="button" onClick={onSwap}>Choose another</button>}
+      <Link to={readPath(item)} state={{ resumeReading: true }}>{resume ? 'Resume reading' : 'Start reading'}</Link>
+      {onSwap && <button type="button" onClick={onSwap}>Show another</button>}
     </div>
   </div>;
 }
@@ -51,6 +54,8 @@ export default function Evening() {
   const [choice, choose] = useState(0);
   const [first, ...others] = list ? eveningChoices(list, budget) : [];
   const next = others.length ? others[choice % others.length] : null;
+  const resume = list?.reading.length > 0;
+  const shortcut = resume && list.next.length && !next ? readingSections.next : readingSections.saw;
   return <section className="evening" aria-label="Continue reading">
     <div className="reading-line">
       <h2>This evening</h2>
@@ -60,11 +65,11 @@ export default function Evening() {
     </div>
     {landscape}
     {first && <div className="evening__pair">
-      <Choice item={first} first />
-      {next && <Choice item={next} onSwap={others.length > 1 ? () => choose(choice + 1) : null} />}
+      <Choice item={first} resume={resume} />
+      {next && <Choice item={next} alternate={!resume} onSwap={others.length > 1 ? () => choose(choice + 1) : null} />}
     </div>}
     {list?.reading.length > 1 && <div className="evening__open">
-      <h3>Other open pages</h3>
+      <h3>Also reading</h3>
       {list.reading.slice(1).map(item => (
         <Link key={item.id} to={readPath(item)} state={{ resumeReading: true }}>
           <span>{item.title}</span><span>{item.book ? 'Book' : item.by}</span><span>{duration(item)}</span>
@@ -74,7 +79,8 @@ export default function Evening() {
     <div className="reading-line evening__foot">
       <Link to="/library">Browse Library</Link>
       {failed ? <button type="button" onClick={refresh}>Couldn’t load Reading. Retry</button>
-        : list && !first && <Link to="/library">{list.saw.length ? 'Choose from Saw' : 'Save a source'}</Link>}
+        : list && !first && !list.saw.length ? <Link to="/library">Add a link</Link>
+        : list && <Link to={'/library#' + shortcut.id}>View {shortcut.label}</Link>}
     </div>
   </section>;
 }

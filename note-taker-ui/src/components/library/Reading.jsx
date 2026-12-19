@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useFirstContent } from '../../navigation/firstContent';
 import { setArticlePlacement } from '../../api/articles';
 import { declineWriter, orderReading } from '../../api/readingRoom';
@@ -7,7 +7,7 @@ import { addWriter, markPieceRead, openPiece, readWriter } from '../../api/write
 import LibraryPasteLink from './LibraryPasteLink';
 import WriterCover from './WriterCover';
 import { lastDay } from './Writers';
-import { duration, readPath, useReading } from './readingModel';
+import { duration, readingSections, readPath, useReading } from './readingModel';
 import '../../styles/reading.css';
 
 function Contents({ writer }) {
@@ -21,12 +21,12 @@ function Contents({ writer }) {
   const ribbon = order.findIndex(piece => piece.index === writer.current.index);
   const pieces = [...order.slice(ribbon + 1), ...order.slice(0, ribbon)].filter(piece => !piece.read);
   return <details className="reading-contents" onToggle={open}>
-    <summary>The rest</summary>
+    <summary>Contents</summary>
     <div>
-      <Link to={href}>Contents</Link>
-      <span>{writer.count} pieces. At one a day, through {lastDay(writer.count - writer.read)}.</span>
-      {volume === undefined ? 'Opening…' : null}
-      {volume === null ? 'Couldn’t preview the next pieces.' : null}
+      <Link to={href}>View all essays</Link>
+      <span>{writer.count} pieces. Finish by {lastDay(writer.count - writer.read)} at one essay a day.</span>
+      {volume === undefined ? 'Loading essays…' : null}
+      {volume === null ? 'Couldn’t load the essays.' : null}
       {pieces.slice(0, 3).map(piece => <Link key={piece.index} to={href + '?piece=' + piece.index}>No. {piece.number}　{piece.title}</Link>)}
     </div>
   </details>;
@@ -36,12 +36,12 @@ function Invitation({ offer, act }) {
   return <aside className="reading-offer">
     <WriterCover name={offer.name} />
     <div>
-      <h2>{offer.name === offer.site ? 'Collect essays from ' + offer.site + '?' : 'Read ' + offer.name + ' as a book?'}</h2>
+      <h2>{offer.name === offer.site ? 'Collect essays from ' + offer.site + '?' : 'Collect essays by ' + offer.name + '?'}</h2>
       <p>{offer.started
-        ? <>You’re partway through <cite>{offer.other}</cite>. Keep your place and bring the rest of the essays together under one cover.</>
-        : <>You saved <cite>{offer.other}</cite> and <cite>{offer.title}</cite>. Keep the essays together under one cover.</>}</p>
+        ? <>You’re partway through <cite>{offer.other}</cite>. Add the full collection without losing your place.</>
+        : <>You saved <cite>{offer.other}</cite> and <cite>{offer.title}</cite>. Add the full collection to Reading.</>}</p>
       <button type="button" onClick={() => act(() => addWriter(offer.site), 'Writer added to Reading.')}>Collect essays</button>
-      <button type="button" onClick={() => act(() => declineWriter(offer.site), 'Kept just the essay.')}>Just this essay</button>
+      <button type="button" onClick={() => act(() => declineWriter(offer.site), 'Essays kept separate.')}>Keep separate</button>
     </div>
   </aside>;
 }
@@ -74,11 +74,21 @@ function Grip({ item, index, last, move }) {
 
 export default function Reading({ shelves }) {
   const navigate = useNavigate();
+  const { hash, key } = useLocation();
   const { list, failed, refresh } = useReading();
   const [message, say] = useState('');
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState(20);
   useFirstContent(list || failed);
+  const ready = Boolean(list);
+  useEffect(() => {
+    if (!ready || !hash) return;
+    const section = Object.values(readingSections).find(entry => '#' + entry.id === hash);
+    if (!section) return;
+    const heading = document.getElementById(section.id);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView?.({ block: 'start' });
+  }, [hash, key, ready]);
   const act = async (change, receipt = '') => {
     if (busy) return;
     setBusy(true);
@@ -98,10 +108,12 @@ export default function Reading({ shelves }) {
     act(() => orderReading(ids), 'Reading order saved.');
   };
   const empty = list && !list.reading.length && !list.next.length && !list.saw.length;
-  const section = (title, rows, lane) => rows.length > 0 && (
-    <section className={'reading-section is-' + lane}>
-      <h2>{title}</h2>
-      <ol>{rows.map((item, index) => {
+  const section = (lane, rows, placeholder) => {
+    const { id, label } = readingSections[lane];
+    if (!rows.length && !placeholder) return null;
+    return <section className={'reading-section is-' + lane} aria-labelledby={id}>
+      <h2 id={id} tabIndex={-1}>{label}</h2>
+      {!rows.length ? <p className="reading-hint">{placeholder}</p> : <ol>{rows.map((item, index) => {
         const { id, writer, ratio } = item;
         const aging = lane === 'saw' && item.age > .75;
         return <li className="reading-row" key={id} data-fading={aging || undefined} data-position={lane === 'next' ? index : undefined}>
@@ -120,35 +132,41 @@ export default function Reading({ shelves }) {
           </span>
           {lane === 'reading' && <div className="reading-actions">
             <Link to={readPath(item)} state={{ resumeReading: true }}>Resume</Link>
-            {!item.book && <button type="button" onClick={() => act(() => writer ? markPieceRead(writer._id, writer.current.index) : setArticlePlacement(id, 'stream'), 'Read and saved in Library.')}>I’ve read it</button>}
+            {!item.book && <button type="button" onClick={() => act(() => writer ? markPieceRead(writer._id, writer.current.index) : setArticlePlacement(id, 'stream'), 'Marked as read.')}>Mark as read</button>}
           </div>}
           {lane === 'next' && <span className="reading-when">{item.minutes ? item.minutes <= list.shortMinutes ? 'tonight' : 'this weekend' : ''}</span>}
           {lane === 'saw' && <div className="reading-actions">
-            <button type="button" onClick={() => act(() => setArticlePlacement(id, 'later'), 'Added to Up next.')}>Want to read</button>
-            <button type="button" onClick={() => act(() => setArticlePlacement(id, 'stream'), 'Moved to Underneath.')}>Not for me</button>
+            <button type="button" onClick={() => act(() => setArticlePlacement(id, 'later'), 'Added to Up next.')}>Add to Up next</button>
+            <button type="button" onClick={() => act(() => setArticlePlacement(id, 'stream'), 'Moved to Underneath.')}>Archive</button>
           </div>}
           {writer && <Contents writer={writer} />}
         </li>;
-      })}</ol>
-    </section>
-  );
+      })}</ol>}
+    </section>;
+  };
 
   return <div className="library-catalogue-layout">
     {shelves}
     <main className="reading-list">
-      <header className="reading-line"><h1>Reading</h1>
+      <header className="reading-line">
+        <div className="reading-line">
+          <h1>Reading</h1>
+          {list && !empty && <nav aria-label="Reading sections">
+            {[readingSections.next, readingSections.saw].map(({ id, label }) => <Link key={id} to={'#' + id}>{label}</Link>)}
+          </nav>}
+        </div>
         <LibraryPasteLink reading onSaved={() => { say(''); refresh(); }} onOpen={id => navigate('/library?articleId=' + id)} />
       </header>
       {failed ? <button type="button" onClick={refresh}>Couldn’t refresh Reading. Retry</button> : !list && <p role="status">Opening Reading…</p>}
       <div role="status">{busy ? 'Saving…' : message}</div>
       {list && <div aria-busy={busy} inert={busy}>
         {list.invitation && <Invitation offer={list.invitation} act={act} />}
-        {empty && <div className="reading-empty"><h2>What do you want to read?</h2><p>Paste a link above to put it in Saw. Paste a writer’s site to collect the essays in Up next.</p></div>}
-        {section('Reading now', list.reading, 'reading')}
-        {section('Up next', list.next, 'next')}
-        {section('Saw', list.saw.slice(0, shown), 'saw')}
+        {empty && <div className="reading-empty"><h2>Add your first article</h2><p>Paste a link above to save it in your Inbox. Paste a writer’s site to add their essays to Up next.</p></div>}
+        {section('reading', list.reading)}
+        {!empty && section('next', list.next, <>Open your <Link to="#inbox">Inbox</Link> and choose “Add to Up next”.</>)}
+        {!empty && section('saw', list.saw.slice(0, shown), 'New links and posts will appear here.')}
         {shown < list.saw.length && <button type="button" onClick={() => setShown(shown + 20)}>Show more</button>}
-        {!!list.saw.length && <p className="reading-note">After {list.sawDays} days, undecided links move to <Link to="/library?scope=underneath">Underneath</Link>.</p>}
+        {!!list.saw.length && <p className="reading-note">After {list.sawDays} days, Inbox items move to <Link to="/library?scope=underneath">Underneath</Link>.</p>}
         {!!list.finished.length && <details><summary>Completed writers</summary>{list.finished.map(w => <Link key={w.id} to={'/library/writers/' + w.id}>{w.name}</Link>)}</details>}
       </div>}
     </main>

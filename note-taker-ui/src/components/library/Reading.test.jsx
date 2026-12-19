@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { setArticlePlacement } from '../../api/articles';
 import { orderReading } from '../../api/readingRoom';
@@ -21,10 +21,10 @@ const show = data => {
 test('a first paste is visible before there is anything to read', () => {
   show({});
   expect(screen.getByText(/Paste a link above/)).toBeVisible();
-  expect(screen.queryByText('Saw')).toBeNull();
+  expect(screen.queryByText('Inbox')).toBeNull();
 });
 
-test.each([['Want to read', 'later'], ['Not for me', 'stream']])('%s saves a decision and refreshes the pile', async (name, placement) => {
+test.each([['Add to Up next', 'later'], ['Archive', 'stream']])('%s saves a decision and refreshes the pile', async (name, placement) => {
   const refresh = show({ saw: [{ id: 'a', title: 'A map', age: 28/30, via: 'Chrome' }] });
   expect(screen.getByText('A map').closest('li')).toHaveAttribute('data-fading');
   fireEvent.click(screen.getByRole('button', { name }));
@@ -39,4 +39,14 @@ test('keyboard reordering persists the whole order, without changing length labe
   fireEvent.click(screen.getByRole('button', { name: 'Move Long' }));
   fireEvent.click(screen.getByRole('button', { name: 'Up' }));
   await waitFor(() => expect(orderReading).toHaveBeenCalledWith(['b','a']));
+});
+
+test('Up next and Inbox stay reachable even when the queue is empty', () => {
+  show({ saw: [{ id: 'a', title: 'A map' }] });
+  for (const [name, hash] of [['Up next', '#up-next'], ['Inbox', '#inbox']]) {
+    const heading = screen.getByRole('heading', { name });
+    expect(heading.id).toBe(hash.slice(1));
+    expect(within(screen.getByRole('navigation', { name: 'Reading sections' })).getByRole('link', { name })).toHaveAttribute('href', hash);
+  }
+  expect(screen.getByRole('region', { name: 'Up next' })).toHaveTextContent('Add to Up next');
 });

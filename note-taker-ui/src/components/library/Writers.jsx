@@ -122,9 +122,9 @@ export const Writer = ({ id }) => {
           </p>
           <div className="writer__actions">
             <button type="button" className="writer__open" disabled={opening !== null} onClick={() => open(current.index)}>
-              {opening === current.index ? 'Opening…' : current.stopped ? 'Open at the ribbon →' : 'Start reading →'}
+              {opening === current.index ? 'Opening…' : current.stopped ? 'Resume reading' : 'Start reading'}
             </button>
-            <button type="button" className="writer__quiet-button" onClick={() => change(markPieceRead(id, current.index))}>I’ve read it</button>
+            <button type="button" className="writer__quiet-button" onClick={() => change(markPieceRead(id, current.index))}>Mark as read</button>
           </div>
           {failed ? <p className="writer__quiet" role="alert">{failed}</p> : null}
         </section>

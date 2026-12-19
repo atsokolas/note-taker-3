@@ -71,12 +71,16 @@ describe('Home', () => {
     });
     renderHome();
     expect(await screen.findByText('Short')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Up next' })).toHaveAttribute('href', '/library#up-next');
+    expect(screen.getByRole('link', { name: 'Reading now' })).toHaveAttribute('href', '/library#reading-now');
+    expect(screen.getByRole('link', { name: 'View Inbox' })).toHaveAttribute('href', '/library#inbox');
     expect(screen.getByRole('link', { name: /Another book/ })).toHaveAttribute('href', '/books/open');
     expect(screen.queryByText('Long')).toBeNull();
     expect(screen.queryByText('Undecided')).toBeNull();
     fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: '10' } });
     expect(screen.getByText('Now')).toBeVisible();
     expect(screen.queryByText('Short')).toBeNull();
+    expect(screen.getByRole('link', { name: 'View Up next' })).toHaveAttribute('href', '/library#up-next');
   });
 
   it('opens the last article independently of a slow shelf', async () => {
@@ -84,7 +88,7 @@ describe('Home', () => {
     getReadingList.mockResolvedValue({ reading: [{ id: 'harbor', ratio: 0.5 }], next: [], saw: [] });
     renderHome();
     expect(screen.getByRole('link', { name: 'Browse Library' })).toHaveAttribute('href', '/library');
-    expect(screen.queryByText('Save a source')).toBeNull();
+    expect(screen.queryByText('Add a link')).toBeNull();
     expect(await screen.findByRole('link', { name: 'Resume reading' })).toHaveAttribute('href', expect.stringContaining('harbor'));
     expect(screen.queryByText('Kept')).toBeNull();
   });
@@ -112,7 +116,7 @@ describe('Home', () => {
   it('offers capture without inventing progress for a new reader', async () => {
     readHome.mockResolvedValue({ ...shelf, forNow: [] });
     renderHome();
-    expect(await screen.findByRole('link', { name: 'Save a source' })).toHaveAttribute('href', '/library');
+    expect(await screen.findByRole('link', { name: 'Add a link' })).toHaveAttribute('href', '/library');
     expect(screen.queryByText(/% through/)).toBeNull();
   });
 

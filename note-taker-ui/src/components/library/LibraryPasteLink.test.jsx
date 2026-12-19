@@ -156,16 +156,16 @@ test('a link handed in from a share sheet saves as soon as the field shows', asy
   expect(importPastedUrl).toHaveBeenCalledWith({ url: 'https://example.com/shared', placement: 'later', folderId: '' });
 });
 
-test('Reading puts a pasted essay in Saw and collects a site under one cover', async () => {
+test('Reading puts a pasted essay in Inbox and collects a site under one cover', async () => {
   importPastedUrl.mockResolvedValue({ article: { _id: 'essay', title: 'A new essay' } });
   addWriter.mockResolvedValue({ name: 'A writer' });
   const onSaved = jest.fn();
   render(<LibraryPasteLink reading onSaved={onSaved} />);
   paste('example.org/essay');
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved in Saw'));
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved in Inbox'));
   expect(importPastedUrl).toHaveBeenCalledWith({ url: 'https://example.org/essay', placement: undefined, folderId: '' });
   paste('example.org');
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Collected A writer'));
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Added A writer to Reading'));
   expect(addWriter).toHaveBeenCalledWith('https://example.org/');
   expect(importPastedUrl).toHaveBeenCalledTimes(1);
   expect(onSaved).toHaveBeenCalledTimes(2);
