@@ -10,7 +10,7 @@ export const stops = [
   },
   {
     name: 'Library', path: '/library', title: 'Save something to read later',
-    detail: <>Paste an article link and choose <b>Save</b>. You’ll find it in your <b>Inbox</b>.</>,
+    detail: <>Paste an article link to save it in your <b>Inbox</b>. Move it to <b>Up next</b> when you’re ready to read it.</>,
     withSource: title => '“' + title + '” is in your Library. Search for a few words from it to find it again.'
   },
   {
