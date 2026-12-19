@@ -1,5 +1,6 @@
 import { act, fireEvent, render as renderSync, screen, waitFor, within } from '@testing-library/react';
 import ArticleReader from './ArticleReader';
+import SecondReading from './reader/SecondReading';
 import { getHandoff, readingAgents, requestReading, reviewReading } from '../api/handoffs';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import * as Router from 'react-router-dom';
@@ -179,6 +180,31 @@ describe('ArticleReader', () => {
     fireEvent.click(screen.getByText('Request reading'));
     expect(await screen.findByText(/Could not reach your agent/)).toBeVisible();
     expect(requestReading).toHaveBeenCalledWith('a1', 'c', true);
+  });
+
+  it('stays responsive across a three-minute pickup without exhausting the request budget', async () => {
+    jest.useFakeTimers();
+    const waiting = { id: 'h1', to: 'a', context: { id: 'a1' }, status: 'waiting', reading: { recipient: 'Muse' } };
+    getHandoff.mockResolvedValue(waiting);
+    const view = renderSync(<SecondReading articleId="a1" initial={waiting} latest="h1" />);
+    const advance = ms => act(async () => { jest.advanceTimersByTime(ms); });
+    try {
+      await advance(5000);
+      for (let i = 0; i < 5; i++) await advance(30000);
+      await advance(25000);
+      expect(getHandoff).toHaveBeenCalledTimes(6);
+      getHandoff.mockResolvedValueOnce({ ...waiting, status: 'taken', takenBy: 'Muse' });
+      await advance(5000);
+      expect(screen.getByText(/Muse is reading/)).toBeVisible();
+      getHandoff.mockResolvedValue({ ...waiting, status: 'done', takenBy: 'Muse', reading: { summary: 'Two paragraphs.', takeaways: [] } });
+      await advance(5000);
+      expect(screen.getByText('Two paragraphs.')).toBeVisible();
+      await advance(60000);
+      expect(getHandoff).toHaveBeenCalledTimes(8);
+    } finally {
+      view.unmount();
+      jest.useRealTimers();
+    }
   });
 
   it('reopens a prior reading and never reports an unconfirmed bookmark as saved', async () => {

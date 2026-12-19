@@ -6,6 +6,7 @@ import ReaderDetails from './ReaderDetails';
 
 const CHECK_INTERVAL = 5000;
 const CHECK_LIMIT = 12;
+const PICKUP_INTERVAL = 30000;
 const isPending = handoff => ['waiting', 'taken'].includes(handoff?.status);
 
 function readerOptions(readers) {
@@ -117,8 +118,7 @@ export default function SecondReading({ articleId, latest, initial, hidden }) {
     if (hidden || busy || error || (loaded && !pending)) return undefined;
     let live = true;
     let timer;
-    // External agents may not connect until tomorrow. Check on return and
-    // briefly while the reader waits, never in a background tab.
+    // Spread the same check budget over a connected agent's pickup window.
     let attempts = 0;
     let checking = false;
     const refresh = async () => {
@@ -131,7 +131,8 @@ export default function SecondReading({ articleId, latest, initial, hidden }) {
         if (!next.reading || next.context.id !== articleId) throw new Error();
         setHandoff(next);
         if (isPending(next) && ++attempts < CHECK_LIMIT) {
-          timer = setTimeout(refresh, CHECK_INTERVAL);
+          const waiting = next.status === 'waiting' && next.to !== 'noeis';
+          timer = setTimeout(refresh, waiting ? PICKUP_INTERVAL : CHECK_INTERVAL);
         }
       } catch (_) {
         if (live) setError('Could not load the second reading.');

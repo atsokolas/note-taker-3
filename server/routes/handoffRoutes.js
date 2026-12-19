@@ -32,6 +32,7 @@ const contextOf = (context = {}) => ({
 
 const shown = h => ({
   kind: 'handoff',
+  ...(h.reading && { secondReading: true }),
   id: String(h._id),
   ask: h.ask,
   context: h.context,
@@ -63,7 +64,7 @@ const forWhom = ({ agentToken }) => {
 
 // What is waiting for whoever is asking, oldest first: the brief opens with it.
 const waitingFor = async ({ Handoff, req }) => (
-  await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).select('-reading').sort({ createdAt: 1 }).limit(10).lean()
+  await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).select('-reading.source').sort({ createdAt: 1 }).limit(10).lean()
 ).map(shown);
 
 const handle = fn => (req, res, next) => fn(req, res).catch(next);
@@ -188,7 +189,7 @@ const buildHandoffRouter = ({
     const status = String(req.query.status || '');
     if (status && !STATUS[status]) return res.status(400).json({ error: `status is one of ${Object.keys(STATUS).join(', ')}.` });
     try {
-      const rows = await Handoff.find({ userId: req.user.id, ...(STATUS[status] || {}), ...forWhom(req) }).select('-reading').sort({ createdAt: -1 }).limit(50).lean();
+      const rows = await Handoff.find({ userId: req.user.id, ...(STATUS[status] || {}), ...forWhom(req) }).select(status === 'waiting' ? '-reading.source' : '-reading').sort({ createdAt: -1 }).limit(50).lean();
       return res.json({ handoffs: rows.map(shown) });
     } catch (error) {
       console.error('[handoffs] list failed', error.message);

@@ -79,6 +79,12 @@ test('a second reading is private, grounded in one saved article and reviewable 
     return fetch(url, { ...init, headers: { as: 'agent', 'content-type': 'application/json' } });
   } });
   const handoffId = (await call(path)).id;
+  const queue = '/api/handoffs?status=waiting';
+  const [waiting] = (await call(queue, null, 'agent')).handoffs;
+  assert.equal(waiting.id, handoffId);
+  assert.equal(waiting.secondReading, true);
+  assert.equal(waiting.reading, undefined);
+  assert.deepEqual((await call(queue, null, 'wrong')).handoffs, []);
   const { handoff: taken } = await client.takeHandoff({ handoffId });
   assert.deepEqual(requests, [path + '/take']);
   assert.ok(taken.source.endsWith(quote));
