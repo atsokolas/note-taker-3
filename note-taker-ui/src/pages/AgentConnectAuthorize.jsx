@@ -21,6 +21,7 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
   const [problem, setProblem] = useState('');
   const [approving, setApproving] = useState(false);
   const [code, setCode] = useState('');
+  const [codeMismatch, setCodeMismatch] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -29,6 +30,7 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
     setError('');
     setProblem('');
     setCode('');
+    setCodeMismatch(false);
     const load = async () => {
       if (!sessionId) {
         setProblem('missing');
@@ -57,7 +59,8 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
   const status = session?.status;
   const expired = status === 'expired' || (status === 'pending' && connectionExpired(session?.expiresAt));
   const recovery = problem || (expired ? 'expired' : session && status !== 'pending' && status !== 'approved' ? 'unavailable' : '');
-  const canApprove = Boolean(sessionId && code.trim() && status === 'pending' && !approving && !recovery);
+  const agentName = session?.label || 'An agent';
+  const canApprove = Boolean(sessionId && /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code) && status === 'pending' && !approving && !recovery);
 
   const handleApprove = async () => {
     if (!canApprove) return;
@@ -67,18 +70,21 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
     }
     setApproving(true);
     setError('');
+    setCodeMismatch(false);
     try {
       const data = await approveAgentConnectSession(sessionId, {
         deviceCode: code
       });
-      if (data.session) setSession(data.session);
+      if (data.session) setSession(current => ({ ...current, ...data.session }));
       else setProblem('unconfirmed');
     } catch (err) {
       const response = err?.response;
       if (response?.status === 409 && response.data?.session) {
-        setSession(response.data.session);
+        setSession(current => ({ ...current, ...response.data.session }));
       } else if (response?.status === 404 || response?.status === 409) {
         setProblem('unavailable');
+      } else if (response?.status === 403 && response.data?.error === 'That is not the code your agent shows.') {
+        setCodeMismatch(true);
       } else if (!response || response.status >= 500) {
         setProblem('unconfirmed');
       } else {
@@ -97,8 +103,8 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
   return (
     <Page className="settings-page agent-connect-authorize-page connections-approval-page">
       <PageHeader
-        title={recovery ? 'Connect an agent' : 'Is this the request you started?'}
-        lede={recovery ? undefined : 'Approve only if you just asked an agent to connect. Type the code it shows you.'}
+        title={recovery || !session ? 'Connect an agent' : `Connect ${agentName}`}
+        lede={!recovery && session && status === 'pending' ? `Enter the code shown in the terminal where you started ${agentName}.` : undefined}
       />
 
       <section className="agent-connect-authorize-card connections-approval-card">
@@ -108,21 +114,33 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
           <ConnectionRecovery problem={recovery} from="agent" onRetry={() => setReload(value => value + 1)} />
         ) : session ? (
           <>
-            <div className="connections-approval-card__account">
-              <div>
-                <h2>{session?.label || 'An agent'}</h2>
-                <p>{session?.runtimeLabel || 'Agent'}, as it describes itself</p>
-              </div>
-            </div>
-
             {status === 'pending' ? (
-              <label className="agent-connect-authorize-card__code">
-                <span>The code your agent shows</span>
-                <input value={code} onChange={event => setCode(event.target.value)} placeholder="ABCD-1234" autoComplete="off" spellCheck={false} />
-              </label>
+              <div className="agent-connect-authorize-card__code">
+                <label htmlFor="agent-code">Agent code</label>
+                <input
+                  id="agent-code"
+                  value={code}
+                  onChange={event => {
+                    const value = event.target.value.toUpperCase();
+                    setCode(/^[A-Z0-9]{8}$/.test(value) ? `${value.slice(0, 4)}-${value.slice(4)}` : value);
+                    setCodeMismatch(false);
+                  }}
+                  placeholder="YHK4-J84A"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-describedby={codeMismatch ? 'agent-code-error agent-code-helper' : 'agent-code-helper'}
+                  aria-invalid={codeMismatch || undefined}
+                />
+                {codeMismatch ? <p id="agent-code-error" className="form-error" role="alert">That code doesn't match. Check your terminal and try again.</p> : null}
+                <p id="agent-code-helper">Type or paste the code from your terminal.</p>
+              </div>
             ) : null}
 
             <dl className="connections-approval-facts">
+              <div>
+                <dt>Connecting agent</dt>
+                <dd>{agentName} <span className="muted">({session?.runtimeLabel || 'Agent'}, as it describes itself)</span></dd>
+              </div>
               <div>
                 <dt>Connects to</dt>
                 <dd>{session?.requestedApiUrl || 'Noeis'}</dd>
@@ -134,7 +152,7 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
             </dl>
 
             <div className="agent-connect-authorize-card__scope-list">
-              <h3>It asks to</h3>
+              <h3>{agentName} asks to</h3>
               <ul>
                 {(session?.scopes || []).map((scope) => <li key={scope}>{SCOPE_LABELS[scope] || scope}</li>)}
               </ul>
@@ -142,8 +160,7 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
 
             {status === 'approved' ? (
               <div className="agent-connect-authorize-card__success" role="status">
-                <strong>Approved.</strong>
-                <p className="muted small">Go back to the agent. It finishes connecting on its own, and shows as working in Connections once it has.</p>
+                <p>{agentName} approved. Return to your terminal to finish connecting.</p>
               </div>
             ) : (
               <>
@@ -154,7 +171,7 @@ const AgentConnectAuthorize = ({ searchOverride = '' }) => {
                     onClick={handleApprove}
                     disabled={!canApprove}
                   >
-                    {approving ? 'Approving…' : 'Approve'}
+                    {approving ? 'Approving…' : 'Approve and connect'}
                   </Button>
                   <Link to={AGENT_CONNECTIONS}>Not now</Link>
                 </div>
