@@ -53,6 +53,16 @@ describe('local weather', () => {
     expect(root.dataset.skyWeather).toBeUndefined();
     expect(localStorage.length).toBe(0);
   });
+  test('only the browser opt-in survives, never a position or observation', async () => {
+    const { result } = renderHook(() => useWallWeather(true));
+    act(() => result.current.toggle());
+    await waitFor(() => expect(root.dataset.skyWeather).toBe('rain'));
+    act(() => result.current.save());
+    expect({ ...localStorage }).toEqual({ 'noeis.wall-weather.v1': 'on' });
+    act(() => result.current.toggle());
+    act(() => result.current.save());
+    expect(localStorage.length).toBe(0);
+  });
   test('a saved preference cannot prompt after a permission change', async () => {
     localStorage.setItem('noeis.wall-weather.v1', 'on');
     const { result } = renderHook(() => useWallWeather(true));
