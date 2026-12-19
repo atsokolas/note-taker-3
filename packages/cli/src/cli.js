@@ -529,6 +529,10 @@ const runConnect = async (args, context) => {
   if (hasFlag(args, '--print-token')) io.stdout.write(`${approved.secret}\n`);
 };
 
+// A checkout can run the sibling source before the release reaches npm.
+const loadMcp = file => import(file === 'server' ? '@noeis/wiki-mcp' : '@noeis/wiki-mcp/client')
+  .catch(() => import(`../../wiki-mcp/src/${file}.js`));
+
 const runMcp = async (args, context) => {
   if (args.includes('--help') || args.includes('-h')) {
     context.io.stdout.write(`Noeis MCP bridge\n\nUsage: noeis mcp [--toolsets=wiki,library,...]\n\nReads token/API settings from NOEIS_CONFIG_DIR or ~/.config/noeis/config.json.\nLists the core tools; add library, think, wiki, editions, work, museum or all to list more.\n`);
@@ -539,14 +543,8 @@ const runMcp = async (args, context) => {
   process.env.NOEIS_TOKEN = auth.token;
   process.env.NOEIS_API_URL = auth.apiUrl;
   try {
-    let mod;
-    try {
-      mod = await import('@noeis/wiki-mcp');
-    } catch {
-      const localMcpPath = new URL('../../wiki-mcp/src/server.js', import.meta.url);
-      mod = await import(localMcpPath.href);
-    }
-    await mod.main(args);
+    const { main } = await loadMcp('server');
+    await main(args);
   } catch (error) {
     throw new NoeisCliError(`Unable to start Noeis MCP bridge. Install the CLI with its MCP dependency or publish/install @noeis/wiki-mcp. ${error.message || error}`);
   }
@@ -705,22 +703,8 @@ export const runCli = async (argv = [], context = {}) => {
       else io.stdout.write(`${action === 'add' ? 'Added' : action === 'complete' ? 'Completed' : 'Reopened'} task: ${task.title || 'Untitled'} (${task._id || task.id})\n`);
       return;
     }
-    const { items = [], folders = [] } = await client.request('/api/work-notes');
-    const names = new Map(folders.map(folder => [String(folder._id || folder.id), folder.name]));
-    const actions = items.filter(item => item.workItem?.kind === 'task' && !item.trashedAt).map(item => {
-      const line = item.workItem;
-      const history = line.history || [];
-      const undone = new Set();
-      for (const event of [...history].reverse()) if (event.type === 'undo' && !undone.has(event.operationId)) undone.add(event.undoOf);
-      const standing = history.filter(event => event.type !== 'undo' && !undone.has(event.operationId));
-      const tick = standing.filter(event => ['complete', 'reopen'].includes(event.type)).at(-1);
-      const plan = standing.filter(event => event.type === 'plan').at(-1);
-      const folderId = item.folder ? String(item.folder) : null;
-      const projectId = item.project ? String(item.project) : null;
-      return { id: String(item._id || item.id), title: item.title || 'Untitled', done: tick?.type === 'complete', list: line.list || null,
-        plannedOn: plan ? plan.plannedOn : line.plannedOn || null, dueOn: line.dueOn || null, revision: Number(item.revision || 0),
-        folderId, folderName: names.get(folderId) || null, projectId, projectName: names.get(projectId) || null };
-    }).filter(item => hasFlag(args, '--all') || !item.done);
+    const { workActions } = await loadMcp('client');
+    const actions = workActions(await client.request('/api/work-notes'), { includeDone: hasFlag(args, '--all') });
     if (json) printJson(actions, io);
     else actions.forEach(item => io.stdout.write(`- [${item.done ? 'x' : ' '}] ${item.title}\n`));
     return;

@@ -72,6 +72,7 @@ const run = async () => {
     assert.ok((await names(hosted)).includes('list_work_actions'));
     const actionsTool = toolDefinitions.find(tool => tool.name === 'list_work_actions');
     assert.deepStrictEqual(await actionsTool.handler({ listWorkActions: async args => args }, { includeDone: true, list: 'next', limit: 2 }), { includeDone: true, list: 'next', limit: 2 });
+    assert.ok(actionsTool.inputSchema.list.safeParse('new').success);
     assert.ok(!actionsTool.inputSchema.limit.safeParse(101).success);
     await hosted.close();
     const restricted = await connect({ client: noCalls, grantedScopes: ['read', 'work'], accessProfile: 'chatgpt' });

@@ -201,6 +201,44 @@ const normalizeWorkLine = (entry = {}) => ({ ...normalizeWorkNote(entry), ...pro
 
 const normalizeWork = entry => (entry.workItem ? normalizeWorkLine(entry) : normalizeWorkNote(entry));
 
+// Match Work's To sort and Next lists without storing a list that changes with the day.
+const FRESH_DAYS = 14;
+const calendarDay = (date, timeZone) => date.toLocaleDateString('sv-SE', { timeZone });
+const writtenDay = note => note.takenOn || (note.capturedAt || note.createdAt
+  ? calendarDay(new Date(note.capturedAt || note.createdAt), note.timeZone || 'UTC')
+  : note.occurredOn);
+
+const actionList = (line, notes, today) => {
+  if (line.list === 'someday' && line.returnOn && line.returnOn <= today) return 'new';
+  if (line.list) return line.list;
+  if (line.plannedOn) return 'next';
+  const source = notes.get(line.noteId);
+  if (!source) return 'next';
+  const age = (Date.parse(today) - Date.parse(writtenDay(source) || today)) / 86_400_000;
+  return age <= FRESH_DAYS ? 'new' : 'next';
+};
+
+export function workActions({ entries = [], items = [], folders = [] }, { includeDone = false, list } = {}) {
+  const today = calendarDay(new Date());
+  const notes = new Map(entries.filter(note => !note.trashedAt).map(note => [pickId(note), note]));
+  const names = new Map(folders.map(folder => [pickId(folder), folder.name]));
+  const actions = [];
+  for (const item of items) {
+    if (item.workItem?.kind !== 'task' || item.trashedAt) continue;
+    const line = normalizeWorkLine(item);
+    if (line.done && !includeDone) continue;
+    const currentList = actionList(line, notes, today);
+    if (list && currentList !== list) continue;
+    actions.push({
+      id: line.id, title: line.title, done: line.done, list: currentList,
+      plannedOn: line.plannedOn, dueOn: line.dueOn || null, revision: line.revision,
+      folderId: line.folder, folderName: names.get(line.folder) || null,
+      projectId: line.project, projectName: names.get(line.project) || null
+    });
+  }
+  return actions;
+}
+
 const normalizeWorkFolder = (folder = {}) => ({
   id: pickId(folder),
   name: folder.name || '',
@@ -823,16 +861,8 @@ export class NoeisClient {
   }
 
   async listWorkActions({ includeDone = false, list, limit = 50 } = {}) {
-    const work = await this.listWork();
-    const names = new Map(work.folders.map(folder => [folder.id, folder.name]));
-    const matching = work.lines.filter(line => line.kind === 'task' && !line.trashedAt && (includeDone || !line.done) && (!list || line.list === list));
-    const boundedLimit = Math.max(1, Math.min(100, Number.isInteger(limit) ? limit : 50));
-    const actions = matching.slice(0, boundedLimit).map(line => ({
-      id: line.id, title: line.title, done: line.done, list: line.list || null,
-      plannedOn: line.plannedOn || null, dueOn: line.dueOn || null, revision: line.revision,
-      folderId: line.folder, folderName: names.get(line.folder) || null,
-      projectId: line.project, projectName: names.get(line.project) || null
-    }));
+    const matching = workActions(await this.request('/api/work-notes'), { includeDone, list });
+    const actions = matching.slice(0, Math.max(1, Math.min(100, Number.isInteger(limit) ? limit : 50)));
     return { actions, count: actions.length, total: matching.length, hasMore: matching.length > actions.length };
   }
 

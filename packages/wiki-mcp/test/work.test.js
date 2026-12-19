@@ -39,7 +39,7 @@ const run = async () => {
       { _id: 'b', title: 'Done', workItem: { kind: 'task', list: 'waiting', history: [{ type: 'complete', operationId: 'c' }] } },
       { _id: 'c', title: 'Deleted', trashedAt: '2026-11-01', workItem: { kind: 'task' } },
       { _id: 'd', title: 'Jot', workItem: { kind: 'jot' } },
-      { _id: 'e', title: 'Other', workItem: { kind: 'task', list: 'next' } }
+      { _id: 'e', title: 'Added from CLI', workItem: { kind: 'task' } }
     ] };
     const { client } = clientWith([data, data, data, data]);
     const result = await client.listWorkActions({ limit: 1 });
@@ -48,6 +48,29 @@ const run = async () => {
     assert.deepStrictEqual((await client.listWorkActions({ includeDone: true, list: 'waiting' })).actions.map(a => [a.id, a.done]), [['b', true]]);
     assert.deepStrictEqual((await client.listWorkActions({ list: 'next' })).actions.map(a => a.id), ['a', 'e']);
     assert.ok((await client.listWork()).lines.find(a => a.id === 'c').trashedAt);
+  }
+  {
+    const today = new Date().toLocaleDateString('sv-SE');
+    const data = {
+      entries: [
+        { _id: 'note', takenOn: today },
+        { _id: 'old', takenOn: '2000-01-01' },
+        { _id: 'deleted', takenOn: today, trashedAt: today }
+      ],
+      items: [
+        { _id: 'fresh', workItem: { kind: 'task', noteId: 'note' } },
+        { _id: 'planned', workItem: { kind: 'task', noteId: 'note', history: [{ type: 'plan', plannedOn: today }] } },
+        { _id: 'older', workItem: { kind: 'task', noteId: 'old' } },
+        { _id: 'orphan', workItem: { kind: 'task', noteId: 'deleted' } },
+        { _id: 'back', workItem: { kind: 'task', list: 'someday', returnOn: today } },
+        { _id: 'later', workItem: { kind: 'task', list: 'someday' } }
+      ]
+    };
+    const { client } = clientWith([data, data]);
+    assert.deepStrictEqual((await client.listWorkActions()).actions.map(a => [a.id, a.list]), [
+      ['fresh', 'new'], ['planned', 'next'], ['older', 'next'], ['orphan', 'next'], ['back', 'new'], ['later', 'someday']
+    ]);
+    assert.deepStrictEqual((await client.listWorkActions({ list: 'new' })).actions.map(a => a.id), ['fresh', 'back']);
   }
   {
     const fetchImpl = async () => ({ ok: false, status: 403, headers: { get: () => 'application/json' }, json: async () => ({ error: 'This connection has no Work access. Reconnect it with --work to let it into Work.' }) });

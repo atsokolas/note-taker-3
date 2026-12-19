@@ -11,7 +11,8 @@
   "homepage": "https://www.noeis.io/skill.md",
   "type": "module",
   "exports": {
-    ".": "./src/server.js"
+    ".": "./src/server.js",
+    "./client": "./src/client.js"
   },
   "bin": {
     "noeis-wiki-mcp": "bin/noeis-wiki-mcp"

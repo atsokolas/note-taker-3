@@ -496,6 +496,7 @@ const run = async () => {
     assert.strictEqual(all.stdout, '- [ ] Open\n- [x] Done\n');
     const json = makeIo();
     await runCli(['work', 'actions', '--all', '--json'], { env, io: json.io, fetchImpl: fetchWork });
+    assert.strictEqual(JSON.parse(json.stdout)[0].list, 'next');
     assert.deepStrictEqual(JSON.parse(json.stdout).map(a => [a.id, a.done]), [['1', false], ['2', true]]);
   }
 

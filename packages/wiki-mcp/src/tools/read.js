@@ -364,7 +364,7 @@ export const readTools = [
     description: "List the reader's to-dos/tasks in Work: open, non-trashed tasks by default. Filter by list, include completed tasks, and limit results. plannedOn and dueOn are calendar dates; folder and project names are included when available. Requires --work.",
     inputSchema: {
       includeDone: z.boolean().optional().describe('Include completed tasks.'),
-      list: z.enum(['next', 'waiting', 'someday']).optional().describe('Filter by Work list.'),
+      list: z.enum(['new', 'next', 'waiting', 'someday']).optional().describe('Filter by Work list. Use new for To sort.'),
       limit: z.number().int().min(1).max(100).optional().describe('Maximum results (default 50, maximum 100).')
     },
     handler: (client, args) => client.listWorkActions(args)
