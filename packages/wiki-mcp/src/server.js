@@ -27,6 +27,7 @@ export const SERVER_INSTRUCTIONS = `This is the reader's own library in Noeis: w
 
 - Start a session with brief, naming the topic if you know it: it says what the reader holds, wrote, marked and is still asking about it.
 - brief's kept is what the reader keeps for good: whole sources, single passages and threads they kept, oldest first. Start from it and quote it; never quietly argue it away.
+- For the reader's Work notebook to-dos, use list_work_actions (requires a connection approved with --work); handoffs are separate.
 - If brief lists anything under handedToYou, the reader handed it to you before stepping away: take_handoff, do it, then finish_handoff with what you did, what is open and what you would do next.
 - The questions in brief are the reader's standing work: when they ask you to work on their questions, take one, find what bears on it and what would settle it (its settledBy says), and write that up as a note naming the question.
 - Before answering about the reader's reading, notes or views, call recall in plain words, then read the hits you use. Quote their words and give each hit's link.
@@ -142,11 +143,11 @@ const WORK_LOOKUP_MS = 3000;
 const grantsWork = (client, grantedScopes) => {
   if (grantedScopes) return Promise.resolve(grantedScopes.includes('work'));
   let timer;
-  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(false), WORK_LOOKUP_MS); });
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), WORK_LOOKUP_MS); });
   const asked = Promise.resolve()
     .then(() => client.getConnectionInfo())
     .then(info => (info?.grant?.scopes || []).includes('work'))
-    .catch(() => false);
+    .catch(() => null);
   return Promise.race([asked, timeout]).finally(() => clearTimeout(timer));
 };
 
@@ -203,10 +204,14 @@ export const createMcpServer = ({ client, token, apiUrl, appUrl, grantedScopes, 
   // ChatGPT keeps its reviewed list whole; everyone else sees the toolsets asked for.
   const listable = () => {
     if (accessProfile === CHATGPT_ACCESS_PROFILE) return Promise.resolve(exposedTools);
-    listing ||= (requestedSets.has('work') || requestedSets.has('all')
-      ? Promise.resolve(requestedSets)
-      : grantsWork(resolvedClient, grantedScopes).then(work => (work ? new Set([...requestedSets, 'work']) : requestedSets))
-    ).then(sets => listedTools(exposedTools, sets));
+    if (listing) return listing;
+    const lookup = requestedSets.has('work') || requestedSets.has('all')
+      ? Promise.resolve(true) : grantsWork(resolvedClient, grantedScopes);
+    listing = lookup.then(work => {
+      const result = listedTools(exposedTools, work ? new Set([...requestedSets, 'work']) : requestedSets);
+      if (work === null) listing = undefined;
+      return result;
+    });
     return listing;
   };
 

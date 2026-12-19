@@ -480,6 +480,42 @@ const run = async () => {
   assert.strictEqual(settings.model, 'opus');
   assert.deepStrictEqual(settings.hooks.PostToolUse.map(entry => [entry.matcher, entry.hooks[0].command]), [['Bash', 'say done'], ['WebFetch', 'noeis save --hook']]);
 
+  {
+    const data = { folders: [], items: [
+      { _id: '1', title: 'Open', workItem: { kind: 'task' } },
+      { _id: '2', title: 'Done', workItem: { kind: 'task', history: [{ type: 'complete', operationId: 'x' }] } },
+      { _id: '3', title: 'Trash', trashedAt: '2026-01-01', workItem: { kind: 'task' } },
+      { _id: '4', title: 'Jot', workItem: { kind: 'jot' } }
+    ] };
+    const fetchWork = async () => jsonResponse(data);
+    const plain = makeIo();
+    await runCli(['work', 'actions'], { env, io: plain.io, fetchImpl: fetchWork });
+    assert.strictEqual(plain.stdout, '- [ ] Open\n');
+    const all = makeIo();
+    await runCli(['work', 'actions', '--all'], { env, io: all.io, fetchImpl: fetchWork });
+    assert.strictEqual(all.stdout, '- [ ] Open\n- [x] Done\n');
+    const json = makeIo();
+    await runCli(['work', 'actions', '--all', '--json'], { env, io: json.io, fetchImpl: fetchWork });
+    assert.deepStrictEqual(JSON.parse(json.stdout).map(a => [a.id, a.done]), [['1', false], ['2', true]]);
+  }
+
+  {
+    const calls = [];
+    const fetchWork = async (url, options = {}) => {
+      calls.push({ url: String(url), method: options.method || 'GET', body: options.body && JSON.parse(options.body) });
+      return jsonResponse({ _id: 'task-1', title: 'Call Sam', revision: 3, workItem: { kind: 'task' } });
+    };
+    const out = makeIo();
+    await runCli(['work', 'actions', 'add', 'Call Sam', '--json'], { env, io: out.io, fetchImpl: fetchWork });
+    assert.strictEqual(JSON.parse(out.stdout)._id, 'task-1');
+    assert.strictEqual(calls[0].body.workItem.kind, 'task');
+    for (const action of ['complete', 'reopen']) {
+      await runCli(['work', 'actions', action, 'task-1', '--json'], { env, io: makeIo().io, fetchImpl: fetchWork });
+      assert.strictEqual(calls.at(-1).body.expectedRevision, 3);
+      assert.strictEqual(calls.at(-1).body.workActions[0].type, action);
+    }
+  }
+
   /* The hook hands the fetched URL to a save of its own and returns; what it
      cannot read it lets go. */
   const spawned = [];

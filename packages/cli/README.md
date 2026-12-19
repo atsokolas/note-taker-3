@@ -149,3 +149,13 @@ noeis log --since 1d
 ```
 
 Write commands require a Connected agents token with `agent-write`.
+
+### CLI and MCP capabilities
+
+| Capability | CLI | MCP |
+| --- | --- | --- |
+| Search and read workspace | Commands, many with `--json` | Read tools |
+| Work tasks | `work actions` lists, adds, completes and reopens; supports `--json` | Work tools on approved connections |
+| Agent integration | `noeis mcp` starts the MCP server | Clients invoke the exposed tools |
+
+`noeis mcp` is a server entry point, not an arbitrary MCP tool invocation command.

@@ -33,17 +33,50 @@ const run = async () => {
     assert.strictEqual(work.lines[1].done, true);
     assert.deepStrictEqual(work.folders.map(folder => [folder.kind, folder.archived]), [['folder', false], ['project', true]]);
   }
+  {
+    const data = { entries: [], folders: [{ _id: 'f', name: 'Office' }, { _id: 'p', name: 'Launch', kind: 'project' }], items: [
+      { _id: 'a', title: 'Open', folder: 'f', project: 'p', workItem: { kind: 'task', list: 'next', dueOn: '2026-11-20' } },
+      { _id: 'b', title: 'Done', workItem: { kind: 'task', list: 'waiting', history: [{ type: 'complete', operationId: 'c' }] } },
+      { _id: 'c', title: 'Deleted', trashedAt: '2026-11-01', workItem: { kind: 'task' } },
+      { _id: 'd', title: 'Jot', workItem: { kind: 'jot' } },
+      { _id: 'e', title: 'Other', workItem: { kind: 'task', list: 'next' } }
+    ] };
+    const { client } = clientWith([data, data, data, data]);
+    const result = await client.listWorkActions({ limit: 1 });
+    assert.deepStrictEqual([result.count, result.total, result.hasMore], [1, 2, true]);
+    assert.deepStrictEqual([result.actions[0].folderName, result.actions[0].projectName, result.actions[0].dueOn], ['Office', 'Launch', '2026-11-20']);
+    assert.deepStrictEqual((await client.listWorkActions({ includeDone: true, list: 'waiting' })).actions.map(a => [a.id, a.done]), [['b', true]]);
+    assert.deepStrictEqual((await client.listWorkActions({ list: 'next' })).actions.map(a => a.id), ['a', 'e']);
+    assert.ok((await client.listWork()).lines.find(a => a.id === 'c').trashedAt);
+  }
+  {
+    const fetchImpl = async () => ({ ok: false, status: 403, headers: { get: () => 'application/json' }, json: async () => ({ error: 'This connection has no Work access. Reconnect it with --work to let it into Work.' }) });
+    const client = new NoeisClient({ token: 't', env: {}, fetchImpl });
+    await assert.rejects(client.listWork(), /Reconnect it with --work/);
+    const missing = new NoeisClient({ token: 't', env: {}, fetchImpl: async () => ({ ok: false, status: 404, headers: { get: () => 'application/json' }, json: async () => ({ error: 'Work note not found.' }) }) });
+    await assert.rejects(missing.getWorkNote({ noteId: 'missing' }), /Check the id using list_work/);
+  }
+  {
+    const questions = [{ _id: 'q1', text: 'One' }, { _id: 'q2', text: 'Two' }];
+    const concepts = [{ name: 'One' }, { name: 'Two' }];
+    const { client } = clientWith([questions, questions, concepts, concepts]);
+    assert.strictEqual((await client.listQuestions({ limit: 1 })).length, 1);
+    assert.strictEqual((await client.listQuestions()).length, 2);
+    assert.strictEqual((await client.listConcepts({ limit: 1 })).length, 1);
+    assert.strictEqual((await client.listConcepts()).length, 2);
+  }
   // Plain lines become paragraphs, escaped; a read gives them back as lines.
   {
     const { client, calls } = clientWith([
       { _id: 'n2', title: 'Notes', revision: 0, content: '<p>a &lt;b&gt;</p><p>c</p>' },
       { _id: 'n2', title: 'Notes', revision: 0, content: '<p>a &lt;b&gt;</p><p>c</p>' }
     ]);
-    await client.createWorkNote({ title: 'Notes', text: 'a <b>\nc', folderId: 'f1' });
+    await client.createWorkNote({ title: 'Notes', text: 'a <b>\nc', folderId: 'f1', operationId: 'caller-id' });
     assert.strictEqual(calls[0].method, 'POST');
     assert.strictEqual(calls[0].body.content, '<p>a &lt;b&gt;</p><p>c</p>');
     assert.strictEqual(calls[0].body.folder, 'f1');
-    assert.ok(calls[0].body.operationId && calls[0].body.timeZone);
+    assert.strictEqual(calls[0].body.operationId, 'caller-id');
+    assert.ok(calls[0].body.timeZone);
     assert.strictEqual((await client.getWorkNote({ noteId: 'n2' })).text, 'a <b>\nc');
   }
   // An update names the revision it read, touches only what it names, and ticks a line with an action.

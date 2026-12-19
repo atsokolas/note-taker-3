@@ -197,7 +197,7 @@ const normalizeWorkNote = (entry = {}) => ({
   updatedAt: entry.updatedAt || null
 });
 
-const normalizeWorkLine = (entry = {}) => ({ ...normalizeWorkNote(entry), ...projectLine(entry.workItem || {}) });
+const normalizeWorkLine = (entry = {}) => ({ ...normalizeWorkNote(entry), ...projectLine(entry.workItem || {}), trashedAt: entry.trashedAt || null });
 
 const normalizeWork = entry => (entry.workItem ? normalizeWorkLine(entry) : normalizeWorkNote(entry));
 
@@ -268,6 +268,7 @@ const normalizeArrayPayload = (payload, key) => {
    asked to do. */
 const authFailureMessage = (payload) => {
   const code = String(payload?.error || '').toUpperCase();
+  if (typeof payload?.error === 'string' && /reconnect.*--work/i.test(payload.error)) return payload.error;
   if (code === 'AUTH_EXPIRED') {
     return 'Your Noeis sign-in has expired, so this and every other Noeis call will be refused until it is renewed. Ask the reader to run `noeis connect openclaw` (or the runtime they use) to sign in again.';
   }
@@ -375,11 +376,12 @@ export class NoeisClient {
          already been reported to a reader as "Noeis is returning 500, I can't
          continue" — the server was fine and the sign-in had simply lapsed. So
          the message says which it is and what to do about it. */
-      const message = response.status === 401 || response.status === 403
+      let message = response.status === 401 || response.status === 403
         ? `${authFailureMessage(payload)} Noeis is reachable and nothing was changed.`
         : (typeof payload === 'object' && payload?.error
           ? payload.error
           : `Noeis API request failed with ${response.status}`);
+      if (path.startsWith('/api/work-notes/') && (response.status === 404 || (response.status === 400 && /unable to save or load this work note/i.test(message)))) message += ' Check the id using list_work or list_work_actions, then retry.';
       throw new NoeisApiError(message, {
         status: response.status,
         body: payload,
@@ -820,16 +822,30 @@ export class NoeisClient {
     }));
   }
 
+  async listWorkActions({ includeDone = false, list, limit = 50 } = {}) {
+    const work = await this.listWork();
+    const names = new Map(work.folders.map(folder => [folder.id, folder.name]));
+    const matching = work.lines.filter(line => line.kind === 'task' && !line.trashedAt && (includeDone || !line.done) && (!list || line.list === list));
+    const boundedLimit = Math.max(1, Math.min(100, Number.isInteger(limit) ? limit : 50));
+    const actions = matching.slice(0, boundedLimit).map(line => ({
+      id: line.id, title: line.title, done: line.done, list: line.list || null,
+      plannedOn: line.plannedOn || null, dueOn: line.dueOn || null, revision: line.revision,
+      folderId: line.folder, folderName: names.get(line.folder) || null,
+      projectId: line.project, projectName: names.get(line.project) || null
+    }));
+    return { actions, count: actions.length, total: matching.length, hasMore: matching.length > actions.length };
+  }
+
   getWorkNote({ noteId }) {
     return this.request(`/api/work-notes/${encodeURIComponent(noteId)}`)
       .then(entry => ({ ...normalizeWork(entry), text: writingOf(entry) }));
   }
 
-  createWorkNote({ title, text = '', folderId, projectId, occurredOn, line } = {}) {
+  createWorkNote({ title, text = '', folderId, projectId, occurredOn, line, operationId } = {}) {
     const { timeZone } = here();
     return this.request('/api/work-notes', {
       method: 'POST',
-      body: { operationId: randomUUID(), timeZone, title, content: storedAs(line?.kind === 'jot', text), folder: folderId, project: projectId, occurredOn, workItem: line }
+      body: { operationId: operationId || randomUUID(), timeZone, title, content: storedAs(line?.kind === 'jot', text), folder: folderId, project: projectId, occurredOn, workItem: line }
     }).then(normalizeWork);
   }
 
@@ -867,10 +883,10 @@ export class NoeisClient {
     }).then(normalizeWorkFolder);
   }
 
-  listQuestions({ status, tag, conceptName, highlightId, notebookEntryId } = {}) {
+  listQuestions({ status, tag, conceptName, highlightId, notebookEntryId, limit } = {}) {
     return this.request('/api/questions', {
       query: { status, tag, conceptName, highlightId, notebookEntryId }
-    }).then(payload => normalizeArrayPayload(payload, 'questions').map(normalizeQuestion));
+    }).then(payload => normalizeArrayPayload(payload, 'questions').slice(0, limit).map(normalizeQuestion));
   }
 
   getQuestion({ questionId }) {
@@ -900,9 +916,9 @@ export class NoeisClient {
     }).then(normalizeQuestion);
   }
 
-  listConcepts() {
+  listConcepts({ limit } = {}) {
     return this.request('/api/concepts')
-      .then(payload => normalizeArrayPayload(payload, 'concepts').map(normalizeConcept));
+      .then(payload => normalizeArrayPayload(payload, 'concepts').slice(0, limit).map(normalizeConcept));
   }
 
   /* Reading one keeps everything the API sends — its workspace and layout are
