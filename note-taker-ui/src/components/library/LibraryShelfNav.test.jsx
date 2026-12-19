@@ -487,6 +487,17 @@ describe('filing pieces from the cabinet', () => {
   const branchOf = (name) => [...document.querySelectorAll('.library-shelf__branch')]
     .find(row => row.querySelector('.room-shelf__item')?.textContent.includes(name));
 
+  it.each([['Reading', 'reading'], ['Up next', 'later'], ['Inbox', 'inbox']])('accepts article drops on %s', (name, placement) => {
+    const onPlaceArticle = jest.fn();
+    renderNav({ onPlaceArticle });
+    const destination = screen.getByRole(name === 'Reading' ? 'button' : 'link', { name });
+    fireEvent.dragOver(destination, piece());
+    expect(destination).toHaveAttribute('data-receiving');
+    fireEvent.drop(destination, piece());
+    expect(onPlaceArticle).toHaveBeenCalledWith('a9', placement);
+    expect(destination).not.toHaveAttribute('data-receiving');
+  });
+
   it('files a piece dropped onto a drawer, and inks the landing', () => {
     const onFileArticle = jest.fn();
     renderNav({ folders: nested, onFileArticle });

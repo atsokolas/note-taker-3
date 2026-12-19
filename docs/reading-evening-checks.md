@@ -23,6 +23,8 @@ Use an isolated test account. This change reads article placements, reading posi
 8. From the reader header or bottom bar, move a partly read article to Up next just after scrolling. Follow the sidebar link immediately, then reload. Check the article appears once and resumes at the saved paragraph. Move it to Inbox, then choose Reading now without scrolling.
 9. Choose Move on a search result and its preview. Verify the horizontal choices stay in view near each screen edge. Check arrow keys, Escape, an outside tap and scrolling. Keep the reader closed. Reload and verify the chosen list appears on the row. Check the same choice from Home and My questions. A move on a writer applies to the current essay and preserves its place in the sequence.
 
+10. Drag a title or its grip from Up next and Inbox to Reading now, including when the destination is empty. Check the blue rule, reload and confirm the article is first. Drag onto the Up next heading to put a piece first, or onto a queued title to reorder. Escape and dropping outside a list must leave the order alone. Try the sidebar Reading target from All sources, and check that books can still be filed into folders.
+
 ## Local evidence
 
 Chromium rendered the three screens at all three widths. Separate browser sessions restored the same paragraph after moving from desktop to phone width and back. Real imports, dragging, declining the invitation, both Inbox decisions, Underneath retrieval, marking an essay read and a saved thought were exercised against a disposable Mongo replica set. The optimized UI build compiled successfully. Physical devices, production data, and outbound email were outside this run.

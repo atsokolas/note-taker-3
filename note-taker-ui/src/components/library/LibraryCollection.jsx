@@ -486,7 +486,7 @@ export default function LibraryCollection({
                         className={`library-collection-row${returned === row._id ? ' is-returned' : ''}`}
                         data-previewed={peek?._id === row._id || undefined}
                         draggable
-                        onDragStart={(event) => beginArticleDrag(event, row._id)}
+                        onDragStart={event => beginArticleDrag(event, row._id, row.book)}
                       >
                         <div className="library-source-face" onClick={event => {
                           if (!event.target.closest('button, a, input, select, summary') && !window.getSelection()?.toString()) open(row);

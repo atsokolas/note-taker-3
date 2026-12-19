@@ -131,10 +131,49 @@
 .reading-contents summary { min-height: 32px; padding-block: var(--space-2); }
 .reading-contents > div { display: grid; padding-left: var(--space-4); border-left: 1px solid var(--noeis-rule-strong); gap: var(--space-2); }
 .reading-contents a { min-height: 24px; }
-.reading-grip { grid-column: 1; display: grid; justify-items: center; position: relative; }
-.reading-grip button:first-child { touch-action: none; cursor: grab; width: 30px; color: var(--muted-reading); text-align: center; }
-.reading-grip small { position: absolute; bottom: 100%; white-space: nowrap; background: var(--noeis-paper); }
+.reading-grip {
+  grid-column: 1;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  width: 28px;
+  touch-action: none;
+  cursor: grab;
+  color: var(--muted-reading);
+  user-select: none;
+}
+.reading-grip > button { color: inherit; cursor: grab; width: 100%; text-align: center; }
 .reading-grip div { display: flex; gap: var(--space-2); }
+.reading-grip:has(div) { width: auto; }
+.reading-row[data-dragging] { opacity: .45; }
+.reading-row[data-insert=before], .reading-section[data-receiving] { box-shadow: inset 0 2px var(--noeis-action); }
+.reading-row[data-insert=after] { box-shadow: inset 0 -2px var(--noeis-action); }
+.reading-section[data-receiving] h2 { color: var(--noeis-action); }
+.library-shelf__reading [data-receiving],
+.library-catalogue-layout:has(.is-reading[data-receiving]) [data-reading-drop="reading"].room-shelf__item,
+.library-catalogue-layout:has(.is-next[data-receiving]) [data-reading-drop="later"].room-shelf__item,
+.library-catalogue-layout:has(.is-saw[data-receiving]) [data-reading-drop="inbox"].room-shelf__item {
+  color: var(--noeis-action);
+  box-shadow: inset 2px 0 currentColor;
+  background: var(--noeis-active);
+}
+.reading-drag-title {
+  display: block;
+  width: max-content;
+  max-width: min(60vw, 22rem);
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--noeis-action);
+  background: var(--noeis-paper);
+  color: var(--noeis-ink);
+  box-shadow: var(--noeis-shadow-float);
+  font: 430 1.2rem/1.3 var(--font-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) and (pointer: fine) {
+  .reading-row:not(:hover, :focus-within) .reading-grip { opacity: .45; }
+}
 .reading-offer, .reading-empty { padding-block: var(--space-6); align-items: center; }
 .reading-offer .writer-cover { width: min(100%, 124px); }
 .reading-offer h2 { font-size: clamp(1.6rem,3vw,2.2rem); }

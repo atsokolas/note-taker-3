@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { setArticlePlacement } from '../../api/articles';
 import { orderReading } from '../../api/readingRoom';
@@ -82,6 +82,61 @@ test('a failed move can be retried from the same row', async () => {
   queue();
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   expect(trigger).toHaveTextContent('Up next');
+});
+
+async function dragArticle(title, destination, cancel = false) {
+  const handle = screen.getByText(title).closest('li').querySelector('.reading-grip');
+  const previous = document.elementFromPoint;
+  document.elementFromPoint = () => screen.getByRole('heading', { name: destination });
+  const pointer = (type, y) => Object.assign(new MouseEvent(type, {
+    bubbles: true, clientX: 25, clientY: y, button: 0
+  }), { isPrimary: true, pointerType: 'touch', pointerId: 1 });
+  try {
+    fireEvent(handle, pointer('pointerdown', 300));
+    fireEvent(document, pointer('pointermove', 275));
+    fireEvent(document, pointer('pointermove', 100));
+    await waitFor(() => expect(document.querySelector('[data-receiving]')).toBeTruthy());
+    // The pointer sensor suppresses clicks briefly after release.
+    jest.useFakeTimers();
+    await act(async () => {
+      if (cancel) fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
+      fireEvent(document, pointer('pointerup', 100));
+      jest.runOnlyPendingTimers();
+    });
+  } finally {
+    jest.useRealTimers();
+    document.elementFromPoint = previous;
+  }
+}
+
+test.each(['saw', 'next'])('a single article from %s can be dragged into empty Reading now', async lane => {
+  const refresh = show({ [lane]: [{ id: 'a', title: 'Essay' }] });
+  await dragArticle('Essay', 'Reading now');
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  expect(setArticlePlacement).toHaveBeenLastCalledWith('a', 'reading');
+});
+
+test('a drop on the Up next heading inserts before the first item', async () => {
+  show({ next: [{ id: 'a', title: 'Essay' }], saw: [{ id: 'b', title: 'Story' }] });
+  await dragArticle('Story', 'Up next');
+  await waitFor(() => expect(orderReading).toHaveBeenCalledWith(['b', 'a']));
+  expect(setArticlePlacement).toHaveBeenLastCalledWith('b', 'later');
+});
+
+test('keeps a saved move visible if the separate ordering request fails', async () => {
+  orderReading.mockRejectedValueOnce(new Error('offline'));
+  const refresh = show({ next: [{ id: 'a', title: 'Essay' }], saw: [{ id: 'b', title: 'Story' }] });
+  await dragArticle('Story', 'Up next');
+  expect(await screen.findByText(/Added to Up next. Drag it again/)).toBeVisible();
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+test('cancelling a drag never moves the article', async () => {
+  const refresh = show({ next: [{ id: 'a', title: 'Essay' }] });
+  setArticlePlacement.mockClear();
+  await dragArticle('Essay', 'Reading now', true);
+  expect(setArticlePlacement).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 test('keyboard reordering persists the whole order, without changing length labels', async () => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { readingShortcuts } from './LibraryLinks';
+import { readingSections, readingShortcuts } from './LibraryLinks';
 import {
   RoomShelf,
   RoomShelfButton,
@@ -13,7 +13,7 @@ import { flySentenceInto } from '../../motion/columnMotion';
 import { SHELVES } from './libraryColumnModel';
 import { buildFolderTree, flattenFolderTree, folderCountPhrase, isFolderDescendant } from '../../pages/folderTreeModel';
 import { isProceduralShelf } from '../../pages/readingDriftModel';
-import { carriesArticleDrag, DROP_KINDS, dropIntent, readArticleDragId } from '../../pages/dragGrammar';
+import { carriesArticleDrag, carriesReadingArticle, DROP_KINDS, dropIntent, readArticleDragId } from '../../pages/dragGrammar';
 
 // The same shelf navigation is open beside the catalogue and folds on narrow screens.
 const NARROW_SHELF = '(max-width: 900px)';
@@ -82,6 +82,7 @@ const LibraryShelfNav = ({
      drawers move by pointer state, pieces travel on the gesture itself, so
      the cabinet reads both without either row knowing the other. */
   onFileArticle,
+  onPlaceArticle,
   /* The folder something just landed in, for 250ms. */
   landedFolderId = '',
   filingLaunching = false,
@@ -246,9 +247,27 @@ const LibraryShelfNav = ({
   /* What the hovered drawer will do with the piece, spoken rather than
      shown — the ink already says it for eyes. A folder mid-move names
      nothing: its landing is drawn, not described. */
-  const articleDropIntent = dropTargetId && !draggedId
+  const readingTarget = Object.values(readingSections).find(item => item.placement === dropTargetId);
+  const articleDropIntent = readingTarget ? 'Move to ' + readingTarget.label : dropTargetId && !draggedId
     ? dropIntent({ kind: DROP_KINDS.FOLDER, targetId: dropTargetId })
     : '';
+  const readingDrop = ({ placement }) => ({
+    'data-reading-drop': placement,
+    'data-receiving': dropTargetId === placement || undefined,
+    onDragOver: event => {
+      if (!onPlaceArticle || !carriesReadingArticle(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      setDropTargetId(placement);
+    },
+    onDragLeave: handleBranchDragLeave(placement),
+    onDrop: event => {
+      event.preventDefault();
+      clearDragState();
+      const id = readArticleDragId(event);
+      if (id && dropTargetId === placement) onPlaceArticle?.(id, placement);
+    }
+  });
   /* The cabinet and its filing speak only when they hold something: no
      "No shelves yet", no filing to review when nothing is unfiled. */
   const hasShelves = Boolean(foldersLoading || foldersError || cabinet.length || procedural.length);
@@ -288,11 +307,11 @@ const LibraryShelfNav = ({
         {articleDropIntent ? <span role="status" className="sr-only">{articleDropIntent}</span> : null}
         <RoomShelfList className="library-shelf__scopes">
           <li className="library-shelf__reading">
-            <RoomShelfButton active={scope === 'reading' && !shortcut} onClick={() => onSelectScope?.('reading')}>Reading</RoomShelfButton>
+            <RoomShelfButton {...readingDrop(readingSections.reading)} active={scope === 'reading' && !shortcut} onClick={() => onSelectScope?.('reading')}>Reading</RoomShelfButton>
             <RoomShelfList aria-label="Reading sections">
               {readingShortcuts.map(item => (
                 <li key={item.id}>
-                  <Link to={'/library#' + item.id}
+                  <Link {...readingDrop(item)} to={'/library#' + item.id}
                     className={roomShelfItemClass({ nested: true, active: item === shortcut })}
                     aria-current={item === shortcut ? 'location' : undefined}>
                     {item.label}

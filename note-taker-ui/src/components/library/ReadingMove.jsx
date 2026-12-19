@@ -7,17 +7,20 @@ import { readingSections } from './LibraryLinks';
 const destinations = [readingSections.next, readingSections.reading, readingSections.saw];
 
 // A writer occupies one queue position, but the decision belongs to the essay.
+export async function moveReadingItem({ id, writer }, placement) {
+  const articleId = writer && id === writer._id
+    ? writer.current.articleId || await openPiece(id, writer.current.index)
+    : id;
+  await setArticlePlacement(articleId, placement);
+}
+
 export function ReadingItemMove({ item, current, onMoved }) {
   if (item.book) return null;
-  const { id, writer } = item;
   const move = async placement => {
-    const articleId = writer && id === writer._id
-      ? writer.current.articleId || await openPiece(id, writer.current.index)
-      : id;
-    await setArticlePlacement(articleId, placement);
+    await moveReadingItem(item, placement);
     onMoved?.();
   };
-  return <ReadingMove key={id} title={item.title} current={current} onMove={move} />;
+  return <ReadingMove key={item.id} title={item.title} current={current} onMove={move} />;
 }
 
 // The reader bar clips its contents. Keep the choices on the page above it.

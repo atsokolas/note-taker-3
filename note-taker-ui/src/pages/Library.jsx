@@ -466,23 +466,6 @@ const Library = () => {
     }
   }, [articleToMove, closeMoveModal, fileArticle, folderId, handleSelectArticle, scope, selectedArticleId]);
 
-  const handleFileArticle = useCallback(async (articleId, folderId) => {
-    const id = String(articleId || '').trim();
-    const target = String(folderId || '').trim();
-    if (!id || !target) return;
-    systemStatus.clearRecoverableFailure();
-    try {
-      await fileArticle(id, target);
-    } catch (err) {
-      systemStatus.setRecoverableFailure({
-        stage: 'Library',
-        message: err.response?.data?.error || err?.message || 'That did not save.',
-        retryable: true,
-        retry: () => { handleFileArticle(id, target); }
-      });
-    }
-  }, [fileArticle, systemStatus]);
-
   const handleHighlightClick = useCallback((highlight) => {
     setSourceContext({ articleId: selectedArticleId, highlightId: highlight._id });
   }, [selectedArticleId]);
@@ -1059,6 +1042,23 @@ const Library = () => {
     </div>
   ) : null;
 
+  const dropArticle = action => async function saveDrop(articleId, destination) {
+    const id = String(articleId || '').trim();
+    const target = String(destination || '').trim();
+    if (!id || !target) return;
+    systemStatus.clearRecoverableFailure();
+    try {
+      await action(id, target);
+    } catch (err) {
+      systemStatus.setRecoverableFailure({
+        stage: 'Library',
+        message: err.response?.data?.error || err?.message || 'That did not save.',
+        retryable: true,
+        retry: () => saveDrop(id, target)
+      });
+    }
+  };
+
   const shelf = (
     <LibraryShelfNav
       landedFolderId={landedFolderId}
@@ -1074,7 +1074,8 @@ const Library = () => {
       onSelectScope={handleSelectScope}
       onSelectFolder={handleSelectFolder}
       onMoveFolder={handleMoveFolder}
-      onFileArticle={handleFileArticle}
+      onFileArticle={dropArticle(fileArticle)}
+      onPlaceArticle={dropArticle(handleTogglePlacement)}
       onReviewFiling={handleReviewFiling}
       filingLaunching={filingLaunching}
       className={columnEntering ? 'wfp-anim wfp-anim--1' : ''}
