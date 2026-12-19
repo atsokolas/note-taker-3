@@ -34,8 +34,10 @@ test.each([['Add to Up next', 'later'], ['Reading now', 'reading'], ['Archive', 
 
 test('moves a partly read article back to Up next', async () => {
   const refresh = show({ reading: [{ id: 'a', title: 'Chips', ratio: .33, left: 7 }] });
-  const menu = screen.getByRole('combobox', { name: /Move Chips/ });
-  fireEvent.change(menu, { target: { value: 'later' } });
+  fireEvent.click(screen.getByRole('button', { name: /Move Chips/ }));
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Up next', 'Inbox']);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Up next' }));
+  expect(screen.queryByRole('menu')).toBeNull();
   await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(setArticlePlacement).toHaveBeenCalledWith('a', 'later');
 });
@@ -43,16 +45,50 @@ test('moves a partly read article back to Up next', async () => {
 test('moves the essay under the ribbon by its article ID', async () => {
   const writer = { _id: 'w', name: 'A writer', current: { articleId: 'piece', index: 1, number: 2 }, count: 3 };
   const refresh = show({ next: [{ id: 'w', title: 'An essay', writer }] });
-  fireEvent.change(screen.getByRole('combobox', { name: /Move An essay/ }), { target: { value: 'reading' } });
+  fireEvent.click(screen.getByRole('button', { name: /Move An essay/ }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Reading now' }));
   await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(setArticlePlacement).toHaveBeenCalledWith('piece', 'reading');
+});
+
+test('the move strip supports keyboard navigation and light dismissal', () => {
+  const refresh = show({ reading: [{ id: 'a', title: 'Chips' }] });
+  const trigger = screen.getByRole('button', { name: /Move Chips/ });
+  fireEvent.click(trigger);
+  const [next, inbox] = screen.getAllByRole('menuitem');
+  expect(next).toHaveFocus();
+  fireEvent.keyDown(next, { key: 'ArrowRight' });
+  expect(inbox).toHaveFocus();
+  fireEvent.keyDown(inbox, { key: 'Escape' });
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+test('a failed move can be retried from the same row', async () => {
+  setArticlePlacement.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
+  const refresh = show({ reading: [{ id: 'a', title: 'Chips' }] });
+  const trigger = screen.getByRole('button', { name: /Move Chips/ });
+  const queue = () => {
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Up next' }));
+  };
+  queue();
+  await screen.findByText('Retry move');
+  expect(refresh).not.toHaveBeenCalled();
+  queue();
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  expect(trigger).toHaveTextContent('Up next');
 });
 
 test('keyboard reordering persists the whole order, without changing length labels', async () => {
   show({ next: [{ id: 'a', title: 'Short', minutes: 15 }, { id: 'b', title: 'Long', minutes: 16 }] });
   expect(screen.getByText('Short').closest('li')).toHaveTextContent('tonight');
   expect(screen.getByText('Long').closest('li')).toHaveTextContent('this weekend');
-  fireEvent.click(screen.getByRole('button', { name: 'Move Long' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reorder Long' }));
   fireEvent.click(screen.getByRole('button', { name: 'Up' }));
   await waitFor(() => expect(orderReading).toHaveBeenCalledWith(['b','a']));
 });

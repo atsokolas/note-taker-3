@@ -21,7 +21,7 @@ Use an isolated test account. This change reads article placements, reading posi
 7. Check 1440, 1320 and 430 pixel widths for clipped paste text, covers, order controls, and horizontal overflow. Repeat on a physical iPad with touch and Safari when available.
 
 8. From the reader header or bottom bar, move a partly read article to Up next just after scrolling. Follow the sidebar link immediately, then reload. Check the article appears once and resumes at the saved paragraph. Move it to Inbox, then choose Reading now without scrolling.
-9. Use Move to… on a search result and its preview. Keep the reader closed. Reload and verify the chosen list appears on the row. Check the same choice from Home and My questions. A move on a writer applies to the current essay and preserves its place in the sequence.
+9. Choose Move on a search result and its preview. Verify the horizontal choices stay in view near each screen edge. Check arrow keys, Escape, an outside tap and scrolling. Keep the reader closed. Reload and verify the chosen list appears on the row. Check the same choice from Home and My questions. A move on a writer applies to the current essay and preserves its place in the sequence.
 
 ## Local evidence
 

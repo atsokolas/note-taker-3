@@ -912,9 +912,11 @@ describe('Reading destinations', () => {
 
     expect(listReturnQueue).not.toHaveBeenCalled();
     expect(readOwnMuseum).not.toHaveBeenCalled();
-    const move = within(document.querySelector('.article-reader-decisions')).getByRole('combobox');
-    expect(within(move).getAllByRole('option').map(o => o.textContent)).toEqual(['Move to…', 'Up next', 'Reading now', 'Inbox']);
-    fireEvent.change(move, { target: { value: 'later' } });
+    const move = within(document.querySelector('.article-reader-decisions')).getByRole('button', { name: /Move A source/ });
+    expect(move).toHaveTextContent('Move');
+    fireEvent.click(move);
+    expect(screen.getAllByRole('menuitem').map(o => o.textContent)).toEqual(['Up next', 'Reading now', 'Inbox']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Up next' }));
     await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'later'));
     await openArticleActions();
     expect(listReturnQueue).toHaveBeenCalledWith({ filter: 'all', itemType: 'article', itemId: 'a1' });
@@ -960,7 +962,8 @@ describe('Reading destinations', () => {
     expect(within(screen.getByRole('list', { name: 'Where this piece went' })).getByText(/^Kept for good on /)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    fireEvent.change(within(done).getByRole('combobox'), { target: { value: 'inbox' } });
+    fireEvent.click(within(done).getByRole('button', { name: /Move A source/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Inbox' }));
     await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'inbox'));
   });
 
@@ -1014,7 +1017,8 @@ describe('Reading destinations', () => {
     );
 
     const rail = screen.getByTestId('magnetic-reading-rail');
-    fireEvent.change(rail.querySelector('select'), { target: { value: 'reading' } });
+    fireEvent.click(within(rail).getByRole('button', { name: /Move A source/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reading now' }));
     await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'reading'));
   });
 

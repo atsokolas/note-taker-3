@@ -48,10 +48,11 @@ test.each(['row', 'preview'])('moves an article from its %s without opening the 
   renderCollection({ onPlace, onSelectArticle });
   const title = await screen.findByRole('button', { name: row.title });
   const area = surface === 'row' ? title.closest('li') : screen.getByRole('complementary', { name: row.title });
-  const menu = within(area).getByRole('combobox', { name: /Move A quiet reading/ });
-  expect(menu).toHaveDisplayValue('Up next');
-  fireEvent.click(menu);
-  fireEvent.change(menu, { target: { value: 'reading' } });
+  const trigger = within(area).getByRole('button', { name: /Move A quiet reading/ });
+  expect(trigger).toHaveTextContent('Up next');
+  fireEvent.click(trigger);
+  expect(screen.queryByRole('menuitem', { name: 'Up next' })).toBeNull();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Reading now' }));
   await waitFor(() => expect(onPlace).toHaveBeenCalledWith('a', 'reading'));
   expect(onSelectArticle).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: /Close Peek/ })).toBeInTheDocument();

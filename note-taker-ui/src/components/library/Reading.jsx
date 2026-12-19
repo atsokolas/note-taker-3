@@ -58,7 +58,7 @@ function Grip({ item, index, last, move }) {
     else show(!menu);
   };
   return <div className="reading-grip">
-    <button type="button" aria-expanded={menu} aria-label={'Move ' + item.title}
+    <button type="button" aria-expanded={menu} aria-label={'Reorder ' + item.title}
       onClick={e => { if (!e.detail) show(!menu); }}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); setTarget(index); }}
       onPointerMove={e => { if (target !== null) setTarget(Number(targetAt(e)?.dataset.position)); }}
