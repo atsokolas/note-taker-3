@@ -142,8 +142,7 @@ function Grip({ source, count, drop }) {
   </div>;
 }
 
-export function ReadingRow({ item, lane, index, count, fading, children, drop, featured, className = 'reading-row' }) {
-  const Row = featured ? 'div' : 'li';
+export function ReadingRow({ item, lane, index, count, fading, children, drop, featured, as: Row = 'li', className = 'reading-row' }) {
   const source = { item, lane, index };
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.id, data: source });
   const ordered = lane !== 'saw';

@@ -29,9 +29,10 @@ export default function Home() {
       <header className="home__masthead">
         <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
         <p className="home__round" role="status">{cameRound ? 'You’ve come back to where you started.' : ''}</p>
-        <TourButton source={recent && { _id: recent.articleId, title: recent.title }} />
       </header>
-      <Evening shortReads={home?.shortReads} />
+      <Evening shortReads={home?.shortReads} kept={home?.kept}>
+        <TourButton source={recent && { _id: recent.articleId, title: recent.title }} />
+      </Evening>
       {home?.review && <MorningReview review={home.review} />}
       {home ? !home.shortReads && <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
         failed ? <p className="home__quiet" role="alert">Home could not be read just now. <button type="button" onClick={read}>Retry</button></p>

@@ -36,6 +36,9 @@ const shelf = {
 
 const renderHome = () => render(<MemoryRouter><Home /></MemoryRouter>);
 
+const choices = () => [...document.querySelectorAll('.evening__choice h3, .evening__grid h4')].map(node => node.textContent);
+const click = name => fireEvent.click(screen.getByRole('button', { name }));
+
 describe('Home', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -66,6 +69,49 @@ describe('Home', () => {
     renderHome();
     expect(await screen.findByText('32% through')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Resume reading' })).toHaveAttribute('href', expect.stringContaining('harbor'));
+  });
+
+  it.each([0, 1, 2, 3, 4, 7])('previews the saved queue in order and edits all %i titles', async count => {
+    const next = Array.from({ length: count }, (_, index) => ({ id: String(index), title: 'Essay ' + index, by: 'A writer' }));
+    getReadingList.mockResolvedValue({ reading: [{ id: 'a', title: 'Book', book: true, page: 17 }], next, saw: [], hasOrder: true });
+    renderHome();
+    expect(await screen.findByText('Page 17')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Resume reading' })).toHaveAttribute('href', '/books/a');
+    expect(screen.queryByText(/min left/)).toBeNull();
+    const titles = () => screen.queryAllByText(/^Essay /).map(node => node.textContent);
+    expect(titles()).toEqual(next.slice(0, 4).map(item => item.title));
+    expect(Boolean(screen.queryByRole('button', { name: 'Edit' }))).toBe(count > 0);
+    expect(Boolean(screen.queryByText('View Up next'))).toBe(count > 4);
+    if (count > 0) {
+      click('Edit');
+      expect(titles()).toEqual(next.map(item => item.title));
+      expect(screen.getByRole('button', { name: 'Move Essay 0 to a reading list' })).toBeVisible();
+      click('Done');
+      expect(titles()).toHaveLength(Math.min(count, 4));
+    }
+  });
+
+  it('keeps a writer’s place and exposes the full order behind a time pick outside the first four', async () => {
+    const next = Array.from({ length: 5 }, (_, index) => ({ id: String(index), title: 'Long ' + index, minutes: 40 }));
+    const writer = { _id: 'writer', name: 'Mina', current: { number: 3 }, count: 6 };
+    next.push({ id: writer._id, writer, title: 'A short walk', minutes: 5 });
+    getReadingList.mockResolvedValue({ reading: [{ id: 'lead', title: 'First', left: 10 }], next, saw: [] });
+    renderHome();
+    const link = await screen.findByRole('link', { name: /A short walk/ });
+    expect(link).toHaveAttribute('href', '/library/writers/writer?open=next');
+    expect(link).toHaveTextContent('Mina, No. 3 of 6 · 5 min');
+    expect(screen.getByText('A short walk').closest('li').previousElementSibling).toBeNull();
+    expect(screen.queryByText('Long 4')).toBeNull();
+    click('Edit');
+    expect(screen.getByText('A short walk').closest('li').previousElementSibling).toHaveTextContent('Long 4');
+  });
+
+  it('only quotes a saved passage from the lead source', async () => {
+    getReadingList.mockResolvedValue({ reading: [{ id: 'm1', title: 'Meditations', ratio: .4 }], next: [], saw: [] });
+    renderHome();
+    await screen.findByText('40% through');
+    await waitFor(() => expect(document.querySelector('.evening blockquote')).toHaveTextContent(shelf.kept[0].text));
+    expect(document.querySelector('.evening')).not.toHaveTextContent(shelf.asks[0].text);
   });
 
   it('keeps the first essay and only pairs it with a chosen piece that fits', async () => {
@@ -100,7 +146,6 @@ describe('Home', () => {
     });
     renderHome();
     expect(await screen.findByText('A long essay')).toBeVisible();
-    const choices = () => [...document.querySelectorAll('.evening__choice h3')].map(node => node.textContent);
     expect(choices()).toEqual(['My first choice', 'A long essay']);
     fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: '20' } });
     expect(choices()).toEqual(['My first choice', 'Brief']);
@@ -116,7 +161,7 @@ describe('Home', () => {
     renderHome();
     fireEvent.click(await screen.findByText('Show another'));
     expect(screen.getByRole('heading', { name: 'Last' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Also up next' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Up next' })).toBeVisible();
     expect(screen.getAllByText('Last')).toHaveLength(1);
     expect(screen.getByText('Short').closest('li')).toBeVisible();
     expect(getReadingList).toHaveBeenCalledTimes(1);
@@ -135,7 +180,8 @@ describe('Home', () => {
     await screen.findByText('Three');
     expect(screen.getAllByText('One')).toHaveLength(1);
     expect(screen.getAllByText('Two')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Reorder Three' }));
+    click('Edit');
+    click('Reorder Three');
     fireEvent.click(screen.getByText('Up'));
     await screen.findByText('Reading order saved.');
     expect(orderReading).toHaveBeenCalledWith('next', ['One', 'Three', 'Two']);
@@ -149,16 +195,17 @@ describe('Home', () => {
       saw: []
     });
     renderHome();
-    const click = name => fireEvent.click(screen.getByRole('button', { name }));
-    const choices = () => [...document.querySelectorAll('.evening__choice h3')].map(node => node.textContent);
     expect(await screen.findByText('Brief')).toBeVisible();
     expect(screen.getByText('Long').closest('li')).toBeVisible();
+    click('Edit');
     click('Reorder Other');
     click('Up');
-    await waitFor(() => expect(choices()).toEqual(['Other', 'Brief']));
+    await screen.findByText('Reading order saved.');
+    click('Done');
+    expect(choices()).toEqual(['Other', 'Brief']);
     expect(orderReading).toHaveBeenCalledWith('reading', ['b', 'a']);
     fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: '10' } });
-    click('Reorder');
+    click('Edit');
     click('Reorder Long');
     click('Up');
     await screen.findByText('Reading order saved.');
@@ -207,11 +254,24 @@ describe('Home', () => {
       reading: [], next: [{ id: 'a', title: 'First' }, { id: 'b', title: 'Second' }], saw: []
     });
     renderHome();
-    fireEvent.click(await screen.findByRole('button', { name: 'Reorder First' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    click('Reorder First');
     fireEvent.click(screen.getByRole('button', { name: 'Down' }));
     expect(await screen.findByText('That change didn’t save. Try again.')).toBeVisible();
+    click('Done');
     expect(document.querySelector('.evening__choice h3')).toHaveTextContent('First');
     expect(getReadingList).toHaveBeenCalledTimes(2);
+  });
+
+  it('replaces the pending list with a retry and leaves the shelf available', async () => {
+    getReadingList.mockRejectedValueOnce(new Error('offline'));
+    renderHome();
+    expect(screen.getByText('Opening your reading list')).toBeInTheDocument();
+    const retry = await screen.findByRole('button', { name: /load Reading.*Retry/ });
+    expect(screen.queryByText('Opening your reading list')).toBeNull();
+    expect(await screen.findByText('Kept')).toBeVisible();
+    fireEvent.click(retry);
+    expect(await screen.findByText('Add a link')).toBeVisible();
   });
 
   it('opens the last article independently of a slow shelf', async () => {
