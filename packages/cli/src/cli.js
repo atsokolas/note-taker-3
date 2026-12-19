@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline/promises';
@@ -65,7 +66,10 @@ Usage:
   noeis sync [folder] [--watch]   (your Noeis as Markdown, both ways; ~/Noeis by default)
   noeis hand "what to do" [--to noeis|any]   (hand work to Noeis's own agent, or to any agent)
   noeis handoffs [--status waiting|taken|done|cancelled] [--json]
-  noeis work [${Object.keys(LAUNCH).join('|')}] [--watch]   (work what you hand off, with that agent, on this machine)
+  noeis work actions [--all] [--json]   (list Work notebook tasks; requires --work)
+  noeis work actions add <title> [--json]   (add a task)
+  noeis work actions complete|reopen <id> [--json]   (change task status)
+  noeis work [${Object.keys(LAUNCH).join('|')}] [--watch]   (run the handoff worker on this machine)
   noeis login [--token ntk_at_...] [--api-url https://note-taker-3-unrg.onrender.com]
   noeis pages list [--query text] [--status draft|published|archived] [--page-type type] [--limit n] [--json]
   noeis pages get <id> [--json]
@@ -112,7 +116,7 @@ const optionValue = (args, name, fallback = '') => {
 
 const hasFlag = (args, name) => args.includes(name);
 // Flags that take no value, so the word after one is still a positional.
-const SWITCHES = new Set(['--json', '--work', '--no-browser', '--no-config', '--print-token', '--later', '--hook', '--watch']);
+const SWITCHES = new Set(['--json', '--work', '--no-browser', '--no-config', '--print-token', '--later', '--hook', '--watch', '--all']);
 
 // A lone `-` is standard input, a positional like any other.
 const isFlag = arg => arg?.startsWith('-') && arg !== '-';
@@ -525,6 +529,10 @@ const runConnect = async (args, context) => {
   if (hasFlag(args, '--print-token')) io.stdout.write(`${approved.secret}\n`);
 };
 
+// A checkout can run the sibling source before the release reaches npm.
+const loadMcp = file => import(file === 'server' ? '@noeis/wiki-mcp' : '@noeis/wiki-mcp/client')
+  .catch(() => import(`../../wiki-mcp/src/${file}.js`));
+
 const runMcp = async (args, context) => {
   if (args.includes('--help') || args.includes('-h')) {
     context.io.stdout.write(`Noeis MCP bridge\n\nUsage: noeis mcp [--toolsets=wiki,library,...]\n\nReads token/API settings from NOEIS_CONFIG_DIR or ~/.config/noeis/config.json.\nLists the core tools; add library, think, wiki, editions, work, museum or all to list more.\n`);
@@ -535,14 +543,8 @@ const runMcp = async (args, context) => {
   process.env.NOEIS_TOKEN = auth.token;
   process.env.NOEIS_API_URL = auth.apiUrl;
   try {
-    let mod;
-    try {
-      mod = await import('@noeis/wiki-mcp');
-    } catch {
-      const localMcpPath = new URL('../../wiki-mcp/src/server.js', import.meta.url);
-      mod = await import(localMcpPath.href);
-    }
-    await mod.main(args);
+    const { main } = await loadMcp('server');
+    await main(args);
   } catch (error) {
     throw new NoeisCliError(`Unable to start Noeis MCP bridge. Install the CLI with its MCP dependency or publish/install @noeis/wiki-mcp. ${error.message || error}`);
   }
@@ -680,6 +682,31 @@ export const runCli = async (argv = [], context = {}) => {
     const { handoffs } = await client.request('/api/handoffs', { query: { status: optionValue(args, '--status') } });
     if (json) printJson(handoffs, io);
     else handoffs.forEach(h => io.stdout.write(`${h.status}\t${h.id}\t${h.ask}${h.takenBy ? `\t(${h.takenBy})` : ''}${h.did ? `\n    did: ${h.did}` : ''}${h.open ? `\n    open: ${h.open}` : ''}${h.next ? `\n    next: ${h.next}` : ''}\n`));
+    return;
+  } else if (command === 'work' && positional[1] === 'actions') {
+    const action = positional[2];
+    if (action) {
+      if (!['add', 'complete', 'reopen'].includes(action) || !positional[3] || (action !== 'add' && positional.length !== 4)) throw new NoeisCliError('Usage: noeis work actions add <title> | complete <id> | reopen <id>');
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      let task;
+      if (action === 'add') {
+        const title = positional.slice(3).join(' ').trim();
+        if (!title) throw new NoeisCliError('Task title is required.');
+        task = await client.request('/api/work-notes', { method: 'POST', body: { operationId: randomUUID(), timeZone, title, workItem: { kind: 'task' } } });
+      } else {
+        const id = encodeURIComponent(positional[3]);
+        const current = await client.request(`/api/work-notes/${id}`);
+        if (current.workItem?.kind !== 'task') throw new NoeisCliError('That Work item is not a task.');
+        task = await client.request(`/api/work-notes/${id}`, { method: 'PUT', body: { expectedRevision: current.revision || 0, workActions: [{ type: action, operationId: randomUUID(), actionAt: new Date().toISOString(), timeZone }] } });
+      }
+      if (json) printJson(task, io);
+      else io.stdout.write(`${action === 'add' ? 'Added' : action === 'complete' ? 'Completed' : 'Reopened'} task: ${task.title || 'Untitled'} (${task._id || task.id})\n`);
+      return;
+    }
+    const { workActions } = await loadMcp('client');
+    const actions = workActions(await client.request('/api/work-notes'), { includeDone: hasFlag(args, '--all') });
+    if (json) printJson(actions, io);
+    else actions.forEach(item => io.stdout.write(`- [${item.done ? 'x' : ' '}] ${item.title}\n`));
     return;
   } else if (command === 'work') {
     const runtime = normalizeRuntime(positional[1] || 'claude-code');

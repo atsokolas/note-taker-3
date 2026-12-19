@@ -19,10 +19,11 @@ const restricted = await connect('chatgpt', ['read','agent-write']);
 const readOnly = await connect('chatgpt', ['read']);
 const legacy = await connect(undefined, ['read','agent-write']);
 try {
+  assert.doesNotMatch(restricted.client.getInstructions(), /list_work_actions|--work/);
   const list = await restricted.client.listTools();
   const names = new Set(list.tools.map(tool => tool.name));
   for (const name of names) assert.equal(policy.isChatgptToolAllowed(name), true, name);
-  for (const name of ['update_page','update_judgment_page','archive_page','update_highlight','accept_proposal','merge_proposal','create_notebook_entry','configure_edition','create_edition']) {
+  for (const name of ['list_work_actions','update_page','update_judgment_page','archive_page','update_highlight','accept_proposal','merge_proposal','create_notebook_entry','configure_edition','create_edition']) {
     assert.equal(names.has(name), false, name);
     const denied = await restricted.client.callTool({ name, arguments: {} });
     assert.equal(denied.isError, true, name);

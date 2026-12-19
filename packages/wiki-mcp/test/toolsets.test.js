@@ -21,12 +21,17 @@ const noCalls = { getConnectionInfo: async () => ({ grant: { scopes: ['read'] } 
 const run = async () => {
   /* Every core name is a real tool, so a rename cannot shrink core silently. */
   const all = toolDefinitions.map(tool => tool.name);
+  assert.strictEqual(toolsetOf('list_work_actions'), 'work');
+  for (const tool of toolDefinitions.filter(tool => tool.inputSchema?.pageType)) {
+    assert.ok(tool.inputSchema.pageType.safeParse('repo').success, `${tool.name} accepts repo`);
+  }
   CORE_TOOLS.forEach(name => assert.ok(all.includes(name), `${name} is a tool`));
 
   /* By default an agent sees core and nothing else. */
   {
     const mcp = await connect({ client: noCalls, grantedScopes: ['read', 'agent-write'] });
     assert.deepStrictEqual(await names(mcp), [...CORE_TOOLS].sort());
+    assert.doesNotMatch(mcp.getInstructions(), /list_work_actions/);
     /* A tool outside core is unlisted, not gone: old prompts still work. */
     const hidden = await mcp.callTool({ name: 'list_concepts', arguments: {} });
     assert.ok(!/Tool list_concepts not found/.test(hidden.content?.[0]?.text || ''));
@@ -62,8 +67,17 @@ const run = async () => {
   /* Work is listed for a grant that includes it, hosted or local. */
   {
     const hosted = await connect({ client: noCalls, grantedScopes: ['read', 'work'] });
+    assert.match(hosted.getInstructions(), /list_work_actions/);
     assert.ok((await names(hosted)).includes('list_work'));
+    assert.ok((await names(hosted)).includes('list_work_actions'));
+    const actionsTool = toolDefinitions.find(tool => tool.name === 'list_work_actions');
+    assert.deepStrictEqual(await actionsTool.handler({ listWorkActions: async args => args }, { includeDone: true, list: 'next', limit: 2 }), { includeDone: true, list: 'next', limit: 2 });
+    assert.ok(actionsTool.inputSchema.list.safeParse('new').success);
+    assert.ok(!actionsTool.inputSchema.limit.safeParse(101).success);
     await hosted.close();
+    const restricted = await connect({ client: noCalls, grantedScopes: ['read', 'work'], accessProfile: 'chatgpt' });
+    assert.doesNotMatch(restricted.getInstructions(), /list_work_actions/);
+    await restricted.close();
     const local = await connect({ client: { getConnectionInfo: async () => ({ grant: { scopes: ['read', 'work'] } }) } });
     assert.ok((await names(local)).includes('list_work'));
     await local.close();
@@ -76,6 +90,14 @@ const run = async () => {
   {
     const mcp = await connect({ client: { getConnectionInfo: async () => { throw new Error('asleep'); } } });
     assert.deepStrictEqual(await names(mcp), [...CORE_TOOLS].sort());
+    await mcp.close();
+  }
+
+  {
+    let attempts = 0;
+    const mcp = await connect({ client: { getConnectionInfo: async () => { if (!attempts++) throw new Error('temporary'); return { grant: { scopes: ['work'] } }; } } });
+    assert.ok(!(await names(mcp)).includes('list_work'));
+    assert.ok((await names(mcp)).includes('list_work'));
     await mcp.close();
   }
 

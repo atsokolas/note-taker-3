@@ -1,7 +1,9 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { pencilOf } = require('../services/agentTokenService');
-const { BUILT_IN } = require('../services/agentRuntime');
+const { ASK, FORMAT, MAX_CHARS, MAX_TAKEAWAYS, sourceOf, fingerprint, readResult } = require('../services/secondReading');
+const { isTextGenerationConfigured } = require('../ai/hfTextClient');
+const { BUILT_IN, runtimeLabel } = require('../services/agentRuntime');
 const { pencilled } = require('../services/pencilled');
 const { inWork } = require('../models/knowledgeContext');
 
@@ -61,12 +63,86 @@ const forWhom = ({ agentToken }) => {
 
 // What is waiting for whoever is asking, oldest first: the brief opens with it.
 const waitingFor = async ({ Handoff, req }) => (
-  await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).sort({ createdAt: 1 }).limit(10).lean()
+  await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).select('-reading').sort({ createdAt: 1 }).limit(10).lean()
 ).map(shown);
 
-const buildHandoffRouter = ({ authenticateToken, humanOnly, Handoff, Article, NotebookEntry, Museum = null, onHandedToNoeis = () => {}, onFinished = () => {} }) => {
+const handle = fn => (req, res, next) => fn(req, res).catch(next);
+
+const buildHandoffRouter = ({
+  authenticateToken, humanOnly, Handoff, AgentToken, Article, NotebookEntry, Museum = null,
+  canRead = isTextGenerationConfigured, onHandedToNoeis = () => {}, onFinished = () => {}
+}) => {
   const router = express.Router();
   const valid = id => mongoose.isValidObjectId(id);
+
+  const readingView = h => {
+    const { source, ...reading } = h.reading;
+    return { ...shown(h), reading };
+  };
+
+  const readers = async (userId, to) => {
+    const tokens = to === BUILT_IN ? [] : await AgentToken.find({
+      ...(to ? { _id: to } : {}),
+      userId, status: 'active', revokedAt: null, scopes: 'agent-write', runtime: { $ne: BUILT_IN },
+      $nor: [{ runtime: 'chatgpt', oauthFamilyId: { $gt: '' } }],
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }]
+    }).select('label').sort({ lastUsedAt: -1 }).lean();
+    const choices = tokens.map(token => ({ id: String(token._id), label: token.label }));
+    if ((!to || to === BUILT_IN) && canRead()) choices.unshift({ id: BUILT_IN, label: runtimeLabel(BUILT_IN) });
+    return choices;
+  };
+
+  router.get('/api/handoffs/readers', authenticateToken, humanOnly, handle(async (req, res) => {
+    res.json({ ask: ASK, readers: await readers(req.user.id) });
+  }));
+
+  // A second reading belongs to this one piece. Only its owner may invite a reader
+  // or keep its notes. Older readings stay reachable when the reader asks again.
+  router.post('/api/articles/:id/readings', authenticateToken, humanOnly, handle(async (req, res) => {
+    const userId = req.user.id;
+    const id = req.params.id;
+    const to = String(req.body?.to || '');
+    if (!valid(id)) return res.sendStatus(404);
+    const [reader] = to === BUILT_IN || valid(to) ? await readers(userId, to) : [];
+    if (!reader) return res.status(400).json({ error: 'Choose an active connection with write access.' });
+    const article = await Article.findOne({ _id: id, userId }).select('title content readingHandoff').lean();
+    if (!article) return res.sendStatus(404);
+    const source = sourceOf(article);
+    if (!source || source.length > MAX_CHARS) return res.status(422).json({ error: source
+      ? 'This article is too long for a complete second reading.' : 'This article has no saved text to read.' });
+    const previous = article.readingHandoff || null;
+    if (previous && await Handoff.exists({ _id: previous, userId, finishedAt: null, cancelledAt: null })) {
+      return res.status(409).json({ error: 'An agent already has this article. Reload to see its progress.' });
+    }
+    const h = await Handoff.create({ userId, ask: ASK, to, context: { kind: 'article', id, title: article.title },
+      reading: { source: fingerprint(source), previous, recipient: reader.label } });
+    // Only the request that wins this comparison can supply the article to a worker.
+    const linked = await Article.updateOne({ _id: id, userId, readingHandoff: previous },
+      { $set: { readingHandoff: h._id } }, { timestamps: false });
+    if (!linked.matchedCount) {
+      await Handoff.deleteOne({ _id: h._id, userId });
+      return res.status(409).json({ error: 'This reading changed. Reload the article.' });
+    }
+    if (to === BUILT_IN) onHandedToNoeis(h);
+    return res.status(201).json(readingView(h.toObject()));
+  }));
+
+  router.post('/api/handoffs/:id/review', authenticateToken, humanOnly, handle(async (req, res) => {
+    const { decision, index, kept } = req.body || {};
+    const query = { _id: req.params.id, userId: req.user.id, 'reading.summary': { $exists: true } };
+    if (!valid(query._id)) return res.sendStatus(404);
+    let changes;
+    if (Number.isInteger(index) && index >= 0 && index < MAX_TAKEAWAYS && typeof kept === 'boolean') {
+      const item = 'reading.takeaways.' + index;
+      query[item] = { $exists: true };
+      changes = { [item + '.kept']: kept };
+    } else if (['ink', 'strike', null].includes(decision)) {
+      changes = { 'reading.decision': decision };
+    } else return res.status(400).json({ error: 'Choose a takeaway or a reading to review.' });
+    const h = await Handoff.findOneAndUpdate(query, { $set: changes }, { new: true }).lean();
+    if (!h) return res.sendStatus(404);
+    return res.json(readingView(h));
+  }));
 
   // What a handoff wrote: its taker's pencil between taking and finishing.
   const wroteDuring = ({ userId, takenBy, takenAt, finishedAt }) => (takenBy
@@ -108,7 +184,7 @@ const buildHandoffRouter = ({ authenticateToken, humanOnly, Handoff, Article, No
     const status = String(req.query.status || '');
     if (status && !STATUS[status]) return res.status(400).json({ error: `status is one of ${Object.keys(STATUS).join(', ')}.` });
     try {
-      const rows = await Handoff.find({ userId: req.user.id, ...(STATUS[status] || {}), ...forWhom(req) }).sort({ createdAt: -1 }).limit(50).lean();
+      const rows = await Handoff.find({ userId: req.user.id, ...(STATUS[status] || {}), ...forWhom(req) }).select('-reading').sort({ createdAt: -1 }).limit(50).lean();
       return res.json({ handoffs: rows.map(shown) });
     } catch (error) {
       console.error('[handoffs] list failed', error.message);
@@ -121,6 +197,7 @@ const buildHandoffRouter = ({ authenticateToken, humanOnly, Handoff, Article, No
     try {
       const handoff = await Handoff.findOne({ _id: req.params.id, userId: req.user.id, ...forWhom(req) }).lean();
       if (!handoff) return res.status(404).json({ error: 'No handoff of yours has that id.' });
+      if (handoff.reading) return res.json({ ...(req.agentToken ? shown(handoff) : readingView(handoff)), wrote: [] });
       return res.json({ ...shown(handoff), wrote: await wroteDuring({ userId: req.user.id, ...handoff }) });
     } catch (error) {
       console.error('[handoffs] read failed', error.message);
@@ -129,7 +206,7 @@ const buildHandoffRouter = ({ authenticateToken, humanOnly, Handoff, Article, No
   });
 
   // Taking is one atomic step, so two agents never take the same handoff.
-  router.post('/api/handoffs/:id/take', authenticateToken, async (req, res) => {
+  router.post('/api/handoffs/:id/take', authenticateToken, handle(async (req, res) => {
     const me = pencilOf(req);
     if (!me) return res.status(403).json({ error: 'An agent connection with write access takes a handoff.' });
     if (!valid(req.params.id)) return res.status(404).json({ error: 'No handoff of yours has that id.' });
@@ -139,27 +216,50 @@ const buildHandoffRouter = ({ authenticateToken, humanOnly, Handoff, Article, No
       { new: true }
     ).lean();
     if (!handoff) return res.status(409).json({ error: 'That handoff is not waiting for you.' });
+    if (handoff.reading) {
+      const source = await currentSource(handoff);
+      return res.json({ ...shown(handoff), source, ask: source
+        ? FORMAT + ' If source is absent, read the supplied article ID. Pass that JSON string as did to finish_handoff. Do not write a separate note.'
+        : 'The source changed. Call finish_handoff with did set to unavailable.' });
+    }
     return res.json(shown(handoff));
-  });
+  }));
 
-  router.post('/api/handoffs/:id/finish', authenticateToken, async (req, res) => {
+  async function currentSource(h) {
+    const article = await Article.findOne({ _id: h.context.id, userId: h.userId, readingHandoff: h._id }).select('content').lean();
+    const body = article && sourceOf(article);
+    return body && fingerprint(body) === h.reading.source ? body : null;
+  }
+
+  router.post('/api/handoffs/:id/finish', authenticateToken, handle(async (req, res) => {
     const me = pencilOf(req);
     if (!me) return res.status(403).json({ error: 'Only the agent that took a handoff finishes it.' });
     const did = text(req.body?.did, 4000);
     if (!did) return res.status(400).json({ error: 'Say what you did.' });
     if (!valid(req.params.id)) return res.status(404).json({ error: 'No handoff of yours has that id.' });
-    const handoff = await Handoff.findOneAndUpdate(
-      { _id: req.params.id, userId: req.user.id, 'takenBy.tokenId': me.tokenId, ...STATUS.taken, ...forWhom(req) },
-      { $set: { did, open: text(req.body?.open, 4000), next: text(req.body?.next, 4000), finishedAt: new Date() } },
-      { new: true }
-    ).lean();
+    const filter = { _id: req.params.id, userId: req.user.id, 'takenBy.tokenId': me.tokenId, ...STATUS.taken, ...forWhom(req) };
+    const pending = await Handoff.findOne(filter).select('reading context userId').lean();
+    const changes = { did, open: text(req.body?.open, 4000), next: text(req.body?.next, 4000), finishedAt: new Date() };
+    if (pending?.reading) {
+      const source = await currentSource(pending);
+      const result = source && readResult(text(req.body.did, 8000), source);
+      if (result) {
+        changes['reading.summary'] = result.summary;
+        changes['reading.takeaways'] = result.takeaways;
+        changes.did = 'Left a summary and takeaways on the article.';
+      } else {
+        changes.did = source ? 'No verifiable reading came back. Try again.' : 'The article changed. Ask again from the updated article.';
+      }
+    }
+    const handoff = pending && await Handoff.findOneAndUpdate(filter, { $set: changes }, { new: true }).lean();
     if (!handoff) return res.status(409).json({ error: 'You have not taken that handoff, or it is already finished.' });
+    if (handoff.reading) return res.json({ ...shown(handoff), wrote: [] });
     const wrote = await wroteDuring({ userId: req.user.id, ...handoff });
     if (wrote.length) onFinished({ handoff, wrote });
     return res.json({ ...shown(handoff), wrote });
-  });
+  }));
 
-  router.post('/api/handoffs/:id/cancel', authenticateToken, humanOnly, async (req, res) => {
+  router.post('/api/handoffs/:id/cancel', authenticateToken, humanOnly, handle(async (req, res) => {
     if (!valid(req.params.id)) return res.status(404).json({ error: 'No handoff of yours has that id.' });
     const handoff = await Handoff.findOneAndUpdate(
       { _id: req.params.id, userId: req.user.id, finishedAt: null, cancelledAt: null },
@@ -168,7 +268,7 @@ const buildHandoffRouter = ({ authenticateToken, humanOnly, Handoff, Article, No
     ).lean();
     if (!handoff) return res.status(409).json({ error: 'That handoff is already finished or called off.' });
     return res.json(shown(handoff));
-  });
+  }));
 
   return router;
 };

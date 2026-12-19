@@ -361,7 +361,12 @@ connection that was not approved with `noeis connect … --work`. With it, the
 connection's own read or read-write access applies to Work too, so the last
 four need read-write:
 
+`list_work` returns notes, lines and folders. For open tasks, use
+`list_work_actions`. Filter by `list` (`new` for To sort, `next`, `waiting`
+or `someday`), set `includeDone` to include completed tasks or set a `limit`.
+
 - `list_work`
+- `list_work_actions`
 - `get_work_note`
 - `create_work_note`
 - `update_work_note`

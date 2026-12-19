@@ -555,6 +555,16 @@ const AgentStructureProposal = mongoose.model('AgentStructureProposal', agentStr
    and what came of it. Its status is read from when it was taken, finished or
    called off, and what it wrote is the taker's pencil in between. */
 const handoffSchema = new mongoose.Schema({
+  reading: {
+    type: new mongoose.Schema({
+      source: String,
+      recipient: String,
+      previous: mongoose.Schema.Types.ObjectId,
+      summary: String,
+      takeaways: { type: [{ _id: false, text: String, quote: String, kept: Boolean }], default: undefined },
+      decision: { type: String, enum: ['ink', 'strike'] }
+    }, { _id: false })
+  },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   ask: { type: String, required: true, trim: true, maxlength: 2000 },
   context: {

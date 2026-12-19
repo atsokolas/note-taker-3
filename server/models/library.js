@@ -44,6 +44,7 @@ folderSchema.index({ userId: 1, parentFolderId: 1, name: 1 });
 const Folder = mongoose.model('Folder', folderSchema);
 
 const articleSchema = new mongoose.Schema({
+  readingHandoff: { type: mongoose.Schema.Types.ObjectId, ref: 'Handoff', select: false },
   url: { type: String, required: true },
   title: { type: String, required: true },
   content: String,

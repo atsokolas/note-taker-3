@@ -1288,7 +1288,7 @@ const workForNoeis = handoff => workHandoff({ handoffId: handoff._id, models: ha
 const disagreementModels = { Article, NotebookEntry, TagMeta, WikiPage, Question, Disagreement };
 const checkWhatItWrote = ({ handoff, wrote }) => checkDisagreements({ userId: handoff.userId, agent: handoff.takenBy.agent, wrote, models: disagreementModels, semanticSearch })
   .catch(error => console.error('[disagreements] check failed', error.message));
-app.use(buildHandoffRouter({ authenticateToken: authenticateUserOrAgentToken, humanOnly: requireHumanReader, Handoff, Article, NotebookEntry, Museum, onHandedToNoeis: workForNoeis, onFinished: checkWhatItWrote }));
+app.use(buildHandoffRouter({ authenticateToken: authenticateUserOrAgentToken, humanOnly: requireHumanReader, Handoff, AgentToken, Article, NotebookEntry, Museum, onHandedToNoeis: workForNoeis, onFinished: checkWhatItWrote }));
 app.use(buildDisagreementRouter({ authenticateToken: authenticateUserOrAgentToken, humanOnly: requireHumanReader, Disagreement }));
 app.use(buildMuseumRouter({ auth: authenticateUserOrAgentToken, humanOnly: requireHumanReader, Museum, Article, WikiPage, NotebookEntry, Thread }));
 
