@@ -27,8 +27,8 @@ export const updateImportSession = async (id, payload = {}) => {
   return response.data?.session || null;
 };
 
-export const importPastedText = async ({ text, title = '', url = '' } = {}) => {
-  const response = await api.post('/api/import/text', { text, title, url }, getAuthHeaders());
+export const importPastedText = async ({ text, title = '', url = '', captureId, shortReadId } = {}) => {
+  const response = await api.post('/api/import/text', { text, title, url, captureId, shortReadId }, getAuthHeaders());
   return response.data || {};
 };
 

@@ -8,7 +8,6 @@ import EvergreenToggle from './EvergreenToggle';
 import ReadingMove from './library/ReadingMove';
 import PlacementSwitch from './PlacementSwitch';
 import ReaderDetails from './reader/ReaderDetails';
-import useTourSignal from '../tour/useTourSignal';
 import useTextSelection from './reader/useTextSelection';
 import SelectionMenu from './reader/SelectionMenu';
 import PassageThought from './reader/PassageThought';
@@ -233,7 +232,6 @@ const ArticleReader = ({
     setPlacement(placementOf({ placement: articlePlacement }));
   }, [articleId, articlePlacement]);
   const { pages: folioPages, whereabouts, held: heldPassages } = useSourceWhereabouts(articleId, highlights);
-  const fireTourSignal = useTourSignal();
   const inkedHighlights = usePassageOpens({ articleId, highlightId: focusedHighlightId, highlights });
   const html = useMemo(
     () => renderArticleContentWithHighlights(article, inkedHighlights, focusedHighlightId),
@@ -558,7 +556,6 @@ const ArticleReader = ({
         };
         onHighlightReplace?.(tempId, normalizedCreated);
         afterSave?.(normalizedCreated);
-        fireTourSignal('highlight_captured', { highlightId: created._id });
       } else {
         onHighlightRemove?.(tempId);
       }

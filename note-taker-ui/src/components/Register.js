@@ -10,16 +10,7 @@ import {
 import { readMarketingAttribution } from '../utils/marketingAttribution';
 import { AuthField, AuthPage, storeToken } from './auth/AuthPage';
 import { PASSWORD_HINT, passwordProblem } from './auth/passwordRules';
-
-const safeReturn = () => {
-  try {
-    const returnTo = sessionStorage.getItem('auth_return_to') || '';
-    sessionStorage.removeItem('auth_return_to');
-    return returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '';
-  } catch (_error) {
-    return '';
-  }
-};
+import { readReturnPath, forgetReturnPath } from '../navigation/appRoutes';
 
 const Register = ({ onLoginSuccess }) => {
   const [username, setUsername] = useState('');
@@ -68,9 +59,9 @@ const Register = ({ onLoginSuccess }) => {
         clearStoredTokens();
         storeToken(token);
         if (typeof onLoginSuccess === 'function') onLoginSuccess();
-        // Without somewhere to return to, go straight to first run rather than
-        // through the home page, which would paint for a moment and then leave.
-        navigate(safeReturn() || '/welcome', { replace: true });
+        const destination = readReturnPath();
+        forgetReturnPath();
+        navigate(destination || '/', { replace: true });
         return;
       }
 

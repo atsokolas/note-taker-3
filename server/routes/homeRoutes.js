@@ -1,3 +1,4 @@
+const { shelf: shortReads } = require('../services/shortReads');
 const { keepRead } = require('../utils/keptUntilWrite');
 const express = require('express');
 const mongoose = require('mongoose');
@@ -120,7 +121,7 @@ const buildHomeRouter = ({ authenticateToken, Article, ArticleReadingState, Thre
       const review = proposal || book || finished ? {
         proposal, book: book ? { id: book._id, title: book.title } : null, finished, sunday
       } : null;
-      return res.json({ ...shelf, review, cameBack: asItIs(echo, articles), forming: thread && threadAsItIs(thread, articles) });
+      return res.json({ ...shelf, shortReads: articles.length ? undefined : shortReads, review, cameBack: asItIs(echo, articles), forming: thread && threadAsItIs(thread, articles) });
     } catch (error) {
       console.error('Error reading home:', error);
       return res.status(500).json({ error: 'Home could not be read.' });

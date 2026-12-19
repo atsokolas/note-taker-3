@@ -9,10 +9,6 @@ jest.mock('../api/dailyLoop', () => ({
   updateMorningPaperSettings: jest.fn()
 }));
 
-jest.mock('../api/tourApi', () => ({
-  resetTourState: jest.fn().mockResolvedValue({})
-}));
-
 const renderSettings = (props = {}) => render(
   <MemoryRouter>
     <Settings
@@ -76,7 +72,7 @@ describe('Settings redesign', () => {
     const onAppearanceUndo = jest.fn().mockResolvedValue({ ok: true });
     renderSettings({ uiSettings: { backdrop: 'great-wave' }, onAppearanceCommit, onAppearanceUndo });
     fireEvent.click(screen.getByRole('button', { name: 'Restore the defaults' }));
-    expect(onAppearanceCommit).toHaveBeenCalledWith({ backdrop: '' }, expect.objectContaining({ backdrop: '' }));
+    expect(onAppearanceCommit).toHaveBeenCalledWith({ backdrop: 'road/base' }, expect.objectContaining({ theme: 'omarchy', backdrop: 'road/base' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(onAppearanceUndo).toHaveBeenCalledWith(expect.objectContaining({
       before: expect.objectContaining({ backdrop: 'great-wave' }), keys: ['backdrop']

@@ -68,7 +68,7 @@ describe('ForkableWikis', () => {
     expect(navigate).toHaveBeenCalledWith('/register');
   });
 
-  it('forks for a signed-in reader and hands off to first run', async () => {
+  it('forks for a signed-in reader and opens the first page', async () => {
     localStorage.setItem('token', 'a-token');
     adoptWikiStarterPack.mockResolvedValue({
       pages: [{ _id: 'new-page-1', title: 'Loss Aversion' }],
@@ -80,7 +80,7 @@ describe('ForkableWikis', () => {
 
     await waitFor(() => expect(adoptWikiStarterPack).toHaveBeenCalledWith('mental-models'));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(
-      '/welcome?took=new-page-1&sources=14&had=2',
+      '/wiki/read/new-page-1',
       { replace: true }
     ));
   });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import FirstReading from './FirstReading';
 import { ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from '../library/ReadingDrag';
 import { duration, eveningChoices, readPath } from '../library/readingModel';
 import { ReadingItemMove } from '../library/ReadingMove';
@@ -82,7 +83,7 @@ function HomeRows({ rows, lane, first, next, arranging, drop, refresh }) {
   </div>;
 }
 
-export default function Evening() {
+export default function Evening({ shortReads }) {
   const [time, setTime] = useState(null);
   const [choice, choose] = useState(0);
   const [arranging, arrange] = useState(false);
@@ -90,6 +91,10 @@ export default function Evening() {
     setTime(null);
     choose(0);
   });
+  // A saved reading list takes priority even if Home still has an empty snapshot.
+  if (shortReads && !list?.reading.length && !list?.next.length && !list?.saw.length) {
+    return <FirstReading reads={shortReads} />;
+  }
   const budget = time ?? (list?.hasOrder ? 'order' : 20);
   const [first, ...others] = list && !arranging ? eveningChoices(list, budget) : [];
   const next = others.length ? others[choice % others.length] : null;
@@ -133,6 +138,7 @@ export default function Evening() {
     <div className="evening__receipt" role="status">{busy ? 'Saving…' : message}</div>
     <div className="reading-line evening__foot">
       <Link to="/library">Browse Library</Link>
+      <Link to="/library/import">Import</Link>
       {failed ? <button type="button" onClick={refresh}>Couldn’t load Reading. Retry</button>
         : list && !arranging && !first && !list.saw.length ? <Link to="/library">Add a link</Link>
         : list && !arranging && <Link to={'/library#' + shortcut.id}>View {shortcut.label}</Link>}

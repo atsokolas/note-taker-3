@@ -1,3 +1,4 @@
+const { shortRead } = require('../services/shortReads');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const { encryptSecret, decryptSecret } = require('../utils/integrationSecrets');
@@ -165,6 +166,7 @@ const buildImportRouter = ({
     sourceType = 'text',
     sourceLabel = 'Pasted source',
     externalId = '',
+    reuse = false,
     pencil = null
   } = {}) => {
     const safeContent = normalizeIngestText(content);
@@ -189,6 +191,7 @@ const buildImportRouter = ({
     };
     const httpUrl = sourceUrl || (/^https?:\/\//i.test(safeUrl) ? safeUrl : '');
     let article = await Article.findOne({ userId, url: safeUrl });
+    if (article && reuse) return { article, isNew: false };
     const isNew = !article;
     if (!article) {
       article = new Article({
@@ -257,17 +260,16 @@ const buildImportRouter = ({
   router.post('/api/import/text', authenticateCapture, async (req, res) => {
     try {
       const userId = req.user.id;
-      const text = normalizeIngestText(req.body?.text);
-      if (!text) return res.status(400).json({ error: 'Text is required.' });
+      const { shortReadId, captureId, text, title, url, author } = req.body || {};
+      const read = shortReadId && shortRead(shortReadId);
+      if (shortReadId && !read) return res.status(404).json({ error: 'That read is unavailable.' });
+      if (!read && !normalizeIngestText(text)) return res.status(400).json({ error: 'Text is required.' });
+      const retryKey = typeof captureId === 'string' && /^[a-f0-9-]{36}$/i.test(captureId) && captureId;
       const result = await ingestArticleSource({
         userId,
-        title: req.body?.title,
-        content: text,
-        url: req.body?.url,
-        author: req.body?.author,
-        provider: 'manual',
-        sourceType: 'text',
-        sourceLabel: 'Pasted text',
+        ...(read || { title, content: text, author, sourceLabel: 'Pasted text',
+          url: retryKey ? 'import://manual/' + retryKey : url }),
+        reuse: Boolean(read || retryKey),
         pencil: pencilOf(req)
       });
       res.status(result.isNew ? 201 : 200).json({
@@ -277,6 +279,7 @@ const buildImportRouter = ({
           url: result.article.url,
           contentLength: String(result.article.content || '').length
         },
+        existing: !result.isNew,
         sourceEventId: result.sourceEvent?._id || null,
         status: result.sourceEvent?.status === 'held' ? 'held' : (result.sourceEvent ? 'queued' : 'imported')
       });
@@ -1472,9 +1475,10 @@ const buildImportRouter = ({
       if (received <= EXPORT_LIMITS.bytes) return;
       req.off('data', meter);
       req.unpipe();
-      res.set('Connection', 'close');
-      tooLarge();
+      // Keep the socket writable until the browser receives the 413. A forced
+      // close while it is still uploading can turn the response into a reset.
       req.resume();
+      tooLarge();
     };
     req.on('data', meter);
     return upload.array('files', EXPORT_LIMITS.files)(req, res, (error) => {

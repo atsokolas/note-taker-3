@@ -279,6 +279,7 @@ describe('Home', () => {
     await act(async () => fireEvent.click(keep));
     expect(readHome).toHaveBeenCalledTimes(2);
     expect(keepPassage).toHaveBeenCalledWith({ articleId: 'v1', highlightId: 'k9' });
+    await waitFor(() => expect(readHome).toHaveBeenCalledTimes(2));
   });
 
   it('shows something forming, rarely, and takes the reader’s answer', async () => {
@@ -296,6 +297,25 @@ describe('Home', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Not a thing' })));
     expect(answerThread).toHaveBeenCalledWith('t1', 'not a thing');
     await waitFor(() => expect(readHome).toHaveBeenCalledTimes(2));
+  });
+
+  it('offers one starting point on an empty shelf without the three empty sections', async () => {
+    readHome.mockResolvedValue({ kept: [], forNow: [], shortReads: [{ id: 'one', title: 'Read me', minutes: 1 }] });
+    renderHome();
+    expect(await screen.findByRole('heading', { name: 'What are you reading?' })).toBeVisible();
+    expect(screen.getByText('Read me')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Import' })).toHaveAttribute('href', '/library/import');
+    expect(screen.queryByText('This evening')).toBeNull();
+    expect(screen.queryByText('Kept')).toBeNull();
+  });
+
+  it('keeps a saved place ahead of an out-of-date empty shelf', async () => {
+    readHome.mockResolvedValue({ kept: [], forNow: [], shortReads: [] });
+    getReadingList.mockResolvedValue({ reading: [{ id: 'harbor', title: 'The harbor', ratio: 0.32 }], next: [], saw: [] });
+    renderHome();
+    expect(await screen.findByText('32% through')).toBeVisible();
+    expect(screen.queryByText('What are you reading?')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Import' })).toHaveAttribute('href', '/library/import');
   });
 
   it('says plainly when there is nothing yet', async () => {

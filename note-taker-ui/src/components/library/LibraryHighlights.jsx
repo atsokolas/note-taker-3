@@ -17,7 +17,6 @@ import { quoteIntoNote } from '../../api/notebook';
 import { getAuthHeaders } from '../../hooks/useAuthHeaders';
 import VirtualList from '../virtual/VirtualList';
 import { createProfilerLogger } from '../../utils/perf';
-import useTourSignal from '../../tour/useTourSignal';
 import { deleteHighlight } from '../../api/highlights';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 import {
@@ -68,7 +67,6 @@ const LibraryHighlights = ({
   const [bulkConceptModal, setBulkConceptModal] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState('');
-  const fireTourSignal = useTourSignal();
   const navigate = useNavigate();
   const virtualListRef = useRef(null);
   const virtualHeight = useMemo(() => {
@@ -211,7 +209,6 @@ const LibraryHighlights = ({
       highlightId: highlight._id
     }, getAuthHeaders());
     setConceptModal({ open: false, highlight: null });
-    fireTourSignal('concept_from_highlight', { highlightId: highlight._id, conceptName });
   };
 
   /* A belief joins the ledger. The modal stays open until this resolves, so a
@@ -432,16 +429,13 @@ const LibraryHighlights = ({
     setBulkConceptModal(false);
     setBulkSelected(new Map());
     setBulkBusy(false);
-    if (succeeded > 0) {
-      fireTourSignal('concept_from_highlight', { conceptName, count: succeeded });
-    }
     if (failed > 0) {
       setBulkError(`Added ${succeeded} to "${conceptName}", failed ${failed}.`);
     }
-  }, [bulkSelected.size, selectedHighlightObjects, fireTourSignal]);
+  }, [bulkSelected.size, selectedHighlightObjects]);
 
   return (
-    <div className="section-stack library-highlights-surface" data-tour-anchor="library-highlights-panel">
+    <div className="section-stack library-highlights-surface">
       <SectionHeader
         title="Highlights"
         subtitle="Thumb through and send them forward."

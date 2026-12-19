@@ -3,6 +3,7 @@ import RouteLoadingFallback from '../layout/RouteLoadingFallback';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { answerThread } from '../api/home';
+import { TourButton } from '../tour/TourContext';
 import Evening from '../components/home/Evening';
 import ThreadPassages from '../components/home/ThreadPassages';
 import { ThreadAnswers } from './Thread';
@@ -22,19 +23,21 @@ export default function Home() {
   const [cameRound, setCameRound] = useState(false);
   const { home, failed, read, keep, putAside } = useHome();
   useFirstContent(home || failed);
+  const recent = home?.forNow?.[0];
   return (
     <main className="home home--today">
       <header className="home__masthead">
         <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
         <p className="home__round" role="status">{cameRound ? 'You’ve come back to where you started.' : ''}</p>
+        <TourButton source={recent && { _id: recent.articleId, title: recent.title }} />
       </header>
-      <Evening />
+      <Evening shortReads={home?.shortReads} />
       {home?.review && <MorningReview review={home.review} />}
-      {home ? <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
+      {home ? !home.shortReads && <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
         failed ? <p className="home__quiet" role="alert">Home could not be read just now. <button type="button" onClick={read}>Retry</button></p>
           : <RouteLoadingFallback label="Loading your reading" />
       )}
-      {home && <EscherStair onClimb={() => setCameRound(true)} />}
+      {home && !home.shortReads && <EscherStair onClimb={() => setCameRound(true)} />}
     </main>
   );
 }

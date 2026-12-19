@@ -1,175 +1,111 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import TourOverlay from './TourOverlay';
-import {
-  TOUR_RESUME_QUERY,
-  TOUR_RESUME_VALUE,
-  TOUR_STATUS
-} from './tourConfig';
-import { useTour } from './TourProvider';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import CopyClip from '../components/CopyClip';
+import { ThemeSwatch, WallSwatch } from '../components/settings/ThemePicker';
+import { labelOf } from '../components/settings/WallWalk';
+import { THEME_OPTIONS } from '../settings/uiPreferences';
+import TourContext, { TourButton } from './TourContext';
+import { stops } from './TourProvider';
+import './tour.css';
 
-const parseRoute = (route) => {
-  if (!route) return null;
-  try {
-    return new URL(route, window.location.origin);
-  } catch (error) {
-    return null;
-  }
-};
-
-const routeMatches = (location, route) => {
-  if (!route) return true;
-  const parsed = parseRoute(route);
-  if (!parsed) return true;
-  if (parsed.pathname !== location.pathname) return false;
-  const expectedParams = parsed.searchParams;
-  for (const [key, value] of expectedParams.entries()) {
-    if (new URLSearchParams(location.search).get(key) !== value) {
-      return false;
-    }
-  }
-  return true;
-};
-
-const TOUR_AUTONAV_BLOCKED_PREFIXES = [
-  '/wiki/workspace',
-  '/connections',
-  '/integrations',
-  '/share/',
-  // First run drives its own steps. Without this the tour yanks a brand-new
-  // reader off /welcome to its own first step.
-  '/welcome'
-];
-
-const shouldAutoNavigateForTour = ({ location, currentStep, explicitResume = false } = {}) => {
-  if (!currentStep?.route) return false;
-  if (explicitResume) return true;
-  const pathname = location?.pathname || '';
-  if (TOUR_AUTONAV_BLOCKED_PREFIXES.some(prefix => pathname.startsWith(prefix))) return false;
-  return true;
-};
-
-const TourManager = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const {
-    state,
-    currentStep,
-    currentIndex,
-    totalSteps,
-    resumeTour,
-    pauseTour,
-    skipTour,
-    nextStep,
-    prevStep,
-    refreshState
-  } = useTour();
-  const autoAdvancedStepRef = useRef('');
-  const explicitResumeRef = useRef(false);
-
-  // The tour no longer auto-starts.
-  //
-  // Auto-start only ever fired for NOT_STARTED first-time visitors — exactly the
-  // users who now get first-run onboarding instead. Leaving it on meant the tour
-  // grabbed them the moment onboarding finished and dragged them off the home page
-  // they had just chosen to open. Deferring it (rather than deleting it) only moved
-  // the collision later in the sequence.
-  //
-  // The tour stays reachable on demand: ?tour=resume, and any explicit entry point.
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get(TOUR_RESUME_QUERY) !== TOUR_RESUME_VALUE) return;
-    explicitResumeRef.current = true;
-    resumeTour().catch((error) => {
-      console.error('Failed to resume tour from URL param:', error);
-    });
-    params.delete(TOUR_RESUME_QUERY);
-    navigate(`${location.pathname}${params.toString() ? `?${params.toString()}` : ''}`, { replace: true });
-  }, [location.pathname, location.search, navigate, resumeTour]);
-
-  useEffect(() => {
-    if (!state.open || !currentStep) return;
-    if (routeMatches(location, currentStep.route)) return;
-    const explicitResume = explicitResumeRef.current
-      || new URLSearchParams(location.search).get(TOUR_RESUME_QUERY) === TOUR_RESUME_VALUE;
-    if (!shouldAutoNavigateForTour({ location, currentStep, explicitResume })) return;
-    navigate(currentStep.route, { replace: false });
-  }, [currentStep, location, navigate, state.open]);
-
-  useEffect(() => {
-    if (!state.open || !currentStep?.signalKey) {
-      autoAdvancedStepRef.current = '';
-      return;
-    }
-    const done = Boolean(state.signals?.[currentStep.signalKey]);
-    if (!done) {
-      autoAdvancedStepRef.current = '';
-      return;
-    }
-    if (autoAdvancedStepRef.current === currentStep.id) return;
-    autoAdvancedStepRef.current = currentStep.id;
-    const timer = setTimeout(() => {
-      nextStep().catch((error) => {
-        console.error('Failed to auto-advance tour step:', error);
-      });
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [currentStep, nextStep, state.open, state.signals]);
-
-  useEffect(() => {
-    if (state.loading) return undefined;
-    if (!state.open && state.status !== TOUR_STATUS.IN_PROGRESS) return undefined;
-    let cancelled = false;
-    const tick = async () => {
-      try {
-        await refreshState();
-      } catch (error) {
-        if (!cancelled) {
-          console.error('Failed refreshing tour state:', error);
-        }
-      }
-    };
-    const interval = setInterval(tick, 3500);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [refreshState, state.loading, state.open, state.status]);
-
-  const onAction = useMemo(() => async (cta = {}) => {
-    if (cta.href) {
-      window.open(cta.href, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (cta.route) {
-      navigate(cta.route);
-      return;
-    }
-    if (cta.action === 'run_semantic_demo') {
-      navigate('/search?mode=semantic&q=decision%20quality');
-      setTimeout(() => {
-        refreshState().catch(() => {});
-      }, 700);
-    }
-  }, [navigate, refreshState]);
-
-  if (state.loading) return null;
-  if (!state.open || state.status === TOUR_STATUS.COMPLETED) return null;
-
+function Appearance({ theme, backdrop, onTheme, onWall }) {
   return (
-    <TourOverlay
-      open={state.open}
-      step={currentStep}
-      stepIndex={currentIndex}
-      totalSteps={totalSteps}
-      onNext={nextStep}
-      onBack={prevStep}
-      onSkip={skipTour}
-      onClose={pauseTour}
-      onAction={onAction}
-    />
+    <div className="tour-choices">
+      <button type="button" onClick={onTheme} aria-haspopup="dialog">
+        <ThemeSwatch id={theme} />
+        <span>Choose theme<strong>{THEME_OPTIONS.find(option => option.value === theme)?.label}</strong></span>
+      </button>
+      <button type="button" onClick={onWall} aria-haspopup="dialog">
+        <WallSwatch backdrop={backdrop} />
+        <span>Change wall<strong>{labelOf(backdrop).title}</strong></span>
+      </button>
+    </div>
   );
-};
+}
 
-export default TourManager;
+function AgentGuide({ source }) {
+  const [idea, setIdea] = useState(0);
+  const questions = [
+    source?.title
+      ? 'What’s the main point of “' + source.title + '”? Show me where the author says it.'
+      : 'Find two authors in my Library who disagree. What does each one say?',
+    'Show me a quote I’ve probably forgotten.',
+    'What do I keep reading about? Show me three examples.'
+  ];
+  const [instructions, setInstructions] = useState(false);
+  return (
+    <div className="tour-agents">
+      <div className="tour-choices" role="group" aria-label="How to connect">
+        <button type="button" aria-pressed={!instructions} onClick={() => setInstructions(false)}>By address</button>
+        <button type="button" aria-pressed={instructions} onClick={() => setInstructions(true)}>By instructions</button>
+      </div>
+      {instructions
+        ? <p>Choose <b>Connect an agent</b>. Pick your app and paste the instructions into it. Check that the codes match before you approve.</p>
+        : <p>Choose <b>Copy address</b>. Paste it into the connector settings in ChatGPT or Claude. Review the permissions when you return to Noeis.</p>}
+      <div className="tour-prompt">
+        <p aria-live="polite">{questions[idea]}</p>
+        <button type="button" onClick={() => setIdea((idea + 1) % questions.length)}>Another question ↻</button>
+        <CopyClip clip={questions[idea]} idleLabel="Copy question" />
+      </div>
+    </div>
+  );
+}
+
+export default function TourManager({ theme, backdrop, onTheme, onWall }) {
+  const tour = useContext(TourContext);
+  const { step, stop, message, source } = tour;
+  const heading = useRef(null);
+  const map = useRef(null);
+  useEffect(() => { heading.current?.focus(); }, [step]);
+  useEffect(() => {
+    if (!stop) return undefined;
+    function escape(event) {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"], dialog[open]')) return;
+      if (map.current?.open) {
+        map.current.open = false;
+        map.current.querySelector('summary').focus();
+      } else tour.end();
+    }
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [stop, tour]);
+
+  if (message) return (
+    <aside className="tour-bar tour-saved">
+      <span role="status">{message}</span>
+      <TourButton source={source}>Show me around →</TourButton>
+      <button type="button" aria-label="Dismiss" onClick={tour.dismiss}>×</button>
+    </aside>
+  );
+  if (!stop) return null;
+  const next = stops[step + 1];
+  const detail = source?.title && stop.withSource?.(source.title);
+  return (
+    <aside className="tour-bar" aria-label="Noeis tour" key={step}>
+      <div className="tour-row">
+        <small>{step + 1} / {stops.length} · {stop.name}</small>
+        <button type="button" onClick={tour.end}>End tour ×</button>
+      </div>
+      <h2 ref={heading} tabIndex={-1}>{stop.title}</h2>
+      <p>{detail || stop.detail}</p>
+      {stop.name === 'Appearance' && <Appearance theme={theme} backdrop={backdrop} onTheme={onTheme} onWall={onWall} />}
+      {stop.name === 'Agents' && <AgentGuide source={source} />}
+      <div className="tour-row tour-controls">
+        {step > 0 && <button type="button" onClick={() => tour.go(step - 1)}>← Back</button>}
+        <details ref={map}>
+          <summary>Tour map</summary>
+          <nav aria-label="Jump to a stop">
+            {stops.map((room, index) => (
+              <button type="button" key={room.name} aria-current={step === index ? 'step' : undefined}
+                onClick={() => { map.current.open = false; tour.go(index); }}>
+                {room.name}
+              </button>
+            ))}
+          </nav>
+        </details>
+        <button type="button" className="tour-next" onClick={() => next ? tour.go(step + 1) : tour.end()}>
+          {next ? 'Next · ' + next.name + ' →' : tour.reading ? 'Back to reading' : 'Finish tour'}
+        </button>
+      </div>
+    </aside>
+  );
+}
