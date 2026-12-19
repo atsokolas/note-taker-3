@@ -2,9 +2,12 @@ import React from 'react';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from './Home';
+import { dragArticle } from '../components/library/dragArticle.testHelper';
+import { setArticlePlacement } from '../api/articles';
 import { endSession, recordReadingProgress } from '../system/authScopedSnapshotCache';
 import { getReadingList, orderReading } from '../api/readingRoom';
 
+jest.mock('../api/articles', () => ({ setArticlePlacement: jest.fn() }));
 jest.mock('../api/readingRoom', () => ({ getReadingList: jest.fn(), orderReading: jest.fn() }));
 import { answerThread, keepPassage, readHome } from '../api/home';
 import { readKept } from '../utils/readerState';
@@ -38,6 +41,7 @@ describe('Home', () => {
     localStorage.clear();
     endSession();
     localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id: 'reader' })) + '.test');
+    setArticlePlacement.mockReset().mockResolvedValue({});
     orderReading.mockReset().mockResolvedValue({});
     getReadingList.mockReset().mockResolvedValue({ reading: [], next: [], saw: [] });
     readHome.mockReset().mockResolvedValue(shelf);
@@ -127,6 +131,37 @@ describe('Home', () => {
     expect(screen.getByLabelText('Reading time')).toHaveValue('order');
     expect(getReadingList).toHaveBeenCalledTimes(1);
     expect(orderReading).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['next', 'Reading now', 'reading', 'reading'],
+    ['reading', 'Up next', 'next', 'later']
+  ])('drags the only article from %s into the empty %s without Reorder', async (from, label, to, placement) => {
+    const article = { id: 'a', title: 'An essay', ratio: .35, left: 9 };
+    const empty = { reading: [], next: [], saw: [] };
+    getReadingList.mockResolvedValueOnce({ ...empty, [from]: [article] })
+      .mockResolvedValue({ ...empty, [to]: [article], hasOrder: true });
+    renderHome();
+    await screen.findByText('An essay');
+    expect(screen.queryByText('Move to ' + label)).toBeNull();
+    await dragArticle('An essay', 'Move to ' + label);
+    expect(await screen.findByRole('link', { name: label })).toBeVisible();
+    expect(setArticlePlacement).toHaveBeenCalledWith('a', placement);
+    expect(orderReading).toHaveBeenCalledWith(to, ['a']);
+    expect(screen.getByText('35% through')).toBeVisible();
+  });
+
+  it('drops onto the featured Up next title ahead of earlier titles hidden by time', async () => {
+    const lead = { id: 'a', title: 'Lead', left: 7 };
+    const next = [{ id: 'b', title: 'Long', minutes: 42 }, { id: 'c', title: 'Brief', minutes: 8 }];
+    getReadingList.mockResolvedValue({ reading: [lead], next, saw: [] });
+    renderHome();
+    await screen.findByText('Brief');
+    await dragArticle('Lead', 'Brief', true);
+    expect(setArticlePlacement).not.toHaveBeenCalled();
+    await dragArticle('Lead', 'Brief');
+    expect(setArticlePlacement).toHaveBeenCalledWith('a', 'later');
+    expect(orderReading).toHaveBeenCalledWith('next', ['a', 'b', 'c']);
   });
 
   it('keeps the lead and restores the saved list if a reorder fails', async () => {

@@ -30,11 +30,19 @@ Use an isolated test account. This change reads article placements, reading posi
 
 12. From Home, drag an Also reading title onto the featured Reading now title. Escape should cancel without saving. Select Reorder to expose both complete lists, including titles outside the current time budget. Drag a writer to the top of Up next, then choose Done. Confirm both first titles after reloading Home and opening Library. Check the grip’s Up and Down buttons, a failed save and touch dragging at phone width. Opening Reorder alone should make no request.
 
+13. On Home with Reorder closed, drag a partly read Up next title onto the featured Reading now title. Reverse the move and verify the same percentage survives reload. Test both directions with one article total. If a destination is empty or filtered out, a temporary target should appear above the featured title only during an article drag. If the featured Up next title is lower in the queue, a drop on it still goes first. Escape should leave both lists unchanged. Check that the floating title stays on screen at phone width.
+
 ## Reorder request check
 
 Use a local production UI build in Chromium with a disposable account. Compare the same workflow against commit 0715eb07. Supply deterministic lists of 4 and 200 articles in Up next. Count Reading API requests between moving the second article up one place and the new first row settling. Capture the first move after load and three more on each list. Verify the saved ID order and rendered titles after every move. On failure or a move between lists, refresh from the server.
 
 On all eight trials the original UI sent one order write and fetched the entire Reading list. The changed UI sent one write and reused the displayed rows after success. The generated list responses were 429 and 17,967 bytes respectively. This measures network work only. It establishes no latency improvement on a physical device.
+
+## Direct Home moves
+
+In local production builds, use Chromium with service workers disabled and a simulated Reading API. Start with Reading now empty, a 20-minute budget and a queue of 4 or 200 twelve-minute articles. Move the first article to Reading now. Count mounted article rows under This evening during the drag. Compare opening Reorder at 09e35722 with dragging directly on Home. On three page loads per size and build, the full-list route mounted 4 or 200 rows and the direct route mounted one in each case. Both saved placement and order, then fetched the list once. This measures rendered work only.
+
+With the local API, The Long Read on Chips kept its 55% progress and first position after dragging to Reading now and back, including with a 10-minute filter hiding Up next. Verified Home and Library after reload in Chromium at 1440, 1320 and 430 pixels with simulated touch on the narrow layout.
 
 ## Local evidence
 

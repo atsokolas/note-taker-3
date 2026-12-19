@@ -37,7 +37,20 @@
 }
 .evening__sky { width: 100%; height: auto; display: block; margin: var(--space-3) 0 var(--space-6); }
 .home .evening select { font-size: 1rem; color: var(--muted-reading); width: auto; }
-.evening__pair { display: flex; }
+.evening__pair { display: flex; position: relative; }
+.evening__target {
+  position: absolute;
+  inset: auto 0 100%;
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  color: var(--noeis-action);
+  background: var(--noeis-canvas);
+  border-block: 1px solid var(--noeis-rule-strong);
+}
+.evening__target[data-receiving] { border-color: currentColor; background: var(--noeis-active); }
+.evening__choice[data-destination] .reading-grip + .reading-line a::before { content: "Move to\00a0"; }
+.home .evening__choice[data-destination] h3 a { color: var(--noeis-action); }
 .evening__choice { flex: 1; min-width: 0; }
 .evening__choice > .reading-grip { float: left; margin-right: var(--space-2); }
 .evening__header > .reading-line { gap: var(--space-4); }

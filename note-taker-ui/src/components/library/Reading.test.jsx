@@ -1,9 +1,10 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { setArticlePlacement } from '../../api/articles';
 import { orderReading } from '../../api/readingRoom';
 import { useReading } from './readingModel';
+import { dragArticle } from './dragArticle.testHelper';
 import Reading from './Reading';
 
 jest.mock('../../api/readingRoom', () => ({ orderReading: jest.fn() }));
@@ -83,31 +84,6 @@ test('a failed move can be retried from the same row', async () => {
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   expect(trigger).toHaveTextContent('Up next');
 });
-
-async function dragArticle(title, destination, cancel = false) {
-  const handle = screen.getByText(title).closest('li').querySelector('.reading-grip');
-  const previous = document.elementFromPoint;
-  document.elementFromPoint = () => screen.queryByRole('heading', { name: destination }) || screen.getByText(destination);
-  const pointer = (type, y) => Object.assign(new MouseEvent(type, {
-    bubbles: true, clientX: 25, clientY: y, button: 0
-  }), { isPrimary: true, pointerType: 'touch', pointerId: 1 });
-  try {
-    fireEvent(handle, pointer('pointerdown', 300));
-    fireEvent(document, pointer('pointermove', 275));
-    fireEvent(document, pointer('pointermove', 100));
-    await waitFor(() => expect(document.querySelector('[data-receiving], [data-insert]')).toBeTruthy());
-    // The pointer sensor suppresses clicks briefly after release.
-    jest.useFakeTimers();
-    await act(async () => {
-      if (cancel) fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
-      fireEvent(document, pointer('pointerup', 100));
-      jest.runOnlyPendingTimers();
-    });
-  } finally {
-    jest.useRealTimers();
-    document.elementFromPoint = previous;
-  }
-}
 
 test.each(['saw', 'next'])('a single article from %s can be dragged into empty Reading now', async lane => {
   const refresh = show({ [lane]: [{ id: 'a', title: 'Essay' }] });

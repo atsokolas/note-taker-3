@@ -34,7 +34,7 @@ const landscape = (
 function Choice({ item, lane, rows, alternate, onSwap, refresh, drop }) {
   const section = readingSections[lane];
   const started = item.ratio > 0 || item.book;
-  return <ReadingRow as="div" className="evening__choice" item={item} lane={lane}
+  return <ReadingRow featured className="evening__choice" item={item} lane={lane}
     index={rows.indexOf(item)} count={rows.length} drop={drop}>
     <div className="reading-line">
       <Link to={'/library#' + section.id}>{alternate ? 'Also in ' : ''}{section.label}</Link>
@@ -79,7 +79,8 @@ export default function Evening() {
   const [first, ...others] = list && !arranging ? eveningChoices(list, budget) : [];
   const next = others.length ? others[choice % others.length] : null;
   const lead = list?.reading.length ? 'reading' : 'next';
-  const shortcut = list?.reading.length && list.next.length && !next ? readingSections.next : readingSections.saw;
+  const missing = lead === 'next' ? 'reading' : !next ? 'next' : null;
+  const shortcut = missing === 'next' && list.next.length ? readingSections.next : readingSections.saw;
   const canArrange = list && list.reading.length + list.next.length > 1;
   const actions = { drop, refresh };
 
@@ -107,6 +108,9 @@ export default function Evening() {
           </ReadingSection>
         ))}
         {first && <div className="evening__pair">
+          {missing && <ReadingSection lane={missing} className="evening__target" duringDrag>
+            <span id={readingSections[missing].id}>Move to {readingSections[missing].label}</span>
+          </ReadingSection>}
           <Choice key={first.id} item={first} lane={lead} rows={list[lead]} {...actions} />
           {next && <Choice key={next.id} item={next} lane="next" rows={list.next} alternate={lead === 'next'}
             onSwap={others.length > 1 ? () => choose(choice + 1) : null} {...actions} />}

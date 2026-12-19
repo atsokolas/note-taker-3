@@ -79,32 +79,43 @@ function readingTarget({ active, pointerCoordinates }) {
   return [{ id }];
 }
 
-const atPointer = ({ transform, activatorEvent, activeNodeRect }) => !activatorEvent || !activeNodeRect ? transform : ({
-  ...transform,
-  x: transform.x + activatorEvent.clientX - activeNodeRect.left + 12,
-  y: transform.y + activatorEvent.clientY - activeNodeRect.top + 12
-});
+function atPointer({ transform, activatorEvent, activeNodeRect, overlayNodeRect, windowRect }) {
+  if (!activatorEvent || !activeNodeRect || !windowRect) return transform;
+  const gap = 12;
+  const x = activatorEvent.clientX + transform.x + gap;
+  const y = activatorEvent.clientY + transform.y + gap;
+  return {
+    ...transform,
+    x: Math.min(x, windowRect.width - (overlayNodeRect?.width || 0) - gap) - activeNodeRect.left,
+    y: Math.min(y, windowRect.height - (overlayNodeRect?.height || 0) - gap) - activeNodeRect.top
+  };
+}
 
 export function ReadingDrag({ children, drop }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const [dragged, setDragged] = useState(null);
   const finish = ({ active, over }) => {
     setDragged(null);
-    if (over) drop(active.data.current, over.data.current.lane, over.data.current.index);
+    if (!over) return;
+    const source = active.data.current;
+    const { lane, index, featured } = over.data.current;
+    // A featured pick may be several rows down when Home is filtered by time.
+    drop(source, lane, featured && source.lane !== lane ? 0 : index);
   };
   return <DndContext sensors={sensors} collisionDetection={readingTarget}
     onDragStart={({ active }) => setDragged(active.data.current.item)}
     onDragEnd={finish} onDragCancel={() => setDragged(null)}>
     {children}
-    {createPortal(<DragOverlay modifiers={[atPointer]} dropAnimation={null} style={{ pointerEvents: 'none' }}>
+    {createPortal(<DragOverlay modifiers={[atPointer]} dropAnimation={null} style={{ pointerEvents: 'none', width: 'max-content', height: 'auto' }}>
       {dragged && <span className="reading-drag-title">{dragged.title}</span>}
     </DragOverlay>, document.body)}
   </DndContext>;
 }
 
-export function ReadingSection({ lane, children, className = 'reading-section' }) {
+export function ReadingSection({ lane, children, className = 'reading-section', duringDrag }) {
   const destination = readingSections[lane];
-  const { setNodeRef, isOver } = useDroppable({ id: destination.placement, data: { lane } });
+  const { setNodeRef, isOver, active } = useDroppable({ id: destination.placement, data: { lane } });
+  if (duringDrag && (!active || active.data.current.item.book)) return null;
   return <section ref={setNodeRef} className={className + ' is-' + lane} aria-labelledby={destination.id}
     data-reading-drop={destination.placement} data-receiving={isOver || undefined}>{children}</section>;
 }
@@ -131,12 +142,13 @@ function Grip({ source, count, drop }) {
   </div>;
 }
 
-export function ReadingRow({ item, lane, index, count, fading, children, drop, as: Row = 'li', className = 'reading-row' }) {
+export function ReadingRow({ item, lane, index, count, fading, children, drop, featured, className = 'reading-row' }) {
+  const Row = featured ? 'div' : 'li';
   const source = { item, lane, index };
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.id, data: source });
   const ordered = lane !== 'saw';
   const { setNodeRef: setTarget, isOver, active } = useDroppable({
-    id: item.id, disabled: !ordered, data: { lane, index }
+    id: item.id, disabled: !ordered, data: { lane, index, featured }
   });
   const rowRef = useCombinedRefs(setNodeRef, setTarget);
   const start = event => {
@@ -145,8 +157,11 @@ export function ReadingRow({ item, lane, index, count, fading, children, drop, a
     if (event.target.closest('.reading-grip div')) return;
     listeners?.onPointerDown(event);
   };
-  const after = active?.data.current.lane === lane && active.data.current.index < index;
+  const from = active?.data.current;
+  const after = from?.lane === lane && from.index < index;
+  const destination = featured && from && !from.item.book && from.lane !== lane;
   return <Row ref={rowRef} className={className} data-reading-lane={lane}
+    data-destination={destination || undefined}
     data-fading={fading || undefined} data-dragging={isDragging || undefined}
     data-reading-drop={ordered ? item.id : undefined} data-insert={isOver ? after ? 'after' : 'before' : undefined}
     onPointerDown={start} onDragStart={event => event.preventDefault()}>
