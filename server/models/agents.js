@@ -558,6 +558,7 @@ const handoffSchema = new mongoose.Schema({
   reading: {
     type: new mongoose.Schema({
       source: String,
+      detailed: Boolean,
       recipient: String,
       previous: mongoose.Schema.Types.ObjectId,
       summary: String,

@@ -6,6 +6,7 @@ import React, {
   useRef,
   useState
 } from 'react';
+import ReadingMove from './ReadingMove';
 import { Link } from 'react-router-dom';
 import { getLibraryCollectionTraces } from '../../api/libraryCollection';
 import {
@@ -92,8 +93,7 @@ export default function LibraryCollection({
   tools,
   shelves,
   capture,
-  readingRoom,
-  writers
+  readingRoom
 }) {
   const root = useRef(null),
     request = useRef(0),
@@ -285,7 +285,7 @@ export default function LibraryCollection({
       }
       if (
         event.key === '/' &&
-        !event.target.closest?.('input,textarea,[contenteditable="true"]')
+        !event.target.closest?.('input,textarea,select,[contenteditable="true"]')
       ) {
         event.preventDefault();
         search.current?.focus();
@@ -418,10 +418,9 @@ export default function LibraryCollection({
         </div>
         <div className="library-catalogue-main">
           <div className="library-browse">
-            {writers}
             {readingRoom ? (
               <details className="library-catalogue-reading" open={readingRoomOpen} onToggle={event => setReadingRoomOpen(event.currentTarget.open)}>
-                <summary>Reading room</summary>
+                <summary>From your highlights</summary>
                 {readingRoomOpen ? readingRoom : null}
               </details>
             ) : null}
@@ -487,10 +486,10 @@ export default function LibraryCollection({
                         className={`library-collection-row${returned === row._id ? ' is-returned' : ''}`}
                         data-previewed={peek?._id === row._id || undefined}
                         draggable
-                        onDragStart={(event) => beginArticleDrag(event, row._id)}
+                        onDragStart={event => beginArticleDrag(event, row._id, row.book)}
                       >
                         <div className="library-source-face" onClick={event => {
-                          if (!event.target.closest('button, a, input, summary') && !window.getSelection()?.toString()) open(row);
+                          if (!event.target.closest('button, a, input, select, summary') && !window.getSelection()?.toString()) open(row);
                         }}>
                           <div>
                             <button
@@ -504,11 +503,6 @@ export default function LibraryCollection({
                               {[
                                 sourceLabel(row),
                                 row.folder?.name,
-                                row.placement === 'later' && !nightstand
-                                  ? 'On the nightstand'
-                                  : row.placement === 'setAside'
-                                    ? 'On the desk'
-                                    : '',
                                 nightstand && row.minutes ? `${row.minutes} min` : '',
                                 !nightstand && row.createdAt
                                   ? new Date(row.createdAt).toLocaleDateString(
@@ -543,6 +537,7 @@ export default function LibraryCollection({
                               </p>
                             ) : null}
                           </div>
+                          {onPlace && !row.book && <ReadingMove title={sourceTitle(row)} placement={row.readingPlacement} onMove={value => onPlace(row._id, value)} />}
                           <button
                             className="library-peek-trigger"
                             aria-expanded={peek?._id === row._id}

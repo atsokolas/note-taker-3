@@ -15,10 +15,9 @@ const preparedKey = (filters, limit) => `library:first-page:${getLibraryScope()}
 
 export const collectionRoute = searchParams => {
   const requestedScope = searchParams.get('scope');
-  const scope = requestedScope === 'passages' ? 'highlights' : requestedScope || 'all';
   const folderId = searchParams.get('folderId') || '';
   const topicId = searchParams.get('topic') || '';
-  const shelfFolderId = scope === 'feed' ? topicId : folderId;
+  const shelfFolderId = requestedScope === 'feed' ? topicId : folderId;
   const requestedArticleId = searchParams.get('articleId') || '';
   const articleQuery = searchParams.get('aq') || '';
   const showSuppressedItems = searchParams.get('showSuppressed') === '1';
@@ -26,6 +25,9 @@ export const collectionRoute = searchParams => {
     .includes(searchParams.get('sourceView'))
     ? searchParams.get('sourceView')
     : 'recent';
+  const browse = articleQuery || showSuppressedItems || searchParams.has('sort') || sourceView !== 'recent';
+  const scope = requestedScope === 'passages' ? 'highlights'
+    : requestedScope || (browse ? 'all' : 'reading');
   const collectionView = scope !== 'highlights' && sourceView === 'recent';
   const collectionSort = ['oldest', 'title'].includes(searchParams.get('sort')) ? searchParams.get('sort') : 'recent';
   return {
@@ -57,7 +59,7 @@ export const prepareCollection = searchParams => {
   const {
     scope, shelfFolderId, articleQuery, collectionSort, showSuppressedItems, collectionView, requestedArticleId
   } = collectionRoute(searchParams);
-  if (!collectionView || requestedArticleId || articleQuery) return;
+  if (scope === 'reading' || !collectionView || requestedArticleId || articleQuery) return;
   const filters = collectionFilters(scope, shelfFolderId, articleQuery, collectionSort, showSuppressedItems);
   const saved = getSaved(returnKey(filters));
   const limit = Math.min(PAGE_LIMIT, restoredCount(saved, firstPageSize(scope, articleQuery)));

@@ -1423,7 +1423,7 @@ app.use(buildPersonalAgentRouter({
 app.use(buildEditionThoughtRouter({ auth: authenticateUserOrAgentToken, humanOnly: requireHumanReader, Edition, Note }));
 app.use(buildArticleReadingStateRouter({ auth: authenticateUserOrAgentToken, humanOnly: requireHumanReader, ownDesktop: [authenticateCapture, requireHumanOrDesktop], Article, ArticleReadingState }));
 app.use(buildLibraryCollectionRouter({ auth: authenticateUserOrAgentToken, humanOnly: requireHumanOrDesktop, mongoose, Article, ArticleReadingState }));
-app.use(buildReadingRoomRouter({ auth: authenticateUserOrAgentToken, humanOnly: requireHumanReader, mongoose, Article, ArticleReadingState }));
+app.use(buildReadingRoomRouter({ auth: authenticateUserOrAgentToken, humanOnly: requireHumanReader, mongoose, Article, ArticleReadingState, User, Writer, Question }));
 
 app.use(buildEditionRouter({
   auth: authenticateUserOrAgentToken,

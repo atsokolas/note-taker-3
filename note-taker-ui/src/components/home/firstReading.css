@@ -1,3 +1,13 @@
+.first-reading {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: center;
+  gap: clamp(18px, 4vw, 64px);
+  padding: clamp(18px, 2vw, 28px) 0;
+  border-bottom: 1px solid var(--noeis-rule-strong);
+}
+.first-reading .home__lead { min-width: 0; padding-block: 12px; }
+.first-reading .home__print { display: block; width: 100%; height: auto; }
 .home--today .first-reading h2 {
   margin: 0 0 20px;
   color: var(--noeis-ink);
@@ -41,7 +51,14 @@
   border-radius: 5px;
 }
 .first-reading button:disabled, .bring-reading button:disabled { cursor: default; opacity: .75; }
-.first-reading .home__reading-actions { align-items: center; color: var(--noeis-action); }
+.first-reading .home__reading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px var(--space-5);
+  color: var(--noeis-action);
+  font: 500 .875rem/1.4 var(--font-sans);
+}
 .home .first-reading a.reading-import {
   display: inline-flex;
   align-items: center;
@@ -80,6 +97,8 @@
 @media (max-width: 760px) {
   .short-reads__list { grid-template-columns: 1fr; gap: 0; }
   .home .short-reads__list button { padding: 11px 0; }
-  .first-reading .home__print { width: min(52%, 184px); }
-  .first-reading.home__reading { padding-block: 8px 16px; }
+  .first-reading { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 8px 16px; }
+  .first-reading .home__print { width: min(52%, 184px); justify-self: center; grid-row: 1; }
+  .first-reading .home__lead { padding-bottom: 2px; }
+  .first-reading .home__reading-actions { column-gap: 16px; }
 }

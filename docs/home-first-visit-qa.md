@@ -4,7 +4,7 @@
 
 A successful signup opens Home unless a safe internal destination is waiting. A previously shared wiki opens directly. Old /welcome links redirect to Home or the specified wiki page. No account is enrolled in a tour. The previous tour API remains available to older clients.
 
-FirstReading replaces the Welcome wizard. An empty visible library gets six short-read headings from the existing cited starter catalog in the Home response. Each needs paragraphs and sources. Only the selection is saved. The list disappears if there are no matching pieces, leaving the paste field, Import and Browse Library. A saved reading position takes priority. Existing libraries get no starter payload. No ranking or personalization is implied.
+FirstReading replaces the Welcome wizard. An empty visible library gets six short-read headings from the existing cited starter catalog in the Home response. Each needs paragraphs and sources. Only the selection is saved. The list disappears if there are no matching pieces, leaving the paste field, Import and Browse Library. Reading now, Up next and Inbox take priority over a stale empty Home response. Existing libraries get no starter payload. No ranking or personalization is implied.
 
 Import opens a dedicated page. A successful upload links to the first returned article and/or notebook entry. File recognition, deduplication and partial-success summaries belong to the existing import service. Think uses its normal idea form and article reference block during a tour started with a source. Starting a new idea is optional and opens the note for editing, ending the tour.
 
@@ -20,7 +20,7 @@ Use a disposable MongoDB replica set for Work transactions and one new browser c
 6. Check the first paint and the account both use Omarchy with Winding road, painted. Choose Take a tour, switch to Nord, open Change wall and cancel. Escape closes the picker first. Reload and check that Nord and the road persist with the tour closed. A saved light theme or plain wall should stay as chosen.
 7. Try the complete route through Appearance, Library, Think, Agents, Editions, Books, Wiki, Judgment, Work, Museum and Home. Use the map to jump, Back to revisit, and End tour or Escape to exit without any required writes. Finishing from the reader returns to that article. On a second visit, keep an idea in Think. Reload the note and follow its reference to the saved source.
 8. In Agents, try By address and By instructions. Switch questions, check the clipboard payload, then open Connect an agent and inspect the initial Read permission. Stop before any authorization.
-9. Repeat with an established account. Check reading progress and the Library route while Home is loading. The starter shelf must stay out of the way.
+9. After adding a link in Library, check Inbox. Return to Home and confirm Import and Take a tour are still available alongside the reading list. Repeat with an established account. Check reading progress and the Library route while Home is loading. The starter shelf must stay out of the way.
 
 ## Local evidence
 

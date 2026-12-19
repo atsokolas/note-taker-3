@@ -131,6 +131,7 @@ const renderLibrary = (path = '/library?scope=all') => {
 describe('Library agent rail', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.spyOn(router, 'useSearchParams').mockReturnValue([new URLSearchParams('scope=all'), jest.fn()]);
     mockNavigate.mockReset();
     mockDeclareSurface.mockReset();
     localStorage.clear();
@@ -243,10 +244,10 @@ describe('Library agent rail', () => {
     await waitFor(() => expect(listReturnQueue).toHaveBeenCalledTimes(1));
   });
 
-  it('offers Later, desk, and Kept once in the quiet left navigation', () => {
+  it('offers Reading and the retained shelves once in the quiet left navigation', () => {
     renderLibrary();
     const shelves = screen.getByRole('navigation', { name: 'Shelves' });
-    for (const name of ['Nightstand', 'On the desk', 'Kept']) expect(within(shelves).getByRole('button', { name })).toBeInTheDocument();
+    for (const name of ['Reading', 'Underneath', 'Kept', 'Read by agents']) expect(within(shelves).getByRole('button', { name })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Library places' })).not.toBeInTheDocument();
   });
 

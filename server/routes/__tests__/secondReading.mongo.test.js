@@ -55,6 +55,10 @@ test('a second reading is private, grounded in one saved article and reviewable 
   const again = async () => '/api/handoffs/' + (await call(ask, { to }, 'reader', 201)).id;
   const output = JSON.stringify({ summary: 'Hours were cut.', takeaways: [{ text: 'Count those who stayed.', quote }] });
   assert.deepEqual((await call('/api/handoffs/readers')).readers.map(r => r.id), ['noeis', to]);
+  const recent = await AgentToken.create({ ...token, scopes: ['agent-write', 'work'], lastUsedAt: new Date(), hashedSecret: 'recent' });
+  const { readers } = await call('/api/handoffs/readers');
+  assert.deepEqual(readers.slice(1).map(r => [r.id, r.work]), [[recent.id, true], [to, false]]);
+  assert.equal(readers[1].lastUsedAt, recent.lastUsedAt.toISOString());
   await call('/api/handoffs/readers', null, 'agent', 403);
   await call(ask, { to: 'noeis' }, 'stranger', 404);
   await call(ask, { to }, 'agent', 403);
@@ -75,6 +79,12 @@ test('a second reading is private, grounded in one saved article and reviewable 
     return fetch(url, { ...init, headers: { as: 'agent', 'content-type': 'application/json' } });
   } });
   const handoffId = (await call(path)).id;
+  const queue = '/api/handoffs?status=waiting';
+  const [waiting] = (await call(queue, null, 'agent')).handoffs;
+  assert.equal(waiting.id, handoffId);
+  assert.equal(waiting.secondReading, true);
+  assert.equal(waiting.reading, undefined);
+  assert.deepEqual((await call(queue, null, 'wrong')).handoffs, []);
   const { handoff: taken } = await client.takeHandoff({ handoffId });
   assert.deepEqual(requests, [path + '/take']);
   assert.ok(taken.source.endsWith(quote));
@@ -107,6 +117,30 @@ test('a second reading is private, grounded in one saved article and reviewable 
   await workHandoff({ handoffId: jobs[0], models: { Handoff, AgentToken }, apiUrl, chat });
   assert.equal(calls, 1);
   assert.equal((await call('/api/handoffs/' + builtIn.id)).reading.summary, 'Hours were cut.');
+  await call(ask, { to, detailed: 'yes' }, 'reader', 400);
+  const long = 'A'.repeat(2999) + '\n\n' + '"'.repeat(2999);
+  const report = JSON.stringify({ ...JSON.parse(output), summary: long });
+  assert.ok(report.length > 8000);
+  const detailed = await call(ask, { to, detailed: true }, 'reader', 201);
+  assert.equal(detailed.ask, (await call('/api/handoffs/readers')).detailedAsk);
+  const pickup = await client.takeHandoff({ handoffId: detailed.id });
+  assert.match(pickup.handoff.ask, /several paragraphs/);
+  assert.match(pickup.handoff.ask, /6000 characters/);
+  await client.finishHandoff({ handoffId: detailed.id, did: report });
+  assert.equal((await call('/api/handoffs/' + detailed.id)).reading.summary, long);
+  const own = await call(ask, { to: 'noeis', detailed: true }, 'reader', 201);
+  await workHandoff({ handoffId: own.id, models: { Handoff, AgentToken }, apiUrl, chat: async input => {
+    assert.match(input.messages[0].content, /several paragraphs/);
+    assert.ok(input.maxTokens > 1400);
+    return { text: report };
+  } });
+  assert.equal((await call('/api/handoffs/' + own.id)).reading.summary, long);
+  for (const [detailed, length] of [[true, 6001], [false, 601]]) {
+    const { id } = await call(ask, { to, detailed }, 'reader', 201);
+    await client.takeHandoff({ handoffId: id });
+    await client.finishHandoff({ handoffId: id, did: JSON.stringify({ ...JSON.parse(output), summary: 'b'.repeat(length) }) });
+    assert.equal((await call('/api/handoffs/' + id)).reading.summary, undefined);
+  }
   const invalid = await again();
   await call(invalid + '/take', {}, 'agent');
   await call(invalid + '/finish', { did: output.replace(quote, 'This was never in the article.') }, 'agent');

@@ -64,6 +64,8 @@ test('real Mongo: the nightstand is sized in minutes, and tonight is the longest
       ['The Shape of Attention', 9],
       ['A Newer Short One', 4]
     ]);
+    assert.equal(items[1].readingPlacement, 'later');
+    assert.equal(items[1].book, false);
     assert.equal(items[1].placementReason, 'Sam sent this');
     assert.equal(new Date(items[0].placementAt).toISOString(), day(1).toISOString());
     assert.equal(items[0].content, undefined);

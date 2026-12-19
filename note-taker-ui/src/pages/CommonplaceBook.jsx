@@ -1,3 +1,4 @@
+import LibraryLinks from '../components/library/LibraryLinks';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { listBooks } from '../api/imports';
@@ -96,7 +97,7 @@ const CommonplaceBook = () => {
   return (
     <main ref={page} className="commonplace-book" aria-labelledby="commonplace-book-title" aria-busy={!book && !error}>
       <nav className="commonplace-book__tools" aria-label="Book">
-        <Link to="/library">← Library</Link>
+        <LibraryLinks />
         {otherYears.length ? (
           <span>
             {otherYears.map(year => <Link key={year} to={`/library/book?year=${year}`}>{year}</Link>)}

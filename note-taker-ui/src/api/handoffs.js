@@ -8,7 +8,7 @@ export const getHandoff = async id => (await api.get(`/api/handoffs/${id}`, getA
 export const cancelHandoff = async id => (await api.post(`/api/handoffs/${id}/cancel`, {}, getAuthHeaders())).data;
 
 export const readingAgents = async () => (await api.get('/api/handoffs/readers', getAuthHeaders())).data;
-export const requestReading = async (articleId, to) =>
-  (await api.post(`/api/articles/${articleId}/readings`, { to }, getAuthHeaders())).data;
+export const requestReading = async (articleId, to, detailed) =>
+  (await api.post(`/api/articles/${articleId}/readings`, { to, detailed }, getAuthHeaders())).data;
 export const reviewReading = async (id, change) =>
   (await api.post(`/api/handoffs/${id}/review`, change, getAuthHeaders())).data;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LibraryReadingRoom from './LibraryReadingRoom';
 import { getReadingRoom, getWorthSayingPhrasing } from '../../api/readingRoom';
@@ -98,46 +98,6 @@ describe('LibraryReadingRoom', () => {
     expect(onOpen).toHaveBeenCalledWith('a7', undefined);
   });
 
-  it('shows the pick with its stated rule and opens it', async () => {
-    const { onOpen } = renderRoom({ ...EMPTY, pick: { articleId: 'p1', title: 'The oldest unread', siteName: 'Aeon' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'The oldest unread' }));
-    expect(onOpen).toHaveBeenCalledWith('p1', undefined);
-    expect(screen.getByText(/Not yet opened\. · Aeon/)).toBeInTheDocument();
-    expect(screen.getByText(/One a day, from the oldest things you saved/)).toBeInTheDocument();
-    expect(screen.queryByText('For now')).not.toBeInTheDocument();
-    expect(screen.queryByText('New from your sources')).not.toBeInTheDocument();
-  });
-
-  it('lists what you are partway through and what arrived from your sources', async () => {
-    renderRoom({
-      ...EMPTY,
-      stillReading: [{ articleId: 'r1', title: 'Halfway piece', ratio: 0.5 }, { articleId: 'r2', title: 'Marked piece', ratio: null }],
-      newFromSources: [{ articleId: 'n1', title: 'Fresh letter', sourceName: 'Stratechery' }]
-    });
-    expect(await screen.findByText('For now')).toBeInTheDocument();
-    expect(screen.getByText('about halfway')).toBeInTheDocument();
-    expect(screen.getByText('marked recently')).toBeInTheDocument();
-    expect(screen.getByText('New from your sources')).toBeInTheDocument();
-    expect(screen.getByText('Stratechery')).toBeInTheDocument();
-    expect(screen.queryByText('For today')).not.toBeInTheDocument();
-  });
-
-  it('stacks the pieces as spines, with today’s pick pulled out of the stack and titled beside it', async () => {
-    renderRoom({
-      ...EMPTY,
-      stillReading: [{ articleId: 'r1', title: 'Halfway piece', ratio: 0.5, marks: 3, minutes: 12, shelf: 'Energy' }],
-      pick: { articleId: 'p1', title: 'The oldest unread', minutes: 40, shelf: '' }
-    });
-    const reading = (await screen.findByRole('button', { name: 'Halfway piece' })).closest('li');
-    expect(reading).toHaveTextContent('Energy12 minabout halfway');
-    expect(reading).toHaveAttribute('data-ribbon');
-    expect(reading).toHaveStyle({ '--marks': '3' });
-    expect(screen.getByRole('button', { name: 'The oldest unread' }).closest('li')).toHaveStyle({ '--marks': '0' });
-    expect(screen.getByRole('button', { name: 'The oldest unread' }).closest('li')).toHaveAttribute('data-pulled');
-    expect(screen.getByTestId('reading-room-still')).not.toHaveTextContent('The oldest unread');
-    expect(screen.getByTestId('reading-room-pick')).toHaveTextContent('For todayThe oldest unread');
-  });
-
   it('shows the weather on the first visit of the week, then keeps quiet until Monday', async () => {
     at(WEDNESDAY);
     const room = { ...EMPTY, weather: { line: 'Mostly semiconductors, with a chance of Stoicism.' } };
@@ -145,7 +105,8 @@ describe('LibraryReadingRoom', () => {
     expect(await screen.findByTestId('reading-weather')).toHaveTextContent('Mostly semiconductors, with a chance of Stoicism.');
     unmount();
     const { container } = renderRoom(room);
-    await waitFor(() => expect(getReadingRoom).toHaveBeenCalledTimes(2));
+    await act(async () => { await getReadingRoom.mock.results[1].value; });
+    expect(getReadingRoom).toHaveBeenCalledTimes(2);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -153,7 +114,8 @@ describe('LibraryReadingRoom', () => {
     at(WEDNESDAY);
     window.localStorage.setItem('library.readingWeather.seenWeek', weekKey(WEDNESDAY));
     renderRoom({ ...EMPTY, weather: { line: 'Mostly chips.' }, pick: { articleId: 'p1', title: 'Piece' } });
-    await screen.findByText('Piece');
+    await act(async () => { await getReadingRoom.mock.results[0].value; });
+    expect(screen.queryByText('Piece')).toBeNull();
     expect(screen.queryByTestId('reading-weather')).not.toBeInTheDocument();
   });
 
@@ -190,7 +152,8 @@ describe('LibraryReadingRoom', () => {
 
   it('is silent about the dinner party with fewer than three lines', async () => {
     renderRoom({ ...EMPTY, worthSaying: SAYING.slice(0, 2), pick: { articleId: 'p1', title: 'Piece' } });
-    await screen.findByText('Piece');
+    await act(async () => { await getReadingRoom.mock.results[0].value; });
+    expect(screen.queryByText('Piece')).toBeNull();
     expect(screen.queryByText('Three things worth saying this week')).not.toBeInTheDocument();
   });
 });

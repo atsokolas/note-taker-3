@@ -300,7 +300,7 @@ const buildImportRouter = ({
       const placement = destination && current !== 'setAside' ? destination : current;
       const why = placement === 'later' && reason ? reason : '';
       const change = {
-        ...(placement !== current ? { placement, placementAt: new Date() } : {}),
+        ...(placement !== current ? { placement, placementAt: new Date(), readingClosedAt: placement === 'stream' ? new Date() : null } : {}),
         ...(why ? { placementReason: why } : {}),
         ...(folder ? { folder: folder._id } : {})
       };

@@ -276,6 +276,7 @@ const LibraryMain = ({
               onQueryChange={null}
               onOpenSource={handleOpenSource}
               onMoveArticle={onMoveArticle}
+              onPlace={onTogglePlacement}
               articles={allArticles}
               scope={scope}
               suppressedVisible={suppressedVisible}

@@ -1,24 +1,17 @@
 import { useFirstContent } from '../navigation/firstContent';
 import RouteLoadingFallback from '../layout/RouteLoadingFallback';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { answerThread } from '../api/home';
-import { getReadingContinuation } from '../api/readingRoom';
+import { TourButton } from '../tour/TourContext';
+import Evening from '../components/home/Evening';
 import ThreadPassages from '../components/home/ThreadPassages';
 import { ThreadAnswers } from './Thread';
-import { WritersToday } from '../components/library/Writers';
 import { CameBack, ForNow, Kept, Underneath, useHome } from '../components/home/Depths';
 import EscherStair from '../components/home/EscherStair';
 import { formedAcross, pathOf } from '../components/home/homeModel';
 import { wikiReadPath } from '../utils/wikiFeatureFlags';
-import { buildCanonicalArticlePath } from '../utils/sourceRoutes';
-import { createReadingSnapshot } from '../system/authScopedSnapshotCache';
-import { currentAccountId } from '../utils/browserScope';
 import useDocumentTitle from '../hooks/useDocumentTitle';
-import FirstReading from '../components/home/FirstReading';
-import { TourButton } from '../tour/TourContext';
-
-const continuation = createReadingSnapshot(getReadingContinuation);
 
 /* Home: three depths of the same reading. What you keep for good, what you
    are reading for now, which sinks on its own, and underneath, everything
@@ -27,29 +20,10 @@ const continuation = createReadingSnapshot(getReadingContinuation);
 export default function Home() {
   useDocumentTitle('Home');
 
-  const account = currentAccountId();
-  const [resume, setResume] = useState(() => ({ account, place: account ? continuation.peek() : null }));
   const [cameRound, setCameRound] = useState(false);
-  useEffect(() => {
-    if (!account) return undefined;
-    let live = true;
-    continuation.read({ force: true }).then(place => {
-      if (live && account === currentAccountId()) setResume({ account, place });
-    }).catch(() => {
-      if (live) setResume(last => last.place ? last : { account, place: null });
-    });
-    return () => { live = false; };
-  }, [account]);
-
   const { home, failed, read, keep, putAside } = useHome();
   useFirstContent(home || failed);
-  const reading = home?.forNow[0];
-  const pending = account && (resume.account !== account || resume.place === undefined);
-  const place = resume.account === account && resume.place?.articleId ? resume.place : null;
-  const first = !place && home?.shortReads;
-  const recent = place || reading;
-  const progress = Number.isFinite(place?.ratio) && place.ratio > 0 && place.ratio < 1
-    ? Math.min(99, Math.max(1, Math.round(place.ratio * 100))) : null;
+  const recent = home?.forNow?.[0];
   return (
     <main className="home home--today">
       <header className="home__masthead">
@@ -57,38 +31,13 @@ export default function Home() {
         <p className="home__round" role="status">{cameRound ? 'You’ve come back to where you started.' : ''}</p>
         <TourButton source={recent && { _id: recent.articleId, title: recent.title }} />
       </header>
-      {first ? <FirstReading reads={first} /> : <>
-        {home && <WritersToday />}
-        <section className="home__reading" aria-label="Continue reading">
-          <div className="home__lead">
-            {place ? <>
-              <h2>Continue reading</h2>
-              <p>{place.title || 'Your last source'}</p>
-              {progress !== null && (
-                <div className="home__place">
-                  <span aria-hidden="true"><i style={{ width: `${progress}%` }} /></span>
-                  {progress}% through
-                </div>
-              )}
-            </> : !pending && reading ? <p>{reading.book ? 'You’re reading ' : 'Recent reading '}<Link to={pathOf(reading)}>{reading.title}</Link></p>
-              : home && <p>Your reading table</p>}
-            <div className="home__reading-actions">
-              {place ? <Link className="home__resume" to={buildCanonicalArticlePath(place.articleId)} state={{ resumeReading: true }}>Resume reading <span aria-hidden="true">→</span></Link>
-                : !pending && (home || failed) && <Link className="home__resume" to="/library/save">Save a source <span aria-hidden="true">→</span></Link>}
-              <Link to="/library/import">Import</Link>
-              <Link to="/library">Browse Library <span aria-hidden="true">→</span></Link>
-            </div>
-          </div>
-          <img className="home__print" src="/public-site/archipelago.svg" width="640" height="426" alt="" />
-        </section>
-
-        {home?.review && <MorningReview review={home.review} />}
-        {home ? <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
-          failed ? <p className="home__quiet" role="alert">Home could not be read just now. <button type="button" onClick={read}>Retry</button></p>
-            : <RouteLoadingFallback label="Loading your reading" />
-        )}
-        {home && <EscherStair onClimb={() => setCameRound(true)} />}
-      </>}
+      <Evening shortReads={home?.shortReads} />
+      {home?.review && <MorningReview review={home.review} />}
+      {home ? !home.shortReads && <Depths home={home} keep={keep} putAside={putAside} read={read} /> : (
+        failed ? <p className="home__quiet" role="alert">Home could not be read just now. <button type="button" onClick={read}>Retry</button></p>
+          : <RouteLoadingFallback label="Loading your reading" />
+      )}
+      {home && !home.shortReads && <EscherStair onClimb={() => setCameRound(true)} />}
     </main>
   );
 }
