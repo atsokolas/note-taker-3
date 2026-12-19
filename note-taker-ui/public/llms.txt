@@ -2,9 +2,9 @@
 
 > Bring in your Kindle highlights, Readwise, books and saved links. Noeis connects each new thing you read to what you already know, and grows a wiki of your own that cites every source.
 
-- **Bring it in.** Start with saved articles, Kindle highlights, Readwise, or a passage from a book on your desk.
-- **Find it again.** See where a new passage agrees or disagrees with something you read before.
-- **Build from it.** Bring related passages into a draft or a Wiki with their citations attached. Claude Code, Codex and other agents can read it too.
+- **Save a passage.** Start with a book, a saved article or a Kindle highlight.
+- **Find a connection.** Compare it with a passage you’ve saved before.
+- **Try your own words.** Write a draft with citations back to both passages.
 
 ## For agents
 

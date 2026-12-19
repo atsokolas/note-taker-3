@@ -107,41 +107,56 @@ const renderPublicPage = (context, body) => `<div id="public-site">
 <footer class="public-site__wrap public-site__footer">${renderPublicFooter()}</footer>
 </div>`;
 
-const renderLandingIntro = (home = HOME) => `
-  <h1>${escapeHtml(home.headline)}</h1>
-  <p class="public-site__deck">${escapeHtml(home.lede)}</p>
-  <div class="public-site__actions">${signup({ entry: 'home', pageType: 'home', cta: 'hero' })}${link(home.evidenceCta.label, home.evidenceCta.href, 'public-site__action')}</div>`;
+const renderLandingPath = (home = HOME) => {
+  const { sources, statements, evidenceCta } = home;
+  const start = cta => signup({ entry: 'home', pageType: 'home', cta });
+  const passageId = i => `passage-${i + 1}`;
+  return `<div class="public-site__wrap garden">
+  <div class="garden__hero">
+    <div>
+      <h1>${escapeHtml(home.headline)}</h1>
+      <p class="public-site__deck">${escapeHtml(home.lede)}</p>
+      <div class="public-site__actions">${start('hero')}${link(evidenceCta.label, evidenceCta.href, 'public-site__action')}</div>
+    </div>
+  </div>
+  <div class="garden__walk" id="how-it-works">
+    <svg aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none" fill="none">
+      <path d="M698 0C930 76 620 127 538 221S511 327 366 403S-61 511 344 617S733 742 615 811Q550 850 642 851" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    </svg>
+    ${sources.map((source, i) => `<section class="garden__passage" id="${passageId(i)}" tabindex="-1">
+      <h2>${escapeHtml(statements[i].title)}</h2>
+      <blockquote>“<mark>${escapeHtml(source.passage)}</mark>”</blockquote>
+      <p>From <cite>${escapeHtml(source.title)}</cite> by ${escapeHtml(source.author)}</p>
+    </section>`).join('\n')}
+    <section class="garden__writing">
+      <h2>${escapeHtml(statements[sources.length].title)}</h2>
+      <p class="garden__draft">${sources.map((source, i) => `${escapeHtml(source.thought)}&#8288;<sup><a href="#${passageId(i)}" aria-label="Return to ${escapeHtml(source.title)}">${i + 1}</a></sup>`).join(' ')}</p>
+      <ol>${sources.map((source, i) => `<li><cite>${link(source.title, '#' + passageId(i))}</cite> by ${escapeHtml(source.author)}</li>`).join('')}</ol>
+      <small>Illustrative draft with fictional sources</small>
+    </section>
+  </div>
+  <section class="garden__close">
+    <h2>${escapeHtml(home.closing)}</h2>
+    <p class="public-site__deck">${escapeHtml(home.citation)}</p>
+    ${start('closing')}
+  </section>
+</div>`;
+};
 
-const renderLandingSpecimen = (home = HOME, specimen) => `
-  <figcaption class="public-site__fine public-site__specimen-head"><img class="public-site__mark" src="/public-site/mark.svg" alt="">
-    <span>${specimen ? 'Public Wiki excerpt' : 'Public Wiki'}</span>${specimen ? `<span>${escapeHtml(specimen.collectionName)}</span>` : ''}
-  </figcaption>
-  <h2>${escapeHtml(specimen?.title || home.evidenceCta.title)}</h2>
-  ${specimen ? `<p class="public-site__sample-claim">${escapeHtml(specimen.claim)}</p>
-    <details open class="public-site__citation">
-      <summary><span class="public-site__citation-number" aria-hidden="true">${escapeHtml(specimen.sourceNumber)}</span><span>${escapeHtml(specimen.source.title)}</span></summary>
-      <blockquote>“${escapeHtml(specimen.source.snippet)}”</blockquote>
-      ${link('Read the original source', specimen.source.url, 'public-site__action', outward)}
-    </details>` : link('Read the public Wiki', home.evidenceCta.href, 'public-site__action public-site__specimen-link', outward)}`;
+const renderLandingExamples = (home = HOME, specimen) => `
+  <h2>${escapeHtml(specimen?.title || home.evidenceCta.title)}</h2>${specimen ? `
+    <p>${escapeHtml(specimen.claim)}</p>
+    <blockquote>“${escapeHtml(specimen.source.snippet)}” <cite>${escapeHtml(specimen.source.title)}</cite></blockquote>
+    ${link('Read the original source', specimen.source.url, 'public-site__action', outward)}` : ''}
+  ${link('Read the public Wiki', home.evidenceCta.href, 'public-site__action', outward)}
+  <p>Use <strong>Add to my library</strong> to copy a public Wiki into your Library. You can choose to connect your library so Claude Code, Codex and other agents can read it too.</p>
+  <div class="public-site__actions">${examples.map(example => link(example.title, example.href, 'public-site__action', outward)).join('')}${link('Browse the guides', '/guides', 'public-site__action', rightward)}</div>`;
 
-const renderLandingBody = (home = HOME) => `
-<div class="public-site__wrap public-site__home-hero">
-  <div class="public-site__home-intro">${renderLandingIntro(home)}</div>
-  <figure class="public-site__specimen">${renderLandingSpecimen(home)}</figure>
-</div>
-${renderLandingSections(home)}`;
-
-const renderLandingSections = (home = HOME) => `
-<section id="how-it-works" class="public-site__wrap public-site__section steps">
-  <h2>From reading to writing</h2>
-  <div class="public-site__steps-grid">${home.statements.map(({ title, copy }) => `<div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(copy)}</p></div>`).join('')}</div>
-  ${link('Browse the guides', '/guides', 'public-site__action', rightward)}
-</section>
-<section class="public-site__wrap public-site__section public-site__examples">
-  <div class="public-site__section-head"><h2>Wikis you can open</h2>${link('All public examples', '/examples', 'public-site__action', outward)}</div>
-  <p>Read a public Wiki, follow its sources, or use <strong>Add to my library</strong> to copy it into your Library.</p>
-  <div class="public-site__examples-grid">${examples.map(example => link(example.title, example.href, 'public-site__example-link', outward)).join('')}</div>
-</section>`;
+const renderLandingBody = (home = HOME) => `${renderLandingPath(home)}
+<details class="public-site__wrap garden__examples">
+  <summary>${escapeHtml(home.more)}</summary>
+  <div>${renderLandingExamples(home)}</div>
+</details>`;
 
 const renderStarterPackCards = () => examples.map((pack) => `
       <li><a class="public-site__guide-row" data-cta="example_card" href="${escapeHtml(pack.href)}"><div>
@@ -226,9 +241,8 @@ module.exports = {
   renderPublicFooter,
   renderPublicPage,
   renderLandingBody,
-  renderLandingIntro,
-  renderLandingSpecimen,
-  renderLandingSections,
+  renderLandingPath,
+  renderLandingExamples,
   renderExamplesBody,
   renderGuidesBody,
   renderGuideBody
