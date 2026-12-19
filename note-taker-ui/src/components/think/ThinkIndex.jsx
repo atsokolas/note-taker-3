@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { questionSources } from '../../api/readingRoom';
+import { ReadingItemMove } from '../library/ReadingMove';
 import { readPath, duration } from '../library/readingModel';
 import '../../styles/reading.css';
 import ThinkMark from './ThinkMark';
@@ -86,10 +87,13 @@ const ThinkIndex = ({ view, items, onOpen, onName, creating, restoring }) => {
                   <path d="M35 1Q18 1 18 15V56Q18 70 1 70Q18 70 18 84V125Q18 139 35 139" fill="none" stroke="var(--noeis-thread)" vectorEffect="non-scaling-stroke" />
                 </svg>
                 {sources[item.id].map(source => (
-                  <Link key={source.id} to={readPath(source)} state={{ resumeReading: true }}>
-                    <span>{source.title}<small>{source.reason || source.by}</small></span>
-                    <small>{duration(source)}</small>
-                  </Link>
+                  <span className="reading-line" key={source.id}>
+                    <Link to={readPath(source)} state={{ resumeReading: true }}>
+                      <span>{source.title}<small>{source.reason || source.by}</small></span>
+                      <small>{duration(source)}</small>
+                    </Link>
+                    <ReadingItemMove item={source} />
+                  </span>
                 ))}
                 <button type="button" onClick={() => onOpen(item)}>Add a thought</button>
               </div>}

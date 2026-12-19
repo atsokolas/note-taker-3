@@ -37,7 +37,8 @@ export const duration = item => {
 export const eveningChoices = (list, budget) => {
   const first = list.reading[0] || list.next[0];
   if (!first) return [];
-  const available = budget - (first.left || first.minutes || Infinity);
-  const rest = list.next.filter(item => item !== first && item.minutes && item.minutes <= available);
+  const time = item => item.left || item.minutes || Infinity;
+  const available = budget - time(first);
+  const rest = list.next.filter(item => item !== first && time(item) <= available);
   return [first, ...rest];
 };

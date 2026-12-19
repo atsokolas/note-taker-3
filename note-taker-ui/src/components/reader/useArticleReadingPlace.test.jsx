@@ -100,6 +100,29 @@ test.each(['highlight', 'search passage', 'URL passage'])(
     hook.unmount();
   }
 );
+test('flushes before a manual move and does not stamp it again on exit', async () => {
+  const flushRef = { current: null };
+  const hook = await open({ flushRef });
+  await move(2, false);
+  expect(saveArticleReadingState).not.toHaveBeenCalled();
+  await act(async () => { await flushRef.current(); });
+  expect(saveArticleReadingState).toHaveBeenCalledTimes(1);
+  hook.unmount();
+  expect(saveArticleReadingState).toHaveBeenCalledTimes(1);
+  expect(flushRef.current).toBeNull();
+});
+
+test('a failed paragraph write can be retried before changing the reading list', async () => {
+  const flushRef = { current: null };
+  const hook = await open({ flushRef });
+  await move(2, false);
+  saveArticleReadingState.mockRejectedValueOnce(new Error('offline'));
+  await expect(flushRef.current()).rejects.toThrow('Could not save your place');
+  await flushRef.current();
+  hook.unmount();
+  expect(saveArticleReadingState).toHaveBeenCalledTimes(2);
+});
+
 test('flushes a changed place before leaving and does not write after a passive scroll', async () => {
   const hook = await open();
   await act(async () => {

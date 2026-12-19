@@ -120,6 +120,15 @@ const server = app.listen(0, '127.0.0.1', async () => {
     assert.strictEqual(home.body.placementAt, null);
     assert.strictEqual(home.body.placementReason, '');
 
+    for (const placement of ['reading', 'inbox', 'later']) {
+      const moved = await request(`/articles/${ARTICLE_ID}/placement`, { method: 'PATCH', body: { placement } });
+      assert.strictEqual(moved.response.status, 200);
+      assert.strictEqual(moved.body.placement, placement);
+      assert.ok(moved.body.placementAt);
+      assert.strictEqual(moved.body.evergreen, true);
+    }
+    await request(`/articles/${ARTICLE_ID}/placement`, { method: 'PATCH', body: { placement: 'stream' } });
+
     const bad = await request(`/articles/${ARTICLE_ID}/placement`, {
       method: 'PATCH',
       body: { placement: 'starred' }

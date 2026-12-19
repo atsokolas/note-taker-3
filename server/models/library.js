@@ -122,7 +122,7 @@ const articleSchema = new mongoose.Schema({
   /* Placement is the Hey pile. Keep is forever and orthogonal. Later is owed
      a move; set aside is at hand this week; stream is home. Agents may move
      piles too (place_article), as they may delete what they wrote. */
-  placement: { type: String, enum: ['stream', 'later', 'setAside'], default: 'stream', index: true },
+  placement: { type: String, enum: ['stream', 'later', 'setAside', 'reading', 'inbox'], default: 'stream', index: true },
   readingClosedAt: Date,
   placementAt: { type: Date, default: null },
   placementReason: { type: String, default: '', trim: true },

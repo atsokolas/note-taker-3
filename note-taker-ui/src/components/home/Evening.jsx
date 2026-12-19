@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { duration, eveningChoices, readPath, useReading } from '../library/readingModel';
+import { ReadingItemMove } from '../library/ReadingMove';
 import { readingSections } from '../library/LibraryLinks';
 
 const lines = (count, draw) => Array.from({ length: count }, (_, i) => draw(i / count, i));
@@ -29,8 +30,9 @@ const landscape = (
   </svg>
 );
 
-function Choice({ item, resume, alternate, onSwap }) {
+function Choice({ item, resume, alternate, onSwap, refresh }) {
   const section = resume ? readingSections.reading : readingSections.next;
+  const started = item.ratio > 0 || item.book;
   return <div className="evening__choice">
     <div className="reading-line">
       <Link to={'/library#' + section.id}>{alternate ? 'Also in ' : ''}{section.label}</Link>
@@ -42,7 +44,8 @@ function Choice({ item, resume, alternate, onSwap }) {
       {item.ratio > 0 && <span>{Math.round(item.ratio * 100)}% through</span>}
     </div>
     <div className="reading-line">
-      <Link to={readPath(item)} state={{ resumeReading: true }}>{resume ? 'Resume reading' : 'Start reading'}</Link>
+      <Link to={readPath(item)} state={{ resumeReading: true }}>{started ? 'Resume reading' : 'Start reading'}</Link>
+      <ReadingItemMove item={item} current={section} onMoved={refresh} />
       {onSwap && <button type="button" onClick={onSwap}>Show another</button>}
     </div>
   </div>;
@@ -65,15 +68,18 @@ export default function Evening() {
     </div>
     {landscape}
     {first && <div className="evening__pair">
-      <Choice item={first} resume={resume} />
-      {next && <Choice item={next} alternate={!resume} onSwap={others.length > 1 ? () => choose(choice + 1) : null} />}
+      <Choice item={first} refresh={refresh} resume={resume} />
+      {next && <Choice item={next} refresh={refresh} alternate={!resume} onSwap={others.length > 1 ? () => choose(choice + 1) : null} />}
     </div>}
     {list?.reading.length > 1 && <div className="evening__open">
       <h3>Also reading</h3>
       {list.reading.slice(1).map(item => (
-        <Link key={item.id} to={readPath(item)} state={{ resumeReading: true }}>
-          <span>{item.title}</span><span>{item.book ? 'Book' : item.by}</span><span>{duration(item)}</span>
-        </Link>
+        <div className="reading-line" key={item.id}>
+          <Link to={readPath(item)} state={{ resumeReading: true }}>
+            <span>{item.title}</span><span>{item.book ? 'Book' : item.by}</span><span>{duration(item)}</span>
+          </Link>
+          <ReadingItemMove item={item} current={readingSections.reading} onMoved={refresh} />
+        </div>
       ))}
     </div>}
     <div className="reading-line evening__foot">

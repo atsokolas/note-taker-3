@@ -1,4 +1,5 @@
 import React, { Profiler, useEffect, useMemo, useRef, useState } from 'react';
+import ReadingMove from './ReadingMove';
 import { Link } from 'react-router-dom';
 import { SectionHeader } from '../ui';
 import VirtualList from '../virtual/VirtualList';
@@ -73,6 +74,7 @@ const LibrarySourceRow = React.memo(({
   row,
   onOpenSource,
   onMoveArticle,
+  onPlace,
   articleById = null,
   selected = false,
   variant = 'default',
@@ -207,6 +209,7 @@ const LibrarySourceRow = React.memo(({
           </div>
         ) : null}
       </div>
+      {onPlace && source.type === 'article' && <ReadingMove title={source.title} onMove={value => onPlace(source.id, value)} />}
       {!isRoom && canMove ? (
         <button
           className="library-article-row-action"
@@ -233,6 +236,7 @@ const LibrarySourceList = ({
   emptyLabel,
   onOpenSource,
   onMoveArticle,
+  onPlace,
   articles = [],
   scope = 'all',
   query = '',
@@ -285,6 +289,7 @@ const LibrarySourceList = ({
           row={row}
           onOpenSource={onOpenSource}
           onMoveArticle={onMoveArticle}
+          onPlace={onPlace}
           articleById={articleById}
           selected={selected}
           variant={variant}

@@ -16,6 +16,7 @@ const row = {
   _id: 'a',
   title: 'A quiet reading',
   placement: 'later',
+  readingPlacement: 'later',
   evergreen: true,
   opening: 'The real passage that the reader can return to.'
 };
@@ -41,6 +42,21 @@ beforeEach(() => {
   });
   getLibraryCollectionTraces.mockResolvedValue([]);
 });
+test.each(['row', 'preview'])('moves an article from its %s without opening the reader', async surface => {
+  const onPlace = jest.fn().mockResolvedValue({ placement: 'reading' });
+  const onSelectArticle = jest.fn();
+  renderCollection({ onPlace, onSelectArticle });
+  const title = await screen.findByRole('button', { name: row.title });
+  const area = surface === 'row' ? title.closest('li') : screen.getByRole('complementary', { name: row.title });
+  const menu = within(area).getByRole('combobox', { name: /Move A quiet reading/ });
+  expect(menu).toHaveDisplayValue('Up next');
+  fireEvent.click(menu);
+  fireEvent.change(menu, { target: { value: 'reading' } });
+  await waitFor(() => expect(onPlace).toHaveBeenCalledWith('a', 'reading'));
+  expect(onSelectArticle).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: /Close Peek/ })).toBeInTheDocument();
+});
+
 afterEach(() => {
   clearCached();
   localStorage.removeItem('token');

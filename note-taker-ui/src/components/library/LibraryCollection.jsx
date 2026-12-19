@@ -6,6 +6,7 @@ import React, {
   useRef,
   useState
 } from 'react';
+import ReadingMove from './ReadingMove';
 import { Link } from 'react-router-dom';
 import { getLibraryCollectionTraces } from '../../api/libraryCollection';
 import {
@@ -284,7 +285,7 @@ export default function LibraryCollection({
       }
       if (
         event.key === '/' &&
-        !event.target.closest?.('input,textarea,[contenteditable="true"]')
+        !event.target.closest?.('input,textarea,select,[contenteditable="true"]')
       ) {
         event.preventDefault();
         search.current?.focus();
@@ -488,7 +489,7 @@ export default function LibraryCollection({
                         onDragStart={(event) => beginArticleDrag(event, row._id)}
                       >
                         <div className="library-source-face" onClick={event => {
-                          if (!event.target.closest('button, a, input, summary') && !window.getSelection()?.toString()) open(row);
+                          if (!event.target.closest('button, a, input, select, summary') && !window.getSelection()?.toString()) open(row);
                         }}>
                           <div>
                             <button
@@ -502,11 +503,6 @@ export default function LibraryCollection({
                               {[
                                 sourceLabel(row),
                                 row.folder?.name,
-                                row.placement === 'later' && !nightstand
-                                  ? 'On the nightstand'
-                                  : row.placement === 'setAside'
-                                    ? 'On the desk'
-                                    : '',
                                 nightstand && row.minutes ? `${row.minutes} min` : '',
                                 !nightstand && row.createdAt
                                   ? new Date(row.createdAt).toLocaleDateString(
@@ -541,6 +537,7 @@ export default function LibraryCollection({
                               </p>
                             ) : null}
                           </div>
+                          {onPlace && !row.book && <ReadingMove title={sourceTitle(row)} placement={row.readingPlacement} onMove={value => onPlace(row._id, value)} />}
                           <button
                             className="library-peek-trigger"
                             aria-expanded={peek?._id === row._id}

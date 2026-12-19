@@ -4,6 +4,7 @@ import { useFirstContent } from '../../navigation/firstContent';
 import { setArticlePlacement } from '../../api/articles';
 import { declineWriter, orderReading } from '../../api/readingRoom';
 import { addWriter, markPieceRead, openPiece, readWriter } from '../../api/writers';
+import { ReadingItemMove } from './ReadingMove';
 import LibraryPasteLink from './LibraryPasteLink';
 import WriterCover from './WriterCover';
 import { lastDay } from './Writers';
@@ -114,6 +115,7 @@ export default function Reading({ shelves }) {
       <h2 id={id} tabIndex={-1}>{label}</h2>
       {!rows.length ? <p className="reading-hint">{placeholder}</p> : <ol>{rows.map((item, index) => {
         const { id, writer, ratio } = item;
+        const menu = <ReadingItemMove item={item} current={readingSections[lane]} onMoved={refresh} />;
         const aging = lane === 'saw' && item.age > .75;
         return <li className="reading-row" key={id} data-fading={aging || undefined} data-position={lane === 'next' ? index : undefined}>
           {lane === 'next' && rows.length > 1 && <Grip item={item} index={index} last={index === rows.length - 1} move={move} />}
@@ -123,19 +125,24 @@ export default function Reading({ shelves }) {
             <small>{writer ? writer.name + ', No. ' + writer.current.number + ' of ' + writer.count : item.via || item.reason || item.by}
               {aging && ' · ' + Math.floor(item.age * list.sawDays / 7) + ' weeks ago'}</small>
           </div>
-          {ratio > 0 && <progress aria-label="Reading progress" value={ratio} max="1" />}
+          {lane === 'reading' && ratio > 0 && <progress aria-label="Reading progress" value={ratio} max="1" />}
           <span className="reading-time">
             {lane === 'next' && writer && !item.minutes
               ? <button type="button" onClick={() => act(() => openPiece(writer._id, writer.current.index), 'Saved the essay in Library.')}>Get reading time</button>
               : duration(item)}
           </span>
           {lane === 'reading' && <div className="reading-actions">
-            <Link to={readPath(item)} state={{ resumeReading: true }}>Resume</Link>
+            <Link to={readPath(item)} state={{ resumeReading: true }}>{ratio || item.book ? 'Resume' : 'Start reading'}</Link>
+            {menu}
             {!item.book && <button type="button" onClick={() => act(() => writer ? markPieceRead(writer._id, writer.current.index) : setArticlePlacement(id, 'stream'), 'Marked as read.')}>Mark as read</button>}
           </div>}
-          {lane === 'next' && <span className="reading-when">{item.minutes ? item.minutes <= list.shortMinutes ? 'tonight' : 'this weekend' : ''}</span>}
+          {lane === 'next' && <span className="reading-when">
+            {item.minutes ? (item.left || item.minutes) <= list.shortMinutes ? 'tonight' : 'this weekend' : ''}
+            {menu}
+          </span>}
           {lane === 'saw' && <div className="reading-actions">
             <button type="button" onClick={() => act(() => setArticlePlacement(id, 'later'), 'Added to Up next.')}>Add to Up next</button>
+            <button type="button" onClick={() => act(() => setArticlePlacement(id, 'reading'), 'Added to Reading now.')}>Reading now</button>
             <button type="button" onClick={() => act(() => setArticlePlacement(id, 'stream'), 'Moved to Underneath.')}>Archive</button>
           </div>}
           {writer && <Contents writer={writer} />}

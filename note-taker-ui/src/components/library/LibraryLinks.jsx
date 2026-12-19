@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import '../../styles/reading.css';
 
 export const readingSections = {
-  reading: { id: 'reading-now', label: 'Reading now' },
-  next: { id: 'up-next', label: 'Up next' },
-  saw: { id: 'inbox', label: 'Inbox' }
+  reading: { id: 'reading-now', placement: 'reading', label: 'Reading now' },
+  next: { id: 'up-next', placement: 'later', label: 'Up next' },
+  saw: { id: 'inbox', placement: 'inbox', label: 'Inbox' }
 };
 
 export const readingShortcuts = [readingSections.next, readingSections.saw];

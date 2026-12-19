@@ -37,6 +37,7 @@ const PlacementSwitch = ({
   folderName = '',
   asFeed = false,
   compact = false,
+  reminderOnly = false,
   onChange,
   now = Date.now()
 }) => {
@@ -140,12 +141,13 @@ const PlacementSwitch = ({
     /* "Just remind me — leave it where it is" sends the piece home and keeps
        the morning: a nudge that moves nothing is a real thing to want. */
     if (option.inPlace) {
-      await slideTo('stream');
+      if (!reminderOnly) await slideTo('stream');
       return promise({ dueAt: remindPresets(new Date(now))[1].dueAt });
     }
     return promise({ dueAt: option.dueAt, cadence: option.cadence });
   };
 
+  if (reminderOnly && !cap) return null;
   return (
     <div className={`placement-switch${compact ? ' is-compact' : ''}`}>
       {/* A group of toggles, not a radio group. A radio group needs a chosen
@@ -155,9 +157,9 @@ const PlacementSwitch = ({
       <div
         className="placement-switch__capsule"
         role="group"
-        aria-label="Where this sits"
+        aria-label={reminderOnly ? 'Reminder' : 'Where this sits'}
       >
-        {positions.map(({ position, label, active, phrase }) => (
+        {!reminderOnly && positions.map(({ position, label, active, phrase }) => (
           <button
             key={position}
             type="button"
@@ -185,7 +187,7 @@ const PlacementSwitch = ({
             disabled={busy}
             onClick={() => setOpen(current => !current)}
           >
-            {cap.day || '—'}
+            {cap.day || (reminderOnly ? 'Remind me' : '—')}
           </button>
         ) : null}
       </div>

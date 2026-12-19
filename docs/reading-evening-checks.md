@@ -6,6 +6,7 @@ Use an isolated test account. This change reads article placements, reading posi
 
 - Home starts with the most recently visited open piece. With no open pieces it starts at the top of Up next. The second suggestion is the first chosen item whose measured duration fits the remaining time. No duration or no fit means no second suggestion. The time menu never changes order.
 - Reading omits hidden, archived, debug and finished sources. A writer has one ribbon. Choosing a different essay changes the ribbon, preserving earlier paragraph positions. A second deliberate save from the same site can offer a collection. Sites already collected or declined stay quiet.
+- An explicit choice takes precedence over previous reading progress. The next saved paragraph brings the article back to Reading now. Moving to Inbox starts a new 30-day window, including for older articles.
 - Inbox holds recent undecided material. Archive moves an item to Underneath. The 30-day window only applies to undecided arrivals. The clock never advances a writer.
 - Questions show sources linked through saved passages, blocks or highlights. Questions without a match still open in the same editor.
 
@@ -18,6 +19,9 @@ Use an isolated test account. This change reads article placements, reading posi
 5. Choose Add to Up next and Archive on different Inbox rows. Check the first in Up next, the second in Underneath and both in All sources. Check the fading treatment at four weeks and the archive after day 30.
 6. In Think, open Add a thought, write, leave and reopen. Confirm the note survived and each source opens the correct article. Check a second account cannot read those links or order another person’s articles.
 7. Check 1440, 1320 and 430 pixel widths for clipped paste text, covers, order controls, and horizontal overflow. Repeat on a physical iPad with touch and Safari when available.
+
+8. From the reader header or bottom bar, move a partly read article to Up next just after scrolling. Follow the sidebar link immediately, then reload. Check the article appears once and resumes at the saved paragraph. Move it to Inbox, then choose Reading now without scrolling.
+9. Use Move to… on a search result and its preview. Keep the reader closed. Reload and verify the chosen list appears on the row. Check the same choice from Home and My questions. A move on a writer applies to the current essay and preserves its place in the sequence.
 
 ## Local evidence
 

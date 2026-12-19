@@ -33,6 +33,7 @@ export default function useArticleReadingPlace({
   contentKey,
   explicitDestination,
   focusOnArrival,
+  flushRef,
   enabled
 }) {
   const explicit = useRef(explicitDestination);
@@ -58,7 +59,7 @@ export default function useArticleReadingPlace({
       focused,
       lastKey = '',
       pending = null,
-      inFlight = false;
+      inFlight = null;
     const visible = () =>
       readingCandidates(root).find((node) => {
         const rect = node.getBoundingClientRect();
@@ -92,18 +93,24 @@ export default function useArticleReadingPlace({
       if (!pending || keyOf(pending) === lastKey || inFlight) return;
       const place = pending;
       pending = null;
-      inFlight = true;
       try {
-        await saveArticleReadingState(articleId, place, { keepalive });
+        inFlight = saveArticleReadingState(articleId, place, { keepalive });
+        await inFlight;
         lastKey = keyOf(place);
       } catch (_) {
         // A failed background write never interrupts reading. Retain for a
         // later settled movement, visibility flush, or a return to this tab.
         pending = pending || place;
       } finally {
-        inFlight = false;
+        inFlight = null;
         if (pending && keyOf(pending) !== keyOf(place)) persist(!active);
       }
+    };
+    // Save the paragraph before a manual move, even inside the scroll debounce.
+    if (flushRef) flushRef.current = async () => {
+      while (inFlight) await inFlight;
+      await persist();
+      if (pending && keyOf(pending) !== lastKey) throw new Error('Could not save your place.');
     };
     /* The marks say where you were until you start reading again. */
     const unmark = () => {
@@ -163,7 +170,7 @@ export default function useArticleReadingPlace({
         return;
       if (
         event.target?.closest?.(
-          'input, textarea, [contenteditable="true"], [role="dialog"]'
+          'input, textarea, select, [contenteditable="true"], [role="dialog"]'
         )
       )
         return;
@@ -196,6 +203,7 @@ export default function useArticleReadingPlace({
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('pagehide', pagehide);
     return () => {
+      if (flushRef) flushRef.current = null;
       persist(true);
       active = false;
       window.clearTimeout(timer);
@@ -211,6 +219,6 @@ export default function useArticleReadingPlace({
       document.removeEventListener('visibilitychange', hide);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [articleId, contentKey, contentRef, enabled, focusOnArrival]);
+  }, [articleId, contentKey, contentRef, enabled, focusOnArrival, flushRef]);
   return arrival.articleId === articleId ? arrival.value : 'pending';
 }

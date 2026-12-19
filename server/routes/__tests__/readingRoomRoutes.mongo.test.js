@@ -108,6 +108,23 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     ] } } });
     const linked = await (await fetch(url + '/questions?ids=' + q._id)).json();
     assert.deepEqual(linked[q._id].map(item => item.title), ['A']);
+    // Moving an old, partly read article is independent of its source age or saved paragraph.
+    const choose = async (article, placement) => {
+      await Article.updateOne({ _id: article._id }, { $set: { placement, placementAt: new Date() } });
+      return read();
+    };
+    assert.ok((await choose(oldest, 'reading')).reading.some(item => item.id === String(oldest._id)));
+    await ArticleReadingState.create({ userId, articleId: oldest._id, ratio: 0.4, visitedAt: new Date(),
+      anchor: { text: 'kept paragraph', startOffsetApprox: 42 } });
+    const deferred = await choose(oldest, 'later');
+    assert.ok(!deferred.reading.some(item => item.id === String(oldest._id)));
+    assert.equal(deferred.next.find(item => item.id === String(oldest._id)).ratio, 0.4);
+    const inbox = await choose(oldest, 'inbox');
+    assert.ok(inbox.saw.some(item => item.id === String(oldest._id) && item.age < 0.01));
+    assert.ok(!inbox.next.some(item => item.id === String(oldest._id)));
+    await ArticleReadingState.updateOne({ articleId: oldest._id }, { $set: { visitedAt: new Date(Date.now() + 1000) } });
+    assert.ok((await read()).reading.some(item => item.id === String(oldest._id)));
+    assert.equal((await ArticleReadingState.findOne({ articleId: oldest._id })).anchor.text, 'kept paragraph');
     const writer = await Writer.create({ userId, name: 'Writer', site: 'writer.test', foundIn: 'index',
       pieces: [{ title: 'A', url: a.url }, { title: 'B', url: 'http://www.writer.test/b#mark' }] });
     await ArticleReadingState.create({ userId, articleId: b._id, ratio: 0.5, visitedAt: new Date(),
@@ -116,6 +133,12 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     await writer.save();
     assert.equal(writer.ribbon, 1);
     assert.equal((await read()).reading.find(item => item.title === 'B').writer.name, 'Writer');
+    const parked = await choose(b, 'later');
+    assert.equal(parked.next.filter(item => item.title === 'B').length, 1);
+    assert.equal(parked.next.find(item => item.title === 'B').id, String(writer._id));
+    assert.ok(!parked.reading.some(item => item.title === 'B'));
+    assert.equal((await choose(b, 'inbox')).saw.find(item => item.title === 'B').writer.name, 'Writer');
+    await choose(b, 'reading');
     require('../../services/writerArchive').finish(writer, 1);
     await writer.save();
     const after = await read();

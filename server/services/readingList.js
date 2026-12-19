@@ -8,6 +8,16 @@ const visible = { archived: { $ne: true }, hiddenFromHome: { $ne: true }, debugO
 const id = value => String(value);
 const date = value => new Date(value || 0).getTime();
 
+// A deliberate move wins over earlier progress. Reading further wins it back.
+const hasLaterMove = (row, place) =>
+  row.placement !== 'stream' && row.placementAt && date(row.placementAt) >= date(place?.visitedAt);
+
+const manualPlacement = (row, place) => {
+  if (!hasLaterMove(row, place)) return null;
+  if (row.placement === 'inbox' && date(row.placementAt) < Date.now() - SAW_DAYS * DAY) return null;
+  return row.placement === 'setAside' ? 'later' : row.placement;
+};
+
 const fields = {
   title: 1, author: 1, siteName: 1, url: 1, createdAt: 1, placement: 1, placementAt: 1,
   placementReason: 1, readingClosedAt: 1, finishedOn: 1, 'pencil.agent': 1, 'importMeta.provider': 1,
@@ -38,10 +48,13 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
     readWriters({ Writer, Article, ArticleReadingState, userId, positions }),
     User.findById(userId).select('readingOrder declinedWriterSites').lean()
   ]);
+  const ribbonIds = volumes.map(({ writer }) => writer.pieces[writer.ribbon]?.articleId).filter(Boolean);
   const rows = await Article.aggregate([
     { $match: { userId, ...visible, finishedOn: { $in: [null, ''] }, $or: [
-      { placement: { $in: ['later', 'setAside'] } },
+      { placement: { $in: ['later', 'setAside', 'reading'] } },
+      { placement: 'inbox', placementAt: { $gte: since } },
       { createdAt: { $gte: since } },
+      { _id: { $in: ribbonIds } },
       { _id: { $in: places.filter(p => p.ratio > 0 && p.ratio < FINISHED).map(p => p.articleId) } },
       { url: BOOK_URL, 'highlights.page': { $exists: true } }
     ] } },
@@ -51,44 +64,52 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
     ], as: 'feed' } }
   ]).option({ maxTimeMS: 10000 });
   const byArticle = byPlace(places);
-  const bound = new Set();
-  const ribbons = new Set();
-  for (const { writer } of volumes) {
-    const currentPiece = writer.pieces[writer.ribbon];
-    if (currentPiece?.articleId && !currentPiece.readAt) ribbons.add(id(currentPiece.articleId));
-    for (const piece of writer.pieces) {
-      if (piece.articleId) bound.add(id(piece.articleId));
+  const bound = new Map();
+  const ribbons = new Map();
+  const finished = [];
+  for (const volume of volumes) {
+    for (const piece of volume.writer.pieces) {
+      if (piece.articleId) bound.set(id(piece.articleId), piece.readAt || volume.writer.updatedAt);
     }
+    const writer = writerView(volume);
+    if (writer.done || !writer.current) finished.push({ id: writer._id, name: writer.name });
+    else ribbons.set(id(writer.current.articleId || writer._id), writer);
   }
+
   const current = new Map();
   const reading = [], next = [], saw = [];
   for (const row of rows) {
-    const place = byArticle.get(id(row._id));
-    const item = source(row, place);
-    if ((bound.has(item.id) && !ribbons.has(item.id)) || item.ratio >= FINISHED || (row.readingClosedAt && date(row.readingClosedAt) >= date(place?.visitedAt))) continue;
-    if (item.ratio > 0 || (item.book && (item.page || row.url.startsWith('import://book/')))) {
-      item.at = place?.visitedAt || row.lastMark || row.createdAt;
-      current.set(item.id, item);
+    const key = id(row._id);
+    const place = byArticle.get(key);
+    const writer = ribbons.get(key);
+    const chosen = hasLaterMove(row, place);
+    const queued = ['later', 'setAside'].includes(row.placement);
+    if (bound.has(key) && !writer && (!chosen || date(row.placementAt) <= date(bound.get(key)))) continue;
+    if (writer) ribbons.delete(key);
+    if (row.readingClosedAt && date(row.readingClosedAt) >= date(place?.visitedAt)) continue;
+    if (place?.ratio >= FINISHED && !chosen) continue;
+    const item = source(row, place?.ratio >= FINISHED ? null : place);
+    if (writer) item.writer = writer;
+    if ((item.ratio > 0 && !chosen) || row.placement === 'reading' ||
+        (item.book && (item.page || row.url.startsWith('import://book/')))) {
+      item.at = chosen ? row.placementAt : place?.visitedAt || row.lastMark || row.createdAt;
+      current.set(key, item);
       reading.push(item);
-    } else if (bound.has(item.id)) continue;
-    else if (['later', 'setAside'].includes(row.placement)) {
-      next.push({ ...item, at: row.placementAt || row.createdAt });
-    } else if (!item.book && !row.lastMark && row.createdAt >= since && !row.placementAt) {
-      const provider = row.importMeta?.provider;
+    } else if (queued || (writer && row.placement !== 'inbox')) {
+      next.push({ ...item, id: writer ? id(writer._id) : key, at: row.placementAt || writer?.foundAt || row.createdAt });
+    } else {
+      const inbox = row.placement === 'inbox';
+      const at = inbox ? row.placementAt : row.createdAt;
+      if (item.book || at < since || (!inbox && (row.lastMark || row.placementAt))) continue;
       const via = row.pencil ? savedBy(row)
         : row.feed[0] ? 'New from ' + row.feed[0].name
-        : provider === 'url' ? 'Pasted link' : item.by || 'Saved link';
-      saw.push({ ...item, via, at: row.createdAt, age: (now - date(row.createdAt)) / (SAW_DAYS * DAY) });
+        : row.importMeta?.provider === 'url' ? 'Pasted link' : item.by || 'Saved link';
+      saw.push({ ...item, via, at, age: (now - date(at)) / (SAW_DAYS * DAY) });
     }
   }
-  const finished = [];
-  for (const volume of volumes) {
-    const writer = writerView(volume);
+  for (const writer of ribbons.values()) {
     const piece = writer.current;
-    if (writer.done || !piece) { finished.push({ id: writer._id, name: writer.name }); continue; }
-    const active = current.get(id(piece.articleId));
-    if (active) active.writer = writer;
-    else next.push({ id: id(writer._id), title: piece.title, minutes: piece.minutes, by: writer.name, writer, at: writer.foundAt });
+    next.push({ id: id(writer._id), title: piece.title, minutes: piece.minutes, by: writer.name, writer, at: writer.foundAt });
   }
   const order = new Map((account?.readingOrder || []).map((key, i) => [id(key), i]));
   const rank = item => order.get(item.id) ?? order.size;
@@ -135,4 +156,4 @@ const questionSources = async ({ Article, Question, ArticleReadingState }, userI
     .map(row => source(row, places.get(id(row._id))))]));
 };
 
-module.exports = { readingList, questionSources };
+module.exports = { manualPlacement, readingList, questionSources };

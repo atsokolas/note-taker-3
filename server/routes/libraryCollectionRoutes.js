@@ -3,6 +3,8 @@ const { stripTags, visibleFragment } = require('../services/readableArticle');
 const plainTextFrom = (value) => stripTags(value).replace(/\s+/g, ' ').trim();
 const { projectReadingPlace } = require('./articleReadingStateRoutes');
 const { readingMinutes, lengthProjection } = require('../services/nightstand');
+const { manualPlacement } = require('../services/readingList');
+const { BOOK_URL } = require('../services/import/exportFiles');
 const { forNowIds } = require('../services/home');
 const PREVIEW_LENGTH = 280;
 const MATCH_CONTEXT = 70;
@@ -291,12 +293,14 @@ const buildLibraryCollectionRouter = ({
           _id: String(row._id),
           title: row.title,
           url: row.url,
+          book: BOOK_URL.test(row.url),
           author: row.author,
           siteName: row.siteName,
           createdAt: row.createdAt,
           folder: row.folder || null,
           evergreen: Boolean(row.evergreen),
           placement: row.placement || 'stream',
+          readingPlacement: manualPlacement(row, readingState),
           placementAt: row.placementAt || null,
           placementReason: row.placementReason || '',
           pencil: row.pencil || null,
