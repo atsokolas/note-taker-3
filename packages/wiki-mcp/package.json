@@ -1,6 +1,6 @@
 {
   "name": "@noeis/wiki-mcp",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "mcpName": "io.github.atsokolas/noeis",
   "description": "MCP server for Noeis: one workspace you share with all your agents (Claude, ChatGPT, Codex, Cursor). Your reading, notes and cited wiki; agent writes stay in pencil until you ink them.",
   "repository": {

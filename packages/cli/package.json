@@ -1,6 +1,6 @@
 {
   "name": "@noeis/noeis-cli",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Noeis CLI: connect Claude Code, Codex, Cursor and other agents to the workspace you share with them; search, save, note, hand off and sync it as Markdown.",
   "type": "module",
   "bin": {
@@ -38,7 +38,7 @@
   ],
   "license": "ISC",
   "dependencies": {
-    "@noeis/wiki-mcp": "^0.5.2"
+    "@noeis/wiki-mcp": "^0.5.3"
   },
   "engines": {
     "node": ">=18.17"
