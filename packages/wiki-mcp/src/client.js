@@ -841,11 +841,11 @@ export class NoeisClient {
       .then(entry => ({ ...normalizeWork(entry), text: writingOf(entry) }));
   }
 
-  createWorkNote({ title, text = '', folderId, projectId, occurredOn, line } = {}) {
+  createWorkNote({ title, text = '', folderId, projectId, occurredOn, line, operationId } = {}) {
     const { timeZone } = here();
     return this.request('/api/work-notes', {
       method: 'POST',
-      body: { operationId: randomUUID(), timeZone, title, content: storedAs(line?.kind === 'jot', text), folder: folderId, project: projectId, occurredOn, workItem: line }
+      body: { operationId: operationId || randomUUID(), timeZone, title, content: storedAs(line?.kind === 'jot', text), folder: folderId, project: projectId, occurredOn, workItem: line }
     }).then(normalizeWork);
   }
 
@@ -883,10 +883,10 @@ export class NoeisClient {
     }).then(normalizeWorkFolder);
   }
 
-  listQuestions({ status, tag, conceptName, highlightId, notebookEntryId } = {}) {
+  listQuestions({ status, tag, conceptName, highlightId, notebookEntryId, limit } = {}) {
     return this.request('/api/questions', {
       query: { status, tag, conceptName, highlightId, notebookEntryId }
-    }).then(payload => normalizeArrayPayload(payload, 'questions').map(normalizeQuestion));
+    }).then(payload => normalizeArrayPayload(payload, 'questions').slice(0, limit).map(normalizeQuestion));
   }
 
   getQuestion({ questionId }) {
@@ -916,9 +916,9 @@ export class NoeisClient {
     }).then(normalizeQuestion);
   }
 
-  listConcepts() {
+  listConcepts({ limit } = {}) {
     return this.request('/api/concepts')
-      .then(payload => normalizeArrayPayload(payload, 'concepts').map(normalizeConcept));
+      .then(payload => normalizeArrayPayload(payload, 'concepts').slice(0, limit).map(normalizeConcept));
   }
 
   /* Reading one keeps everything the API sends — its workspace and layout are

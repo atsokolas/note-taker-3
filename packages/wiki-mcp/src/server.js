@@ -143,11 +143,11 @@ const WORK_LOOKUP_MS = 3000;
 const grantsWork = (client, grantedScopes) => {
   if (grantedScopes) return Promise.resolve(grantedScopes.includes('work'));
   let timer;
-  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(false), WORK_LOOKUP_MS); });
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), WORK_LOOKUP_MS); });
   const asked = Promise.resolve()
     .then(() => client.getConnectionInfo())
     .then(info => (info?.grant?.scopes || []).includes('work'))
-    .catch(() => false);
+    .catch(() => null);
   return Promise.race([asked, timeout]).finally(() => clearTimeout(timer));
 };
 
@@ -204,10 +204,14 @@ export const createMcpServer = ({ client, token, apiUrl, appUrl, grantedScopes, 
   // ChatGPT keeps its reviewed list whole; everyone else sees the toolsets asked for.
   const listable = () => {
     if (accessProfile === CHATGPT_ACCESS_PROFILE) return Promise.resolve(exposedTools);
-    listing ||= (requestedSets.has('work') || requestedSets.has('all')
-      ? Promise.resolve(requestedSets)
-      : grantsWork(resolvedClient, grantedScopes).then(work => (work ? new Set([...requestedSets, 'work']) : requestedSets))
-    ).then(sets => listedTools(exposedTools, sets));
+    if (listing) return listing;
+    const lookup = requestedSets.has('work') || requestedSets.has('all')
+      ? Promise.resolve(true) : grantsWork(resolvedClient, grantedScopes);
+    listing = lookup.then(work => {
+      const result = listedTools(exposedTools, work ? new Set([...requestedSets, 'work']) : requestedSets);
+      if (work === null) listing = undefined;
+      return result;
+    });
     return listing;
   };
 

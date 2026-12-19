@@ -709,8 +709,9 @@ export const writeTools = [
   },
   {
     name: 'create_work_note',
-    description: 'Write in Work, the reader\'s private work notebook. Without line it is a note (meeting notes, a write-up). With line it is a line on their list: a task or question to follow up, an appointment, or a jot, which Outstanding sorts onto Next, Waiting on or Someday. File it with ids from list_work. Needs a connection approved with --work.',
+    description: 'Write in Work, the reader\'s private work notebook. Without line it is a note (meeting notes, a write-up). With line it is a line on their list: a task or question to follow up, an appointment, or a jot, which Outstanding sorts onto Next, Waiting on or Someday. File it with ids from list_work. Needs a connection approved with --work. Reuse operationId after an uncertain response.',
     inputSchema: {
+      operationId: z.string().min(1).max(160).optional().describe('Stable ID for this creation; reuse after an uncertain response.'),
       title: z.string().min(1).describe('The note\'s title, or the line itself.'),
       text: z.string().optional().describe('The note\'s writing as plain text. Each line becomes a paragraph.'),
       folderId: z.string().optional().describe('Work folder id.'),

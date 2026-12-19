@@ -20,7 +20,7 @@ export const readTools = [
   },
   {
     name: 'get_museum',
-    description: 'The reader\'s Museum: the few pieces that shaped how they think, hung in their order, each with its accession number, passage, why it is there, room and what it led to. Pieces in pencil (hung by an agent, not yet inked) carry pencil.agent and are not on the public wall. keptNotHung lists what the reader kept for good and has not hung: the first place to look for what belongs on the wall.',
+    description: 'Selected works that shaped the reader\'s thinking, displayed in their Museum: the few pieces that shaped how they think, hung in their order, each with its accession number, passage, why it is there, room and what it led to. Pieces in pencil (hung by an agent, not yet inked) carry pencil.agent and are not on the public wall. keptNotHung lists what the reader kept for good and has not hung: the first place to look for what belongs on the wall.',
     inputSchema: {},
     handler: (client) => client.getMuseum()
   },
@@ -80,7 +80,7 @@ export const readTools = [
   },
   {
     name: 'list_editions',
-    description: 'List the editions already filed for this reader, newest window first. Check here before filing so you continue a run rather than starting a second one, and so you know which issue number is next.',
+    description: 'List recurring publication issues (Editions) already filed for this reader, newest window first. Check here before filing so you continue a run rather than starting a second one, and so you know which issue number is next.',
     inputSchema: {
       profile: z.string().optional().describe('Narrow to one paper, e.g. this_week_in_ai.'),
       limit: z.number().min(1).max(500).optional()
@@ -89,7 +89,7 @@ export const readTools = [
   },
   {
     name: 'get_edition',
-    description: 'Read one filed edition in full, including which of its sources the reader has taken into their library.',
+    description: 'Read one filed publication issue (Edition) in full, including which of its sources the reader has taken into their library.',
     inputSchema: {
       editionId: z.string().describe('Noeis edition id.')
     },
@@ -290,13 +290,14 @@ export const readTools = [
   },
   {
     name: 'list_questions',
-    description: 'List Think questions, optionally scoped by status, concept, highlight, or notebook entry.',
+    description: 'List Think questions, optionally filtered by status, concept, highlight, or notebook entry. Optional limit truncates results; default is unlimited.',
     inputSchema: {
       status: optionalEnum(['open', 'answered']),
       tag: z.string().optional(),
       conceptName: z.string().optional(),
       highlightId: z.string().optional(),
-      notebookEntryId: z.string().optional()
+      notebookEntryId: z.string().optional(),
+      limit: z.number().int().min(1).optional().describe('Maximum results; omitted returns all.')
     },
     handler: (client, args) => client.listQuestions(args)
   },
@@ -310,9 +311,9 @@ export const readTools = [
   },
   {
     name: 'list_concepts',
-    description: 'List Think concepts and their current metadata.',
-    inputSchema: {},
-    handler: (client) => client.listConcepts()
+    description: 'List Think concepts and their current metadata. Optional limit truncates results; default is unlimited.',
+    inputSchema: { limit: z.number().int().min(1).optional().describe('Maximum results; omitted returns all.') },
+    handler: (client, args) => client.listConcepts(args)
   },
   {
     name: 'get_concept',
@@ -354,7 +355,7 @@ export const readTools = [
   },
   {
     name: 'list_work',
-    description: 'Return the full unfiltered Work dump: notes, mixed-kind lines, folders and projects, including trashed items. For to-dos use list_work_actions. Needs a connection approved with --work.',
+    description: 'Return the full unfiltered Work dump: notes, tasks and other items (lines), folders and projects, including trashed items. For to-dos use list_work_actions. Needs a connection approved with --work.',
     inputSchema: {},
     handler: (client) => client.listWork()
   },

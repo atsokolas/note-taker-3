@@ -87,6 +87,14 @@ const run = async () => {
     await mcp.close();
   }
 
+  {
+    let attempts = 0;
+    const mcp = await connect({ client: { getConnectionInfo: async () => { if (!attempts++) throw new Error('temporary'); return { grant: { scopes: ['work'] } }; } } });
+    assert.ok(!(await names(mcp)).includes('list_work'));
+    assert.ok((await names(mcp)).includes('list_work'));
+    await mcp.close();
+  }
+
   /* Unknown names are refused rather than quietly ignored. */
   assert.throws(() => parseToolsets('wiki,everything'), /Unknown Noeis toolset: everything/);
   assert.deepStrictEqual([...parseToolsets('')], ['core']);

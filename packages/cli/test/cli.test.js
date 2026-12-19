@@ -499,6 +499,23 @@ const run = async () => {
     assert.deepStrictEqual(JSON.parse(json.stdout).map(a => [a.id, a.done]), [['1', false], ['2', true]]);
   }
 
+  {
+    const calls = [];
+    const fetchWork = async (url, options = {}) => {
+      calls.push({ url: String(url), method: options.method || 'GET', body: options.body && JSON.parse(options.body) });
+      return jsonResponse({ _id: 'task-1', title: 'Call Sam', revision: 3, workItem: { kind: 'task' } });
+    };
+    const out = makeIo();
+    await runCli(['work', 'actions', 'add', 'Call Sam', '--json'], { env, io: out.io, fetchImpl: fetchWork });
+    assert.strictEqual(JSON.parse(out.stdout)._id, 'task-1');
+    assert.strictEqual(calls[0].body.workItem.kind, 'task');
+    for (const action of ['complete', 'reopen']) {
+      await runCli(['work', 'actions', action, 'task-1', '--json'], { env, io: makeIo().io, fetchImpl: fetchWork });
+      assert.strictEqual(calls.at(-1).body.expectedRevision, 3);
+      assert.strictEqual(calls.at(-1).body.workActions[0].type, action);
+    }
+  }
+
   /* The hook hands the fetched URL to a save of its own and returns; what it
      cannot read it lets go. */
   const spawned = [];
