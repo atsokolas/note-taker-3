@@ -1,9 +1,6 @@
 # Skies
 
-Noeis and Avlio share eight landscapes in five styles. Each has a daytime
-(`<style>-day.webp`), golden-hour (`<style>.webp`) and nighttime
-(`<style>-night.webp`) image. Noeis follows the reader’s local hour.
-Avlio also has weather paintings and animation masks.
+Noeis and Avlio share eight landscapes in five styles. Each has day, golden hour, night, rain and snow variants. Golden hour uses the unsuffixed WebP. Avlio also uses animation masks. Noeis follows the local clock unless the reader turns on Local weather, which uses approximate coordinates and Open-Meteo.
 
 The Painted style (`base`) uses original compositions generated with OpenAI
 ImageGen in December 2026. Each time and weather variant uses its own

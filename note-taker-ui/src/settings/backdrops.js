@@ -1,10 +1,8 @@
 /*
  * What can hang on the wall around the page, borrowed whole from Avlio:
  * thirteen public-domain paintings (public/walls, credited there) and eight
- * painted landscapes in five styles (public/skies). A landscape is painted
- * three times, by day, at golden hour and at night, and the wall shows the
- * one for the reader's hour (roomHours sets data-light). A painting is the
- * same at every hour.
+ * painted landscapes in five styles (public/skies). Skies change with the light
+ * and optional local weather. Museum paintings stay the same.
  *
  * The choice is kept as one string: '' for a plain wall, a painting's id, or
  * 'landscape/style' for a sky.
@@ -43,7 +41,7 @@ export const LANDSCAPES = named([
   ['rural', 'Rural'],
   ['prairie', 'Prairie'],
   ['desert', 'Desert'],
-  ['city', 'Tokyo at night'],
+  ['city', 'Tokyo'],
   ['road', 'Winding road'],
   ['dusklake', 'Sunset lake']
 ]);
@@ -63,7 +61,10 @@ const sky = (landscape, style) => {
     landscape: landscape.id,
     style: style.id,
     label: `${landscape.label}, ${style.label.toLowerCase()}`,
-    light: Object.freeze({ day: `${at}-day.webp`, golden: `${at}.webp`, night: `${at}-night.webp` })
+    light: Object.freeze({
+      day: `${at}-day.webp`, golden: `${at}.webp`, night: `${at}-night.webp`,
+      rain: `${at}-rain.webp`, snow: `${at}-snow.webp`
+    })
   });
 };
 

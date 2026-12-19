@@ -116,7 +116,10 @@ export const applyUiSettingsToRoot = (root, settings) => {
   if (backdrop) root.setAttribute('data-ui-wall', '');
   else if (hasDesktopBackground()) root.setAttribute('data-ui-wall', 'desktop');
   else root.removeAttribute('data-ui-wall');
-  Object.entries(backdrop?.light || { day: null, golden: null, night: null }).forEach(([light, src]) => {
+  if (backdrop?.landscape) root.setAttribute('data-ui-sky', '');
+  else root.removeAttribute('data-ui-sky');
+  ['day', 'golden', 'night', 'rain', 'snow'].forEach((light) => {
+    const src = backdrop?.light[light];
     if (src) root.style.setProperty(`--wall-${light}`, `url("${src}")`);
     else root.style.removeProperty(`--wall-${light}`);
   });
