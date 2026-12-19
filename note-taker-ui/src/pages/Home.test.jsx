@@ -3,9 +3,9 @@ import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import Home from './Home';
 import { endSession, recordReadingProgress } from '../system/authScopedSnapshotCache';
-import { getReadingList } from '../api/readingRoom';
+import { getReadingList, orderReading } from '../api/readingRoom';
 
-jest.mock('../api/readingRoom', () => ({ getReadingList: jest.fn() }));
+jest.mock('../api/readingRoom', () => ({ getReadingList: jest.fn(), orderReading: jest.fn() }));
 import { answerThread, keepPassage, readHome } from '../api/home';
 import { readKept } from '../utils/readerState';
 
@@ -38,6 +38,7 @@ describe('Home', () => {
     localStorage.clear();
     endSession();
     localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id: 'reader' })) + '.test');
+    orderReading.mockReset().mockResolvedValue({});
     getReadingList.mockReset().mockResolvedValue({ reading: [], next: [], saw: [] });
     readHome.mockReset().mockResolvedValue(shelf);
     keepPassage.mockReset().mockResolvedValue({});
@@ -98,6 +99,47 @@ describe('Home', () => {
     expect(choices()).toEqual(['My first choice', 'Brief']);
     fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: 'order' } });
     expect(choices()).toEqual(['My first choice', 'A long essay']);
+  });
+
+  it('reorders the visible reading list and the full queue without refetching either', async () => {
+    getReadingList.mockResolvedValue({
+      reading: [{ id: 'a', title: 'Lead', left: 7 }, { id: 'b', title: 'Other', book: true }],
+      next: [{ id: 'c', title: 'Brief', minutes: 5 }, { id: 'd', title: 'Long', minutes: 50 }],
+      saw: []
+    });
+    renderHome();
+    const click = name => fireEvent.click(screen.getByRole('button', { name }));
+    const choices = () => [...document.querySelectorAll('.evening__choice h3')].map(node => node.textContent);
+    expect(await screen.findByText('Brief')).toBeVisible();
+    expect(screen.queryByText('Long')).toBeNull();
+    click('Reorder Other');
+    click('Up');
+    await waitFor(() => expect(choices()).toEqual(['Other', 'Brief']));
+    expect(orderReading).toHaveBeenCalledWith('reading', ['b', 'a']);
+    fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: '10' } });
+    click('Reorder');
+    click('Reorder Long');
+    click('Up');
+    await screen.findByText('Reading order saved.');
+    expect(orderReading).toHaveBeenCalledWith('next', ['d', 'c']);
+    click('Done');
+    expect(choices()).toEqual(['Other', 'Long']);
+    expect(screen.getByLabelText('Reading time')).toHaveValue('order');
+    expect(getReadingList).toHaveBeenCalledTimes(1);
+    expect(orderReading).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the lead and restores the saved list if a reorder fails', async () => {
+    orderReading.mockRejectedValueOnce(new Error('offline'));
+    getReadingList.mockResolvedValue({
+      reading: [], next: [{ id: 'a', title: 'First' }, { id: 'b', title: 'Second' }], saw: []
+    });
+    renderHome();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reorder First' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Down' }));
+    expect(await screen.findByText('That change didn’t save. Try again.')).toBeVisible();
+    expect(document.querySelector('.evening__choice h3')).toHaveTextContent('First');
+    expect(getReadingList).toHaveBeenCalledTimes(2);
   });
 
   it('opens the last article independently of a slow shelf', async () => {

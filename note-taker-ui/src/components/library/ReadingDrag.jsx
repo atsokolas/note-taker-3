@@ -4,7 +4,64 @@ import { useCombinedRefs } from '@dnd-kit/utilities';
 import {
   DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors
 } from '@dnd-kit/core';
+import { orderReading } from '../../api/readingRoom';
 import { readingSections } from './LibraryLinks';
+import { moveReadingItem } from './ReadingMove';
+import { useReading } from './readingModel';
+
+export function useReadingActions(onOrdered) {
+  const { list, failed, refresh, applyOrder } = useReading();
+  const [message, say] = useState('');
+  const [busy, setBusy] = useState(false);
+  const act = async (change, receipt, onSaved = refresh) => {
+    if (busy) return;
+    setBusy(true);
+    say('');
+    try {
+      const result = await change();
+      say(receipt || result);
+      onSaved();
+    } catch (error) {
+      say(error.response?.data?.error || 'That change didn’t save. Try again.');
+      refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const drop = ({ item, lane, index }, targetLane, to = 0) => {
+    const { label, placement } = readingSections[targetLane];
+    if (lane === targetLane) {
+      if (index === to || lane === 'saw') return;
+      const rows = list[lane].slice();
+      rows.splice(to, 0, rows.splice(index, 1)[0]);
+      return act(
+        () => orderReading(lane, rows.map(row => row.id)),
+        'Reading order saved.',
+        () => {
+          applyOrder(lane, rows);
+          onOrdered?.();
+        }
+      );
+    }
+    if (item.book) return;
+    act(async () => {
+      const articleId = await moveReadingItem(item, placement);
+      if (targetLane !== 'saw') {
+        const id = targetLane === 'next' && item.writer ? item.writer._id : articleId;
+        const ids = list[targetLane].map(row => row.id);
+        ids.splice(to, 0, id);
+        try {
+          await orderReading(targetLane, ids);
+        } catch {
+          return 'Added to ' + label + '. Drag it again to set the order.';
+        }
+      }
+      onOrdered?.();
+      return 'Moved to ' + label + '.';
+    });
+  };
+  return { list, failed, refresh, busy, message, say, act, drop };
+}
 
 // The heading, shelf shortcut and section all point to the same destination.
 // Rows in both ordered lists are insertion targets. Inbox stays chronological.
@@ -16,7 +73,7 @@ function readingTarget({ active, pointerCoordinates }) {
   if (!target || hit.closest('[data-dragging]')) return [];
   const id = target.dataset.readingDrop;
   const { lane, index, item } = active.data.current;
-  if (item.book && id !== readingSections.reading.placement && !target.closest('.is-reading')) return [];
+  if (item.book && id !== readingSections.reading.placement && target.dataset.readingLane !== 'reading') return [];
   if (id === readingSections[lane].placement && (lane === 'saw' || index === 0)) return [];
   if (id === active.id) return [];
   return [{ id }];
@@ -38,17 +95,17 @@ export function ReadingDrag({ children, drop }) {
   return <DndContext sensors={sensors} collisionDetection={readingTarget}
     onDragStart={({ active }) => setDragged(active.data.current.item)}
     onDragEnd={finish} onDragCancel={() => setDragged(null)}>
-    <div className="library-catalogue-layout">{children}</div>
+    {children}
     {createPortal(<DragOverlay modifiers={[atPointer]} dropAnimation={null} style={{ pointerEvents: 'none' }}>
       {dragged && <span className="reading-drag-title">{dragged.title}</span>}
     </DragOverlay>, document.body)}
   </DndContext>;
 }
 
-export function ReadingSection({ lane, children }) {
+export function ReadingSection({ lane, children, className = 'reading-section' }) {
   const destination = readingSections[lane];
   const { setNodeRef, isOver } = useDroppable({ id: destination.placement, data: { lane } });
-  return <section ref={setNodeRef} className={'reading-section is-' + lane} aria-labelledby={destination.id}
+  return <section ref={setNodeRef} className={className + ' is-' + lane} aria-labelledby={destination.id}
     data-reading-drop={destination.placement} data-receiving={isOver || undefined}>{children}</section>;
 }
 
@@ -74,7 +131,7 @@ function Grip({ source, count, drop }) {
   </div>;
 }
 
-export function ReadingRow({ item, lane, index, count, fading, children, drop }) {
+export function ReadingRow({ item, lane, index, count, fading, children, drop, as: Row = 'li', className = 'reading-row' }) {
   const source = { item, lane, index };
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.id, data: source });
   const ordered = lane !== 'saw';
@@ -89,11 +146,11 @@ export function ReadingRow({ item, lane, index, count, fading, children, drop })
     listeners?.onPointerDown(event);
   };
   const after = active?.data.current.lane === lane && active.data.current.index < index;
-  return <li ref={rowRef} className="reading-row"
+  return <Row ref={rowRef} className={className} data-reading-lane={lane}
     data-fading={fading || undefined} data-dragging={isDragging || undefined}
     data-reading-drop={ordered ? item.id : undefined} data-insert={isOver ? after ? 'after' : 'before' : undefined}
     onPointerDown={start} onDragStart={event => event.preventDefault()}>
     <Grip source={source} count={count} drop={drop} />
     {children}
-  </li>;
+  </Row>;
 }

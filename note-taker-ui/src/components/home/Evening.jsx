@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { duration, eveningChoices, readPath, useReading } from '../library/readingModel';
+import { ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from '../library/ReadingDrag';
+import { duration, eveningChoices, readPath } from '../library/readingModel';
 import { ReadingItemMove } from '../library/ReadingMove';
 import { readingSections } from '../library/LibraryLinks';
 
@@ -30,10 +31,11 @@ const landscape = (
   </svg>
 );
 
-function Choice({ item, resume, alternate, onSwap, refresh }) {
-  const section = resume ? readingSections.reading : readingSections.next;
+function Choice({ item, lane, rows, alternate, onSwap, refresh, drop }) {
+  const section = readingSections[lane];
   const started = item.ratio > 0 || item.book;
-  return <div className="evening__choice">
+  return <ReadingRow as="div" className="evening__choice" item={item} lane={lane}
+    index={rows.indexOf(item)} count={rows.length} drop={drop}>
     <div className="reading-line">
       <Link to={'/library#' + section.id}>{alternate ? 'Also in ' : ''}{section.label}</Link>
       <span>{duration(item)}</span>
@@ -48,47 +50,79 @@ function Choice({ item, resume, alternate, onSwap, refresh }) {
       <ReadingItemMove item={item} current={section} onMoved={refresh} />
       {onSwap && <button type="button" onClick={onSwap}>Show another</button>}
     </div>
-  </div>;
+  </ReadingRow>;
+}
+
+function HomeRows({ rows, lane, start = 0, drop, refresh }) {
+  return <ol>
+    {rows.map((item, index) => index >= start && (
+      <ReadingRow key={item.id} className="reading-line" item={item} lane={lane}
+        index={index} count={rows.length} drop={drop}>
+        <Link to={readPath(item)} state={{ resumeReading: true }}>
+          <span>{item.title}</span><span>{item.book ? 'Book' : item.by}</span><span>{duration(item)}</span>
+        </Link>
+        <ReadingItemMove item={item} current={readingSections[lane]} onMoved={refresh} />
+      </ReadingRow>
+    ))}
+  </ol>;
 }
 
 export default function Evening() {
-  const { list, failed, refresh } = useReading();
   const [time, setTime] = useState(null);
-  const budget = time ?? (list?.hasOrder ? 'order' : 20);
   const [choice, choose] = useState(0);
-  const [first, ...others] = list ? eveningChoices(list, budget) : [];
+  const [arranging, arrange] = useState(false);
+  const { list, failed, refresh, busy, message, say, drop } = useReadingActions(() => {
+    setTime(null);
+    choose(0);
+  });
+  const budget = time ?? (list?.hasOrder ? 'order' : 20);
+  const [first, ...others] = list && !arranging ? eveningChoices(list, budget) : [];
   const next = others.length ? others[choice % others.length] : null;
-  const resume = list?.reading.length > 0;
-  const shortcut = resume && list.next.length && !next ? readingSections.next : readingSections.saw;
+  const lead = list?.reading.length ? 'reading' : 'next';
+  const shortcut = list?.reading.length && list.next.length && !next ? readingSections.next : readingSections.saw;
+  const canArrange = list && list.reading.length + list.next.length > 1;
+  const actions = { drop, refresh };
+
   return <section className="evening" aria-label="Continue reading">
-    <div className="reading-line">
+    <div className="reading-line evening__header">
       <h2>This evening</h2>
-      {first && <select aria-label="Reading time" value={budget} onChange={e => { setTime(e.target.value); choose(0); }}>
-        {list.hasOrder && <option value="order">My order</option>}
-        {[10, 20, 30, 45, 60].map(time => <option key={time} value={time}>About {time} minutes</option>)}
-      </select>}
+      <div className="reading-line">
+        {(arranging || canArrange) && <button type="button" aria-expanded={arranging}
+          onClick={() => { arrange(!arranging); say(''); }}>{arranging ? 'Done' : 'Reorder'}</button>}
+        {first && <select aria-label="Reading time" value={budget} onChange={e => { setTime(e.target.value); choose(0); }}>
+          {list.hasOrder && <option value="order">My order</option>}
+          {[10, 20, 30, 45, 60].map(time => <option key={time} value={time}>About {time} minutes</option>)}
+        </select>}
+      </div>
     </div>
-    {landscape}
-    {first && <div className="evening__pair">
-      <Choice item={first} refresh={refresh} resume={resume} />
-      {next && <Choice item={next} refresh={refresh} alternate={!resume} onSwap={others.length > 1 ? () => choose(choice + 1) : null} />}
-    </div>}
-    {list?.reading.length > 1 && <div className="evening__open">
-      <h3>Also reading</h3>
-      {list.reading.slice(1).map(item => (
-        <div className="reading-line" key={item.id}>
-          <Link to={readPath(item)} state={{ resumeReading: true }}>
-            <span>{item.title}</span><span>{item.book ? 'Book' : item.by}</span><span>{duration(item)}</span>
-          </Link>
-          <ReadingItemMove item={item} current={readingSections.reading} onMoved={refresh} />
-        </div>
-      ))}
-    </div>}
+    {!arranging && landscape}
+    <ReadingDrag drop={drop}>
+      <div aria-busy={busy} inert={busy}>
+        {arranging && list && ['reading', 'next'].map(lane => (
+          <ReadingSection lane={lane} className="evening__open" key={lane}>
+            <h3 id={readingSections[lane].id}>{readingSections[lane].label}</h3>
+            {list[lane].length
+              ? <HomeRows rows={list[lane]} lane={lane} {...actions} />
+              : <p className="reading-hint">Drag an article here.</p>}
+          </ReadingSection>
+        ))}
+        {first && <div className="evening__pair">
+          <Choice key={first.id} item={first} lane={lead} rows={list[lead]} {...actions} />
+          {next && <Choice key={next.id} item={next} lane="next" rows={list.next} alternate={lead === 'next'}
+            onSwap={others.length > 1 ? () => choose(choice + 1) : null} {...actions} />}
+        </div>}
+        {!arranging && list?.reading.length > 1 && <div className="evening__open">
+          <h3>Also reading</h3>
+          <HomeRows rows={list.reading} lane="reading" start={1} {...actions} />
+        </div>}
+      </div>
+    </ReadingDrag>
+    <div className="evening__receipt" role="status">{busy ? 'Saving…' : message}</div>
     <div className="reading-line evening__foot">
       <Link to="/library">Browse Library</Link>
       {failed ? <button type="button" onClick={refresh}>Couldn’t load Reading. Retry</button>
-        : list && !first && !list.saw.length ? <Link to="/library">Add a link</Link>
-        : list && <Link to={'/library#' + shortcut.id}>View {shortcut.label}</Link>}
+        : list && !arranging && !first && !list.saw.length ? <Link to="/library">Add a link</Link>
+        : list && !arranging && <Link to={'/library#' + shortcut.id}>View {shortcut.label}</Link>}
     </div>
   </section>;
 }

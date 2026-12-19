@@ -28,6 +28,8 @@ Use an isolated test account. This change reads article placements, reading posi
 
 11. Move a book and a partly read essay up and down in Reading now, then reorder a writer in Up next. Reload and verify the first items on Home. Read further in a lower article and verify it keeps its position. Check a failed save restores the server order. Try My order with a long essay, set a time limit, and return to My order.
 
+12. From Home, drag an Also reading title onto the featured Reading now title. Escape should cancel without saving. Select Reorder to expose both complete lists, including titles outside the current time budget. Drag a writer to the top of Up next, then choose Done. Confirm both first titles after reloading Home and opening Library. Check the grip’s Up and Down buttons, a failed save and touch dragging at phone width. Opening Reorder alone should make no request.
+
 ## Reorder request check
 
 Use a local production UI build in Chromium with a disposable account. Compare the same workflow against commit 0715eb07. Supply deterministic lists of 4 and 200 articles in Up next. Count Reading API requests between moving the second article up one place and the new first row settling. Capture the first move after load and three more on each list. Verify the saved ID order and rendered titles after every move. On failure or a move between lists, refresh from the server.
@@ -35,5 +37,7 @@ Use a local production UI build in Chromium with a disposable account. Compare t
 On all eight trials the original UI sent one order write and fetched the entire Reading list. The changed UI sent one write and reused the displayed rows after success. The generated list responses were 429 and 17,967 bytes respectively. This measures network work only. It establishes no latency improvement on a physical device.
 
 ## Local evidence
+
+With a disposable local account, Chromium saved both lists directly from Home at 1440, 1320 and 430 pixels. Each within-list drag produced one order write and no Reading refetch. Escape cancelled desktop drags without writing. Both first titles matched after reload and in Library. Phone checks used simulated touch. In the production bundle with a mocked Reading API and service workers disabled, four Home moves each at 4 and 200 queued titles made one order write per move. The full queue only mounted when Reorder opened.
 
 Chromium rendered the three screens at all three widths. Separate browser sessions restored the same paragraph after moving from desktop to phone width and back. Real imports, dragging, declining the invitation, both Inbox decisions, Underneath retrieval, marking an essay read and a saved thought were exercised against a disposable Mongo replica set. The optimized UI build compiled successfully. Physical devices, production data, and outbound email were outside this run.
