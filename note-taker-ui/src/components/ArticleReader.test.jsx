@@ -160,6 +160,24 @@ describe('ArticleReader', () => {
     expect(screen.queryByText('The board voted.')).toBeNull();
   });
 
+  it('distinguishes same-name connections and submits the selected grant', async () => {
+    readingAgents.mockResolvedValue({ readers: [
+      { id: 'a', label: 'Muse', work: true, lastUsedAt: new Date().toISOString() },
+      { id: 'b', label: 'Muse' }, { id: 'c', label: 'Muse' }, { id: 'd', label: 'Codex' }
+    ] });
+    requestReading.mockRejectedValueOnce(new Error('Offline'));
+    await render(<MemoryRouter><ArticleReader article={{ _id: 'a1', title: 'Hours', content: '<p>Four people.</p>' }} highlights={[]} /></MemoryRouter>);
+    fireEvent.click(screen.getByText('Ask my agent'));
+    const chooser = await screen.findByLabelText('With');
+    expect(Array.from(chooser.options, item => item.text)).toEqual([
+      'Muse · Work · last used just now', 'Muse · unused', 'Muse · unused (2)', 'Codex'
+    ]);
+    fireEvent.change(chooser, { target: { value: 'c' } });
+    fireEvent.click(screen.getByText('Request reading'));
+    expect(await screen.findByText(/Could not reach your agent/)).toBeVisible();
+    expect(requestReading).toHaveBeenCalledWith('a1', 'c');
+  });
+
   it('reopens a prior reading and never reports an unconfirmed bookmark as saved', async () => {
     getHandoff.mockResolvedValue({ id: 'past', context: { id: 'article-1' }, status: 'done', takenBy: 'Claude',
       reading: { summary: 'A measured claim.', takeaways: [{ text: 'A thought.', quote: 'A real source.' }] } });

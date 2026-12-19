@@ -1,11 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cancelHandoff, getHandoff, readingAgents, requestReading, reviewReading } from '../../api/handoffs';
+import { formatSurfaceDate } from '../../utils/dateDisplay';
 import ReaderDetails from './ReaderDetails';
 
 const CHECK_INTERVAL = 5000;
 const CHECK_LIMIT = 12;
 const isPending = handoff => ['waiting', 'taken'].includes(handoff?.status);
+
+function readerOptions(readers) {
+  const counts = new Map();
+  for (const { label } of readers) counts.set(label, (counts.get(label) || 0) + 1);
+  const seen = new Map();
+  return readers.map(({ id, label, work, lastUsedAt }) => {
+    let name = label;
+    if (counts.get(label) > 1) {
+      const used = lastUsedAt ? 'last used ' + formatSurfaceDate(lastUsedAt) : 'unused';
+      const detail = id === 'noeis' ? 'built in' : [work && 'Work', used].filter(Boolean).join(' · ');
+      name += ' · ' + detail;
+      const number = (seen.get(name) || 0) + 1;
+      seen.set(name, number);
+      if (number > 1) name += ' (' + number + ')';
+    }
+    return <option key={id} value={id}>{name}</option>;
+  });
+}
 
 export function AskForReading({ articleId, again, onRequested }) {
   const [choices, setChoices] = useState(null);
@@ -34,7 +53,7 @@ export function AskForReading({ articleId, again, onRequested }) {
       {choices && <>
         <p>{choices.ask}</p>
         {choices.readers.length ? <label>With <select name="agent" disabled={busy}>
-          {choices.readers.map(reader => <option key={reader.id} value={reader.id}>{reader.label}</option>)}
+          {readerOptions(choices.readers)}
         </select></label> : <Link to="/connections">Connect an agent with write access</Link>}
       </>}
       {choices?.readers.length !== 0 && <button disabled={busy} type="submit">

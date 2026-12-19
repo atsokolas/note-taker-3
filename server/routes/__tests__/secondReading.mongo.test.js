@@ -55,6 +55,10 @@ test('a second reading is private, grounded in one saved article and reviewable 
   const again = async () => '/api/handoffs/' + (await call(ask, { to }, 'reader', 201)).id;
   const output = JSON.stringify({ summary: 'Hours were cut.', takeaways: [{ text: 'Count those who stayed.', quote }] });
   assert.deepEqual((await call('/api/handoffs/readers')).readers.map(r => r.id), ['noeis', to]);
+  const recent = await AgentToken.create({ ...token, scopes: ['agent-write', 'work'], lastUsedAt: new Date(), hashedSecret: 'recent' });
+  const { readers } = await call('/api/handoffs/readers');
+  assert.deepEqual(readers.slice(1).map(r => [r.id, r.work]), [[recent.id, true], [to, false]]);
+  assert.equal(readers[1].lastUsedAt, recent.lastUsedAt.toISOString());
   await call('/api/handoffs/readers', null, 'agent', 403);
   await call(ask, { to: 'noeis' }, 'stranger', 404);
   await call(ask, { to }, 'agent', 403);

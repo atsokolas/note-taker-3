@@ -86,8 +86,10 @@ const buildHandoffRouter = ({
       userId, status: 'active', revokedAt: null, scopes: 'agent-write', runtime: { $ne: BUILT_IN },
       $nor: [{ runtime: 'chatgpt', oauthFamilyId: { $gt: '' } }],
       $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }]
-    }).select('label').sort({ lastUsedAt: -1 }).lean();
-    const choices = tokens.map(token => ({ id: String(token._id), label: token.label }));
+    }).select('label lastUsedAt scopes').sort({ lastUsedAt: -1, _id: -1 }).lean();
+    const choices = tokens.map(({ _id, label, lastUsedAt, scopes }) => ({
+      id: String(_id), label, lastUsedAt, work: scopes.includes('work')
+    }));
     if ((!to || to === BUILT_IN) && canRead()) choices.unshift({ id: BUILT_IN, label: runtimeLabel(BUILT_IN) });
     return choices;
   };
