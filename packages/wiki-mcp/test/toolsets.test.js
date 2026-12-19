@@ -31,6 +31,7 @@ const run = async () => {
   {
     const mcp = await connect({ client: noCalls, grantedScopes: ['read', 'agent-write'] });
     assert.deepStrictEqual(await names(mcp), [...CORE_TOOLS].sort());
+    assert.doesNotMatch(mcp.getInstructions(), /list_work_actions/);
     /* A tool outside core is unlisted, not gone: old prompts still work. */
     const hidden = await mcp.callTool({ name: 'list_concepts', arguments: {} });
     assert.ok(!/Tool list_concepts not found/.test(hidden.content?.[0]?.text || ''));
@@ -66,12 +67,16 @@ const run = async () => {
   /* Work is listed for a grant that includes it, hosted or local. */
   {
     const hosted = await connect({ client: noCalls, grantedScopes: ['read', 'work'] });
+    assert.match(hosted.getInstructions(), /list_work_actions/);
     assert.ok((await names(hosted)).includes('list_work'));
     assert.ok((await names(hosted)).includes('list_work_actions'));
     const actionsTool = toolDefinitions.find(tool => tool.name === 'list_work_actions');
     assert.deepStrictEqual(await actionsTool.handler({ listWorkActions: async args => args }, { includeDone: true, list: 'next', limit: 2 }), { includeDone: true, list: 'next', limit: 2 });
     assert.ok(!actionsTool.inputSchema.limit.safeParse(101).success);
     await hosted.close();
+    const restricted = await connect({ client: noCalls, grantedScopes: ['read', 'work'], accessProfile: 'chatgpt' });
+    assert.doesNotMatch(restricted.getInstructions(), /list_work_actions/);
+    await restricted.close();
     const local = await connect({ client: { getConnectionInfo: async () => ({ grant: { scopes: ['read', 'work'] } }) } });
     assert.ok((await names(local)).includes('list_work'));
     await local.close();
