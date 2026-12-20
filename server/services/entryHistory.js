@@ -55,7 +55,7 @@ const recordRevision = async ({ EntryRevision, userId, kind, entryId, before, be
     }
     const revision = await stamped({ reason: restored ? 'restore' : 'edit', restoredFromAt: restored?.updatedAt || null, snapshot: after });
     const stale = await EntryRevision.find(scope).sort({ createdAt: -1 }).skip(KEPT).select('_id');
-    if (stale.length) await EntryRevision.deleteMany({ _id: { $in: stale.map(row => row._id) } });
+    if (stale.length) await EntryRevision.deleteMany({ ...scope, _id: { $in: stale.map(row => row._id) } });
     return revision;
   } catch (error) {
     // History is a courtesy to the writing; it never costs a save.

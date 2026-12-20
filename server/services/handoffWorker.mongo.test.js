@@ -41,7 +41,7 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
     const chat = async ({ messages }) => { seen.push(messages); return script.shift(); };
 
     const handoff = await Handoff.create({ userId, ask: 'Finish this.', to: 'noeis', context: { kind: 'note', id: String(note._id), title: 'Hiring' } });
-    const done = await workHandoff({ handoffId: handoff._id, models: { Handoff, AgentToken }, apiUrl, chat });
+    const done = await workHandoff({ handoff, models: { Handoff, AgentToken }, apiUrl, chat });
 
     assert.deepEqual([done.status, done.takenBy, done.did, done.open, done.next], ['done', 'Noeis', 'Finished the paragraph.', 'Which study?', 'Find the study.']);
     // It started from the page as it stood, and its recall came back to it.
@@ -54,7 +54,7 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
     // Its connection lasted only as long as the work.
     assert.equal(await AgentToken.countDocuments({}), 0);
     // A handoff for another agent, or already taken, is not the built-in agent's.
-    assert.equal(await workHandoff({ handoffId: handoff._id, models: { Handoff, AgentToken }, apiUrl, chat }), null);
+    assert.equal(await workHandoff({ handoff, models: { Handoff, AgentToken }, apiUrl, chat }), null);
 
     // On waking, a turn the last process left unfinished is finished for it; waiting ones are worked.
     const stale = await Handoff.create({ userId, ask: 'Old.', to: 'noeis', takenAt: new Date(Date.now() - 60 * 60 * 1000), takenBy: { agent: 'Noeis' } });
@@ -70,7 +70,7 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
       { toolCalls: [{ id: 'c4', function: { name: 'recall', arguments: '{}' } }, { id: 'c5', function: { name: 'rewrite_page', arguments: JSON.stringify({ text: 'Not wanted.' }) } }] }
     );
     const cancelling = async ({ messages }) => { await Handoff.updateOne({ _id: calledOff._id }, { $set: { cancelledAt: new Date() } }); return chat({ messages }); };
-    assert.equal(await workHandoff({ handoffId: calledOff._id, models: { Handoff, AgentToken }, apiUrl, chat: cancelling }), null);
+    assert.equal(await workHandoff({ handoff: calledOff, models: { Handoff, AgentToken }, apiUrl, chat: cancelling }), null);
     assert.notEqual((await NotebookEntry.findById(note._id).lean()).blocks[0].text, 'Not wanted.');
     assert.equal(await AgentToken.countDocuments({}), 0);
   } finally {

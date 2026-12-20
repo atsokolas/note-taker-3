@@ -1878,7 +1878,7 @@ const buildImportRouter = ({
         if (!article && book) {
           shelf ||= await Article.find({ userId, url: BOOK_URL }).select('url title');
           const known = bookOnShelf(shelf, book);
-          if (known) article = await Article.findById(known._id);
+          if (known) article = await Article.findOne({ _id: known._id, userId });
         }
         if (!article) {
           article = new Article({

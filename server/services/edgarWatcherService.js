@@ -348,8 +348,8 @@ const createMissingFilingEvents = async ({
     const payload = buildFilingEventPayload({ userId, page, watch, filing, filingText });
     if (documentError) payload.metadata.documentError = documentError;
     if (existing) {
-      if (filingText && typeof WikiSourceEvent.findByIdAndUpdate === 'function') {
-        await WikiSourceEvent.findByIdAndUpdate(existing._id, {
+      if (filingText && typeof WikiSourceEvent.updateOne === 'function') {
+        await WikiSourceEvent.updateOne({ _id: existing._id, userId }, {
           $set: {
             text: payload.text,
             url: payload.url,

@@ -651,6 +651,7 @@ module.exports = (router, {
         const finalRun = await waitForDossierBuildRun({
           WikiMaintenanceRun,
           runId: dossierBuildRun._id,
+          userId: dossierBuildRun.userId,
           onPoll: current => writeSse(res, 'wiki-draft', {
             stage: current.metadata?.lastStage || 'heartbeat',
             summary: current.metadata?.stages?.at?.(-1)?.summary || 'The dossier build is still working.',
