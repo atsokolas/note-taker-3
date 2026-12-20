@@ -8,5 +8,6 @@ module.exports = {
   ...require('./editions'),
   ...require('./museum'),
   ...require('./imports'),
-  ...require('./search')
+  ...require('./search'),
+  ...require('./journal')
 };

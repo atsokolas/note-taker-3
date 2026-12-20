@@ -9,6 +9,7 @@ const { buildHostedMcpRouter, parseHostedMcpBody } = require('./routes/hostedMcp
 const crypto = require('crypto');
 const { ensureWorkspace } = require('./utils/workspaceUtils');
 const { requestTiming, timeMongoose } = require('./utils/requestTiming');
+const { journalRequests } = require('./services/journal');
 const { refuseQueryOperators } = require('./utils/refuseQueryOperators');
 const { flatQuery } = require('./utils/flatQuery');
 const {
@@ -43,6 +44,7 @@ const internalApiUrl = process.env.NOEIS_MCP_INTERNAL_API_URL || `http://127.0.0
 
 timeMongoose();
 app.use(requestTiming);
+app.use(journalRequests);
 app.use(forgetOnWrite);
 
 // The browser asks before each signed request; it may keep the answer two hours (Chrome's ceiling) instead of five seconds.
@@ -204,6 +206,7 @@ const { buildAddedRouter } = require('./routes/addedRoutes');
 const { buildHomeRouter } = require('./routes/homeRoutes');
 const { DEFAULT_ANTHROPIC_TEXT_MODEL, searchWeb } = require('./ai/anthropicClient');
 const { buildSyncRouter } = require('./routes/syncRoutes');
+const { buildChangesRouter } = require('./routes/changesRoutes');
 const { buildHandoffRouter } = require('./routes/handoffRoutes');
 const { buildDisagreementRouter } = require('./routes/disagreementRoutes');
 const { buildMuseumRouter } = require('./routes/museumRoutes');
@@ -1274,6 +1277,7 @@ const searchWorld = query => searchWeb({ token: String(process.env.ANTHROPIC_API
 app.use(buildHomeRouter({ authenticateToken, Article, ArticleReadingState, Thread, ConnectionJudgment, WikiPage, Handoff, Verdict, echoOf, formingAround, searchWorld }));
 app.use(buildAddedRouter({ authenticateToken: authenticateUserOrAgentToken, ownDesktop: [authenticateCapture, requireHumanOrDesktop], Article, Connection, ConnectionJudgment, Verdict, WikiSourceEvent }));
 
+app.use(buildChangesRouter({ authenticateToken: authenticateUserOrAgentToken }));
 app.use(buildSyncRouter({
   authenticateToken: authenticateUserOrAgentToken,
   models: { Article, NotebookEntry, WikiPage, Connection }

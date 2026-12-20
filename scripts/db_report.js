@@ -53,7 +53,14 @@ const articleWeight = async (Article) => {
     { $sort: { bytes: -1 } },
     { $limit: 10 }
   ]);
+  // The unique {url, userId} index cannot build while any reader holds a URL twice.
+  const twice = await Article.aggregate([
+    { $group: { _id: { userId: '$userId', url: '$url' }, ids: { $push: '$_id' }, n: { $sum: 1 } } },
+    { $match: { n: { $gt: 1 } } },
+    { $sort: { n: -1 } }
+  ]);
   return {
+    duplicateUrls: { groups: twice.length, extraCopies: twice.reduce((sum, row) => sum + row.n - 1, 0), sample: twice.slice(0, 10).map(row => row.ids.map(String)) },
     pdfs: { articles: pdfs?.articles || 0, files: pdfs?.files || 0, MB: MB(pdfs?.bytes) },
     articles: highlights?.articles || 0,
     highlights: highlights?.highlights || 0,

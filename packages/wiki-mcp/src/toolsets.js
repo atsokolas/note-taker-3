@@ -11,7 +11,7 @@
    museum    the reader's Museum wall: read it, hang and relabel pieces in pencil
    all       everything */
 export const CORE_TOOLS = Object.freeze([
-  'connection_info', 'brief', 'recall', 'read', 'added',
+  'connection_info', 'brief', 'recall', 'read', 'changes', 'added',
   'take_handoff', 'finish_handoff', 'hand_off', 'cite',
   'list_pages', 'get_page_markdown', 'create_page',
   'create_article', 'create_highlight',

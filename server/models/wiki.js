@@ -1,6 +1,7 @@
 // The wiki: pages, their judgments and claims, revisions and the runs that keep them.
 const mongoose = require('mongoose');
 const { WIKI_PAGE_TYPES } = require('../services/wikiPageStructureService');
+const { journaled } = require('../services/journal');
 
 const WIKI_PAGE_STATUSES = ['draft', 'published', 'archived'];
 const WIKI_PROPOSAL_TYPES = ['repeated_theme', 'bridge_idea'];
@@ -836,6 +837,7 @@ wikiPageSchema.post('save', function enqueueClaimEmbeddings(doc) {
   }
 });
 
+wikiPageSchema.plugin(journaled, 'page');
 const WikiPage = mongoose.model('WikiPage', wikiPageSchema);
 
 const wikiProposalSignalSchema = new mongoose.Schema({
