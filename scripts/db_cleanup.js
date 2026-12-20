@@ -7,6 +7,7 @@
       are put away pointing at it (mergedInto, archived, hidden), as the shelf
       puts away a second copy of a book, with a #copy- suffix on their URL so
       the index can build. Nothing is deleted.
+      Articles saved before a URL was required get an address of their own.
    2. Indexes the code no longer declares. Dropped, after their definitions
       are written beside the backup so any one can be built again.
 
@@ -30,6 +31,7 @@ const sameMark = mark => `${String(mark.text || '').trim()}\n${String(mark.note 
 
 const copiesOfOneUrl = async (Article) => {
   const groups = await Article.aggregate([
+    { $match: { url: { $type: 'string', $ne: '' } } },
     { $group: { _id: { userId: '$userId', url: '$url' }, ids: { $push: '$_id' }, n: { $sum: 1 } } },
     { $match: { n: { $gt: 1 } } }
   ]);
@@ -51,6 +53,11 @@ const copiesOfOneUrl = async (Article) => {
   }));
 };
 
+// Articles from before a URL was required: each gets an address of its own,
+// so the unique index can build without calling different pieces copies.
+const withoutUrl = Article => Article.find({ $or: [{ url: { $exists: false } }, { url: null }, { url: '' }] }).select('_id title').lean();
+const placeholderUrl = id => `noeis:article/${id}`;
+
 const staleIndexes = async () => (await Promise.all(mongoose.modelNames().map(async (name) => {
   const Model = mongoose.model(name);
   const { toDrop = [] } = await Model.diffIndexes().catch(() => ({ toDrop: [] }));
@@ -71,13 +78,15 @@ const main = async () => {
 
   const merges = await copiesOfOneUrl(Article);
   const indexes = await staleIndexes();
+  const unaddressed = await withoutUrl(Article);
   const plan = {
+    withoutUrl: unaddressed.map(({ _id, title }) => ({ id: String(_id), title, url: placeholderUrl(_id) })),
     copies: merges.map(({ moving, ...merge }) => ({ ...merge, marksMoving: moving.length })),
     indexes: indexes.map(({ model, drop }) => ({ model, drop: drop.map(spec => spec.name) }))
   };
   if (!apply) return console.log(JSON.stringify({ apply: false, plan }, null, 2));
 
-  const touched = merges.flatMap(merge => [merge.kept, ...merge.putAway]);
+  const touched = [...merges.flatMap(merge => [merge.kept, ...merge.putAway]), ...unaddressed.map(({ _id }) => String(_id))];
   const backup = touched.length
     ? assertVerifiedBackup(await writeVerifiedMongoBackup({ Model: Article, ids: touched, outputDir: backupDir, prefix: 'articles-before-merge', manifest: { collection: 'articles' } }), touched.length)
     : null;
@@ -97,6 +106,9 @@ const main = async () => {
       });
     }
   }
+  for (const { _id } of unaddressed) {
+    await Article.updateOne({ _id, $or: [{ url: { $exists: false } }, { url: null }, { url: '' }] }, { $set: { url: placeholderUrl(_id) } });
+  }
   const dropped = [];
   for (const { collection, drop } of indexes) {
     for (const spec of drop) {
@@ -104,9 +116,18 @@ const main = async () => {
       dropped.push(`${collection}.${spec.name}`);
     }
   }
-  // With the copies put away, the unique index the code declares can build.
-  await Article.collection.createIndex({ url: 1, userId: 1 }, { unique: true });
-  console.log(JSON.stringify({ apply: true, plan, backup: backup && { file: backup.filename, documents: backup.documentCount }, indexFile, dropped, built: 'articles.url_1_userId_1' }, null, 2));
+  // Build what the code declares and the database lacks: the unique article
+  // index once no two articles share an address, and any index dropped above
+  // because its definition changed.
+  const built = [];
+  for (const name of new Set(['Article', ...indexes.map(({ model }) => model)])) {
+    const Model = mongoose.model(name);
+    const { toCreate = [] } = await Model.diffIndexes();
+    if (!toCreate.length) continue;
+    await Model.createIndexes();
+    built.push(...toCreate.map(spec => `${Model.collection.collectionName} ${JSON.stringify(spec)}`));
+  }
+  console.log(JSON.stringify({ apply: true, plan, backup: backup && { file: backup.filename, documents: backup.documentCount }, indexFile, dropped, built }, null, 2));
 };
 
 main()

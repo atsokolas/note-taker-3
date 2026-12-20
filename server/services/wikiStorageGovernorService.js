@@ -160,7 +160,7 @@ const pruneHeavyRevisionPages = async ({
     {
       $match: {
         $or: [
-          { count: { $gt: 24 } },
+          { count: { $gt: Math.max(1, Number(recentLimit) || 20) } },
           { bytes: { $gt: snapshotByteThreshold } }
         ]
       }
