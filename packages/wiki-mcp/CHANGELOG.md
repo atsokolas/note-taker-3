@@ -12,6 +12,11 @@ what reaches `noeis mcp` and `noeis-wiki-mcp` through npm.
   oldest first, each line a `kind:id` record, the change and whose hand made
   it. Needs an API with `/api/changes`.
 
+### Changed
+
+- `read` opens a `kind:id` ref from `changes` directly, asking only that
+  kind's collection; a bare id still works.
+
 ## 0.5.3 (2026-12-18)
 
 ### Added

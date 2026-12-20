@@ -58,15 +58,15 @@ export const readTools = [
   },
   {
     name: 'read',
-    description: 'Read one thing recall found, in full: an article with all its highlights and margin notes, a Think note, or a wiki page. Pass the `id` of a recall hit.',
+    description: 'Read one thing in full: an article with all its highlights and margin notes, a Think or Work note, a question, a concept or a wiki page. Pass the `id` of a recall hit, or a `kind:id` ref from `changes`.',
     inputSchema: {
-      id: z.string().min(1).describe('The id of a recall hit.')
+      id: z.string().min(1).describe('The id of a recall hit, or a `kind:id` ref from changes.')
     },
     handler: (client, args) => client.read(args)
   },
   {
     name: 'changes',
-    description: 'What changed in the reader\'s Noeis since you last looked, oldest first. Each line names a record as `kind:id` (article, note, work_note, page, question, connection), the change (create, update, delete) and whose hand made it (the reader, an agent by name, or Noeis). Keep the last line\'s `id` and pass it as `after` next time; while `more` is true there is another page. Read a record you care about with `read`. The feed runs about ten seconds behind, so no line is ever skipped; lines are kept 90 days.',
+    description: 'What changed in the reader\'s Noeis since you last looked, oldest first. Each line names a record as `kind:id` (article, note, work_note, page, question, connection), the change (create, update, delete) and whose hand made it (the reader, an agent by name, or Noeis). Keep the last line\'s `id` and pass it as `after` next time; while `more` is true there is another page. Pass a line\'s `ref` to `read` to open the record (connections are not readable on their own). The feed runs about ten seconds behind, so no line is ever skipped; lines are kept 90 days.',
     inputSchema: {
       after: z.string().optional().describe('The id of the last line you saw. Leave out to start from the oldest kept line.'),
       limit: z.number().min(1).max(500).optional().describe('Lines per page, 200 by default.')

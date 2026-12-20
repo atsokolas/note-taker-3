@@ -409,11 +409,13 @@ const bestPassage = (input = {}) => topPassages({ ...input, limit: 1 })[0]?.text
 
 // One source in full, as the reader saved it: an article with its highlights
 // and margin notes, or a notebook page. Only the reader's own.
-const readSource = async ({ userId, id, models: { Article, NotebookEntry, WikiPage = null, TagMeta = null, Question = null } }) => {
-  if (!/^[a-f0-9]{24}$/i.test(String(id || ''))) return null;
-  const article = await Article.findOne({ _id: id, userId }).select('_id title content highlights pencil updatedAt').lean();
-  if (article) {
-    return {
+/* One reader per kind of record, named as the change journal names them, so
+   a line from `changes` opens straight away: `article:<id>` reads one
+   collection instead of asking each in turn. A bare id still asks each. */
+const READERS = {
+  article: async ({ Article }, userId, id) => {
+    const article = await Article.findOne({ _id: id, userId }).select('_id title content highlights pencil updatedAt').lean();
+    return article && {
       type: 'article',
       id: String(article._id),
       title: article.title || 'Article',
@@ -424,10 +426,10 @@ const readSource = async ({ userId, id, models: { Article, NotebookEntry, WikiPa
       pencil: penOf(article),
       updatedAt: article.updatedAt
     };
-  }
-  const note = await NotebookEntry.findOne({ _id: id, userId }).select('_id title content blocks pencil updatedAt').lean();
-  if (note) {
-    return {
+  },
+  note: async ({ NotebookEntry }, userId, id) => {
+    const note = await NotebookEntry.findOne({ _id: id, userId }).select('_id title content blocks pencil updatedAt').lean();
+    return note && {
       type: 'notebook',
       id: String(note._id),
       title: note.title || 'Note',
@@ -439,25 +441,39 @@ const readSource = async ({ userId, id, models: { Article, NotebookEntry, WikiPa
       pencil: penOf(note),
       updatedAt: note.updatedAt
     };
-  }
-  const concept = TagMeta && await TagMeta.findOne({ _id: id, userId }).select('_id name description updatedAt').lean();
-  if (concept) {
-    return { type: 'concept', id: String(concept._id), title: concept.name, fullText: conceptUnits(concept)[0].text, updatedAt: concept.updatedAt };
-  }
-  const question = Question && await Question.findOne({ _id: id, userId }).select(QUESTION_FIELDS).lean();
-  if (question) {
-    return { type: 'question', id: String(question._id), title: question.text, fullText: questionUnits(question)[0].text, updatedAt: question.updatedAt };
-  }
+  },
+  concept: async ({ TagMeta }, userId, id) => {
+    const concept = TagMeta && await TagMeta.findOne({ _id: id, userId }).select('_id name description updatedAt').lean();
+    return concept && { type: 'concept', id: String(concept._id), title: concept.name, fullText: conceptUnits(concept)[0].text, updatedAt: concept.updatedAt };
+  },
+  question: async ({ Question }, userId, id) => {
+    const question = Question && await Question.findOne({ _id: id, userId }).select(QUESTION_FIELDS).lean();
+    return question && { type: 'question', id: String(question._id), title: question.text, fullText: questionUnits(question)[0].text, updatedAt: question.updatedAt };
+  },
   // A view the reader holds is found by search; reading it opens the page it
   // lives on.
-  const page = WikiPage && await WikiPage.findOne({ _id: id, userId, status: { $ne: 'archived' } }).select(`${VIEW_FIELDS} plainText`).lean();
-  return page ? {
-    type: 'wiki_page',
-    id: String(page._id),
-    title: page.title || 'Wiki page',
-    fullText: [page.judgment?.currentJudgment && viewUnits(page)[0].text, page.plainText].filter(Boolean).join('\n\n'),
-    updatedAt: page.updatedAt
-  } : null;
+  page: async ({ WikiPage }, userId, id) => {
+    const page = WikiPage && await WikiPage.findOne({ _id: id, userId, status: { $ne: 'archived' } }).select(`${VIEW_FIELDS} plainText`).lean();
+    return page && {
+      type: 'wiki_page',
+      id: String(page._id),
+      title: page.title || 'Wiki page',
+      fullText: [page.judgment?.currentJudgment && viewUnits(page)[0].text, page.plainText].filter(Boolean).join('\n\n'),
+      updatedAt: page.updatedAt
+    };
+  }
+};
+// A Work note is a note; whether this caller may read Work is the model's call.
+const READER_OF = { work_note: 'note' };
+
+const readSource = async ({ userId, id, models }) => {
+  const [, kind = '', bare] = String(id || '').match(/^(?:([a-z_]+):)?([a-f0-9]{24})$/i) || [];
+  if (!bare) return null;
+  for (const name of kind ? [READER_OF[kind] || kind] : Object.keys(READERS)) {
+    const source = READERS[name] && await READERS[name](models, userId, bare);
+    if (source) return source;
+  }
+  return null;
 };
 
 /* What the reader holds and has just saved, carried into the Partner in every
