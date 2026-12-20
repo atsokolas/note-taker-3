@@ -1,6 +1,7 @@
 const { connect, apiFor } = require('./handoffWorker');
 const { windowFor } = require('./editionShape');
 const { stripHtmlToLines } = require('./import/evernoteTransform');
+const { everyReader } = require('../models/tenant');
 
 // File a finished week's agent reading through Editions, without inking it for the reader.
 const PROFILE = 'agents_reading';
@@ -62,10 +63,10 @@ const fileAgentsReading = async ({ userId, models: { Article, Edition, AgentToke
 // Everyone whose agents read something last week gets last week's issue, once.
 const fileAgentsReadingEditions = async ({ models, apiUrl, now = Date.now() }) => {
   const { windowStart, windowEnd } = lastWeek(now);
-  const readers = await models.Article.distinct('userId', {
+  const readers = await everyReader(models.Article.distinct('userId', {
     'pencil.agent': { $nin: ['', null] },
     'pencil.at': { $gte: windowStart, $lt: new Date(windowEnd.getTime() + DAY_MS) }
-  });
+  }));
   for (const userId of readers) {
     await fileAgentsReading({ userId, models, apiUrl, now })
       .catch(error => console.error('[agents-reading] edition failed', error.message));
