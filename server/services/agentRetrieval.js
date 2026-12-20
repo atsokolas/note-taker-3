@@ -12,6 +12,7 @@
 // the library is quiet; it does not pad the answer with the newest saves.
 const { buildArticlePassages } = require('../ai/articlePassages');
 const { NOTE_LABEL } = require('./agentGrounding');
+const { inWork } = require('../models/knowledgeContext');
 
 const CANDIDATES_PER_MODEL = 40;
 const SNIPPET_LENGTH = 700;
@@ -427,8 +428,8 @@ const READERS = {
       updatedAt: article.updatedAt
     };
   },
-  note: async ({ NotebookEntry }, userId, id) => {
-    const note = await NotebookEntry.findOne({ _id: id, userId }).select('_id title content blocks pencil updatedAt').lean();
+  note: async ({ NotebookEntry }, userId, id, inContext = query => query) => {
+    const note = await inContext(NotebookEntry.findOne({ _id: id, userId })).select('_id title content blocks pencil updatedAt').lean();
     return note && {
       type: 'notebook',
       id: String(note._id),
@@ -463,13 +464,13 @@ const READERS = {
     };
   }
 };
-// A Work note is a note; whether this caller may read Work is the model's call.
-const READER_OF = { work_note: 'note' };
-
-const readSource = async ({ userId, id, models }) => {
+/* A Work note is read from Work, and only by a caller who may read Work: the
+   note model keeps every other query to personal notes. */
+const readSource = async ({ userId, id, models, work = false }) => {
   const [, kind = '', bare] = String(id || '').match(/^(?:([a-z_]+):)?([a-f0-9]{24})$/i) || [];
   if (!bare) return null;
-  for (const name of kind ? [READER_OF[kind] || kind] : Object.keys(READERS)) {
+  if (kind === 'work_note') return work ? READERS.note(models, userId, bare, inWork) : null;
+  for (const name of kind ? [kind] : Object.keys(READERS)) {
     const source = READERS[name] && await READERS[name](models, userId, bare);
     if (source) return source;
   }
