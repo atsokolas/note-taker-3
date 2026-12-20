@@ -30,12 +30,12 @@ const idOf = (value) => (mongoose.isValidObjectId(value) && typeof value !== 'nu
    the same session, so it commits or rolls back with the change (and the
    hook waits for it); otherwise it is sent without waiting and a failure
    never costs the reader their write. */
-/** @param {any} record @param {string | ((doc: any) => string)} kind @param {'create' | 'update' | 'delete'} op @param {any} [session] */
-const write = (record, kind, op, session) => {
+/** @param {any} record @param {string | ((doc: any) => string)} kind @param {'create' | 'update' | 'delete'} op @param {any} hand @param {any} [session] */
+const write = (record, kind, op, hand, session) => {
   const userId = idOf(record?.userId);
   const id = idOf(record?._id);
   if (!userId || !id) return undefined;
-  const line = { userId, ref: `${typeof kind === 'function' ? kind(record) : kind}:${id}`, op, hand: handOf() };
+  const line = { userId, ref: `${typeof kind === 'function' ? kind(record) : kind}:${id}`, op, hand: hand || handOf() };
   if (session?.inTransaction?.()) return Journal.create([line], { session });
   Journal.create(line).catch(error => console.warn('[journal] line not written', String(error?.message || error).slice(0, 120)));
   return undefined;
@@ -59,29 +59,35 @@ const recordOf = (/** @type {any} */ query, /** @type {any} */ doc) => Object.fr
   FIELDS.map(key => [key, doc?.[key] ?? named(query.getFilter(), key)])
 );
 const sessionOf = (/** @type {any} */ query) => query.getOptions().session;
+const QUERY_WRITES = ['findOneAndUpdate', 'findOneAndReplace', 'findOneAndDelete', 'updateOne', 'deleteOne'];
 
 /** @param {import('mongoose').Schema<any>} schema @param {string | ((doc: any) => string)} kind */
 function journaled(schema, kind) {
-  schema.pre('save', function rememberNew() { this.$locals.journalNew = this.isNew; });
-  schema.post('save', doc => write(doc, kind, doc.$locals.journalNew ? 'create' : 'update', doc.$session()));
-  schema.post('insertMany', (/** @type {any} */ docs) => Promise.all(docs.map((/** @type {any} */ doc) => write(doc, kind, 'create', doc.$session()))));
+  /* Whose hand is read before the write leaves for Mongo: the driver can
+     answer in another async context, where the request is no longer known. */
+  schema.pre('save', function rememberHand() { this.$locals.journal = { isNew: this.isNew, hand: handOf() }; });
+  schema.pre('deleteOne', { document: true, query: false }, function rememberHand() { this.$locals.journal = { hand: handOf() }; });
+  QUERY_WRITES.forEach(op => schema.pre(/** @type {any} */ (op), function rememberHand() { /** @type {any} */ (this).$journalHand = handOf(); }));
+
+  schema.post('save', (/** @type {any} */ doc) => write(doc, kind, doc.$locals.journal?.isNew ? 'create' : 'update', doc.$locals.journal?.hand, doc.$session()));
+  schema.post('insertMany', (/** @type {any} */ docs) => Promise.all(docs.map((/** @type {any} */ doc) => write(doc, kind, 'create', handOf(), doc.$session()))));
   schema.post(['findOneAndUpdate', 'findOneAndReplace'], function (/** @type {any} */ doc) {
-    if (doc) return write(recordOf(this, doc), kind, 'update', sessionOf(this));
+    if (doc) return write(recordOf(this, doc), kind, 'update', /** @type {any} */ (this).$journalHand, sessionOf(this));
     return undefined;
   });
   schema.post('findOneAndDelete', function (/** @type {any} */ doc) {
-    if (doc) return write(recordOf(this, doc), kind, 'delete', sessionOf(this));
+    if (doc) return write(recordOf(this, doc), kind, 'delete', /** @type {any} */ (this).$journalHand, sessionOf(this));
     return undefined;
   });
   schema.post('updateOne', { document: false, query: true }, function (/** @type {any} */ result) {
-    if (result?.matchedCount) return write(recordOf(this, null), kind, 'update', sessionOf(this));
+    if (result?.matchedCount) return write(recordOf(this, null), kind, 'update', /** @type {any} */ (this).$journalHand, sessionOf(this));
     return undefined;
   });
   schema.post('deleteOne', { document: false, query: true }, function (/** @type {any} */ result) {
-    if (result?.deletedCount) return write(recordOf(this, null), kind, 'delete', sessionOf(this));
+    if (result?.deletedCount) return write(recordOf(this, null), kind, 'delete', /** @type {any} */ (this).$journalHand, sessionOf(this));
     return undefined;
   });
-  schema.post('deleteOne', { document: true, query: false }, doc => write(doc, kind, 'delete', doc.$session()));
+  schema.post('deleteOne', { document: true, query: false }, (/** @type {any} */ doc) => write(doc, kind, 'delete', doc.$locals.journal?.hand, doc.$session()));
 }
 
 /* A line is served once it has settled: its id is taken when it is made,
