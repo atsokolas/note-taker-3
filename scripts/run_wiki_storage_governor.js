@@ -54,7 +54,8 @@ const main = async () => {
       batchSize
     });
   };
-  await mongoose.connect(process.env.MONGODB_URI);
+  // A storage pass reads and trims; it never builds indexes or collections.
+  await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
   const result = await runWikiStorageGovernor({
     models: {
       WikiPage,
