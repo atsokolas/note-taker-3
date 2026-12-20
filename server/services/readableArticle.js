@@ -1,4 +1,5 @@
 const { fetchPublicText } = require('../lib/publicUrlFetch');
+const { readPdf, pdfParagraphs, PDF_TYPE, PDF_MAX_BYTES } = require('./import/pdfText');
 
 /**
  * Turning a link into something you can actually read.
@@ -126,17 +127,24 @@ const paragraphsToHtml = (text = '') => String(text || '')
 
 const fetchReadableArticle = async ({ url, fetchImpl, lookup } = {}) => {
   try {
-    const { text: rawHtml, url: finalUrl } = await fetchPublicText({
+    const { text: rawHtml, url: finalUrl, contentType } = await fetchPublicText({
       url,
       subject: 'That source',
-      accept: 'text/html,application/xhtml+xml',
+      accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9',
       userAgent: 'Noeis (+https://www.noeis.io)',
-      contentTypePattern: /(text\/html|application\/xhtml)/,
+      contentTypePattern: /(text\/html|application\/xhtml|application\/pdf)/,
       contentTypeMessage: 'That source is not a readable web page.',
-      maxBytes: MAX_ARTICLE_BYTES,
+      maxBytes: type => (PDF_TYPE.test(type) ? PDF_MAX_BYTES : MAX_ARTICLE_BYTES),
+      binaryContentType: PDF_TYPE,
       fetchImpl,
       lookup
     });
+    // A linked paper is kept as its words, like any page.
+    if (PDF_TYPE.test(contentType)) {
+      const pdf = await readPdf(rawHtml);
+      if (!pdf) throw new Error('That PDF has no text to read.');
+      return { ok: true, url: finalUrl, title: pdf.title, content: pdfParagraphs(pdf).slice(0, MAX_CONTENT_LENGTH), error: '' };
+    }
     const html = typeof rawHtml === 'string' ? rawHtml : rawHtml.toString('utf8');
     const content = bodyFrom(html).slice(0, MAX_CONTENT_LENGTH);
     return { ok: true, url: finalUrl, title: titleFrom(html), content, error: '' };
