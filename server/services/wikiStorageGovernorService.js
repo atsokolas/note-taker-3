@@ -25,9 +25,10 @@ const collectObjectIds = (value, found = new Set()) => {
   return found;
 };
 
+// The governor weighs the whole database, every reader at once.
 const loadRows = async ({ Model, query = {}, select = '', sort = null, limit = 0 } = {}) => {
   if (!Model || typeof Model.find !== 'function') return [];
-  let request = Model.find(query);
+  let request = everyReader(Model.find(query));
   if (select && typeof request.select === 'function') request = request.select(select);
   if (sort && typeof request.sort === 'function') request = request.sort(sort);
   if (limit && typeof request.limit === 'function') request = request.limit(limit);
@@ -149,7 +150,7 @@ const pruneHeavyRevisionPages = async ({
   beforeCompactSnapshots = null
 } = {}) => {
   if (!WikiRevision || !WikiPage || typeof WikiRevision.aggregate !== 'function') return [];
-  const groups = await WikiRevision.aggregate([
+  const groups = await everyReader(WikiRevision.aggregate([
     { $match: { snapshotPrunedAt: null } },
     {
       $group: {
@@ -168,7 +169,7 @@ const pruneHeavyRevisionPages = async ({
     },
     { $sort: { bytes: -1 } },
     { $limit: Math.max(1, Math.min(Number(pageLimit) || 10, 50)) }
-  ]);
+  ]));
   const results = [];
   for (const group of groups) {
     /* A Wiki page can carry a large rendered body and source inventory. The
