@@ -188,6 +188,21 @@ html[data-walking][data-ui-wall] #root::before {
   mask-image: linear-gradient(90deg, #000, transparent var(--wall-reach), transparent calc(100% - var(--wall-reach)), #000);
 }
 
+/* Above the painted wall, behind the reading sheet and its controls. */
+.wall-weather {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  background-position: var(--wall-position, center);
+  pointer-events: none;
+}
+html[data-sky-light='night'] .wall-weather { opacity: .65; }
+@media print, (prefers-reduced-motion: reduce) {
+  .wall-weather { display: none; }
+}
+
 /* The Omarchy window supplies the image. Only reveal it around the
    app's opaque sheet, leaving standalone pages and print on paper. */
 @media screen {

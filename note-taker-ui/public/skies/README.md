@@ -8,3 +8,5 @@ scene’s golden-hour painting as a reference. The other four styles retain
 the earlier Avlio assets. Their original sources still need verification.
 
 See `docs/painted-skies-2026-12-19.md` for the design and checks.
+
+The matching `<style>-mask.png` files come from Avlio. The red channel marks visible sky for distant rain and snow. Keep them paired with their paintings when updating artwork.

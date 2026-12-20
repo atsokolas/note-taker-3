@@ -1,4 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { existsSync } from 'fs';
+import { join } from 'path';
+import { LANDSCAPES, SKY_STYLES, backdropById, skyId } from './backdrops';
 import { skyAt, useWallWeather } from './wallWeather';
 
 const hour = 3600000;
@@ -47,10 +50,12 @@ describe('local weather', () => {
     act(() => result.current.toggle());
     await waitFor(() => expect(root.dataset.skyWeather).toBe('rain'));
     const url = new URL(global.fetch.mock.calls[0][0]);
+    await waitFor(() => expect(result.current.precipitation?.condition).toBe('rain'));
     expect(url.searchParams.get('latitude')).toBe('41.9');
     expect(url.searchParams.get('longitude')).toBe('-87.6');
     act(() => result.current.cancel());
     expect(root.dataset.skyWeather).toBeUndefined();
+    expect(result.current.precipitation).toBeNull();
     expect(localStorage.length).toBe(0);
   });
   test('only the browser opt-in survives, never a position or observation', async () => {
@@ -81,4 +86,11 @@ describe('local weather', () => {
     expect(global.fetch).not.toHaveBeenCalled();
     expect(root.dataset.skyLight).toBeUndefined();
   });
+});
+
+test('every landscape and style has its own mask, and museum works have none', () => {
+  const masks = LANDSCAPES.flatMap(land => SKY_STYLES.map(style => backdropById(skyId(land.id, style.id)).mask));
+  expect(new Set(masks).size).toBe(LANDSCAPES.length * SKY_STYLES.length);
+  expect(masks.filter(mask => !existsSync(join(__dirname, '../../public', mask)))).toEqual([]);
+  expect(backdropById('great-wave').mask).toBeUndefined();
 });

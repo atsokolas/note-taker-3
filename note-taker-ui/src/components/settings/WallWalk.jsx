@@ -73,7 +73,7 @@ const WallWalk = ({ settings, onHang, onCancel, weather, onPreviewSky }) => {
   const here = STOPS[stopOf(trying)];
   const sky = backdropById(trying)?.landscape;
 
-  useLayoutEffect(() => { onPreviewSky?.(Boolean(sky)); }, [sky, onPreviewSky]);
+  useLayoutEffect(() => { onPreviewSky?.(sky ? trying : null); }, [sky, trying, onPreviewSky]);
   const hang = () => {
     if (sky) weather?.save();
     else weather?.cancel();
