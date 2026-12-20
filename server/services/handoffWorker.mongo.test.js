@@ -24,9 +24,9 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
     const authenticateToken = buildAuthenticateAgentToken({ AgentToken, isAccountActive: async () => true });
     app.use(buildHandoffRouter({ authenticateToken, humanOnly: (_req, _res, next) => next(), Handoff, Article, NotebookEntry }));
     app.get('/api/recall', authenticateToken, (_req, res) => res.json({ results: [{ kind: 'article', id: 'a1', passage: 'Base rates beat stories.' }] }));
-    app.get('/api/recall/read/:id', authenticateToken, async (req, res) => res.json({ text: (await NotebookEntry.findById(req.params.id)).blocks[0].text }));
+    app.get('/api/recall/read/:id', authenticateToken, async (req, res) => res.json({ text: (await NotebookEntry.findOne({ _id: req.params.id, userId })).blocks[0].text }));
     app.put('/api/notebook/:id', authenticateToken, async (req, res) => {
-      await NotebookEntry.updateOne({ _id: req.params.id }, { $set: { blocks: [{ id: 'b2', type: 'paragraph', text: req.body.markdown }], pencil: pencilOf(req) } });
+      await NotebookEntry.updateOne({ _id: req.params.id, userId }, { $set: { blocks: [{ id: 'b2', type: 'paragraph', text: req.body.markdown }], pencil: pencilOf(req) } });
       res.json({});
     });
     server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
@@ -48,7 +48,7 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
     assert.match(seen[0][1].content, /Handed to you: Finish this\.[\s\S]*I keep hiring the best story\./);
     assert.match(seen[1][3].content, /Base rates beat stories/);
     // The page is rewritten in its pencil, and the handoff lists it as written.
-    const rewritten = await NotebookEntry.findById(note._id).lean();
+    const rewritten = await NotebookEntry.findOne({ _id: note._id, userId }).lean();
     assert.equal(rewritten.pencil.agent, 'Noeis');
     assert.deepEqual(done.wrote.map(item => [item.kind, item.title]), [['note', 'Hiring']]);
     // Its connection lasted only as long as the work.
@@ -71,7 +71,7 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
     );
     const cancelling = async ({ messages }) => { await Handoff.updateOne({ _id: calledOff._id }, { $set: { cancelledAt: new Date() } }); return chat({ messages }); };
     assert.equal(await workHandoff({ handoff: calledOff, models: { Handoff, AgentToken }, apiUrl, chat: cancelling }), null);
-    assert.notEqual((await NotebookEntry.findById(note._id).lean()).blocks[0].text, 'Not wanted.');
+    assert.notEqual((await NotebookEntry.findOne({ _id: note._id, userId }).lean()).blocks[0].text, 'Not wanted.');
     assert.equal(await AgentToken.countDocuments({}), 0);
   } finally {
     server?.close();

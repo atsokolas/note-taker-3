@@ -46,14 +46,17 @@ const refuse = (model, op) => {
 function tenantGuard(schema) {
   if (!schema.path('userId')?.isRequired) return;
   const names = naming(['userId', ...(schema.get(/** @type {any} */ ('addressedBy')) || [])]);
-  schema.pre(/** @type {any} */ (QUERIES), { document: false, query: true }, /** @this {any} */ function guard() {
+  // First in line (kareem's unshift), so it runs before any async hook and the
+  // stack still names the line that asked.
+  const before = /** @type {any} */ (schema.pre.bind(schema));
+  before(/** @type {any} */ (QUERIES), { document: false, query: true }, /** @this {any} */ function guard() {
     if (!spanning.has(this) && !names(this.getFilter())) refuse(this.model.modelName, this.op);
-  });
-  schema.pre('aggregate', /** @this {any} */ function guard() {
+  }, undefined, true);
+  before('aggregate', {}, /** @this {any} */ function guard() {
     const [first = {}] = /** @type {any[]} */ (this.pipeline());
     const filter = first.$match || first.$vectorSearch?.filter || first.$geoNear?.query;
     if (!spanning.has(this) && !names(filter)) refuse(this._model?.modelName, 'aggregate');
-  });
+  }, undefined, true);
 }
 
 mongoose.plugin(tenantGuard);
