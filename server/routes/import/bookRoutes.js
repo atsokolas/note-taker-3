@@ -14,6 +14,7 @@ const {
 } = require('../../services/bookShelf');
 const { BOOK_URL } = require('../../services/import/exportFiles');
 const { isUnfinished, passageIn } = require('../../utils/passages');
+const { everyReader } = require('../../models/tenant');
 
 const ECHOES_KEPT = 500;
 // An interview is three questions; more than that is not kept.
@@ -313,7 +314,7 @@ module.exports = (router, {
 
   router.get('/api/public/books/:slug', async (req, res) => {
     try {
-      const book = await Article.findOne({ lentAs: { $eq: String(req.params.slug) }, url: BOOK_URL }).select(SHELF_BOOK).lean();
+      const book = await everyReader(Article.findOne({ lentAs: { $eq: String(req.params.slug) }, url: BOOK_URL }).select(SHELF_BOOK).lean());
       if (!book) return res.status(404).json({ error: 'This book is not lent any more.' });
       return res.json({ book: lentCopy(book) });
     } catch (error) {

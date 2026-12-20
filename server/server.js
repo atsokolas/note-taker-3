@@ -554,11 +554,11 @@ async function authenticatePersonalAgentKey(req, res, next) {
     }
 
     const apiKeyHash = hashPersonalAgentApiKey(rawApiKey);
-    const personalAgent = await PersonalAgent.findOne({
+    const personalAgent = await everyReader(PersonalAgent.findOne({
       _id: agentId,
       apiKeyHash,
       status: 'active'
-    }).select('_id userId name status capabilities preferredWorkerRoles persona');
+    }).select('_id userId name status capabilities preferredWorkerRoles persona'));
 
     if (!personalAgent) {
       return res.status(401).json({ error: 'AGENT_AUTH_INVALID' });
@@ -1658,6 +1658,7 @@ app.use(buildAgentStructureProposalRouter({
 }));
 
 const { getAgentWriteBoundarySummary } = require('./services/agentWriteBoundarySummary');
+const { everyReader } = require('./models/tenant');
 app.use(buildAgentWriteBoundaryRouter({
   authenticateToken,
   WorkingMemoryItem,

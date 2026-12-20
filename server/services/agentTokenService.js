@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { CHATGPT_ACCESS_PROFILE, isChatgptRequestAllowed } = require('./chatgptAccessPolicy');
 const { runtimeLabel } = require('./agentRuntime');
 const { onBehalfOf } = require('../ai/modelBudget');
+const { everyReader } = require('../models/tenant');
 
 const AGENT_TOKEN_PREFIX = 'ntk_at_';
 /* What each scope lets a token do. `capture` is a person's own desktop: it
@@ -143,7 +144,7 @@ const buildAuthenticateAgentToken = ({
       }
 
       const hashedSecret = hashAgentTokenSecret(rawSecret);
-      const token = await AgentToken.findOne({ hashedSecret });
+      const token = await everyReader(AgentToken.findOne({ hashedSecret }));
       const current = now();
       if (!token || token.status === 'revoked' || token.revokedAt) {
         return res.status(401).json({ error: 'Agent token is invalid or revoked.' });
@@ -184,7 +185,7 @@ const buildAuthenticateAgentToken = ({
         const dayStart = getUtcDayStart(current);
         // A new day starts the count again; only the first request of the day can reset it.
         await AgentToken.updateOne(
-          { _id: token._id, $or: [{ quotaWindowStartedAt: null }, { quotaWindowStartedAt: { $lt: dayStart } }] },
+          { _id: token._id, userId: token.userId, $or: [{ quotaWindowStartedAt: null }, { quotaWindowStartedAt: { $lt: dayStart } }] },
           { $set: { callsToday: 0, quotaWindowStartedAt: dayStart } }
         );
         // Checking and counting are one step, so parallel calls cannot all slip under the quota.

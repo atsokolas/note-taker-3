@@ -588,7 +588,7 @@ const markRepoEvidenceEventAttached = async ({ WikiSourceEvent, event, snapshotK
   };
   if (WikiSourceEvent?.findOneAndUpdate) {
     return WikiSourceEvent.findOneAndUpdate(
-      { _id: event._id },
+      { _id: event._id, userId: event.userId },
       { $set: { status: 'ignored', metadata, errorMessage: '' } },
       { new: true }
     );
@@ -839,9 +839,9 @@ const drainDueGitHubRepoWatches = async ({
   if (!WikiPage || !WikiSourceEvent) return { processed: 0, failed: 0, skipped: true, results: [] };
   const max = Math.max(1, Math.min(Number(limit) || 5, 25));
   const cutoff = new Date(now.getTime() - Math.max(60 * 60 * 1000, Number(maxAgeMs) || DEFAULT_GITHUB_REPO_WATCH_MAX_AGE_MS));
-  const pages = await WikiPage.find(dueGitHubRepoWatchQuery({ cutoff }))
+  const pages = await everyReader(WikiPage.find(dueGitHubRepoWatchQuery({ cutoff }))
     .sort({ 'externalWatches.githubRepo.lastCheckedAt': 1, updatedAt: 1 })
-    .limit(max);
+    .limit(max));
   const results = [];
   for (const page of (Array.isArray(pages) ? pages : []).filter(page => !isHumanOnlyWikiArtifact(page))) {
     try {
@@ -902,3 +902,4 @@ module.exports = {
 };
 const { HUMAN_ONLY_WIKI_LABEL_PATTERN, isHumanOnlyWikiArtifact } = require('./wikiProtectedArtifactService');
 const { wordBoundaryTrim } = require('../lib/editorialText');
+const { everyReader } = require('../models/tenant');

@@ -693,7 +693,7 @@ const sharedConceptSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   conceptName: { type: String, required: true, trim: true },
   slug: { type: String, required: true, unique: true, index: true }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['slug'] });
 
 sharedConceptSchema.index({ userId: 1, conceptName: 1 }, { unique: true });
 
@@ -730,7 +730,7 @@ const sharedQuestionSchema = new mongoose.Schema({
   },
   succession: { type: mongoose.Schema.Types.Mixed, default: null },
   mandate: { type: mongoose.Schema.Types.Mixed, default: null }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['slug'] });
 
 sharedQuestionSchema.index({ userId: 1, questionId: 1 }, { unique: true });
 
@@ -761,7 +761,7 @@ const questionContributionSchema = new mongoose.Schema({
   held: { type: Boolean },
   contributorUserId: { type: String },
   withdrawnAt: { type: Date }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['slug'] });
 
 questionContributionSchema.index({ slug: 1, createdAt: 1 });
 questionContributionSchema.index({ userId: 1, questionId: 1, createdAt: 1 });
@@ -781,7 +781,7 @@ const questionPresenceSchema = new mongoose.Schema({
   userId: { type: String, required: true },
   by: { type: String, required: true },
   at: { type: Date, required: true }
-});
+}, { addressedBy: ['slug'] });
 
 questionPresenceSchema.index({ slug: 1, userId: 1 }, { unique: true });
 
@@ -794,7 +794,7 @@ const sharedNotebookSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   notebookId: { type: mongoose.Schema.Types.ObjectId, ref: 'NotebookEntry', required: true },
   slug: { type: String, required: true, unique: true, index: true }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['slug'] });
 
 sharedNotebookSchema.index({ userId: 1, notebookId: 1 }, { unique: true });
 

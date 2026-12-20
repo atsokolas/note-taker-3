@@ -162,7 +162,7 @@ const workHandoff = async ({ handoff: { _id, userId }, models: { Handoff, AgentT
     console.error('[handoff] built-in agent stopped', error.message);
     return finish({ did: `Stopped: ${error.message}`, open: 'The work is unfinished.' }).catch(() => null);
   } finally {
-    await AgentToken.deleteOne({ _id: token._id });
+    await AgentToken.deleteOne({ _id: token._id, userId });
   }
 };
 

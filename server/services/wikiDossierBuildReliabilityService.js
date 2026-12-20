@@ -117,7 +117,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const dossierBuildAllowance = async ({ WikiMaintenanceRun = null, userId = null, pageId = null, run = null, now = new Date() } = {}) => {
   const limit = Number(process.env.DOSSIER_WEEKLY_BUILD_LIMIT ?? 3);
   if (!(limit > 0) || !WikiMaintenanceRun?.find) return { allowed: true };
-  if (pageId && await WikiMaintenanceRun.exists({ pageId, 'metadata.kind': BUILD_KIND, status: 'running' })) {
+  if (pageId && await WikiMaintenanceRun.exists({ userId, pageId, 'metadata.kind': BUILD_KIND, status: 'running' })) {
     return { allowed: true };
   }
   const runs = await WikiMaintenanceRun.find({
@@ -261,7 +261,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitForDossierBuildRun = async ({
   WikiMaintenanceRun,
   runId,
-  userId,
+  userId = null,
   timeoutMs = 4 * 60 * 1000,
   pollMs = 2500,
   onPoll = null

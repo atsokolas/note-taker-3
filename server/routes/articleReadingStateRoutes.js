@@ -158,7 +158,7 @@ const buildArticleReadingStateRouter = ({
       if (isGoneStatus(status)) sourceGoneAt = sourceGoneAt || new Date();
       else if (status >= 200 && status < 300) sourceGoneAt = null;
       if (String(sourceGoneAt) !== String(article.sourceGoneAt || null)) {
-        await Article.updateOne({ _id: article._id }, { $set: { sourceGoneAt } }, { timestamps: false });
+        await Article.updateOne({ _id: article._id, userId: article.userId }, { $set: { sourceGoneAt } }, { timestamps: false });
       }
       res.json({ sourceGoneAt });
     } catch (error) {

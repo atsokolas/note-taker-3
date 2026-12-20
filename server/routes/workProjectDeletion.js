@@ -1,5 +1,6 @@
 const { createHash } = require('node:crypto');
 const { inWork } = require('../models/knowledgeContext');
+const { everyReader } = require('../models/tenant');
 const RETENTION_DAYS = 14;
 const CONSENT_VERSION = 1;
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -109,7 +110,7 @@ function workProjectDeletion({ NotebookEntry, NotebookFolder }) {
   });
   const eraseDue = async ({ now = new Date(), limit = 100 } = {}) => {
     if (!(now instanceof Date) || !Number.isFinite(now.getTime()) || !Number.isInteger(limit) || limit < 1 || limit > 1000) throw new TypeError('Choose a valid erasure time and batch limit.');
-    const projects = await inWork(NotebookFolder.find({ kind: 'project', 'deleted.autoErase': true, 'deleted.consentVersion': CONSENT_VERSION, 'deleted.consentedAt': { $ne: null }, 'deleted.restoredAt': null, 'deleted.erasedAt': null, 'deleted.erasureBlocked': null, 'deleted.expiresAt': { $lte: now } })).sort({ 'deleted.erasureAttemptedAt': 1, 'deleted.expiresAt': 1, _id: 1 }).limit(limit);
+    const projects = await inWork(everyReader(NotebookFolder.find({ kind: 'project', 'deleted.autoErase': true, 'deleted.consentVersion': CONSENT_VERSION, 'deleted.consentedAt': { $ne: null }, 'deleted.restoredAt': null, 'deleted.erasedAt': null, 'deleted.erasureBlocked': null, 'deleted.expiresAt': { $lte: now } }))).sort({ 'deleted.erasureAttemptedAt': 1, 'deleted.expiresAt': 1, _id: 1 }).limit(limit);
     const result = { examined: projects.length, erased: 0, skipped: 0, blocked: 0, failed: 0 };
     for (const project of projects) {
       try { result[await erase(project.userId, project._id, project.deleted.batchId, now)] += 1; }

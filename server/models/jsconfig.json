@@ -1,5 +1,5 @@
 {
   "extends": "../jsconfig.json",
   "compilerOptions": { "strict": true },
-  "include": ["*.js"]
+  "include": ["*.js", "../types/mongoose.d.ts"]
 }

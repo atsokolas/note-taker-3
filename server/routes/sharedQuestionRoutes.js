@@ -123,6 +123,7 @@ const buildSharedQuestionRouter = ({
     const updated = await SharedQuestion.findOneAndUpdate(
       {
         _id: share._id,
+        slug: share.slug,
         $or: [
           { snapshot: null },
           { snapshot: { $exists: false } },
@@ -140,7 +141,7 @@ const buildSharedQuestionRouter = ({
       { new: true }
     );
     if (updated) return asRow(updated);
-    const raced = asRow(await readLean(SharedQuestion.findOne({ _id: share._id })));
+    const raced = asRow(await readLean(SharedQuestion.findOne({ _id: share._id, slug: share.slug })));
     return raced || share;
   };
 

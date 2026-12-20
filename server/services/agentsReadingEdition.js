@@ -55,7 +55,7 @@ const fileAgentsReading = async ({ userId, models: { Article, Edition, AgentToke
       }
     });
   } finally {
-    await AgentToken.deleteOne({ _id: token._id });
+    await AgentToken.deleteOne({ _id: token._id, userId: token.userId });
   }
 };
 

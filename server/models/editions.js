@@ -327,7 +327,7 @@ const sharedEditionSchema = new mongoose.Schema({
   snapshot: { type: mongoose.Schema.Types.Mixed, default: null },
   contentHash: { type: String, default: '' },
   publishedAt: { type: Date, default: null }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['slug'] });
 
 sharedEditionSchema.index({ userId: 1, editionId: 1 }, { unique: true });
 

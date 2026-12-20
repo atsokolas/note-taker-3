@@ -327,9 +327,9 @@ const drainDueTranscriptWatches = async ({
   }
   const max = Math.max(1, Math.min(Number(limit) || 5, 25));
   const cutoff = new Date(now.getTime() - Math.max(60 * 60 * 1000, Number(maxAgeMs) || DEFAULT_TRANSCRIPT_WATCH_MAX_AGE_MS));
-  const pages = await WikiPage.find(dueTranscriptWatchQuery({ cutoff }))
+  const pages = await everyReader(WikiPage.find(dueTranscriptWatchQuery({ cutoff }))
     .sort({ 'externalWatches.transcripts.lastCheckedAt': 1, updatedAt: 1 })
-    .limit(max);
+    .limit(max));
   const results = [];
   for (const page of (Array.isArray(pages) ? pages : []).filter(page => !isHumanOnlyWikiArtifact(page))) {
     try {
@@ -380,3 +380,4 @@ module.exports = {
 };
 const { HUMAN_ONLY_WIKI_LABEL_PATTERN, isHumanOnlyWikiArtifact } = require('./wikiProtectedArtifactService');
 const { wordBoundaryTrim } = require('../lib/editorialText');
+const { everyReader } = require('../models/tenant');

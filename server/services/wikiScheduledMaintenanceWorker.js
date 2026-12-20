@@ -9,6 +9,7 @@ const {
 const { syncWikiPageGraphConnections } = require('./wikiGraphConnectionService');
 const { HUMAN_ONLY_WIKI_LABEL_PATTERN, isHumanOnlyWikiArtifact } = require('./wikiProtectedArtifactService');
 const { policy, isReviewer } = require('./reviewerRehearsalBudget');
+const { everyReader } = require('../models/tenant');
 
 const DEFAULT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -121,9 +122,9 @@ const drainScheduledWikiMaintenance = async ({
   if (!WikiPage) return { processed: 0, failed: 0, skipped: true, results: [] };
   const max = Math.max(1, Math.min(Number(limit) || 3, 25));
   const cutoff = new Date(now.getTime() - Math.max(60 * 60 * 1000, Number(maxAgeMs) || DEFAULT_MAX_AGE_MS));
-  const pages = await WikiPage.find(duePageQuery({ cutoff, target: reviewerPolicy }))
+  const pages = await everyReader(WikiPage.find(duePageQuery({ cutoff, target: reviewerPolicy }))
     .sort({ 'aiState.lastDraftedAt': 1, updatedAt: 1 })
-    .limit(max);
+    .limit(max));
   const results = [];
   const eligiblePages = (Array.isArray(pages) ? pages : []).filter(page => !isHumanOnlyWikiArtifact(page));
   for (const page of eligiblePages) {

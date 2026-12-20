@@ -24,6 +24,7 @@ const { normalizePageType } = require('../../services/wikiPageStructureService')
 const { createWikiRevision } = require('../../services/wikiRevisionService');
 const { STARTER_PACKS, starterPackSummary, findStarterPack, serializeStarterPackAsPublicCollection } = require('../../services/wikiStarterPacks');
 const { requireHumanReader } = require('../../services/agentTokenService');
+const { everyReader } = require('../../models/tenant');
 
 module.exports = (router, {
   CasebookLineage,
@@ -196,7 +197,7 @@ module.exports = (router, {
       let proofPages = registryCandidates;
       const selectedIds = [...detailIds].filter(Boolean);
       if (selectedIds.length > 0) {
-        let detailQuery = WikiPage.find({ _id: { $in: selectedIds } });
+        let detailQuery = WikiPage.find({ _id: { $in: selectedIds }, visibility: 'shared' });
         if (detailQuery?.select) {
           // Measured: this query took 22.2s of a 24.4s request while fetching
           // eight documents by _id. It was not the volume, it was the width —
@@ -294,13 +295,13 @@ module.exports = (router, {
       let baselinePromise = null;
       let runsPromise = null;
       if (mongoose.Types.ObjectId.isValid(idOrSlug)) {
-        let baselineQuery = WikiRepoBaseline.findOne({ pageId: idOrSlug, publicEligible: true });
+        let baselineQuery = everyReader(WikiRepoBaseline.findOne({ pageId: idOrSlug, publicEligible: true }));
         if (baselineQuery?.select) {
           baselineQuery = baselineQuery.select('_id userId pageId owner repo defaultBranch headSha releaseTag generatorVersion claims sourceRefs capturedAt createdAt publicEligible');
         }
         baselinePromise = baselineQuery?.lean ? baselineQuery.lean() : baselineQuery;
         if (WikiMaintenanceRun) {
-          let runsQuery = WikiMaintenanceRun.find({ pageId: idOrSlug });
+          let runsQuery = everyReader(WikiMaintenanceRun.find({ pageId: idOrSlug }));
           if (runsQuery?.select) runsQuery = runsQuery.select('_id userId pageId createdAt updatedAt completedAt metadata.comparisons.pageId metadata.comparisons.sourceEventId metadata.comparisons.candidateHeadSha metadata.comparisons.outcome metadata.comparisons.counts');
           if (runsQuery?.sort) runsQuery = runsQuery.sort({ createdAt: -1 });
           if (runsQuery?.limit) runsQuery = runsQuery.limit(50);
@@ -310,7 +311,7 @@ module.exports = (router, {
       const page = await pagePromise;
       if (!page) return res.status(404).json({ error: 'Public repository comparison not found.' });
       if (!baselinePromise) {
-        let baselineQuery = WikiRepoBaseline.findOne({ pageId: page._id, publicEligible: true });
+        let baselineQuery = everyReader(WikiRepoBaseline.findOne({ pageId: page._id, publicEligible: true }));
         if (baselineQuery?.select) {
           baselineQuery = baselineQuery.select('_id userId pageId owner repo defaultBranch headSha releaseTag generatorVersion claims sourceRefs capturedAt createdAt publicEligible');
         }

@@ -828,7 +828,7 @@ const maintenanceQueues = new Map();
 const readBack = ({ sourceEvent: event, userId, models }) => {
   if (!event?._id || !models?.WikiSourceEvent?.updateOne) return;
   models.WikiSourceEvent.updateOne(
-    { _id: event._id, 'metadata.readBackAt': null },
+    { _id: event._id, userId, 'metadata.readBackAt': null },
     { $set: { 'metadata.readBackAt': new Date() } }
   )
     .then(({ modifiedCount }) => (modifiedCount
@@ -871,7 +871,7 @@ const processWikiSourceEvent = async (args = {}) => {
     if (!budget.allowed) {
       const event = args.sourceEvent;
       if (event?.status === 'processing') {
-        await args.models.WikiSourceEvent.updateOne({ _id: event._id, lockedAt: event.lockedAt, status: 'processing' }, {
+        await args.models.WikiSourceEvent.updateOne({ _id: event._id, userId: event.userId, lockedAt: event.lockedAt, status: 'processing' }, {
           $set: { status: 'pending', lockedAt: null, nextAttemptAt: new Date(Date.now() + 15 * 60 * 1000) }
         });
       }

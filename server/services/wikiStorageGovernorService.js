@@ -1,6 +1,7 @@
 const { pruneWikiRevisionHistory } = require('./wikiRevisionRetentionService');
 const { assertVerifiedBackup } = require('./mongoBackupService');
 const { archiveEligibleRevisionHistories } = require('./wikiRevisionHistoryArchivalService');
+const { everyReader } = require('../models/tenant');
 
 const TERMINAL_RUN_STATUSES = ['completed', 'failed', 'needs_review'];
 const TERMINAL_EVENT_STATUSES = ['processed', 'failed', 'ignored'];
@@ -240,15 +241,15 @@ const runWikiStorageGovernor = async ({
   /* What the wiki actually costs per revision, measured rather than assumed, so
      the budget below is denominated in the same unit as the limit that broke. */
   const revisionCensus = typeof WikiRevision?.aggregate === 'function'
-    ? await WikiRevision.aggregate([
+    ? await everyReader(WikiRevision.aggregate([
       { $match: { snapshotPrunedAt: null } },
       { $group: { _id: null, count: { $sum: 1 }, bytes: { $sum: { $bsonSize: '$$ROOT' } } } }
-    ]).catch(() => [])
+    ])).catch(() => [])
     : [];
   const revisionCount = Number(revisionCensus?.[0]?.count || 0);
   const averageRevisionBytes = revisionCount ? Number(revisionCensus[0].bytes || 0) / revisionCount : 0;
   const pageCount = typeof WikiPage?.countDocuments === 'function'
-    ? await WikiPage.countDocuments({}).catch(() => 0)
+    ? await everyReader(WikiPage.countDocuments({})).catch(() => 0)
     : 0;
   const budgetedRecentRevisionLimit = revisionKeepLimit({
     highWaterBytes,
@@ -328,7 +329,7 @@ const runWikiStorageGovernor = async ({
     }), runPlan.deleteIds.length);
   }
   if (!dryRun && runPlan.deleteIds.length && WikiMaintenanceRun?.deleteMany) {
-    await WikiMaintenanceRun.deleteMany({ _id: { $in: runPlan.deleteIds } });
+    await everyReader(WikiMaintenanceRun.deleteMany({ _id: { $in: runPlan.deleteIds } }));
   }
 
   const eventCandidates = await loadRows({
@@ -375,7 +376,7 @@ const runWikiStorageGovernor = async ({
     }), eventPlan.deleteIds.length);
   }
   if (!dryRun && eventPlan.deleteIds.length && WikiSourceEvent?.deleteMany) {
-    await WikiSourceEvent.deleteMany({ _id: { $in: eventPlan.deleteIds } });
+    await everyReader(WikiSourceEvent.deleteMany({ _id: { $in: eventPlan.deleteIds } }));
   }
 
   const after = dryRun && !historyArchive.archived ? before : await readStorageMetrics(database);

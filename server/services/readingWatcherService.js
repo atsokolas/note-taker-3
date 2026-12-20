@@ -211,7 +211,7 @@ const drainDueReadingWatches = async ({ models = {}, limit = 10, maxAgeMs = DEFA
   const { WikiPage, WikiSourceEvent } = models;
   if (!WikiPage || !WikiSourceEvent) return { processed: 0, failed: 0, skipped: true, results: [] };
   const cutoff = new Date(now.getTime() - Math.max(15 * 60 * 1000, Number(maxAgeMs) || DEFAULT_READING_WATCH_MAX_AGE_MS));
-  const pages = await WikiPage.find({
+  const pages = await everyReader(WikiPage.find({
     'externalWatches.reading.status': 'active',
     'createdFrom.label': { $not: HUMAN_ONLY_WIKI_LABEL_PATTERN },
     $or: [
@@ -219,7 +219,7 @@ const drainDueReadingWatches = async ({ models = {}, limit = 10, maxAgeMs = DEFA
       { 'externalWatches.reading.lastCheckedAt': { $exists: false } },
       { 'externalWatches.reading.lastCheckedAt': { $lte: cutoff } }
     ]
-  }).sort({ 'externalWatches.reading.lastCheckedAt': 1 }).limit(Math.max(1, Math.min(Number(limit) || 10, 50)));
+  }).sort({ 'externalWatches.reading.lastCheckedAt': 1 }).limit(Math.max(1, Math.min(Number(limit) || 10, 50))));
   const results = [];
   let failed = 0;
   for (const page of (Array.isArray(pages) ? pages : []).filter(page => !isHumanOnlyWikiArtifact(page))) {
@@ -247,3 +247,4 @@ module.exports = {
 };
 const { HUMAN_ONLY_WIKI_LABEL_PATTERN, isHumanOnlyWikiArtifact } = require('./wikiProtectedArtifactService');
 const { wordBoundaryTrim } = require('../lib/editorialText');
+const { everyReader } = require('../models/tenant');

@@ -67,7 +67,7 @@ const buildMuseumRouter = ({ auth, humanOnly, Museum, Article, WikiPage, Noteboo
   const pagesOn = async museum => {
     const ids = museum.pieces.filter(piece => piece.kind === 'wiki').map(piece => piece.targetId);
     if (!ids.length) return new Map();
-    const pages = await WikiPage.find({ _id: { $in: ids } }).select('slug visibility lastReviewedAt').lean();
+    const pages = await WikiPage.find({ _id: { $in: ids }, userId: museum.userId }).select('slug visibility lastReviewedAt').lean();
     return new Map(pages.map(page => [String(page._id), page]));
   };
 
