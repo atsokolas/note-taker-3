@@ -1,5 +1,6 @@
 // Papers: the morning paper, Editions and Weekend Readings.
 const mongoose = require('mongoose');
+require('./tenant');
 
 // Questions - lightweight thinking queue
 /* What the morning paper said, on the morning it said it.

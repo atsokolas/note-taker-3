@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+require('./tenant');
 
 // OAuth state is durable across workers/restarts. Only hashes of credentials are stored.
 const requestSchema = new mongoose.Schema({

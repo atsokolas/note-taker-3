@@ -1,5 +1,6 @@
 // The Museum: the few pieces that shaped how someone thinks, hung on one wall others can visit.
 const mongoose = require('mongoose');
+require('./tenant');
 const { pencilSchema } = require('./pieces');
 
 /* A piece is what the owner chose to show, frozen as they chose it. The

@@ -1,5 +1,6 @@
 // Search: the embedding queue and the vectors it fills.
 const mongoose = require('mongoose');
+require('./tenant');
 
 const embeddingJobSchema = new mongoose.Schema({
   collection: { type: String, required: true, trim: true },

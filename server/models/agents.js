@@ -1,5 +1,6 @@
 // Agents: tokens, approvals, threads, runs, and what they hand back to the reader.
 const mongoose = require('mongoose');
+require('./tenant');
 const { AGENT_TOKEN_SCOPES } = require('../services/agentTokenService');
 const { pencilSchema } = require('./pieces');
 const { PERSONA_KEYS } = require('../services/agentPersonas');

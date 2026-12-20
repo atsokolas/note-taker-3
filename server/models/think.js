@@ -1,5 +1,6 @@
 // Think: notes, notebooks, concepts, questions and boards.
 const mongoose = require('mongoose');
+require('./tenant');
 const { knowledgeContext, workOperationIndex } = require('./knowledgeContext');
 const { buildAuthoredExplorationModel } = require('./authoredExploration');
 const { pencilSchema, importMetaSchema } = require('./pieces');

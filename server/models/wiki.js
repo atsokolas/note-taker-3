@@ -1,5 +1,6 @@
 // The wiki: pages, their judgments and claims, revisions and the runs that keep them.
 const mongoose = require('mongoose');
+require('./tenant');
 const { WIKI_PAGE_TYPES } = require('../services/wikiPageStructureService');
 const { journaled } = require('../services/journal');
 
