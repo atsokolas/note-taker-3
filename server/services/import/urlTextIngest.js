@@ -1,4 +1,5 @@
 const { fetchPublicText } = require('../../lib/publicUrlFetch');
+const { readPdf, pdfParagraphs, PDF_TYPE, PDF_MAX_BYTES } = require('./pdfText');
 
 // Numeric references are decoded generically rather than by listing them. The
 // previous list matched &#39; but not &#039; — the zero-padded form Wikipedia
@@ -115,25 +116,6 @@ const normalizeIngestText = (value = '', maxLength = 120000) => (
   String(value || '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').trim().slice(0, maxLength)
 );
 
-const extractPdf = async (buffer) => {
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const loading = getDocument({ data: new Uint8Array(buffer), verbosity: 0 });
-  try {
-    const pdf = await loading.promise;
-    const { info = {} } = await pdf.getMetadata();
-    const meta = /** @type {{ Title?: string }} */ (info);
-    const pages = [];
-    for (let number = 1; number <= pdf.numPages; number += 1) {
-      const page = await pdf.getPage(number);
-      const content = await page.getTextContent();
-      pages.push(content.items.map(item => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '')).join(''));
-    }
-    return { title: meta.Title, text: pages.join('\n\n') };
-  } finally {
-    await loading.destroy();
-  }
-};
-
 /**
  * The URL is pasted by a person and fetched by the server, which is the shape
  * of every SSRF. It goes through the public-URL guard rather than a bare fetch:
@@ -148,24 +130,20 @@ const fetchUrlForIngest = async ({ url, fetchImpl, lookup, timeoutMs = 12000 } =
     subject: 'That URL',
     accept: 'text/html, text/plain;q=0.9,*/*;q=0.5',
     userAgent: 'NoeisBot/1.0 (+https://www.noeis.io)',
-    maxBytes: contentType => /^application\/pdf(?:\s*;|\s*$)/i.test(contentType) ? 10 * 1024 * 1024 : 2 * 1024 * 1024,
-    binaryContentType: /^application\/pdf(?:\s*;|\s*$)/i,
+    maxBytes: contentType => (PDF_TYPE.test(contentType) ? PDF_MAX_BYTES : 2 * 1024 * 1024),
+    binaryContentType: PDF_TYPE,
     timeoutMs: Math.max(1000, Number(timeoutMs) || 12000),
     ...(fetchImpl ? { fetchImpl } : {}),
     ...(lookup ? { lookup } : {})
   });
   const { hostname } = new URL(finalUrl);
-  const isPdf = /^application\/pdf(?:\s*;|\s*$)/i.test(contentType);
-  if (isPdf) {
-    try {
-      const pdf = await extractPdf(raw);
-      const filename = new URL(finalUrl).pathname.split('/').pop();
-      let title = filename || hostname;
-      try { title = decodeURIComponent(title); } catch (_error) { /* Keep the URL filename. */ }
-      return { url: finalUrl, title: String(pdf.title || '').trim() || title, text: normalizeIngestText(pdf.text) };
-    } catch (_error) {
-      return { url: finalUrl, title: hostname, text: normalizeIngestText(raw.toString('utf8')) };
-    }
+  if (PDF_TYPE.test(contentType)) {
+    const pdf = await readPdf(raw);
+    let title = new URL(finalUrl).pathname.split('/').pop() || hostname;
+    try { title = decodeURIComponent(title); } catch (_error) { /* Keep the URL filename. */ }
+    return pdf
+      ? { url: finalUrl, title: pdf.title || title, text: normalizeIngestText(pdfParagraphs(pdf)) }
+      : { url: finalUrl, title: hostname, text: '' };
   }
   const text = typeof raw === 'string' ? raw : raw.toString('utf8');
   const isHtml = String(contentType || '').includes('html');

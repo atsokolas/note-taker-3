@@ -182,7 +182,6 @@ const humanOnly = (req, res, next) =>
       ...models,
       getFoldersWithCounts,
       normalizeChecklist: (x) => x || [],
-      normalizePdfs: (x) => x || [],
       enqueueArticleEmbedding: () => {},
       deleteArticleEmbeddingState: async () => {},
       normalizeItemType: (x) => x

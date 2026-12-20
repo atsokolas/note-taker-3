@@ -92,9 +92,9 @@ describe('fetching one', () => {
 
   it('refuses something that is not a web page', async () => {
     const wrong = await fetchReadableArticle({
-      url: 'https://example.com/thing.pdf',
+      url: 'https://example.com/thing.png',
       lookup: publicLookup,
-      fetchImpl: respond('%PDF-1.7', 'application/pdf')
+      fetchImpl: respond('PNG', 'image/png')
     });
     expect(wrong.ok).toBe(false);
     expect(wrong.error).toMatch(/readable web page/);

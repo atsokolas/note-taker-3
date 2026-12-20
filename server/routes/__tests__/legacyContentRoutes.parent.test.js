@@ -59,7 +59,6 @@ app.use(buildLegacyContentRouter({
   Note: {},
   normalizeChecklist: (value) => value,
   Folder,
-  normalizePdfs: (value) => value,
   Article: { findOne: async () => null, updateOne: async () => ({}) },
   enqueueArticleEmbedding: () => {},
   getFoldersWithCounts: async () => [],

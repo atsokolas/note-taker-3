@@ -123,7 +123,6 @@ const buildApp = ({ ownerId, foreignId }) => {
     Note: {},
     normalizeChecklist: (value) => value,
     Folder: {},
-    normalizePdfs: (value) => value,
     Article,
     enqueueArticleEmbedding: () => {},
     deleteArticleEmbeddingState: async () => {},

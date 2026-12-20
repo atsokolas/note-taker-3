@@ -697,7 +697,7 @@ const extractManualNotes = (page) => {
 // is the difference between transferring full documents and the slim text we
 // actually score on — collectLibrarySources was taking 20-46s loading the
 // whole library before this projection + the profile-aware caps below.
-const ARTICLE_SOURCE_PROJECTION = '-pdfs -importMeta -annotations -highlights.anchor -highlights.importMeta';
+const ARTICLE_SOURCE_PROJECTION = '-importMeta -annotations -highlights.anchor -highlights.importMeta';
 const FAST_LIBRARY_LIMITS = { article: 40, notebook: 20, concept: 20, question: 20 };
 const STANDARD_LIBRARY_LIMITS = { article: 150, notebook: 150, concept: 120, question: 120 };
 

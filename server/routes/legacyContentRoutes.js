@@ -39,7 +39,6 @@ const buildLegacyContentRouter = ({
   Note,
   normalizeChecklist,
   Folder,
-  normalizePdfs,
   Article,
   ArticleReadingState = null,
   enqueueArticleEmbedding,
@@ -204,7 +203,7 @@ const buildLegacyContentRouter = ({
 
   router.post('/save-article', authenticateToken, async (req, res) => {
     try {
-      const { title, content, folderId, author, publicationDate, siteName, pdfs, placement } = req.body;
+      const { title, content, folderId, author, publicationDate, siteName, placement } = req.body;
       // An address is text: an object here would be a query, not a page.
       const url = typeof req.body.url === 'string' ? req.body.url : '';
       const userId = req.user.id;
@@ -260,7 +259,6 @@ const buildLegacyContentRouter = ({
         ...(publicationDate ? { publicationDate } : {}),
         ...(siteName ? { siteName } : {}),
         ...(sourceGone ? { sourceGoneAt: new Date() } : {}),
-        ...(pdfs !== undefined ? { pdfs: normalizePdfs(pdfs) } : {}),
         /* A placement chosen on the save card. Three decisions, one card:
            the piece arrives already filed and already placed, so it never
            touches the Imbox as triage. Absent means home, which is what a
@@ -922,45 +920,6 @@ const buildLegacyContentRouter = ({
       }
       console.error('Error marking article placement:', error);
       return res.status(500).json({ error: 'Failed to update this source.' });
-    }
-  });
-
-  router.patch('/articles/:id/pdfs', authenticateToken, async (req, res) => {
-    try {
-      const { id } = req.params;
-      const userId = req.user.id;
-      const { pdfs } = req.body;
-
-      const normalizedPdfs = normalizePdfs(pdfs || []);
-      const updatedArticle = await Article.findOneAndUpdate(
-        { _id: id, userId },
-        { pdfs: normalizedPdfs },
-        { new: true }
-      ).populate({ path: 'folder', match: { userId } });
-
-      if (!updatedArticle) {
-        return res.status(404).json({ error: "Article not found or you do not have permission to modify it." });
-      }
-      await emitWikiSourceEvent({
-        userId,
-        sourceType: 'article',
-        sourceObjectId: updatedArticle._id,
-        provider: 'library',
-        eventType: 'updated',
-        title: updatedArticle.title,
-        summary: `${normalizedPdfs.length} PDFs attached.`,
-        url: updatedArticle.url,
-        sourceUpdatedAt: updatedArticle.updatedAt || new Date(),
-        metadata: { route: 'article-pdfs', pdfCount: normalizedPdfs.length }
-      });
-
-      res.status(200).json(updatedArticle);
-    } catch (error) {
-      console.error("❌ Error updating article PDFs:", error);
-      if (error.name === 'CastError') {
-        return res.status(400).json({ error: "Invalid article ID format." });
-      }
-      res.status(500).json({ error: "Failed to update PDFs.", details: error.message });
     }
   });
 

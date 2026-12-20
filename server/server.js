@@ -695,49 +695,12 @@ const normalizeChecklist = (checklist = []) => {
     .filter(item => item.text.length > 0);
 };
 
-const normalizeAnnotations = (annotations = []) => {
-  if (!Array.isArray(annotations)) return [];
-  return annotations
-    .map(item => {
-      const text = (item?.text || '').trim();
-      const note = (item?.note || '').trim();
-      if (!text && !note) return null;
-      return {
-        id: item?.id || new mongoose.Types.ObjectId().toString(),
-        text,
-        note,
-        page: typeof item?.page === 'number' ? item.page : null,
-        color: item?.color || '#f6c244',
-        createdAt: item?.createdAt || new Date()
-      };
-    })
-    .filter(Boolean);
-};
-
-const normalizePdfs = (pdfs = []) => {
-  if (!Array.isArray(pdfs)) return [];
-  return pdfs
-    .map(pdf => {
-      const dataUrl = typeof pdf?.dataUrl === 'string' ? pdf.dataUrl : '';
-      if (!dataUrl) return null;
-      return {
-        id: pdf?.id || new mongoose.Types.ObjectId().toString(),
-        name: (pdf?.name || 'Untitled.pdf').trim().slice(0, 200),
-        dataUrl,
-        uploadedAt: pdf?.uploadedAt || new Date(),
-        annotations: normalizeAnnotations(pdf?.annotations || [])
-      };
-    })
-    .filter(Boolean);
-};
-
 app.use(buildLegacyContentRouter({
   authenticateToken: authenticateUserOrAgentToken,
   mongoose,
   Note,
   normalizeChecklist,
   Folder,
-  normalizePdfs,
   Article,
   ArticleReadingState,
   enqueueArticleEmbedding,
