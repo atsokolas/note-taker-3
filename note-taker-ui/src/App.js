@@ -21,6 +21,8 @@ import {
   persistUiSettingsToStorage
 } from './settings/uiPreferences';
 import { formatAppearanceValue } from './settings/appearanceFieldModel';
+import { createPortal } from 'react-dom';
+import PaintedWeather from './settings/PaintedWeather';
 import { useWallWeather } from './settings/wallWeather';
 import { backdropById } from './settings/backdrops';
 import { useRoomHours } from './settings/roomHours';
@@ -462,8 +464,9 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
   const [uiSettings, setUiSettings] = useState(() => loadUiSettingsFromStorage());
   const [trying, setTrying] = useState({});
   const wearing = useMemo(() => ({ ...uiSettings, ...trying }), [uiSettings, trying]);
-  const [previewSky, setPreviewSky] = useState(false);
-  const weather = useWallWeather(Boolean(isAuthenticated && (walking ? previewSky : backdropById(wearing.backdrop)?.landscape)));
+  const [previewSky, setPreviewSky] = useState(null);
+  const wall = backdropById(walking ? previewSky : wearing.backdrop);
+  const weather = useWallWeather(Boolean(isAuthenticated && wall?.landscape));
   const systemStatus = useSystemStatus();
   const {
     setBackgroundWork: setSystemBackgroundWork,
@@ -878,6 +881,11 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
         onWall={openWall}
         onClose={() => setThemePickerOpen(false)}
       />
+      {weather.precipitation && wall?.landscape && wearing.motion !== 'reduced' && createPortal(
+        <PaintedWeather className="wall-weather" image={wall.light[weather.precipitation.condition === 'snow' ? 'snow' : 'rain']}
+          mask={wall.mask} {...weather.precipitation} />,
+        document.body
+      )}
       {walking ? (
         <WallWalk
           settings={wearing}

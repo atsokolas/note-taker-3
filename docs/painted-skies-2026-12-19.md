@@ -32,3 +32,15 @@ In Noeis, open Skies, turn on Local weather, allow location and choose Hang it. 
 Check thirty minutes before dawn through one hour after sunrise and one hour before sunset through thirty minutes after it. Rain and snow use dedicated plates graded for the light. Clouds, fog and storms change the color treatment. Check polar day and night with no solar events. Verify that the same landscape stays selected through changes of light and weather.
 
 Local Chromium with a simulated location and forecast showed Tokyo at midday, dusk, night, in storms and in nighttime snow in both apps. The Noeis preview also showed rain at 1440, 1320 and 430 pixels, switched back on Cancel and retained the opt-in across reloads. Avlio used the Room component with a fixture account. These checks used mocked weather responses.
+
+## Depth rollout · December 20
+
+The approved Tokyo motion now applies to the eight landscapes in all five styles. Both projects use the same PaintedWeather and precipitation sources. The 40 small masks are copies of Avlio's existing masks. Only the selected mask is loaded, while its precipitation layer is visible. One canvas draws distant weather through the mask's red channel and nearer weather in front. Consecutive equal spans are merged, so separate openings under the desert arch and around the windmill stay intact. The crop follows the same background position as the wall.
+
+Local weather remains device opt-in. Wind speed comes from the same rounded-coordinate forecast request. A stale reading, a disabled preference, a museum painting or a plain wall removes the canvas. Less motion and system reduced motion keep the still. Missing mask support leaves the weather plate visible.
+
+### Release checks
+
+- In Chromium use a synthetic permitted location and current rain or snow. Walk every Painted scene at 1440, 1320 and 430 CSS pixels. Confirm one precipitation layer at most, with the scene's own crop and no particles over the reading sheet. Toggle reduced motion while the scene is visible. Switch to Paintings and verify the layer leaves.
+- In Avlio render the Room with a fixture saved place and the same weather. Verify the WebGL painting and one precipitation canvas, including after resizing. Compare against Noeis. Verify a second opening in a column survives clipping and a storm cannot exceed 510 rain streaks.
+- Repeat on a physical phone for Safari and energy measurements before making device performance claims. Local tests use simulated forecasts.

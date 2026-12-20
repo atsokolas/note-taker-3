@@ -60,6 +60,7 @@ const sky = (landscape, style) => {
     id: `${landscape.id}/${style.id}`,
     landscape: landscape.id,
     style: style.id,
+    mask: `${at}-mask.png`,
     label: `${landscape.label}, ${style.label.toLowerCase()}`,
     light: Object.freeze({
       day: `${at}-day.webp`, golden: `${at}.webp`, night: `${at}-night.webp`,

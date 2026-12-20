@@ -35,6 +35,7 @@ export function skyAt(reading, now = Date.now()) {
 export function useWallWeather(active) {
   const [enabled, setEnabled] = useState(weatherOn);
   const [status, setStatus] = useState('');
+  const [precipitation, setPrecipitation] = useState(null);
   const requested = useRef(false);
   const toggle = () => {
     requested.current = !enabled;
@@ -50,6 +51,7 @@ export function useWallWeather(active) {
   useEffect(() => {
     if (!enabled || !active) {
       setStatus('');
+      setPrecipitation(null);
       return undefined;
     }
     const root = document.documentElement;
@@ -66,9 +68,17 @@ export function useWallWeather(active) {
       const sky = skyAt(reading);
       if (!sky) {
         clear();
+        setPrecipitation(null);
         if (!busy) setStatus('Weather unavailable · Using your clock');
         return;
       }
+      const wet = ['rain', 'snow', 'storm'].includes(sky.condition);
+      const windKmh = reading.current.wind_speed_10m;
+      setPrecipitation(last => {
+        if (!wet) return null;
+        if (last?.condition === sky.condition && last.light === sky.light && last.windKmh === windKmh) return last;
+        return { ...sky, windKmh };
+      });
       root.dataset.skyLight = sky.light;
       root.dataset.skyWeather = sky.condition;
       const names = { clear: 'Clear', cloud: 'Cloudy', overcast: 'Overcast', fog: 'Fog', storm: 'Storm', rain: 'Rain', snow: 'Snow' };
@@ -96,7 +106,7 @@ export function useWallWeather(active) {
         if (signal.aborted) return;
         const query = new URLSearchParams({
           latitude: coords.latitude.toFixed(1), longitude: coords.longitude.toFixed(1),
-          current: 'weather_code,is_day', daily: 'sunrise,sunset', timezone: 'auto',
+          current: 'weather_code,is_day,wind_speed_10m', daily: 'sunrise,sunset', timezone: 'auto',
           timeformat: 'unixtime', forecast_days: '1'
         });
         const timeout = new AbortController();
@@ -129,5 +139,5 @@ export function useWallWeather(active) {
     };
   }, [enabled, active]);
 
-  return { enabled, toggle, save, status, cancel: () => setEnabled(weatherOn()) };
+  return { enabled, toggle, save, status, precipitation: enabled && active ? precipitation : null, cancel: () => setEnabled(weatherOn()) };
 }
