@@ -22,20 +22,21 @@ const names = filter => Boolean(filter) && typeof filter === 'object' && (
 
 const QUERIES = ['find', 'findOne', 'countDocuments', 'distinct', 'findOneAndUpdate', 'findOneAndReplace', 'findOneAndDelete', 'updateOne', 'updateMany', 'replaceOne', 'deleteOne', 'deleteMany'];
 
+/** @param {string} model @param {string} op */
 const refuse = (model, op) => {
   const error = new Error(`${model}.${op} must name the reader (userId), or be marked everyReader().`);
   if (process.env.NOEIS_TENANT_GUARD === 'throw') throw error;
-  console.warn(`[tenant] ${error.message}\n${error.stack.split('\n').slice(2, 6).join('\n')}`);
+  console.warn(`[tenant] ${error.message}\n${String(error.stack).split('\n').slice(2, 6).join('\n')}`);
 };
 
 /** @param {mongoose.Schema<any>} schema */
 function tenantGuard(schema) {
   if (!schema.path('userId')?.isRequired) return;
-  schema.pre(/** @type {any} */ (QUERIES), { document: false, query: true }, function guard() {
+  schema.pre(/** @type {any} */ (QUERIES), { document: false, query: true }, /** @this {any} */ function guard() {
     if (!spanning.has(this) && !names(this.getFilter())) refuse(this.model.modelName, this.op);
   });
-  schema.pre('aggregate', function guard() {
-    const [first = {}] = this.pipeline();
+  schema.pre('aggregate', /** @this {any} */ function guard() {
+    const [first = {}] = /** @type {any[]} */ (this.pipeline());
     const filter = first.$match || first.$vectorSearch?.filter || first.$geoNear?.query;
     if (!spanning.has(this) && !names(filter)) refuse(this._model?.modelName, 'aggregate');
   });
