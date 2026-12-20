@@ -26,13 +26,19 @@ const handOf = (req = requests.getStore()) => {
 
 const idOf = (value) => (mongoose.isValidObjectId(value) && typeof value !== 'number' ? String(value) : '');
 
-/** @param {any} doc @param {string | ((doc: any) => string)} kind @param {'create' | 'update' | 'delete'} op */
-const write = (doc, kind, op) => {
-  const userId = idOf(doc?.userId);
-  const id = idOf(doc?._id);
-  if (!userId || !id) return;
-  Journal.create({ userId, ref: `${typeof kind === 'function' ? kind(doc) : kind}:${id}`, op, hand: handOf() })
-    .catch(error => console.warn('[journal] line not written', String(error?.message || error).slice(0, 120)));
+/* A line is written after its change. Inside a transaction it is written in
+   the same session, so it commits or rolls back with the change (and the
+   hook waits for it); otherwise it is sent without waiting and a failure
+   never costs the reader their write. */
+/** @param {any} record @param {string | ((doc: any) => string)} kind @param {'create' | 'update' | 'delete'} op @param {any} [session] */
+const write = (record, kind, op, session) => {
+  const userId = idOf(record?.userId);
+  const id = idOf(record?._id);
+  if (!userId || !id) return undefined;
+  const line = { userId, ref: `${typeof kind === 'function' ? kind(record) : kind}:${id}`, op, hand: handOf() };
+  if (session?.inTransaction?.()) return Journal.create([line], { session });
+  Journal.create(line).catch(error => console.warn('[journal] line not written', String(error?.message || error).slice(0, 120)));
+  return undefined;
 };
 
 /* A query write names its record in the filter, perhaps inside the $and a
@@ -47,38 +53,53 @@ const named = (/** @type {any} */ filter, /** @type {string} */ key) => {
   }
   return undefined;
 };
-const fromFilter = (/** @type {any} */ query) => {
-  const filter = query.getFilter();
-  return Object.fromEntries(['_id', 'userId', 'knowledgeContext'].map(key => [key, named(filter, key)]));
-};
+const FIELDS = ['_id', 'userId', 'knowledgeContext'];
+// What the record returned says, filled in from the filter where a projection left it out.
+const recordOf = (/** @type {any} */ query, /** @type {any} */ doc) => Object.fromEntries(
+  FIELDS.map(key => [key, doc?.[key] ?? named(query.getFilter(), key)])
+);
+const sessionOf = (/** @type {any} */ query) => query.getOptions().session;
 
 /** @param {import('mongoose').Schema<any>} schema @param {string | ((doc: any) => string)} kind */
 function journaled(schema, kind) {
   schema.pre('save', function rememberNew() { this.$locals.journalNew = this.isNew; });
-  schema.post('save', doc => write(doc, kind, doc.$locals.journalNew ? 'create' : 'update'));
-  schema.post('insertMany', (/** @type {any} */ docs) => docs.forEach((/** @type {any} */ doc) => write(doc, kind, 'create')));
-  schema.post(['findOneAndUpdate', 'findOneAndReplace'], doc => write(doc, kind, 'update'));
-  schema.post('findOneAndDelete', doc => write(doc, kind, 'delete'));
+  schema.post('save', doc => write(doc, kind, doc.$locals.journalNew ? 'create' : 'update', doc.$session()));
+  schema.post('insertMany', (/** @type {any} */ docs) => Promise.all(docs.map((/** @type {any} */ doc) => write(doc, kind, 'create', doc.$session()))));
+  schema.post(['findOneAndUpdate', 'findOneAndReplace'], function (/** @type {any} */ doc) {
+    if (doc) return write(recordOf(this, doc), kind, 'update', sessionOf(this));
+    return undefined;
+  });
+  schema.post('findOneAndDelete', function (/** @type {any} */ doc) {
+    if (doc) return write(recordOf(this, doc), kind, 'delete', sessionOf(this));
+    return undefined;
+  });
   schema.post('updateOne', { document: false, query: true }, function (/** @type {any} */ result) {
-    if (result?.matchedCount) write(fromFilter(this), kind, 'update');
+    if (result?.matchedCount) return write(recordOf(this, null), kind, 'update', sessionOf(this));
+    return undefined;
   });
   schema.post('deleteOne', { document: false, query: true }, function (/** @type {any} */ result) {
-    if (result?.deletedCount) write(fromFilter(this), kind, 'delete');
+    if (result?.deletedCount) return write(recordOf(this, null), kind, 'delete', sessionOf(this));
+    return undefined;
   });
-  schema.post('deleteOne', { document: true, query: false }, doc => write(doc, kind, 'delete'));
+  schema.post('deleteOne', { document: true, query: false }, doc => write(doc, kind, 'delete', doc.$session()));
 }
 
-const KINDS = ['article', 'note', 'work_note', 'page', 'question', 'connection'];
+/* A line is served once it has settled: its id is taken when it is made,
+   but a line made a moment earlier can land a moment later (a slow insert,
+   a transaction still committing). Holding back the last few seconds means
+   a reader who moves past an id never moves past a line still landing. */
+const SETTLE_MS = 10_000;
 
 /* What changed after `after` (a line's id), oldest first, `limit` at most.
    Work notes are listed only to a hand that may open Work. */
-const changesAfter = async ({ userId, after = '', limit = 200, work = false }) => {
+const changesAfter = async ({ userId, after = '', limit = 200, work = false, now = Date.now() }) => {
+  const settled = mongoose.Types.ObjectId.createFromTime(Math.floor((now - SETTLE_MS) / 1000));
   const lines = await Journal.find({
     userId,
-    ...(idOf(after) ? { _id: { $gt: after } } : {}),
+    _id: { $lt: settled, ...(idOf(after) ? { $gt: after } : {}) },
     ...(work ? {} : { ref: { $not: /^work_note:/ } })
   }).sort({ _id: 1 }).limit(limit).lean();
   return lines.map(line => ({ id: String(line._id), ref: line.ref, op: line.op, hand: line.hand, at: line.at }));
 };
 
-module.exports = { journaled, journalRequests, changesAfter, handOf, KINDS };
+module.exports = { journaled, journalRequests, changesAfter, handOf, SETTLE_MS };
