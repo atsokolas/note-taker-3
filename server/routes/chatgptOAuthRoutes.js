@@ -4,7 +4,6 @@ const { createAgentTokenSecret, hashAgentTokenSecret } = require('../services/ag
 const { ChatgptOAuthControl } = require('../models/chatgptOAuthModels');
 const { buildChatgptOAuthControls } = require('../services/chatgptOAuthControls');
 const { isOAuthPath } = require('../services/chatgptOAuthIngress');
-const { everyReader } = require('../models/tenant');
 const opaque = () => crypto.randomBytes(32).toString('base64url');
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const SCOPE_SET = new Set(['read', 'agent-write']);
@@ -101,7 +100,7 @@ const buildChatgptOAuthRouter = ({ config, authenticateToken, isAccountActive, R
   };
   const revokeFamily = async familyId => {
     await Grant.updateOne({ familyId }, { $set: { revokedAt: current() } });
-    await everyReader(AgentToken.updateMany({ oauthFamilyId: familyId }, { $set: { revokedAt: current(), status: 'revoked' } }));
+    await AgentToken.updateMany({ oauthFamilyId: familyId }, { $set: { revokedAt: current(), status: 'revoked' } });
   };
   const mintAccess = async (grant, client) => {
     if (!await accountIsActive(String(grant.userId || ''))) {
@@ -296,7 +295,7 @@ const buildChatgptOAuthRouter = ({ config, authenticateToken, isAccountActive, R
     if (!token) return error(res, 'invalid_request');
     const digest = hash(token);
     const grant = await Grant.findOne({ clientId, $or: [{ refreshHash: digest }, { usedRefreshHashes: digest }] });
-    const access = !grant && await everyReader(AgentToken.findOne({ hashedSecret: digest, oauthClientId: clientId }));
+    const access = !grant && await AgentToken.findOne({ hashedSecret: digest, oauthClientId: clientId });
     if (grant || access?.oauthFamilyId) await revokeFamily(grant?.familyId || access.oauthFamilyId);
     res.sendStatus(200);
   }));

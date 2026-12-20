@@ -3,9 +3,9 @@
 // that truly spans readers (a worker, a sweep at waking) says so with
 // everyReader(query); the capability lives in server memory, so no filter or
 // JSON option can grant it. A record anyone may open names what opens it in
-// its schema options: a public address (a shared question's slug, a museum's
-// handle) as a field, or a state such as { visibility: 'shared' } as values
-// the filter must hold.
+// its schema options: an address or a secret (a shared question's slug, a
+// token's hashed secret) as a field, or a state such as { visibility:
+// 'shared' } as values the filter must hold.
 //
 // Tests refuse such a query outright (NOEIS_TENANT_GUARD=throw, set by the
 // server test runner). Production logs it as [tenant] until the logs run

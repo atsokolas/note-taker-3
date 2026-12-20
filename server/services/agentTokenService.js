@@ -2,7 +2,6 @@ const crypto = require('crypto');
 const { CHATGPT_ACCESS_PROFILE, isChatgptRequestAllowed } = require('./chatgptAccessPolicy');
 const { runtimeLabel } = require('./agentRuntime');
 const { onBehalfOf } = require('../ai/modelBudget');
-const { everyReader } = require('../models/tenant');
 
 const AGENT_TOKEN_PREFIX = 'ntk_at_';
 /* What each scope lets a token do. `capture` is a person's own desktop: it
@@ -144,7 +143,7 @@ const buildAuthenticateAgentToken = ({
       }
 
       const hashedSecret = hashAgentTokenSecret(rawSecret);
-      const token = await everyReader(AgentToken.findOne({ hashedSecret }));
+      const token = await AgentToken.findOne({ hashedSecret });
       const current = now();
       if (!token || token.status === 'revoked' || token.revokedAt) {
         return res.status(401).json({ error: 'Agent token is invalid or revoked.' });
