@@ -37,7 +37,6 @@ const saveArticle = async (body, { stored = null, fetchReadableArticle } = {}) =
     Note: {},
     normalizeChecklist: value => value,
     Folder: {},
-    normalizePdfs: value => value,
     Article,
     enqueueArticleEmbedding: () => {},
     getFoldersWithCounts: async () => [],

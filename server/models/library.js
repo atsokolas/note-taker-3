@@ -4,24 +4,6 @@ const { THREAD_ANSWERS } = require('../services/threads');
 const { importMetaSchema, pencilSchema } = require('./pieces');
 const { journaled } = require('../services/journal');
 
-// --- PDF attachments / annotations (defined early so Article can reference it) ---
-const annotationSchema = new mongoose.Schema({
-  id: { type: String, required: true },
-  text: { type: String, default: '', trim: true },
-  note: { type: String, default: '', trim: true },
-  page: { type: Number, default: null },
-  color: { type: String, default: '#f6c244' },
-  createdAt: { type: Date, default: Date.now }
-}, { _id: false });
-
-const pdfAttachmentSchema = new mongoose.Schema({
-  id: { type: String, required: true },
-  name: { type: String, required: true, trim: true },
-  dataUrl: { type: String, required: true },
-  uploadedAt: { type: Date, default: Date.now },
-  annotations: [annotationSchema]
-}, { _id: false });
-
 // Folder Schema and Model - MODIFIED TO INCLUDE userId
 const folderSchema = new mongoose.Schema({
   name: { type: String, required: true },
@@ -87,7 +69,6 @@ const articleSchema = new mongoose.Schema({
     keptAt: { type: Date, default: null }
   }],
   pencil: { type: pencilSchema, default: null },
-  pdfs: { type: [pdfAttachmentSchema], default: [] },
   author: { type: String, default: '' },
   publicationDate: { type: String, default: '' },
   siteName: { type: String, default: '' },

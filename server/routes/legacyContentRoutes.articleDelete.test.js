@@ -23,7 +23,6 @@ const createHarness = ({ failFirstCleanup = false } = {}) => {
     Note: {},
     normalizeChecklist: value => value,
     Folder: {},
-    normalizePdfs: value => value,
     Article: {
       findOneAndDelete: async ({ _id, userId }) => {
         if (!article || String(_id) !== ARTICLE_ID || String(userId) !== USER_ID) return null;

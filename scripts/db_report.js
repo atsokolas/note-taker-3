@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* What the database actually holds, read-only: sizes per collection and index,
    indexes the code no longer declares (and ones it declares that are missing),
-   how much of Article is PDFs, and the largest documents by id. Prints JSON.
+   how heavy Article is, and the largest documents by id. Prints JSON.
 
    Nothing here writes. Mongoose would build every declared index on connect,
    so autoIndex and autoCreate are off, and every query is a read. */
@@ -40,33 +40,21 @@ const indexDrift = async () => Object.fromEntries((await Promise.all(mongoose.mo
 }))).filter(Boolean));
 
 const articleWeight = async (Article) => {
-  const [pdfs] = await Article.aggregate([
-    { $match: { 'pdfs.0': { $exists: true } } },
-    { $group: { _id: null, articles: { $sum: 1 }, files: { $sum: { $size: '$pdfs' } }, bytes: { $sum: { $bsonSize: { pdfs: '$pdfs' } } } } }
-  ]);
   const [highlights] = await Article.aggregate([
     { $project: { n: { $size: { $ifNull: ['$highlights', []] } }, contentBytes: { $strLenBytes: { $ifNull: ['$content', ''] } } } },
     { $group: { _id: null, articles: { $sum: 1 }, highlights: { $sum: '$n' }, mostOnOne: { $max: '$n' }, contentBytes: { $sum: '$contentBytes' } } }
   ]);
   const largest = await Article.aggregate([
-    { $project: { bytes: { $bsonSize: '$$ROOT' }, highlights: { $size: { $ifNull: ['$highlights', []] } }, pdfs: { $size: { $ifNull: ['$pdfs', []] } } } },
+    { $project: { bytes: { $bsonSize: '$$ROOT' }, highlights: { $size: { $ifNull: ['$highlights', []] } } } },
     { $sort: { bytes: -1 } },
     { $limit: 10 }
   ]);
-  // The unique {url, userId} index cannot build while any reader holds a URL twice.
-  const twice = await Article.aggregate([
-    { $group: { _id: { userId: '$userId', url: '$url' }, ids: { $push: '$_id' }, n: { $sum: 1 } } },
-    { $match: { n: { $gt: 1 } } },
-    { $sort: { n: -1 } }
-  ]);
   return {
-    duplicateUrls: { groups: twice.length, extraCopies: twice.reduce((sum, row) => sum + row.n - 1, 0), sample: twice.slice(0, 10).map(row => row.ids.map(String)) },
-    pdfs: { articles: pdfs?.articles || 0, files: pdfs?.files || 0, MB: MB(pdfs?.bytes) },
     articles: highlights?.articles || 0,
     highlights: highlights?.highlights || 0,
     mostHighlightsOnOneArticle: highlights?.mostOnOne || 0,
     articleTextMB: MB(highlights?.contentBytes),
-    largest: largest.map(row => ({ id: String(row._id), KB: Math.round(row.bytes / 1024), highlights: row.highlights, pdfs: row.pdfs }))
+    largest: largest.map(row => ({ id: String(row._id), KB: Math.round(row.bytes / 1024), highlights: row.highlights }))
   };
 };
 

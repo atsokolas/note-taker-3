@@ -77,7 +77,8 @@ const run = async () => {
     url: 'https://example.com/broken.pdf', lookup: publicLookup,
     fetchImpl: async () => new Response('broken PDF', { headers: { 'content-type': 'application/pdf' } })
   });
-  assert.strictEqual(brokenPdf.text, 'broken PDF');
+  // A PDF that will not open yields no text, never its raw bytes.
+  assert.strictEqual(brokenPdf.text, '');
   await assert.rejects(() => fetchUrlForIngest({
     url: 'https://example.com/large', lookup: publicLookup,
     fetchImpl: async () => new Response('', { headers: { 'content-type': 'text/plain', 'content-length': String(2 * 1024 * 1024 + 1) } })

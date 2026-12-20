@@ -6,7 +6,6 @@ const articleFixture = {
   url: 'https://example.com/story',
   folder: null,
   highlights: [],
-  pdfs: [],
   content: `
     <p>This is a smoke test for the sacred reading surface layout.</p>
     <img src="https://picsum.photos/2800/1600" width="2800" height="1600" alt="Large illustration" />
