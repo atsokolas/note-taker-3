@@ -31,7 +31,6 @@ const articleFixture = {
   title: 'Ambient context article',
   url: 'https://example.com/agentic-systems',
   folder: null,
-  pdfs: [],
   highlights: [
     {
       _id: 'highlight-1',

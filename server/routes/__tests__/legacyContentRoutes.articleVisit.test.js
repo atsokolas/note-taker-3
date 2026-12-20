@@ -20,7 +20,6 @@ const openArticle = async (stored) => {
     mongoose: { Types: { ObjectId: String } },
     Note: {}, Folder: {}, Article,
     normalizeChecklist: (value) => value,
-    normalizePdfs: (value) => value,
     enqueueArticleEmbedding: () => {},
     getFoldersWithCounts: async () => [],
     normalizeItemType: (value) => value,

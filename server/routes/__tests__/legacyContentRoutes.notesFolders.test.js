@@ -56,7 +56,6 @@ const start = async ({ notes = [], folders = [], articles = [] } = {}) => {
     Note,
     normalizeChecklist: (items = []) => items.map(item => ({ text: String(item.text || ''), done: Boolean(item.done) })),
     Folder,
-    normalizePdfs: value => value,
     Article,
     enqueueArticleEmbedding: async () => {},
     deleteArticleEmbeddingState: async () => {},
