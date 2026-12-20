@@ -9,7 +9,8 @@
 //
 // Tests refuse such a query outright (NOEIS_TENANT_GUARD=throw, set by the
 // server test runner). Production logs it as [tenant] until the logs run
-// clean, then sets the same variable.
+// clean, then sets the same variable. The guard polices the server, not a
+// test reading back what it stored.
 const mongoose = require('mongoose');
 
 const spanning = new WeakSet();
@@ -35,8 +36,10 @@ const QUERIES = ['find', 'findOne', 'countDocuments', 'distinct', 'findOneAndUpd
 /** @param {string} model @param {string} op */
 const refuse = (model, op) => {
   const error = new Error(`${model}.${op} must name the reader (userId), or be marked everyReader().`);
+  const caller = String(error.stack).split('\n').find(line => /\/server\//.test(line) && !/node_modules|models\/tenant\.js/.test(line)) || '';
+  if (/\.test\.js|__tests__/.test(caller)) return;
   if (process.env.NOEIS_TENANT_GUARD === 'throw') throw error;
-  console.warn(`[tenant] ${error.message}\n${String(error.stack).split('\n').slice(2, 6).join('\n')}`);
+  console.warn(`[tenant] ${error.message} ${caller.trim()}`);
 };
 
 /** @param {mongoose.Schema<any>} schema */

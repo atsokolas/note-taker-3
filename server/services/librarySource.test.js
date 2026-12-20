@@ -55,7 +55,7 @@ async function run() {
         { _id: id(), type: 'article', objectId: article._id }
       ]
     });
-    const page = await WikiPage.findOne({ _id: stored.insertedId, userId }).lean();
+    const page = await WikiPage.findById(stored.insertedId).lean();
     assert.equal(await linkPageSources({ Article, WikiSourceEvent, WikiPage, page }), 4);
 
     const [fromArticleEvent, fromHighlightEvent, web, orphan, unsaved, direct] = page.sourceRefs;
@@ -71,7 +71,7 @@ async function run() {
     assert.equal(direct.parentObjectId, undefined);
     assert.ok(someoneElses);
 
-    const reread = await WikiPage.findOne({ _id: page._id, userId }).lean();
+    const reread = await WikiPage.findById(page._id).lean();
     assert.deepEqual(
       JSON.parse(JSON.stringify(reread.sourceRefs)),
       JSON.parse(JSON.stringify(page.sourceRefs)),

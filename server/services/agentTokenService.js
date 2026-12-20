@@ -191,7 +191,7 @@ const buildAuthenticateAgentToken = ({
         // Checking and counting are one step, so parallel calls cannot all slip under the quota.
         const quota = Number(token.dailyQuota || 0);
         const counted = await AgentToken.findOneAndUpdate(
-          { _id: token._id, quotaWindowStartedAt: dayStart, ...(quota > 0 ? { callsToday: { $lt: quota } } : {}) },
+          { _id: token._id, userId: token.userId, quotaWindowStartedAt: dayStart, ...(quota > 0 ? { callsToday: { $lt: quota } } : {}) },
           { $inc: { callsToday: 1 }, $set: { lastUsedAt: current } },
           { new: true }
         );

@@ -79,7 +79,7 @@ async function checkCompressedRoutes(WikiRevision) {
     const restored = await get(paths.restore, 'POST');
     assert.deepEqual(restored.page.body, before.body);
     assert.equal(restored.restoredRevisionId, String(candidateId));
-    await WikiRevision.collection.deleteMany({ pageId, _id: { $ne: candidateId } });
+    await WikiRevision.deleteMany({ pageId, _id: { $ne: candidateId } });
     owned = { ...shared, save: async () => {} };
 
     const legacy = await WikiRevision.collection.findOne({ _id: candidateId });
