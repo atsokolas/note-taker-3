@@ -34,12 +34,13 @@ test('real Mongo: the journal keeps a line per change, in order, with whose hand
   const asAgent = work => new Promise(resolve => journalRequests({ user: { id: String(userId) }, agentToken: { id: new mongoose.Types.ObjectId(), label: 'Claude Code', scopes: ['agent-write'] } }, {}, () => resolve(work())));
 
   const article = await asReader(() => Article.create({ userId, url: 'https://example.com/a', title: 'A' }));
-  await asAgent(() => Article.updateOne({ _id: article._id, userId }, { $set: { title: 'A, retitled' } }));
+  // Queries run inside the request, as a route's await runs them.
+  await asAgent(() => Article.updateOne({ _id: article._id, userId }, { $set: { title: 'A, retitled' } }).exec());
   const note = await asReader(() => NotebookEntry.create({ userId, title: 'Mine', content: 'words' }));
   await asReader(() => NotebookEntry.create({ userId, title: 'Work', content: 'private', knowledgeContext: 'work' }));
   // A projection that leaves out userId still names the record through the filter.
-  await asReader(() => NotebookEntry.findOneAndUpdate({ _id: note._id, userId }, { $set: { title: 'Mine, again' } }, { projection: { title: 1 } }));
-  await asReader(() => NotebookEntry.findOneAndDelete({ _id: note._id, userId }));
+  await asReader(() => NotebookEntry.findOneAndUpdate({ _id: note._id, userId }, { $set: { title: 'Mine, again' } }, { projection: { title: 1 } }).exec());
+  await asReader(() => NotebookEntry.findOneAndDelete({ _id: note._id, userId }).exec());
   await Article.updateMany({ userId }, { $set: { archived: false } });
 
   const lines = await linesFor(userId, 6);
@@ -66,8 +67,10 @@ test('real Mongo: the journal keeps a line per change, in order, with whose hand
 });
 
 test('real Mongo: inside a transaction the line commits or rolls back with the change', async () => {
-  const { Article } = require('../models');
+  const { Article, Journal } = require('../models');
   const userId = new mongoose.Types.ObjectId();
+  // Collections exist before a transaction writes to them, as they do once the API has booted.
+  await Promise.all([Article.init(), Journal.init()]);
   const session = await mongoose.startSession();
   try {
     session.startTransaction();
