@@ -480,7 +480,7 @@ const buildLegacyContentRouter = ({
     try {
       const userId = req.user.id;
       const articles = await Article.find({ userId: userId })
-        .populate('folder')
+        .populate({ path: 'folder', match: { userId } })
         .select('title url createdAt folder highlights')
         .sort({ createdAt: -1 });
       res.json(articles);
@@ -669,7 +669,7 @@ const buildLegacyContentRouter = ({
           'createdAt',
           'updatedAt'
         ].join(' '))
-        .populate('folder', '_id name asFeed')
+        .populate({ path: 'folder', select: '_id name asFeed', match: { userId } })
         .lean();
       if (!article) {
         return res.status(404).json({ error: "Article not found or you do not have permission to view it." });
@@ -936,7 +936,7 @@ const buildLegacyContentRouter = ({
         { _id: id, userId },
         { pdfs: normalizedPdfs },
         { new: true }
-      ).populate('folder');
+      ).populate({ path: 'folder', match: { userId } });
 
       if (!updatedArticle) {
         return res.status(404).json({ error: "Article not found or you do not have permission to modify it." });

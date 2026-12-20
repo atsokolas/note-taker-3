@@ -406,7 +406,7 @@ const buildHighlightMutationRouter = ({
 
         /* Re-read only for the populated folder the response carries, and named
            by owner like every other query here. */
-        const updatedArticle = await Article.findOne({ _id: articleId, userId }).populate('folder');
+        const updatedArticle = await Article.findOne({ _id: articleId, userId }).populate({ path: 'folder', match: { userId } });
         res.status(200).json(updatedArticle);
     } catch (error) {
         console.error("❌ Error deleting highlight:", error);
