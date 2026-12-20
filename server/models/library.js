@@ -2,6 +2,7 @@
 const mongoose = require('mongoose');
 const { THREAD_ANSWERS } = require('../services/threads');
 const { importMetaSchema, pencilSchema } = require('./pieces');
+const { journaled } = require('../services/journal');
 
 // --- PDF attachments / annotations (defined early so Article can reference it) ---
 const annotationSchema = new mongoose.Schema({
@@ -148,7 +149,6 @@ articleSchema.index({ url: 1, userId: 1 }, { unique: true });
 articleSchema.index({ lentAs: 1 }, { unique: true, partialFilterExpression: { lentAs: { $gt: '' } } });
 articleSchema.index({ userId: 1, evergreen: 1, updatedAt: -1 });
 articleSchema.index({ userId: 1, placement: 1, placementAt: -1 });
-articleSchema.index({ userId: 1, createdAt: -1 });
 articleSchema.index({ userId: 1, createdAt: -1, _id: -1 });
 articleSchema.index({ userId: 1, updatedAt: -1 });
 articleSchema.index({ userId: 1, folder: 1, createdAt: -1 });
@@ -175,6 +175,7 @@ articleSchema.index(
   }
 );
 
+articleSchema.plugin(journaled, 'article');
 const Article = mongoose.model('Article', articleSchema);
 
 /* A writer read through: every piece on their site, found once and kept in
@@ -264,6 +265,7 @@ connectionSchema.index({ userId: 1, scopeType: 1, scopeId: 1, toType: 1, toId: 1
 connectionSchema.index({ userId: 1, fromType: 1, fromId: 1, createdAt: -1 });
 connectionSchema.index({ userId: 1, toType: 1, toId: 1, createdAt: -1 });
 
+connectionSchema.plugin(journaled, 'connection');
 const Connection = mongoose.model('Connection', connectionSchema);
 
 /* How a source bears on something it seems close to, as the model judged

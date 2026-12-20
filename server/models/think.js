@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const { knowledgeContext, workOperationIndex } = require('./knowledgeContext');
 const { buildAuthoredExplorationModel } = require('./authoredExploration');
 const { pencilSchema, importMetaSchema } = require('./pieces');
+const { journaled } = require('../services/journal');
 
 // --- NOTEBOOK: Schema for freeform notes with checklists ---
 const checklistItemSchema = new mongoose.Schema({
@@ -216,6 +217,7 @@ notebookEntrySchema.index({ userId: 1, tags: 1, updatedAt: -1 });
 notebookEntrySchema.index({ userId: 1, linkedHighlightIds: 1 });
 
 notebookEntrySchema.plugin(knowledgeContext);
+notebookEntrySchema.plugin(journaled, (/** @type {any} */ entry) => (entry.knowledgeContext === 'work' ? 'work_note' : 'note'));
 notebookEntrySchema.add({
   revision: { type: Number, default: 0, min: 0 },
   occurredOn: { type: String, default: '' },
@@ -592,6 +594,7 @@ questionSchema.index({ userId: 1, conceptName: 1, createdAt: -1 });
 questionSchema.index({ userId: 1, linkedNotebookEntryId: 1 });
 questionSchema.index({ userId: 1, linkedHighlightIds: 1 });
 
+questionSchema.plugin(journaled, 'question');
 const Question = mongoose.model('Question', questionSchema);
 
 const boardSchema = new mongoose.Schema({
@@ -747,9 +750,9 @@ const SharedQuestion = mongoose.model('SharedQuestion', sharedQuestionSchema);
    for concurrent owner acts. The public page stays silent.
    It is not a Library and it is never shown to anyone else. */
 const questionContributionSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true, index: true },
-  slug: { type: String, default: '', index: true },
+  slug: { type: String, default: '' },
   by: { type: String, required: true },
   text: { type: String, required: true },
   remainder: { type: String, default: '' },

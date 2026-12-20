@@ -41,7 +41,9 @@
     "extension:smoke": "node scripts/extension_smoke.js",
     "chatgpt:plugin": "node scripts/validate_noeis_plugin_schema.cjs && python3 scripts/package_noeis_plugin.py",
     "test:ui": "node scripts/test_receipt.js ui",
-    "test:workflow": "node --test scripts/run_server_tests.test.js scripts/ci_test_scope.test.js scripts/test_receipt.test.js"
+    "test:workflow": "node --test scripts/run_server_tests.test.js scripts/ci_test_scope.test.js scripts/test_receipt.test.js",
+    "db:report": "node scripts/db_report.js",
+    "db:cleanup": "node scripts/db_cleanup.js"
   },
   "repository": {
     "type": "git",

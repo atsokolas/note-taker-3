@@ -5,7 +5,7 @@ const { pencilSchema } = require('./pieces');
 const { PERSONA_KEYS } = require('../services/agentPersonas');
 
 const connectorActionLogSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   connector: { type: String, required: true, trim: true, index: true },
   action: { type: String, required: true, trim: true },
   direction: { type: String, enum: ['read', 'write'], default: 'read' },
@@ -60,7 +60,7 @@ personalAgentSchema.index({ apiKeyHash: 1 }, { unique: true });
 const PersonalAgent = mongoose.model('PersonalAgent', personalAgentSchema);
 
 const agentTokenSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   label: { type: String, required: true, trim: true },
   runtime: { type: String, default: '', trim: true },
   connectionSessionId: { type: String, default: '', trim: true },
@@ -93,7 +93,7 @@ const agentConnectSessionSchema = new mongoose.Schema({
   scopes: { type: [String], enum: AGENT_TOKEN_SCOPES, default: ['read', 'agent-write'] },
   requestedApiUrl: { type: String, default: '', trim: true },
   requestedAppUrl: { type: String, default: '', trim: true },
-  status: { type: String, enum: ['pending', 'approved', 'expired', 'cancelled'], default: 'pending', index: true },
+  status: { type: String, enum: ['pending', 'approved', 'expired', 'cancelled'], default: 'pending' },
   tokenId: { type: mongoose.Schema.Types.ObjectId, ref: 'AgentToken', default: null },
   approvedUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   approvedAt: { type: Date, default: null },
@@ -108,7 +108,7 @@ const AgentConnectSession = mongoose.model('AgentConnectSession', agentConnectSe
 
 const agentTaskLinkSchema = new mongoose.Schema({
   taskId: { type: String, required: true, unique: true, trim: true },
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   runtime: { type: String, default: 'agent', trim: true },
   title: { type: String, required: true, trim: true },
   objective: { type: String, default: '', trim: true },
@@ -612,7 +612,7 @@ const Citation = mongoose.model('Citation', citationSchema);
    drew: inked, or struck and why. What it was about is kept with it, since a
    strike removes the thing; the log is the reader's taste, as agents read it. */
 const verdictSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   verdict: { type: String, enum: ['ink', 'strike'], required: true },
   kind: { type: String, required: true },
   agent: { type: String, default: '' },

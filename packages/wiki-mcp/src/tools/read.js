@@ -65,6 +65,15 @@ export const readTools = [
     handler: (client, args) => client.read(args)
   },
   {
+    name: 'changes',
+    description: 'What changed in the reader\'s Noeis since you last looked, oldest first. Each line names a record as `kind:id` (article, note, work_note, page, question, connection), the change (create, update, delete) and whose hand made it (the reader, an agent by name, or Noeis). Keep the last line\'s `id` and pass it as `after` next time; while `more` is true there is another page. Read a record you care about with `read`. The feed runs about ten seconds behind, so no line is ever skipped; lines are kept 90 days.',
+    inputSchema: {
+      after: z.string().optional().describe('The id of the last line you saw. Leave out to start from the oldest kept line.'),
+      limit: z.number().min(1).max(500).optional().describe('Lines per page, 200 by default.')
+    },
+    handler: (client, args) => client.changes(args)
+  },
+  {
     name: 'added',
     description: 'What one saved source added to what the reader already holds, as Noeis connected it: passages they marked elsewhere that it echoes or argues with (`says` is its side), questions of theirs it answers, and wiki pages it belongs on, each quoted with its link. `inked` names a connection the reader took up; without it the connection is Noeis\'s pencil, not yet their view. Pass the `id` of an article or book.',
     inputSchema: {

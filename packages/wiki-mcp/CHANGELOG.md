@@ -4,6 +4,14 @@ Releases of `@noeis/wiki-mcp` on npm. The hosted endpoint at `<api>/mcp` runs
 the source in this folder and updates when the API redeploys; this file tracks
 what reaches `noeis mcp` and `noeis-wiki-mcp` through npm.
 
+## Unreleased
+
+### Added
+
+- `changes` (core): what changed in the reader's Noeis after a journal line,
+  oldest first, each line a `kind:id` record, the change and whose hand made
+  it. Needs an API with `/api/changes`.
+
 ## 0.5.3 (2026-12-18)
 
 ### Added

@@ -1,6 +1,7 @@
 // The wiki: pages, their judgments and claims, revisions and the runs that keep them.
 const mongoose = require('mongoose');
 const { WIKI_PAGE_TYPES } = require('../services/wikiPageStructureService');
+const { journaled } = require('../services/journal');
 
 const WIKI_PAGE_STATUSES = ['draft', 'published', 'archived'];
 const WIKI_PROPOSAL_TYPES = ['repeated_theme', 'bridge_idea'];
@@ -731,7 +732,7 @@ const wikiExternalWatchesSchema = new mongoose.Schema({
 }, { _id: false });
 
 const wikiPageSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   title: { type: String, required: true, trim: true, default: 'Untitled wiki page' },
   slug: { type: String, required: true, trim: true },
   pageType: { type: String, enum: WIKI_PAGE_TYPES, default: 'topic', set: normalizeWikiPageTypeForModel },
@@ -740,7 +741,6 @@ const wikiPageSchema = new mongoose.Schema({
     type: String,
     enum: WIKI_VISIBILITY_VALUES,
     default: 'private',
-    index: true,
     validate: {
       /** @this {{ createdFrom?: { label?: string } }} @param {string} value */
       validator(value) {
@@ -837,6 +837,7 @@ wikiPageSchema.post('save', function enqueueClaimEmbeddings(doc) {
   }
 });
 
+wikiPageSchema.plugin(journaled, 'page');
 const WikiPage = mongoose.model('WikiPage', wikiPageSchema);
 
 const wikiProposalSignalSchema = new mongoose.Schema({
@@ -859,7 +860,7 @@ const wikiProposalRefSchema = new mongoose.Schema({
 }, { _id: true });
 
 const wikiProposalSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   proposalType: { type: String, enum: WIKI_PROPOSAL_TYPES, required: true, index: true },
   status: { type: String, enum: WIKI_PROPOSAL_STATUSES, default: 'pending', index: true },
   title: { type: String, required: true, trim: true },
@@ -925,7 +926,7 @@ const wikiClaimReviewSchema = new mongoose.Schema({
 }, { _id: false });
 
 const wikiRevisionSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   pageId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiPage', required: true, index: true },
   reason: { type: String, enum: ['created', 'user_edit', 'agent_maintenance', 'agent_candidate', 'source_event', 'valuation_refreshed', 'archived', 'external_agent_undo'], default: 'user_edit' },
   actorType: { type: String, enum: ['user', 'agent', 'system'], default: 'user' },
@@ -963,7 +964,7 @@ wikiRevisionSchema.plugin(require('../services/wikiRevisionHistoryArchive').revi
 const WikiRevision = mongoose.model('WikiRevision', wikiRevisionSchema);
 
 const wikiLintRunSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   scope: { type: String, enum: ['all', 'page'], default: 'all', index: true },
   pageId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiPage', default: null, index: true },
   status: { type: String, enum: ['completed', 'failed'], default: 'completed', index: true },
@@ -981,7 +982,7 @@ wikiLintRunSchema.index({ userId: 1, pageId: 1, createdAt: -1 });
 const WikiLintRun = mongoose.model('WikiLintRun', wikiLintRunSchema);
 
 const wikiSourceEventSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   sourceType: { type: String, enum: ['article', 'highlight', 'notebook', 'concept', 'question', 'memory', 'external'], required: true },
   sourceObjectId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   parentObjectId: { type: mongoose.Schema.Types.ObjectId, default: null },
@@ -1015,11 +1016,11 @@ wikiSourceEventSchema.index(
 const WikiSourceEvent = mongoose.model('WikiSourceEvent', wikiSourceEventSchema);
 
 const wikiMaintenanceRunSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   pageId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiPage', default: null, index: true },
   leaseKey: { type: String, default: undefined, trim: true },
   sourceEventId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiSourceEvent', default: null, index: true },
-  status: { type: String, enum: ['queued', 'running', 'completed', 'failed', 'needs_review'], default: 'queued', index: true },
+  status: { type: String, enum: ['queued', 'running', 'completed', 'failed', 'needs_review'], default: 'queued' },
   trigger: { type: String, enum: ['manual', 'source_event', 'batch', 'scheduled'], default: 'manual' },
   summary: { type: String, default: '', trim: true },
   errorMessage: { type: String, default: '', trim: true },
@@ -1080,7 +1081,7 @@ const wikiSharedCollectionSchema = new mongoose.Schema({
   description: { type: String, default: '', trim: true },
   slug: { type: String, required: true, trim: true },
   pageIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'WikiPage' }],
-  visibility: { type: String, enum: ['private', 'shared'], default: 'shared', index: true },
+  visibility: { type: String, enum: ['private', 'shared'], default: 'shared' },
   sourceType: { type: String, enum: ['user', 'starter_pack'], default: 'user' },
   packId: { type: String, default: '', trim: true }
 }, { timestamps: true });
@@ -1107,7 +1108,7 @@ wikiSchemaSettingsSchema.index({ userId: 1 }, { unique: true });
 const WikiSchemaSettings = mongoose.model('WikiSchemaSettings', wikiSchemaSettingsSchema);
 
 const wikiPageVisitSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   pageId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiPage', required: true, index: true },
   lastVisitedAt: { type: Date, required: true, default: Date.now },
   visitCount: { type: Number, min: 1, default: 1 }
@@ -1123,7 +1124,7 @@ const WikiPageVisit = mongoose.model('WikiPageVisit', wikiPageVisitSchema);
  * Revoking a share never rewrites originHash, originTitle, or originSlug.
  */
 const casebookLineageSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   action: { type: String, enum: ['follow', 'fork', 'adopt'], required: true },
   originPageId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
   originSlug: { type: String, default: '', trim: true },
@@ -1143,7 +1144,7 @@ const CasebookLineage = mongoose.model('CasebookLineage', casebookLineageSchema)
    Wiki page so it cannot enter revisions, public projections, search, or an
    export by accident. One owner gets one private thread per observation. */
 const judgmentResponseDraftSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   pageId: { type: mongoose.Schema.Types.ObjectId, ref: 'WikiPage', required: true, index: true },
   observationId: { type: String, required: true, trim: true },
   baseClaim: { type: String, required: true, trim: true },

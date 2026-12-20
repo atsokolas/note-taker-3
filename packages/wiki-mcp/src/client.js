@@ -1278,6 +1278,13 @@ export class NoeisClient {
       .then(source => ({ ...source, link: this.linkFor(source) }));
   }
 
+  /* What changed after a journal line, oldest first: each line a record
+     (`kind:id`), the change, and whose hand made it. */
+  changes({ after = '', limit } = {}) {
+    const query = new URLSearchParams({ ...(after ? { after } : {}), ...(limit ? { limit: String(limit) } : {}) });
+    return this.request(`/api/changes${query.size ? `?${query}` : ''}`);
+  }
+
   /* What a source added, each connection with where it opens. */
   added({ id }) {
     return this.request(`/api/added/${encodeURIComponent(id)}`)

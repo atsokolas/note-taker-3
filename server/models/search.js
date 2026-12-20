@@ -11,8 +11,7 @@ const embeddingJobSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['queued', 'running', 'completed', 'failed', 'abandoned', 'held'],
-    default: 'queued',
-    index: true
+    default: 'queued'
   },
   attemptCount: { type: Number, default: 0 },
   nextRunAt: { type: Date, default: Date.now, index: true },
@@ -43,7 +42,7 @@ const EmbeddingJob = mongoose.model('EmbeddingJob', embeddingJobSchema);
  * trade. `contentHash` carries the "has this changed?" signal instead.
  */
 const vectorItemSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   objectType: {
     type: String,
     required: true,
