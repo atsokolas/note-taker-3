@@ -25,14 +25,13 @@ const paperAssertionSchema = new mongoose.Schema({
 }, { _id: false });
 
 const morningPaperRecordSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   /* The edition day, not a timestamp. Reloading the paper is not the paper
      asking again, so a morning has one record however often it is read. */
   day: { type: String, required: true, trim: true },
   assertions: { type: [paperAssertionSchema], default: [] }
 }, { timestamps: true });
 
-morningPaperRecordSchema.index({ userId: 1, day: -1 });
 morningPaperRecordSchema.index({ userId: 1, day: 1 }, { unique: true });
 
 const MorningPaperRecord = mongoose.model('MorningPaperRecord', morningPaperRecordSchema);
@@ -116,7 +115,7 @@ const editionItemSchema = new mongoose.Schema({
 }, { _id: false });
 
 const editionSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   profile: { type: String, required: true, trim: true },
   title: { type: String, required: true, trim: true },
   number: { type: Number, default: null },
@@ -174,7 +173,7 @@ const Edition = mongoose.model('Edition', editionSchema);
    the window out from it, so two agents filing on the same morning file into
    the same issue instead of two. */
 const editionProfileSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   key: { type: String, required: true, trim: true },
   title: { type: String, required: true, trim: true },
   issueLabel: { type: String, default: 'Issue', trim: true },
@@ -234,7 +233,7 @@ noeisReceiptSchema.index({ userId: 1, receiptId: 1 }, { unique: true });
 const NoeisReceipt = mongoose.model('NoeisReceipt', noeisReceiptSchema);
 
 const morningPaperDeliverySchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   localDate: { type: String, required: true, trim: true },
   briefingVersion: { type: String, required: true, trim: true },
   status: { type: String, enum: ['attempting', 'sent', 'skipped', 'failed'], default: 'attempting', index: true },

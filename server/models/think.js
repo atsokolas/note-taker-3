@@ -747,9 +747,9 @@ const SharedQuestion = mongoose.model('SharedQuestion', sharedQuestionSchema);
    for concurrent owner acts. The public page stays silent.
    It is not a Library and it is never shown to anyone else. */
 const questionContributionSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true, index: true },
-  slug: { type: String, default: '', index: true },
+  slug: { type: String, default: '' },
   by: { type: String, required: true },
   text: { type: String, required: true },
   remainder: { type: String, default: '' },
