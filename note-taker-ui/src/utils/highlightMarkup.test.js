@@ -1,4 +1,4 @@
-import { renderArticleContentWithHighlights } from './highlightMarkup';
+import { buildTextSnapshot, renderArticleContentWithHighlights } from './highlightMarkup';
 
 describe('renderArticleContentWithHighlights', () => {
   it('restores a highlight that spans mixed formatting nodes', () => {
@@ -77,6 +77,62 @@ describe('renderArticleContentWithHighlights', () => {
     const exact = renderArticleContentWithHighlights(article, [{ ...highlight, anchor }], 'h');
     const doc = new DOMParser().parseFromString(exact, 'text/html');
     expect(doc.querySelectorAll('p')[1].querySelector('mark[data-highlight-id="highlight-h"]')?.textContent).toBe(highlight.text);
+  });
+
+  it('checks the saved context before trusting a repeated quote at the old offset', () => {
+    const article = { content: '<p>First: river east.</p><p>Later: river west.</p>' };
+    const anchor = { text: 'river', prefix: 'Later: ', suffix: ' west.', startOffsetApprox: 7 };
+    for (const focus of ['', 'river']) {
+      const html = renderArticleContentWithHighlights(article, [{ _id: 'river', anchor }], focus);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      expect(doc.querySelector('mark').parentElement.textContent).toBe('Later: river west.');
+    }
+  });
+
+  it('keeps the first ink on overlaps and fills gaps across formatting in either direction', () => {
+    const article = { content: '<p>ab<em>cdef</em>ghij</p>' };
+    const html = renderArticleContentWithHighlights(article, [
+      { _id: 'right', text: 'gh', color: '#abcdef' },
+      { _id: 'left', text: 'cd' },
+      { _id: 'inside', text: 'd' },
+      { _id: 'outer', text: 'bcdefghi', opens: 6 },
+      { _id: 'duplicate', text: 'bcdefghi' }
+    ]);
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(doc.body.textContent).toBe('abcdefghij');
+    expect(doc.querySelector('mark mark')).toBeNull();
+    expect([...doc.querySelectorAll('mark')].map(mark => [mark.dataset.highlightId, mark.textContent])).toEqual([
+      ['highlight-outer', 'b'], ['highlight-left', 'cd'], ['highlight-outer', 'ef'],
+      ['highlight-right', 'gh'], ['highlight-outer', 'i']
+    ]);
+    expect(doc.querySelectorAll('[data-ink="3"]')).toHaveLength(3);
+    expect(doc.querySelector('[data-highlight-id="highlight-right"]').style.getPropertyValue('--highlight-color')).toBe('#abcdef');
+  });
+
+  it('walks the source text once for 200 highlights, including stale and missing anchors', () => {
+    const words = Array.from({ length: 200 }, (_, i) => 'word' + String(i).padStart(3, '0'));
+    const article = { content: '<p>' + words.join(' ') + '</p>' };
+    const highlights = words.map((text, i) => ({
+      _id: String(i), text,
+      anchor: i % 3 ? { text, startOffsetApprox: i % 3 === 1 ? 0 : i * 8 } : null
+    }));
+    const walker = jest.spyOn(document, 'createTreeWalker');
+    try {
+      const html = renderArticleContentWithHighlights(article, highlights.reverse());
+      const walks = walker.mock.calls.filter(([, show]) => show === NodeFilter.SHOW_TEXT);
+      expect(walks).toHaveLength(1);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      expect([...doc.querySelectorAll('mark')].map(mark => mark.textContent)).toEqual(words);
+    } finally {
+      walker.mockRestore();
+    }
+  });
+
+  it('excludes controls nested in or around the source when mapping offsets', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p>one<span data-reader-control><b>skip</b></span>two</p>';
+    expect(buildTextSnapshot(root).fullText).toBe('onetwo');
+    expect(buildTextSnapshot(root.querySelector('b')).fullText).toBe('');
   });
 
   it('inks a new highlight in the warm pen when no colour was stored', () => {

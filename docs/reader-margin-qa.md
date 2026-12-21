@@ -50,3 +50,27 @@ The optimized local builds used a fixture API, seven highlights, reduced motion 
 The page ended at 1650 px. At 1320 px the label ended 20 px inside the page. At 430 px the text ended at 394 px and the controls occupied the remaining 28 px of the page. The hook tests cover concurrent loading, request failure, cancellation, one source snapshot per successful Resume and no write on arrival.
 
 Across five opens each in Chromium and WebKit (three desktop, one tablet and one phone), the first frame with article text showed the saved paragraph. Its top moved at most one pixel over the next 0.6 seconds, including WebKit with highlights delayed to 650 ms. These checks used the compiled app with local responses.
+
+## Restoring saved highlights
+
+Run the work-count and matching checks from the repository root.
+
+```sh
+npm run test:ui -- --runTestsByPath src/utils/highlightMarkup.test.js src/utils/articlePassageAnchor.test.js src/components/reader/readerDelights.test.jsx src/components/ArticleReader.test.jsx --maxWorkers=2
+```
+
+A render with 200 highlights should walk the article text once, including when some saved positions are missing or stale. Verify repeated quotes against the surrounding words. A focused link to a genuinely ambiguous quote should leave it unmarked. Overlap keeps the first highlight's ink, including when a later selection extends on either side of it. Check that splitting a quote across emphasis or a link preserves the original text and the highlight ID on each fragment.
+
+The browser comparison used optimized builds against `12687317` on macOS arm64. Playwright ran the two compiled renderers with identical local inputs in alternating order. Generate HTML paragraphs of about 195 characters with an inline emphasis and a unique numbered quote. Space the quotes evenly, saving each quote with its text offset and 30 characters of context on each side. For the stale case shift every fifth offset back three characters. For overlap replace the last quote with the first under a different ID. Require identical output HTML on every render.
+
+| Chromium fixture | Text walks before → after | Locate and wrap, ms before → after | Full HTML render, ms before → after |
+| --- | --- | --- | --- |
+| 60 paragraphs, 12 highlights | 24 → 1 | 0.579 → 0.032 | 0.96 → 0.41 |
+| 400 paragraphs, 100 highlights | 200 → 1 | 31.20 → 0.262 | 33.65 → 2.62 |
+| 400 paragraphs, 100 with overlap | 200 → 1 | 31.31 → 0.275 | 33.63 → 2.50 |
+| 1,200 paragraphs, 200 highlights | 400 → 1 | 177.57 → 0.617 | 184.37 → 7.25 |
+| 1,200 paragraphs, 200 with 20% stale | 400 → 1 | 177.03 → 2.15 | 183.73 → 8.62 |
+
+Times are medians of four paired batch averages after one warm-up pair. Use 40, 8 and 3 renders per batch for 60, 400 and 1,200 paragraphs respectively. The full HTML render includes sanitization and serialization. Both timings exclude loading the source, React updates, reading-position restoration and browser paint. Use the text walk count as the regression check. Wall times depend on the device.
+
+For the Library Resume check, use the same long fixture with local responses and measure from the click to the first animation frame containing highlight markup. After one warm-up pair, the median of five paired opens with 200 highlights fell from 379 to 199 ms in Chromium and from 465 to 158 ms in WebKit. The saved paragraph can appear earlier than the highlights. On the seven-highlight fixture with the original simulated network delays, this measure stayed essentially flat at 486 to 485 ms in Chromium and 471 ms in both WebKit runs. These results cover the local build with fixture data.
