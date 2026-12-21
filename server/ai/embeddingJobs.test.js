@@ -16,6 +16,8 @@ const {
 } = require('./embeddingJobs');
 
 const OWNER = '6873e7773cc513750ec17055';
+// Jobs saved by persistEmbeddingJob are due now, by the real clock, so a drain looks a minute ahead.
+const aMinuteFromNow = () => new Date(Date.now() + 60 * 1000);
 
 const applyUpdate = (target, update = {}, isInsert = false) => {
   if (isInsert && update.$setOnInsert) {
@@ -418,7 +420,7 @@ const run = async () => {
   let staleWrites = 0;
   const superseded = await drainEmbeddingJobQueue({
     model: supersededModel,
-    at: new Date('2026-12-21T00:01:00.000Z'),
+    at: aMinuteFromNow(),
     isCurrentFn: async () => false,
     embedTextFn: async () => {
       await persistEmbeddingJob({
@@ -448,7 +450,7 @@ const run = async () => {
   const writeRaceTexts = [];
   const writeRace = await drainEmbeddingJobQueue({
     model: writeRaceModel,
-    at: new Date('2026-12-21T00:01:00.000Z'),
+    at: aMinuteFromNow(),
     isCurrentFn: async () => false,
     embedTextFn: async () => [0.6, 0.7],
     writeVectorFn: async ({ text }) => {
@@ -487,7 +489,7 @@ const run = async () => {
   let storedCleanupRaceHash = '';
   const cleanupRace = await drainEmbeddingJobQueue({
     model: cleanupRaceModel,
-    at: new Date('2026-12-21T00:01:00.000Z'),
+    at: aMinuteFromNow(),
     limit: 1,
     isCurrentFn: async () => false,
     embedTextFn: async () => [0.8, 0.9],
@@ -530,7 +532,7 @@ const run = async () => {
   let deletedVectorCalls = 0;
   const deletionRace = await drainEmbeddingJobQueue({
     model: deletionRaceModel,
-    at: new Date('2026-12-21T00:01:00.000Z'),
+    at: aMinuteFromNow(),
     limit: 1,
     isCurrentFn: async () => false,
     embedTextFn: async () => {
