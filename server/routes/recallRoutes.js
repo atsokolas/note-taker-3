@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { retrieveWithBearing, readSource } = require('../services/agentRetrieval');
+const { mayReadWork } = require('../services/journal');
 const { waitingFor } = require('./handoffRoutes');
 const { openDisagreements } = require('./disagreementRoutes');
 const { pencilOf } = require('../services/agentTokenService');
@@ -215,7 +216,7 @@ const buildRecallRouter = ({ authenticateToken, Article, NotebookEntry, TagMeta,
 
   router.get('/api/recall/read/:id', authenticateToken, async (req, res) => {
     try {
-      const source = await readSource({ userId: userOf(req), id: req.params.id, models });
+      const source = await readSource({ userId: userOf(req), id: req.params.id, models, work: mayReadWork(req) });
       if (!source) return res.status(404).json({ error: 'Nothing of yours has that id.' });
       res.json({ kind: kindOf(source), id: source.id, title: source.title, text: source.fullText, ...(source.pencil ? { pencil: source.pencil } : {}), updatedAt: source.updatedAt });
     } catch (error) {

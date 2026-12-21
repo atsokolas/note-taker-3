@@ -1,5 +1,5 @@
 const express = require('express');
-const { changesAfter } = require('../services/journal');
+const { changesAfter, mayReadWork } = require('../services/journal');
 
 const MOST = 500;
 
@@ -12,9 +12,8 @@ const buildChangesRouter = ({ authenticateToken, changes = changesAfter }) => {
 
   router.get('/api/changes', authenticateToken, async (req, res) => {
     const limit = Math.min(MOST, Math.max(1, Number.parseInt(String(req.query.limit), 10) || 200));
-    const work = !req.agentToken || (req.agentToken.scopes || []).includes('work');
     try {
-      const lines = await changes({ userId: req.user.id, after: String(req.query.after || ''), limit: limit + 1, work });
+      const lines = await changes({ userId: req.user.id, after: String(req.query.after || ''), limit: limit + 1, work: mayReadWork(req) });
       const more = lines.length > limit;
       return res.json({ changes: lines.slice(0, limit), more });
     } catch (error) {
