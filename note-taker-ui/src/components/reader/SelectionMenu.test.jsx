@@ -67,7 +67,7 @@ describe('SelectionMenu', () => {
      thing the sentence was before you had finished reading the paragraph. */
   it('positions itself above the selection and offers keeping it or asking about it', () => {
     render(<SelectionMenu {...baseProps} />);
-    const menu = screen.getByRole('menu');
+    const menu = screen.getByRole('group', { name: 'Passage actions' });
     // top = max(8, rect.top - 8) = 192; left = rect.left + width/2 = 440
     expect(menu.style.top).toBe('170px');
     expect(menu.style.left).toBe('440px');
@@ -85,15 +85,19 @@ describe('SelectionMenu', () => {
   it('does not focus the menu on a pointer press, so closing it cannot jump the page', () => {
     render(<SelectionMenu {...baseProps} />);
     expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Highlight' }))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose highlight color' }));
     expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Highlight as keep' }))).toBe(false);
   });
 
-  it('names three inks For, Against, Keep, and keeps the other two behind more', () => {
+  it('keeps all five named inks one step behind the default highlight', () => {
     const onHighlight = jest.fn();
     render(<SelectionMenu {...baseProps} onHighlight={onHighlight} />);
 
     const inks = () => screen.getAllByRole('button', { name: /^Highlight as / });
-    expect(inks().map(ink => ink.textContent)).toEqual(['For', 'Against', 'Keep']);
+    expect(screen.queryByRole('group', { name: 'Highlight as' })).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Choose highlight color' });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Highlight' }));
     expect(onHighlight).toHaveBeenCalledWith();
@@ -103,13 +107,18 @@ describe('SelectionMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Highlight as against' }));
     expect(onHighlight).toHaveBeenLastCalledWith('#f7c9a3');
 
-    fireEvent.click(screen.getByRole('button', { name: 'more' }));
     expect(inks().map(ink => ink.getAttribute('title'))).toEqual(['For', 'Against', 'Keep', 'Sky', 'Lilac']);
-    expect(screen.queryByRole('button', { name: 'more' })).toBeNull();
+    fireEvent.click(inks()[4]);
+    expect(onHighlight).toHaveBeenLastCalledWith('#d8cbe8');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('will not offer an ink while a save is already in flight', () => {
-    render(<SelectionMenu {...baseProps} saving />);
+    const { rerender } = render(<SelectionMenu {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose highlight color' }));
+    rerender(<SelectionMenu {...baseProps} saving />);
+    expect(screen.getByRole('button', { name: 'Choose highlight color' })).toBeDisabled();
     screen.getAllByRole('button', { name: /^Highlight as / })
       .forEach(ink => expect(ink).toBeDisabled());
   });
@@ -128,7 +137,7 @@ describe('SelectionMenu', () => {
 
   it('drives --selection-menu-x toward the pointer when motion is allowed', () => {
     render(<SelectionMenu {...baseProps} />);
-    const menu = screen.getByRole('menu');
+    const menu = screen.getByRole('group', { name: 'Passage actions' });
     expect(menu.className).toMatch(/is-magnetic/);
 
     // Simulate pointer moving right of rect center (440)
@@ -157,7 +166,7 @@ describe('SelectionMenu', () => {
       removeListener: jest.fn()
     }));
     render(<SelectionMenu {...baseProps} />);
-    const menu = screen.getByRole('menu');
+    const menu = screen.getByRole('group', { name: 'Passage actions' });
     expect(menu.className).not.toMatch(/is-magnetic/);
   });
 

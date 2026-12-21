@@ -162,7 +162,7 @@ describe('footnotes open in place', () => {
   });
 
   test('a click elsewhere closes it; an ordinary link is not intercepted', () => {
-    const root = article('<p>Claim<sup><a href="#fn1">1</a></sup> <a href="https://example.com">out</a></p><ol><li id="fn1">The source.</li></ol>');
+    const root = article('<p>Claim<sup><a href="#fn1">1</a></sup> <a href="https://example.com" target="_blank">out</a></p><ol><li id="fn1">The source.</li></ol>');
     render(<FootnotePeek contentRef={{ current: root }} />);
     act(() => { root.querySelector('sup a').click(); });
     fireEvent.pointerDown(document.body);
@@ -255,13 +255,14 @@ describe('the reader dresses for the source', () => {
 
 describe('time left', () => {
   test.each([
-    [2300, 0.4, ''],
-    [2300, 0.5, ''],
-    [2300, 0.8, 'Two minutes left'],
-    [1150, 0.8, 'A minute left'],
-    [500, 0.8, 'Under a minute left'],
-    [46000, 0.6, '80 minutes left'],
-    [2300, 0.98, ''],
+    [2300, 0.4, '6 min left'],
+    [2300, 0.5, '5 min left'],
+    [2300, 0.8, '2 min left'],
+    [1150, 0.8, '1 min left'],
+    [500, 0.8, '< 1 min left'],
+    [46000, 0.6, '80 min left'],
+    [2300, 0.98, '< 1 min left'],
+    [2300, 1, ''],
     [0, 0.8, '']
   ])('%s words, %s seen: "%s"', (count, seen, expected) => {
     expect(timeLeftLine(count, seen)).toBe(expected);

@@ -366,17 +366,6 @@ body .reading-move > button[aria-disabled=true] { cursor: wait; }
   @keyframes reading-reveal { from { opacity: 0; transform: translateY(3px); } }
 }
 .article-done .reading-move { margin-left: var(--space-4); }
-body.noeis-editorial .magnetic-reading-rail:has(.reading-move) :is(.magnetic-reading-rail__track, .magnetic-reading-rail__pill-outer) {
-  width: min(340px, 100%);
-}
-body.noeis-editorial .magnetic-reading-rail__pill:has(.reading-move) {
-  min-width: 0;
-  padding-block: 0;
-  transform: none;
-}
-body.noeis-editorial .magnetic-reading-rail__pill:has(.reading-move) .magnetic-reading-rail__hint {
-  white-space: nowrap;
-}
 @media (max-width: 620px) {
   .library-collection-row .library-source-face { flex-wrap: wrap; gap: 0 var(--space-4); }
   .library-source-face .library-personal-trace:empty { display: none; }

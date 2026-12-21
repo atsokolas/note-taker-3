@@ -31,16 +31,8 @@ export const sourceKind = (article) => {
   return wordCount(text) >= ESSAY_WORDS ? 'essay' : '';
 };
 
-const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-
-/**
- * "Two minutes left." Only once you are past halfway, and silent in the
- * last stretch, where a clock would only interrupt the ending.
- */
 export const timeLeftLine = (words, seen) => {
-  if (!(words > 0) || !(seen > 0.5) || seen >= 0.97) return '';
-  const minutes = Math.round((words * (1 - seen)) / WORDS_PER_MINUTE);
-  if (minutes < 1) return 'Under a minute left';
-  if (minutes === 1) return 'A minute left';
-  return `${NUMBER_WORDS[minutes] || minutes} minutes left`;
+  if (!words || seen >= 1) return '';
+  const minutes = Math.round(words * (1 - seen) / WORDS_PER_MINUTE);
+  return minutes ? `${minutes} min left` : '< 1 min left';
 };

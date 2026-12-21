@@ -24,12 +24,10 @@ export const DEFAULT_HIGHLIGHT_COLOR = '#f6e27a';
 export const HIGHLIGHT_COLOR_OPTIONS = [
   { value: '#cfe3b4', label: 'For' },
   { value: '#f7c9a3', label: 'Against' },
-  { value: '#f6e27a', label: 'Keep' },
+  { value: DEFAULT_HIGHLIGHT_COLOR, label: 'Keep' },
   { value: '#bcd4ea', label: 'Sky' },
   { value: '#d8cbe8', label: 'Lilac' }
 ];
-export const NAMED_HIGHLIGHT_COLORS = HIGHLIGHT_COLOR_OPTIONS.slice(0, 3);
-export const MORE_HIGHLIGHT_COLORS = HIGHLIGHT_COLOR_OPTIONS.slice(3);
 
 /** A colour we actually offer, or the default. Never a colour from nowhere. */
 export const knownHighlightColor = (value) => {

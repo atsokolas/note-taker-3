@@ -3,6 +3,16 @@ import {
   resolveExactArticlePassage
 } from '../../utils/articlePassageAnchor';
 
+export const scrollParentOf = (node) => {
+  let scroller = node?.parentElement;
+  while (scroller) {
+    const style = window.getComputedStyle(scroller);
+    if (scroller.scrollHeight > scroller.clientHeight && /(auto|scroll)/.test(style.overflowY)) return scroller;
+    scroller = scroller.parentElement;
+  }
+  return window;
+};
+
 export const READING_PASSAGES = 'p, blockquote, h2, h3, li';
 export const readingCandidates = (root) =>
   [...(root?.querySelectorAll(READING_PASSAGES) || [])].filter(

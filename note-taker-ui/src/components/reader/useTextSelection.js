@@ -55,17 +55,6 @@ const buildAnchor = (container, range, rawText) => {
  * @param {React.RefObject<HTMLElement>} params.menuRef
  * @param {number} [params.minLength]
  */
-/* Whether an event started inside the menu.
-
-   Both guards below used to ask only `menuRef.current.contains(target)`. That
-   is one ref away from being wrong: if the ref is not populated at the moment
-   the event fires — a portal that has not attached yet, a browser that orders
-   mousedown differently — the guard falls through and the selection is cleared
-   before the click on Highlight ever runs its handler. The menu vanishes and
-   nothing is saved, which is exactly what that failure looks like from the
-   outside.
-
-   The DOM already knows the answer and does not need a ref to say so. */
 const startedInsideMenu = (event, menuRef) => {
   const target = event?.target;
   if (!target) return false;
@@ -96,15 +85,6 @@ const useTextSelection = ({ containerRef, menuRef, minLength = 3 }) => {
     });
   }, [menuRef]);
 
-  /* Every one of these used to be a bare `return`, which left the previous
-     selection standing: the menu kept its old position and its old text.
-     Click anywhere else in the article and it did not go away, because a
-     collapsed selection failed the length check and returned without saying
-     so. Worse, the menu could then be offering to save a sentence you were no
-     longer looking at.
-
-     There is no state here worth preserving. If there is no selection to act
-     on, the menu closes. */
   const close = useCallback(() => {
     setSelectionState(current => (current.isOpen
       ? { isOpen: false, text: '', rect: null, anchor: null }
@@ -147,28 +127,36 @@ const useTextSelection = ({ containerRef, menuRef, minLength = 3 }) => {
       captureSelection();
     };
     const handleKeyUp = () => captureSelection();
-    const handleScroll = () => clearSelection();
+
 
     container.addEventListener('mouseup', handleMouseUp);
     container.addEventListener('keyup', handleKeyUp);
-    container.addEventListener('scroll', handleScroll);
+    container.addEventListener('touchend', handleMouseUp);
 
     return () => {
       container.removeEventListener('mouseup', handleMouseUp);
       container.removeEventListener('keyup', handleKeyUp);
-      container.removeEventListener('scroll', handleScroll);
+      container.removeEventListener('touchend', handleMouseUp);
     };
   }, [captureSelection, clearSelection, containerRef, menuRef]);
 
   useEffect(() => {
+    if (!selectionState.isOpen) return undefined;
+    const escape = event => { if (event.key === 'Escape') clearSelection(); };
     const handleClickOutside = (event) => {
       if (startedInsideMenu(event, menuRef)) return;
       if (containerRef.current && containerRef.current.contains(event.target)) return;
       clearSelection();
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [clearSelection, containerRef, menuRef]);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('scroll', clearSelection, true);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('scroll', clearSelection, true);
+    };
+  }, [clearSelection, containerRef, menuRef, selectionState.isOpen]);
 
   return { selectionState, clearSelection };
 };

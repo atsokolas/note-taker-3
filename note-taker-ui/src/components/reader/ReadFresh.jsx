@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { scrollParentOf } from './articleReadingPlace';
 
 // A view of the same document. Keep editors and their save sessions mounted.
 export function useReadFresh(rootRef, scopeId, passageSelector) {
@@ -25,9 +26,7 @@ export function useReadFresh(rootRef, scopeId, passageSelector) {
       return rect.height > 0 && rect.bottom > 96 && rect.top < window.innerHeight;
     });
     if (node) {
-      let scroller = node.parentElement;
-      while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /(auto|scroll)/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
-      position.current = { node, top: node.getBoundingClientRect().top, scroller: scroller || window, scopeId };
+      position.current = { node, top: node.getBoundingClientRect().top, scroller: scrollParentOf(node), scopeId };
     }
     setView({ scopeId, fresh: !readFresh });
   };

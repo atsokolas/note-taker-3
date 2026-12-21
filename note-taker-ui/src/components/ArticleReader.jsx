@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { libraryReturnLink } from '../utils/sourceRoutes';
 import { Button } from './ui';
-import { createHighlight } from '../api/highlights';
+import { createHighlight, deleteHighlight } from '../api/highlights';
 import { fileReadingProposal, getPushesAgainst } from '../api/judgmentResolution';
 import EvergreenToggle from './EvergreenToggle';
 import ReadingMove from './library/ReadingMove';
@@ -13,9 +13,9 @@ import SelectionMenu from './reader/SelectionMenu';
 import PassageThought from './reader/PassageThought';
 import ReadFresh, { useReadFresh } from './reader/ReadFresh';
 import { PASSAGES, walkPassages } from './reader/passageWalk';
-import { previewPassage } from './reader/articleReadingPlace';
+import { previewPassage, scrollParentOf } from './reader/articleReadingPlace';
 import useArticleReadingPlace from './reader/useArticleReadingPlace';
-import MagneticReadingRail from './reader/MagneticReadingRail';
+import ReadingRail from './reader/ReadingRail';
 import ReturnGreeting from './reader/ReturnGreeting.jsx';
 import FootnotePeek from './reader/FootnotePeek';
 import OpenSource from './reader/OpenSource';
@@ -71,16 +71,6 @@ const revealCitedPassage = (target, reducedMotion, focusEvidence, focus = focusE
     if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
   }
-};
-
-const scrollParentOf = (node) => {
-  let scroller = node?.parentElement;
-  while (scroller) {
-    const style = window.getComputedStyle(scroller);
-    if (scroller.scrollHeight > scroller.clientHeight && /(auto|scroll)/.test(style.overflowY)) return scroller;
-    scroller = scroller.parentElement;
-  }
-  return window;
 };
 
 /* The passage on screen, before a highlight rewrites the article HTML.
@@ -198,6 +188,12 @@ const ArticleReader = ({
   const menuRef = useRef(null);
   const reducedMotion = usePrefersReducedMotion();
   const [saveError, setSaveError] = useState('');
+  const [undoable, setUndoable] = useState(null);
+  useEffect(() => {
+    if (!undoable) return undefined;
+    const timer = window.setTimeout(() => setUndoable(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [undoable]);
   const [saving, setSaving] = useState(false);
   const [thought, setThought] = useState(null);
   const thoughtRequest = useRef('');
@@ -503,10 +499,6 @@ const ArticleReader = ({
       : '';
 
   const persistHighlight = async (afterSave, inkChoice) => {
-    /* This used to return in silence. Pressing Highlight then did nothing at
-       all: the menu stayed open, no request was made, and the console stayed
-       empty — which is indistinguishable from a dead button. Whatever the
-       cause, the reader should be told rather than left guessing. */
     if (!article || !selectionState.text) {
       setSaveError('That selection was lost before it could be saved. Select the sentence again.');
       return;
@@ -524,6 +516,7 @@ const ArticleReader = ({
       return;
     }
     setSaveError('');
+    setUndoable(null);
     setSaving(true);
     /* A colour the reader picked, or the default. Never one from nowhere. */
     const ink = knownHighlightColor(inkChoice);
@@ -555,9 +548,10 @@ const ArticleReader = ({
           _id: created._id
         };
         onHighlightReplace?.(tempId, normalizedCreated);
-        afterSave?.(normalizedCreated);
+        if (afterSave) afterSave(normalizedCreated);
+        else if (highlightAnchor) setUndoable({ articleId, highlightId: created._id });
       } else {
-        onHighlightRemove?.(tempId);
+        throw new Error('Missing highlight');
       }
     } catch (err) {
       onHighlightRemove?.(tempId);
@@ -567,8 +561,15 @@ const ArticleReader = ({
     }
   };
 
-  const handleCreateHighlight = async (ink) => {
-    await persistHighlight(undefined, ink);
+  const handleCreateHighlight = ink => persistHighlight(undefined, ink);
+  const undoHighlight = async () => {
+    setUndoable(null);
+    try {
+      await deleteHighlight(undoable);
+      onHighlightRemove?.(undoable.highlightId);
+    } catch {
+      setSaveError('Could not undo. Your highlight is still here.');
+    }
   };
 
   /* Asking about a selection keeps nothing: the answer opens in the margin
@@ -617,6 +618,7 @@ const ArticleReader = ({
           rect={selectionState.rect}
           saving={saving}
           onHighlight={handleCreateHighlight}
+          onClose={clearSelection}
           onWorkWithPassage={() => {
             if (selectionState.text.trim().length > 4000) {
               setSaveError('Choose a passage of 4000 characters or fewer to start writing.');
@@ -758,20 +760,21 @@ const ArticleReader = ({
           ))}
         </ul>
       ) : null}
-      {/* How much is left is the book's to know; the desk has no length. */}
-      <MagneticReadingRail
-        rootRef={readerRootRef}
+      <ReadingRail
+        layoutKey={contentMarkup.__html}
+        readFresh={reading.readFresh}
         contentRef={contentRef}
         action={moveReading}
+        notice={saveError || (undoable?.articleId === articleId && !reading.readFresh && !menuOpen && !focusedHighlightId && (
+          <>Highlighted <button type="button" onClick={undoHighlight}>Undo</button></>
+        ))}
         returnLink={readerReturn ? (
           <Link
-            className="magnetic-reading-rail__btn"
             to={readerReturn.to}
             state={readerReturn.state}
           >{readerReturn.label}</Link>
         ) : null}
       />
-      {saveError && <p className="status-message error-message">{saveError}</p>}
     </div>
   );
 };
