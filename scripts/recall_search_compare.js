@@ -32,6 +32,7 @@ const pick = (list, n) => [...list].sort(() => random() - 0.5).slice(0, n);
 const plain = text => String(text || '').replace(/<[^>]*>/g, ' ');
 const swap = word => word.slice(0, 2) + word[3] + word[2] + word.slice(4);
 const inflect = word => (word.endsWith('s') ? word.slice(0, -1) : word.endsWith('ing') ? word.slice(0, -3) : `${word}s`);
+const allWords = text => [...new Set(String(text).toLowerCase().match(/[a-z][a-z'-]{3,}/g) || [])];
 
 const main = async () => {
   await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
