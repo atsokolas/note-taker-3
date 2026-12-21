@@ -6,7 +6,7 @@ import { MemoryRouter, useNavigate } from 'react-router-dom';
 import * as Router from 'react-router-dom';
 import { writeReturnTicket } from './wiki/open-sentence/openSentenceJourney';
 import { checkOriginalSource, getArticleReadingState, markPassageOpened, saveArticleReadingState } from '../api/articleReadingState';
-import { createHighlight } from '../api/highlights';
+import { createHighlight, deleteHighlight } from '../api/highlights';
 import { libraryExplorations } from '../api/authoredExplorations';
 import { getConcepts } from '../api/concepts';
 import { getNotebookSummaries } from '../api/notebook';
@@ -32,6 +32,7 @@ jest.mock('../api/handoffs');
 jest.mock('../api/articleReadingState', () => ({ getArticleReadingState: jest.fn(async () => null), saveArticleReadingState: jest.fn(async () => {}), markPassageOpened: jest.fn(async () => {}), checkOriginalSource: jest.fn(async () => null) }));
 jest.mock('../api/highlights', () => ({
   createHighlight: jest.fn(),
+  deleteHighlight: jest.fn(),
   updateHighlight: jest.fn()
 }));
 jest.mock('../api/wiki', () => ({
@@ -57,7 +58,7 @@ jest.mock('./reader/SelectionMenu', () => ({ onAsk, onWorkWithPassage, onThought
     {onThought ? <button type="button" onClick={onThought}>Leave a thought</button> : null}
   </>
 ));
-jest.mock('./reader/MagneticReadingRail', () => ({ action }) => <div data-testid="magnetic-reading-rail">{action}</div>);
+jest.mock('./reader/ReadingRail', () => ({ action, notice }) => <div data-testid="reading-rail">{action}{notice}</div>);
 jest.mock('./reader/useTextSelection', () => jest.fn());
 jest.mock('../hooks/useMotionPreferences', () => ({
   usePrefersReducedMotion: jest.fn(() => false),
@@ -322,6 +323,23 @@ describe('ArticleReader', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Work with this passage' })).toBeNull());
     fireEvent.keyDown(document, { key: 'h' });
     expect(createHighlight).toHaveBeenCalledTimes(1);
+  });
+
+  it('undo removes only the confirmed new highlight, and keeps it if deletion fails', async () => {
+    const remove = jest.fn();
+    let selecting = true;
+    useTextSelection.mockImplementation(() => ({
+      selectionState: { text: 'One.', anchor: { text: 'One.' }, isOpen: selecting },
+      clearSelection: () => { selecting = false; }
+    }));
+    createHighlight.mockResolvedValue({ _id: 'new-mark' });
+    deleteHighlight.mockRejectedValueOnce(new Error('offline'));
+    await render(<ArticleReader article={{ _id: 'article-1', content: '<p>One.</p>' }} highlights={[]} onHighlightRemove={remove} />);
+    fireEvent.keyDown(document, { key: 'h' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(deleteHighlight).toHaveBeenCalledWith({ articleId: 'article-1', highlightId: 'new-mark' });
+    expect(await screen.findByText(/Could not undo/)).toBeVisible();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('reads fresh without remounting writing, changing footnotes or saving on Escape', async () => {
@@ -1114,7 +1132,7 @@ describe('Reading destinations', () => {
       />
     );
 
-    const rail = screen.getByTestId('magnetic-reading-rail');
+    const rail = screen.getByTestId('reading-rail');
     fireEvent.click(within(rail).getByRole('button', { name: /Move A source/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reading now' }));
     await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'reading'));

@@ -621,13 +621,6 @@ body.noeis-editorial .library-collection-search input {
   display: none;
 }
 
-@media (max-width: 480px) {
-  .selection-menu {
-    min-width: 0;
-    width: calc(100vw - 24px);
-    box-sizing: border-box;
-  }
-}
 /* Saving a link: one ruled line to write on, and under it the sentence that
    says where the link will go. The words in that sentence are the controls,
    so nothing on the page looks like a form until it is touched. */

@@ -1,3 +1,4 @@
+import * as anchors from '../../utils/articlePassageAnchor';
 import { act, renderHook } from '@testing-library/react';
 import useArticleReadingPlace from './useArticleReadingPlace';
 import {
@@ -195,4 +196,39 @@ test('no saved place, a failed read, and an explicit arrival each say so', async
   hook = await open({ explicitDestination: true });
   expect(hook.result.current).toBe('explicit');
   hook.unmount();
+});
+
+test('rapid scroll builds one source snapshot on settle, even across a highlight rewrite', async () => {
+  const hook = await open();
+  const snapshot = jest.spyOn(anchors, 'canonicalArticleSnapshot');
+  try {
+    for (let i = 0; i < 24; i++) {
+      if (i === 12) {
+        const replacement = root.children[2].cloneNode(true);
+        replacement.innerHTML = 'A <mark>third</mark> passage after meaningful reading.';
+        replacement.getBoundingClientRect = root.children[2].getBoundingClientRect;
+        root.children[2].replaceWith(replacement);
+      }
+      await move(1 + i % 2, false);
+      act(() => jest.advanceTimersByTime(17));
+    }
+    expect(snapshot).not.toHaveBeenCalled();
+    await act(async () => { jest.advanceTimersByTime(1300); });
+    expect(snapshot).toHaveBeenCalledTimes(1);
+    expect(saveArticleReadingState).toHaveBeenCalledTimes(1);
+    expect(saveArticleReadingState.mock.calls[0][1].anchor.text).toBe(root.lastChild.textContent);
+  } finally {
+    snapshot.mockRestore();
+    hook.unmount();
+  }
+});
+
+test('leaving during the debounce keeps the last visible paragraph after detachment', async () => {
+  const hook = await open();
+  await move(2, false);
+  act(() => jest.advanceTimersByTime(17));
+  root.remove();
+  for (const node of root.children) node.getBoundingClientRect = () => ({ height: 0 });
+  hook.unmount();
+  expect(saveArticleReadingState.mock.calls[0][1].anchor.text).toBe(root.lastChild.textContent);
 });

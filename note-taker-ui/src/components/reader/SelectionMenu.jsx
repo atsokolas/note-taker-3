@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import useCssMagneticLerp from '../../hooks/useCssMagneticLerp';
 import { useFinePointer, usePrefersReducedMotion } from '../../hooks/useMotionPreferences';
-import { MORE_HIGHLIGHT_COLORS, NAMED_HIGHLIGHT_COLORS } from '../../constants/highlightColors';
+import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLOR_OPTIONS } from '../../constants/highlightColors';
 
 /* Clear of the line, not sitting on it. Eight pixels put the menu's bottom
    edge into the sentence you had selected; eighteen still landed it in the
@@ -45,6 +45,7 @@ const SelectionMenu = React.forwardRef(({
   onThought,
   onAsk,
   onWorkWithPassage,
+  onClose,
 }, ref) => {
   const reducedMotion = usePrefersReducedMotion();
   const finePointer = useFinePointer();
@@ -57,7 +58,7 @@ const SelectionMenu = React.forwardRef(({
   const [placeBelow, setPlaceBelow] = useState(false);
   const [center, setCenter] = useState(null);
   const [showKeys] = useState(() => keyHintShowings() < KEY_HINT_SHOWINGS);
-  const [moreInks, setMoreInks] = useState(false);
+  const [showInks, setShowInks] = useState(false);
   useEffect(() => { if (showKeys) countKeyHintShowing(); }, [showKeys]);
 
   const hint = (key) => (showKeys ? <kbd className="selection-menu__key" aria-hidden="true">{key}</kbd> : null);
@@ -82,7 +83,7 @@ const SelectionMenu = React.forwardRef(({
     setPlaceBelow(rect.top - SELECTION_GAP_PX - height < 12);
     const half = (innerRef.current?.offsetWidth || 0) / 2;
     setCenter(Math.max(half + 12, Math.min(window.innerWidth - half - 12, rect.left + rect.width / 2)));
-  }, [rect?.top, rect?.height, rect]);
+  }, [rect, showInks]);
 
   useEffect(() => {
     if (!motionOk) {
@@ -110,17 +111,6 @@ const SelectionMenu = React.forwardRef(({
 
   if (!rect) return null;
 
-  /* rect comes from range.getBoundingClientRect(), which is in viewport
-     coordinates, so this menu must be positioned against the viewport. It was
-     rendered inside .article-reader, and that element carries a
-     backdrop-filter — which makes it the containing block for its own
-     position: fixed descendants. The menu was therefore offset by the whole
-     height of the article above the selection: select a sentence halfway down
-     a page and the menu appeared near the top of the column.
-
-     A floating overlay belongs at the document level regardless, so it goes
-     through a portal. That also keeps it right if any ancestor later picks up
-     a transform or a filter, which breaks fixed positioning the same way. */
   const style = {
     top: placeBelow
       ? rect.top + (rect.height || 0) + SELECTION_GAP_PX
@@ -128,56 +118,39 @@ const SelectionMenu = React.forwardRef(({
     left: center ?? rect.left + rect.width / 2
   };
 
-  return createPortal((
+  return createPortal(
     <div
       ref={setRefs}
-      className={`selection-menu selection-menu--expanded${placeBelow ? ' selection-menu--below' : ''}${motionOk ? ' is-magnetic' : ''}`}
+      className={`selection-menu${placeBelow ? ' selection-menu--below' : ''}${motionOk ? ' is-magnetic' : ''}`}
       style={style}
-      role="menu"
+      role="group" aria-label="Passage actions"
     >
-      {/* Keep a sentence, ask about it, or begin writing from it.
-
-          Highlight keeps it in the default ink, so the reader who just wants
-          the sentence never meets a decision. Ask answers in the margin
-          beside the paragraph, and is here only when a model can read the
-          piece. The inks sit after it, because choosing a colour is the
-          rarer thing and the rarer thing goes last. */}
-      <div className="selection-menu__actions">
-        <button type="button" className="selection-menu-button" onMouseDown={keepReadingPlace} onClick={() => onHighlight?.()} disabled={saving} aria-keyshortcuts="H">
-          {saving ? 'Saving...' : 'Highlight'}{hint('H')}
+      <div className="selection-menu__actions" onMouseDown={keepReadingPlace}>
+        <button type="button" onClick={() => onHighlight()} disabled={saving} aria-keyshortcuts="H">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={DEFAULT_HIGHLIGHT_COLOR} strokeWidth="1.7" aria-hidden="true">
+            <path d="m4 14 11-11 6 6-11 11zM6 16l-4 5h6l1-2M12 6l6 6M12 22h10" />
+          </svg>
+          {saving ? 'Saving…' : 'Highlight'}{hint('H')}
         </button>
-        {onThought ? <button type="button" className="selection-menu-button" onMouseDown={keepReadingPlace} onClick={onThought} disabled={saving} aria-keyshortcuts="T">Leave a thought{hint('T')}</button> : null}
-        {onAsk ? <button type="button" className="selection-menu-button is-muted" onMouseDown={keepReadingPlace} onClick={onAsk} disabled={saving} aria-keyshortcuts="A">
-          Ask{hint('A')}
-        </button> : null}
-        {onWorkWithPassage ? <button type="button" className="selection-menu-button" onMouseDown={keepReadingPlace} onClick={onWorkWithPassage} disabled={saving}>
-          Work with this passage
-        </button> : null}
-        {/* For, Against, Keep: what a passage is to a view, said in its ink.
-            The two inks without a meaning wait behind "more". */}
-        <span className="selection-menu__inks" role="group" aria-label="Highlight as">
-          {[...NAMED_HIGHLIGHT_COLORS, ...(moreInks ? MORE_HIGHLIGHT_COLORS : [])].map((ink) => (
-            <button
-              key={ink.value}
-              type="button"
-              className="selection-menu__ink"
-              style={{ '--ink': ink.value }}
-              onMouseDown={keepReadingPlace}
-              onClick={() => onHighlight?.(ink.value)}
-              disabled={saving}
-              title={ink.label}
-              aria-label={`Highlight as ${ink.label.toLowerCase()}`}
-            >
-              {NAMED_HIGHLIGHT_COLORS.includes(ink) ? <span>{ink.label}</span> : null}
-            </button>
-          ))}
-          {moreInks ? null : (
-            <button type="button" className="selection-menu__more" onMouseDown={keepReadingPlace} onClick={() => setMoreInks(true)}>more</button>
-          )}
-        </span>
+        <button type="button" aria-label="Choose highlight color" aria-expanded={showInks}
+          onClick={() => setShowInks(!showInks)} disabled={saving}>
+          <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" fill="none" aria-hidden="true"><path d="m2 5 5 5 5-5" /></svg>
+        </button>
+        {onThought && <button type="button" onClick={onThought} disabled={saving} aria-label="Leave a thought" aria-keyshortcuts="T">Thought{hint('T')}</button>}
+        {onAsk && <button type="button" onClick={onAsk} disabled={saving} aria-keyshortcuts="A">Ask{hint('A')}</button>}
+        {onWorkWithPassage && <button type="button" onClick={onWorkWithPassage} disabled={saving} aria-label="Work with this passage" title="Work with this passage">Work</button>}
+        {onClose && <button type="button" aria-label="Close selection" onClick={onClose}>✕</button>}
       </div>
-    </div>
-  ), document.body);
+      {showInks && (
+        <div className="selection-menu__inks" role="group" aria-label="Highlight as" onMouseDown={keepReadingPlace}>
+          {HIGHLIGHT_COLOR_OPTIONS.map(({ value, label }) => (
+            <button type="button" key={value} style={{ '--ink': value }} title={label} aria-label={`Highlight as ${label.toLowerCase()}`}
+              onClick={() => onHighlight(value)} disabled={saving}>{label}</button>
+          ))}
+        </div>
+      )}
+    </div>, document.body
+  );
 });
 
 export default SelectionMenu;

@@ -3057,10 +3057,8 @@ body.noeis-editorial :is(.connections-approval-card, .agent-task-run-card) > .se
 }
 
 .article-reader-content mark.highlight {
-  background: color-mix(in srgb, var(--highlight-color, #f6e27a) calc(62% + var(--ink-deepen, 0%)), transparent) !important;
-  border-radius: 2px;
-  padding: 0 2px;
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--highlight-color, #f6e27a) 40%, transparent);
+  --highlight-wash: color-mix(in srgb, var(--highlight-color, #f6e27a) calc(68% + var(--ink-deepen, 0%)), transparent);
+  background: var(--highlight-wash) !important;
 }
 
 .article-reader-content .is-cited-passage,
@@ -3088,97 +3086,6 @@ body.noeis-editorial :is(.connections-approval-card, .agent-task-run-card) > .se
 
 .article-reader-content :is(video, iframe, object, embed) {
   width: 100% !important;
-}
-
-.selection-menu {
-  position: fixed;
-  --selection-menu-x: 0px;
-  transform: translate(-50%, -100%);
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
-  box-shadow: var(--shadow-subtle);
-  padding: 10px 12px;
-  display: grid;
-  gap: 10px;
-  min-width: 360px;
-  max-width: min(520px, calc(100vw - 24px));
-  z-index: 1200;
-  transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    top 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    left 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Flipped under the selection when there was no room above it. */
-.selection-menu.selection-menu--below {
-  transform: translate(-50%, 0);
-}
-
-.selection-menu.selection-menu--below.is-magnetic {
-  transform: translate(calc(-50% + var(--selection-menu-x, 0px)), 0);
-}
-
-.selection-menu.is-magnetic {
-  transform: translate(calc(-50% + var(--selection-menu-x, 0px)), -100%);
-  transition:
-    top 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    left 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .selection-menu.is-magnetic {
-    transform: translate(-50%, -100%);
-  }
-}
-
-.selection-menu__actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.selection-menu-button {
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.selection-menu-button:hover {
-  background: var(--surface-muted);
-}
-
-.selection-menu-button:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.selection-menu-button.is-muted {
-  color: var(--muted);
-}
-
-.selection-menu__input {
-  flex: 1 1 180px;
-  min-width: 160px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-muted);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 8px 12px;
-  font-size: 12px;
-}
-
-.selection-menu__input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .article-reader-empty {
@@ -4466,159 +4373,11 @@ a.notebook-ref-title:focus-visible {
   color: var(--accent);
 }
 
-.magnetic-reading-rail {
-  position: fixed;
-  left: var(--magnetic-rail-left);
-  width: var(--magnetic-rail-width);
-  max-width: calc(100vw - var(--magnetic-rail-left, 0px) - 12px);
-  bottom: 18px;
-  z-index: 1180;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  pointer-events: none;
-  overflow: visible;
-  box-sizing: border-box;
-}
-
-.magnetic-reading-rail__track {
-  width: min(360px, 100%);
-  height: 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--border-subtle) 88%, transparent);
-  overflow: hidden;
-  opacity: 0.85;
-}
-
-.magnetic-reading-rail__fill {
-  height: 100%;
-  width: 100%;
-  border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--accent) 55%, transparent),
-    color-mix(in srgb, var(--accent) 88%, #0b74ff)
-  );
-  transform-origin: left center;
-  transform: scaleX(var(--reading-progress, 0));
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.magnetic-reading-rail__pill-outer {
-  pointer-events: auto;
-  display: flex;
-  justify-content: center;
-  width: min(420px, 100%);
-  max-width: 100%;
-  min-width: 0;
-  overflow: visible;
-}
-
-.magnetic-reading-rail__pill {
-  --magnetic-x: 0px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--border-subtle) 70%, transparent);
-  background: color-mix(in srgb, var(--surface-card) 78%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.12);
-  transform: translate3d(var(--magnetic-x, 0px), 0, 0);
-  will-change: transform;
-}
-
-.magnetic-reading-rail:not(.is-motion) .magnetic-reading-rail__pill {
-  transform: none;
-  will-change: auto;
-}
-
-.magnetic-reading-rail__btn {
-  border: none;
-  background: color-mix(in srgb, var(--accent-soft) 92%, transparent);
-  color: var(--accent);
-  font-weight: 700;
-  font-size: 0.78rem;
-  padding: 6px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  font-family: var(--font-sans);
-  transition: transform 160ms ease, background 160ms ease;
-}
-
-.magnetic-reading-rail__btn:hover {
-  background: color-mix(in srgb, var(--accent-soft) 100%, var(--mix-lift) 8%);
-  transform: translateY(-1px);
-}
-
-.magnetic-reading-rail__btn:active {
-  transform: translateY(0);
-}
-
-.magnetic-reading-rail__hint {
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  font-weight: 700;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .selection-menu {
-    transition: none;
-  }
-
-  .magnetic-reading-rail__fill {
-    transition: none;
-  }
-
-  .magnetic-reading-rail__btn {
-    transition: none;
-  }
-}
-
 /* Dark surface polish
    The Noeis rebrand makes the whole app dark-by-default, but a handful of
    floating surfaces still read washed out because they were tuned against the
    original light palette. These rules lift the four surfaces the user flagged
    without touching layout. */
-html[data-ui-scheme='dark'] .selection-menu,
-:root .selection-menu {
-  box-shadow: 0 16px 48px rgba(2, 6, 23, 0.58);
-}
-
-html[data-ui-scheme='dark'] .selection-menu {
-  background: color-mix(in srgb, var(--surface-card) 96%, var(--mix-lift) 4%);
-  border-color: color-mix(in srgb, var(--border-subtle) 100%, var(--mix-lift) 6%);
-}
-
-html[data-ui-scheme='dark'] .selection-menu-button:hover {
-  background: color-mix(in srgb, var(--surface-muted) 85%, var(--mix-lift) 6%);
-}
-
-html[data-ui-scheme='dark'] .magnetic-reading-rail__track {
-  background: color-mix(in srgb, var(--border-subtle) 90%, var(--mix-lift) 8%);
-  opacity: 0.92;
-}
-
-html[data-ui-scheme='dark'] .magnetic-reading-rail__pill {
-  background: color-mix(in srgb, var(--surface-card) 82%, var(--mix-lift) 4%);
-  border-color: color-mix(in srgb, var(--border-subtle) 100%, var(--mix-lift) 8%);
-  box-shadow: 0 16px 44px rgba(2, 6, 23, 0.55);
-}
-
-html[data-ui-scheme='dark'] .magnetic-reading-rail__btn {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: color-mix(in srgb, var(--accent) 72%, var(--mix-lift) 28%);
-}
-
-html[data-ui-scheme='dark'] .magnetic-reading-rail__btn:hover {
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
 html[data-ui-scheme='dark'] .external-bridge-token-well {
   border-color: color-mix(in srgb, var(--accent) 38%, var(--border-subtle));
   background: color-mix(in srgb, var(--surface-elevated) 88%, var(--accent) 6%);
@@ -6341,57 +6100,6 @@ textarea.noeis-form-control {
 
 .noeis-form-control::placeholder {
   color: color-mix(in srgb, var(--text-muted) 78%, transparent);
-}
-
-/* ---------- the inks on the selection menu ----------
-
-   Highlight keeps the sentence in the default ink, so a reader who just wants
-   the sentence never meets a decision. These are for the reader who keeps a
-   taxonomy of their own. They sit after "Ask about this" because choosing a
-   colour is the rarer act, and the rarer act goes last. */
-
-.selection-menu__inks {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 10px;
-  margin-left: 4px;
-  border-left: 1px solid color-mix(in srgb, var(--noeis-rule, var(--vellum-line)) 62%, transparent);
-}
-
-.selection-menu__ink {
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--noeis-ink, #332f29) 22%, transparent);
-  border-radius: 50%;
-  background: var(--ink);
-  cursor: pointer;
-  transition: transform 140ms ease-out, box-shadow 140ms ease-out;
-}
-
-/* The pointer's own blue, the same ring every other row takes. */
-.selection-menu__ink:hover,
-.selection-menu__ink:focus-visible {
-  outline: none;
-  transform: scale(1.18);
-  box-shadow: 0 0 0 2px var(--noeis-pointer, #6f87ff);
-}
-
-.selection-menu__ink:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .selection-menu__ink {
-    transition: none;
-  }
-
-  .selection-menu__ink:hover,
-  .selection-menu__ink:focus-visible {
-    transform: none;
-  }
 }
 
 /* The editorial house layer: room tokens, base type, fields and shared controls. */
