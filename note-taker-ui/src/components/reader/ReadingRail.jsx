@@ -35,6 +35,7 @@ export default function ReadingRail({ contentRef, layoutKey, readFresh, returnLi
     const track = slider.current;
     const controls = rail.current;
     const scroller = scrollParentOf(content);
+    const page = content.closest('.app-shell-new__body');
     const words = wordCount(content.textContent);
     let frame, previous, top, bottom, span;
 
@@ -56,6 +57,7 @@ export default function ReadingRail({ contentRef, layoutKey, readFresh, returnLi
     };
     const layout = () => {
       const bounds = content.getBoundingClientRect();
+      const edge = Math.min(window.innerWidth, page?.getBoundingClientRect().right ?? window.innerWidth);
       const viewport = scroller === window ? null : scroller.getBoundingClientRect();
       top = Math.max(viewport?.top ?? 0, document.querySelector('.topbar')?.offsetHeight || 0);
       bottom = Math.min(viewport?.bottom ?? Infinity, window.innerHeight - controls.lastElementChild.offsetHeight);
@@ -63,7 +65,8 @@ export default function ReadingRail({ contentRef, layoutKey, readFresh, returnLi
       track.parentElement.hidden = span <= 0;
       const nextStops = readFresh || span <= 0 ? [] : highlightStops(content, bounds);
       controls.style.setProperty('--column-center', bounds.left + bounds.width / 2 + 'px');
-      controls.classList.toggle('is-narrow', window.innerWidth - bounds.right < 148);
+      controls.style.setProperty('--page-inset', window.innerWidth - edge + 'px');
+      controls.classList.toggle('is-narrow', edge - bounds.right < 148);
       setStops(nextStops);
       update(bounds);
     };
@@ -78,6 +81,7 @@ export default function ReadingRail({ contentRef, layoutKey, readFresh, returnLi
     if (observer) {
       observer.observe(content);
       observer.observe(content.parentElement);
+      if (page) observer.observe(page);
     }
     layout();
     scroller.addEventListener('scroll', scroll, { passive: true });

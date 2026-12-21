@@ -2,11 +2,11 @@ import api from '../api';
 import { recordReadingProgress } from '../system/authScopedSnapshotCache';
 import { getAuthHeaders } from '../hooks/useAuthHeaders';
 
-export const getArticleReadingState = async (articleId) =>
+export const getArticleReadingState = async (articleId, signal) =>
   (
     await api.get(
       `/api/articles/${encodeURIComponent(articleId)}/reading-state`,
-      getAuthHeaders()
+      { ...getAuthHeaders(), signal }
     )
   ).data?.readingState || null;
 

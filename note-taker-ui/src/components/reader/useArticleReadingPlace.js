@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   getArticleReadingState,
   saveArticleReadingState
@@ -31,6 +31,7 @@ export default function useArticleReadingPlace({
   articleId,
   contentRef,
   contentKey,
+  initialPlace,
   explicitDestination,
   focusOnArrival,
   flushRef,
@@ -42,7 +43,7 @@ export default function useArticleReadingPlace({
      when it returned you there, 'explicit' when a link chose the passage,
      'none' otherwise. A return greeting waits for 'none'. */
   const [arrival, setArrival] = useState({ articleId, value: 'pending' });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled || !articleId || !contentRef.current) return undefined;
     const root = contentRef.current;
     const arrive = (value) => setArrival((current) => (
@@ -61,8 +62,16 @@ export default function useArticleReadingPlace({
       pending = null,
       inFlight = null;
     // Highlighting replaces the article DOM. Keep only the current passage list.
-    let passages;
-    const invalidate = () => { passages = null; };
+    let passages, stabilize, resize;
+    const release = () => {
+      resize?.disconnect();
+      resize = null;
+      stabilize = null;
+    };
+    const invalidate = records => {
+      if (records.some(record => root.contains(record.target))) passages = null;
+      stabilize?.();
+    };
     const changes = new MutationObserver(invalidate);
     changes.observe(root, { childList: true, subtree: true });
     const visible = () => {
@@ -74,7 +83,7 @@ export default function useArticleReadingPlace({
         );
       });
     };
-    let initial = visible();
+    let initial = initialPlace ? null : visible();
     let lastVisible = null;
     let baselineKey = initial
       ? keyOf({ anchor: anchorForReadingNode(root, initial) })
@@ -124,6 +133,7 @@ export default function useArticleReadingPlace({
     };
     /* The marks say where you were until you start reading again. */
     const unmark = () => {
+      release();
       window.clearTimeout(fade);
       marked.forEach((node) => {
         node.classList.remove('is-reading-place', 'is-reading-before', 'is-stopped-faded');
@@ -131,36 +141,71 @@ export default function useArticleReadingPlace({
       });
       marked = [];
     };
-    getArticleReadingState(articleId)
-      .then((place) => {
-        if (!active) return;
-        if (explicit.current) return arrive('explicit');
-        if (!place || moved) return arrive('none');
-        const found = resolveReadingPlace(root, place);
-        if (!found) return arrive('none');
-        lastKey = keyOf(place);
-        if (!focusOnArrival && !placeWorthReturning(root, found.node)) return arrive('none');
-        const candidates = readingCandidates(root);
-        const before = candidates[candidates.indexOf(found.node) - 1];
-        found.node.classList.add('is-reading-place');
-        found.node.dataset.stopped = stoppedHereLine(place.visitedAt, { exact: found.exact });
+    const restore = place => {
+      if (!active) return;
+      if (explicit.current) return arrive('explicit');
+      if (!place || moved || leftBaseline) return arrive('none');
+      const snapshot = canonicalArticleSnapshot(root);
+      const found = resolveReadingPlace(root, place, snapshot);
+      if (!found) return arrive('none');
+      lastKey = keyOf(place);
+      if (!focusOnArrival && !placeWorthReturning(root, found.node)) return arrive('none');
+      passages = readingCandidates(root);
+      const index = passages.indexOf(found.node);
+      const line = stoppedHereLine(place.visitedAt, { exact: found.exact });
+      const mark = node => {
+        initial = node;
+        const before = passages[index - 1];
+        node.classList.add('is-reading-place');
+        node.dataset.stopped = line;
         before?.classList.add('is-reading-before');
-        marked = [found.node, before].filter(Boolean);
-        found.node.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+        marked = [node, before].filter(Boolean);
         if (focusOnArrival) {
-          if (!found.node.hasAttribute('tabindex')) {
-            found.node.tabIndex = -1;
-            focused = found.node;
+          if (!node.hasAttribute('tabindex')) {
+            node.tabIndex = -1;
+            focused = node;
           }
-          found.node.focus({ preventScroll: true });
+          node.focus({ preventScroll: true });
         }
-        initial = found.node;
-        baselineKey = keyOf({ anchor: anchorForReadingNode(root, found.node) });
-        fade = window.setTimeout(() => found.node.classList.add('is-stopped-faded'), LINE_MS);
-        arrive('shown');
-      })
-      .catch(() => { if (active) arrive('none'); });
+      };
+      mark(found.node);
+      const align = () => initial.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+      align();
+      baselineKey = keyOf({ anchor: anchorForReadingNode(root, initial, snapshot) });
+
+      // Late highlights replace the nodes. Headers and images can also move
+      // the passage in browsers without scroll anchoring. Never fight input.
+      if (initialPlace && index >= 0) {
+        const top = initial.getBoundingClientRect().top;
+        stabilize = () => {
+          if (explicit.current) return release();
+          if (!root.contains(initial)) {
+            passages = readingCandidates(root);
+            const replacement = passages[index];
+            if (replacement?.textContent !== initial.textContent) return release();
+            mark(replacement);
+          }
+          if (Math.abs(initial.getBoundingClientRect().top - top) > 1) align();
+        };
+        const reader = root.parentElement;
+        if (reader) changes.observe(reader, { childList: true });
+        if (reader && typeof ResizeObserver !== 'undefined') {
+          resize = new ResizeObserver(() => stabilize?.());
+          resize.observe(reader);
+        }
+      }
+      fade = window.setTimeout(() => {
+        release();
+        initial.classList.add('is-stopped-faded');
+      }, LINE_MS);
+      arrive('shown');
+    };
+    // Continue has already fetched a place (including a definite null).
+    // Restore synchronously before the first paint, without a second request.
+    if (explicit.current || initialPlace !== undefined) restore(initialPlace);
+    else getArticleReadingState(articleId).then(restore).catch(() => { if (active) arrive('none'); });
     const arm = (event) => {
+      release();
       if (
         event.type === 'pointerdown' &&
         event.clientX < document.documentElement.clientWidth &&
@@ -236,6 +281,6 @@ export default function useArticleReadingPlace({
       document.removeEventListener('visibilitychange', hide);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [articleId, contentKey, contentRef, enabled, focusOnArrival, flushRef]);
+  }, [articleId, contentKey, contentRef, enabled, focusOnArrival, flushRef, initialPlace]);
   return arrival.articleId === articleId ? arrival.value : 'pending';
 }

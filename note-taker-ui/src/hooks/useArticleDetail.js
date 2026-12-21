@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../api';
+import { getArticleReadingState } from '../api/articleReadingState';
 import { getAuthHeaders } from './useAuthHeaders';
 import { endPerfTimer, logPerf, startPerfTimer } from '../utils/perf';
 import { normalizeHighlights } from '../utils/highlightModel';
@@ -25,26 +26,45 @@ export const classifyArticleDetailError = (error) => {
   };
 };
 
+// Limit how long Resume can hold the text, including any backend wake-up retries.
+const resumePlace = (articleId, controller) => {
+  const { signal } = controller;
+  const cancelled = new Promise(resolve => {
+    signal.addEventListener('abort', () => resolve(null), { once: true });
+  });
+  const timer = setTimeout(() => controller.abort(), 3000);
+  return Promise.race([getArticleReadingState(articleId, signal), cancelled])
+    .catch(() => null)
+    .finally(() => clearTimeout(timer));
+};
+
 const useArticleDetail = (articleId, options = {}) => {
   const { enabled = true, showTextFirst = false } = options;
   const scope = getStoredAuthScope();
-  const [article, setArticle] = useState(null);
+  const [{ article, initialPlace }, setDetail] = useState({ article: null });
+  // A change of destination within the same article must not reload its source.
+  const resume = useRef();
+  resume.current = options.resumeReading;
   const [highlights, setHighlights] = useState(/** @type {Highlight[]} */ ([]));
   const [references, setReferences] = useState({ notebookBlocks: [], collections: [] });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [errorKind, setErrorKind] = useState('');
   const requestSequence = useRef(0);
+  const placeRequest = useRef(null);
   const removed = useRef(new Set());
 
   const fetchArticle = useCallback(async ({ clearCurrent = false } = {}) => {
     if (!articleId || !enabled) return;
     const requestId = ++requestSequence.current;
+    placeRequest.current?.abort();
+    const controller = resume.current ? new AbortController() : null;
+    placeRequest.current = controller;
     const current = () => requestSequence.current === requestId && scope === getStoredAuthScope();
     const startedAt = startPerfTimer();
     if (clearCurrent) {
       removed.current = new Set();
-      setArticle(null);
+      setDetail({ article: null });
       setHighlights([]);
       setReferences({ notebookBlocks: [], collections: [] });
     }
@@ -56,9 +76,11 @@ const useArticleDetail = (articleId, options = {}) => {
       const references = api.get(`/api/articles/${articleId}/backlinks`, getAuthHeaders())
         .then(res => res.data || { notebookBlocks: [], collections: [] })
         .catch(() => ({ notebookBlocks: [], collections: [] }));
+      const place = controller ? resumePlace(articleId, controller) : undefined;
       const source = api.get(`/articles/${articleId}`, getAuthHeaders());
       const marks = api.get(`/api/articles/${articleId}/highlights`, getAuthHeaders()).catch(() => ({ data: [] }));
-      const articleData = (await source).data || null;
+      const [response, initialPlace] = await Promise.all([source, place]);
+      const articleData = response.data;
       if (!current()) return;
       if (!articleData) {
         const missing = new Error('Article response was empty.');
@@ -68,12 +90,13 @@ const useArticleDetail = (articleId, options = {}) => {
       // Books and saved links without body text need their marks on arrival.
       // Ordinary prose is ready as soon as the article itself is here.
       const early = showTextFirst && clearCurrent && Boolean(articleData.content);
-      if (early) setArticle(articleData);
+      const detail = { article: articleData, initialPlace };
+      if (early) setDetail(detail);
       references.then(found => { if (current()) setReferences(found); });
       const highlightRes = await marks;
       if (!current()) return;
       const highlightData = highlightRes.data?.length ? highlightRes.data : (articleData.highlights || []);
-      if (!early) setArticle(articleData);
+      if (!early) setDetail(detail);
       const saved = normalizeHighlights(highlightData, articleData);
       const deleted = removed.current;
       setHighlights(local => {
@@ -94,6 +117,7 @@ const useArticleDetail = (articleId, options = {}) => {
       setError(failure.message);
       setErrorKind(failure.kind);
     } finally {
+      controller?.abort();
       if (current()) setLoading(false);
     }
   }, [articleId, enabled, scope, showTextFirst]);
@@ -101,7 +125,7 @@ const useArticleDetail = (articleId, options = {}) => {
   useEffect(() => {
     if (!articleId || !enabled) {
       requestSequence.current += 1;
-      setArticle(null);
+      setDetail({ article: null });
       setHighlights([]);
       setReferences({ notebookBlocks: [], collections: [] });
       setLoading(false);
@@ -110,7 +134,10 @@ const useArticleDetail = (articleId, options = {}) => {
       return;
     }
     fetchArticle({ clearCurrent: true });
-    return () => { requestSequence.current += 1; };
+    return () => {
+      requestSequence.current += 1;
+      placeRequest.current?.abort();
+    };
   }, [articleId, enabled, fetchArticle]);
 
   const retry = useCallback(() => fetchArticle({ clearCurrent: false }), [fetchArticle]);
@@ -133,6 +160,7 @@ const useArticleDetail = (articleId, options = {}) => {
 
   return {
     article,
+    initialPlace,
     highlights,
     references,
     loading,

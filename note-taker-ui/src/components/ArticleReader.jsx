@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { libraryReturnLink } from '../utils/sourceRoutes';
+import { articleDestination, libraryReturnLink } from '../utils/sourceRoutes';
 import { Button } from './ui';
 import { createHighlight, deleteHighlight } from '../api/highlights';
 import { fileReadingProposal, getPushesAgainst } from '../api/judgmentResolution';
@@ -160,6 +160,7 @@ export const PushesAgainst = ({ reading, onSettled }) => {
 
 const ArticleReader = ({
   article,
+  initialPlace,
   highlights = [],
   marksPending = false,
   focusedHighlightId = '',
@@ -454,10 +455,9 @@ const ArticleReader = ({
   })();
 
   const arrival = useArticleReadingPlace({
-    articleId, contentRef, contentKey: article?.content,
+    articleId, contentRef, initialPlace, contentKey: article?.content,
     flushRef: flushReadingPlace,
-    focusOnArrival: Boolean(location.state?.resumeReading || location.state?.fromWikiReading),
-    explicitDestination: Boolean(focusedHighlightId || passageQuery || location.hash || new URLSearchParams(location.search).has('searchMissing') || location.state?.explicitPassage),
+    ...articleDestination(location, focusedHighlightId),
     enabled: Boolean(articleId && hasReadableContent(article?.content))
   });
   const highlightSignature = highlightIdsOf(highlights).join('\n');

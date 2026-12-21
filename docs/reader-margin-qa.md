@@ -32,3 +32,21 @@ For the size comparison, baseline 90464ec2 and the candidate used the same hook 
 | 400 | 25 → 1 | 838, 858, 913 | 33, 32, 33 |
 
 These are elapsed times for the hook with a simulated scroll clock and stubbed storage. The work counts are the regression target. Browser frame rates and device latency were not measured.
+
+## Page margin and Resume
+
+1. In the Omarchy theme with a landscape backdrop, open Library at 1920, 1320 and 430 px wide by 900 px tall. The rail, markers and label must fit between the end of the prose and the edge of the page. On phones the percentage lives with the bottom controls. Resize while reading and check a short piece has no progress label.
+2. Use Resume on a long source with a saved paragraph around two thirds through. Delay the article response by 320 ms and reading state by 450 ms. From the click, sample the saved paragraph's bounds on each animation frame where the article text exists. Check that the first frame already shows that paragraph, and that only one reading-state request starts alongside the article.
+3. Delay the highlight response to 650 ms and load additional content above the text. Check the paragraph, focus and marker survive. Scroll immediately on a second run and confirm the reader relinquishes control. Check that a direct highlight or passage link takes priority.
+4. Leave the reading-state request pending. The article should open at the beginning after the three-second limit without making a second request or writing a new place. Repeat while switching articles and check that no late response moves the new article.
+
+The optimized local builds used a fixture API, seven highlights, reduced motion and Playwright on macOS arm64. Chromium desktop timings below measure click to first frame with the saved paragraph visible. The fixture delays are simulated. Live account and Safari timings remain unmeasured.
+
+| 1920 px, three opens | Time to paragraph (ms) | Frames showing the wrong part | Right edge of label (px) |
+| --- | --- | --- | --- |
+| 93d81552 | 846, 820, 825 | 31, 31, 30 | 1900 |
+| Page margin and parallel Resume | 502, 489, 486 | 0, 0, 0 | 1630 |
+
+The page ended at 1650 px. At 1320 px the label ended 20 px inside the page. At 430 px the text ended at 394 px and the controls occupied the remaining 28 px of the page. The hook tests cover concurrent loading, request failure, cancellation, one source snapshot per successful Resume and no write on arrival.
+
+Across five opens each in Chromium and WebKit (three desktop, one tablet and one phone), the first frame with article text showed the saved paragraph. Its top moved at most one pixel over the next 0.6 seconds, including WebKit with highlights delayed to 650 ms. These checks used the compiled app with local responses.

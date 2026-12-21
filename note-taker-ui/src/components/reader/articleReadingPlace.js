@@ -45,9 +45,9 @@ export const anchorForReadingNode = (
   return passageAnchorAt(snapshot, indices[0], indices[indices.length - 1] + 1);
 };
 
-export const resolveReadingPlace = (root, place) => {
+export const resolveReadingPlace = (root, place, suppliedSnapshot) => {
   if (!root || !place?.anchor) return null;
-  const snapshot = canonicalArticleSnapshot(root);
+  const snapshot = suppliedSnapshot || canonicalArticleSnapshot(root);
   const resolved = resolveExactArticlePassage(snapshot.fullText, place.anchor);
   if (resolved.status === 'found') {
     const unit = snapshot.units
@@ -98,7 +98,7 @@ export const previewPassage = (
     return null;
   }
   if (readingState?.anchor) {
-    const resolved = resolveReadingPlace(root, readingState);
+    const resolved = resolveReadingPlace(root, readingState, snapshot);
     if (resolved?.exact)
       return anchorForReadingNode(root, resolved.node, snapshot);
   }

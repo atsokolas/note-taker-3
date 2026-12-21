@@ -13,6 +13,7 @@ import '../../styles/library-source-memory.css';
 const LibraryMain = ({
   selectedArticleId,
   selectedArticle,
+  initialPlace,
   articleHighlights,
   focusedHighlightId = '',
   articleGraphConnections,
@@ -226,6 +227,7 @@ const LibraryMain = ({
         {hasReadableArticle && (
           <ArticleReader
             article={selectedArticle}
+            initialPlace={initialPlace}
             marksPending={articleLoading}
             highlights={articleHighlights}
             focusedHighlightId={focusedHighlightId}
