@@ -18,6 +18,9 @@ const requests = new AsyncLocalStorage();
 /** @type {import('../types/request').Handler} */
 const journalRequests = (req, _res, next) => requests.run(req, next);
 
+// The reader sees Work; an agent only with the work scope.
+const mayReadWork = req => !req.agentToken || (req.agentToken.scopes || []).includes('work');
+
 const handOf = (req = requests.getStore()) => {
   const token = req?.agentToken;
   if (token) return { kind: 'agent', agent: token.label || token.runtime || 'agent', tokenId: token.id || null };
@@ -108,4 +111,4 @@ const changesAfter = async ({ userId, after = '', limit = 200, work = false, now
   return lines.map(line => ({ id: String(line._id), ref: line.ref, op: line.op, hand: line.hand, at: line.at }));
 };
 
-module.exports = { journaled, journalRequests, changesAfter, handOf, SETTLE_MS };
+module.exports = { journaled, journalRequests, changesAfter, handOf, mayReadWork, SETTLE_MS };

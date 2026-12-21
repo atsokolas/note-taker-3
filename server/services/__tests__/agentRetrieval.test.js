@@ -196,6 +196,42 @@ describe('retrievePassages', () => {
     expect(source.fullText).toBe('You hold: I decide well at midnight.\n\nThe page body.');
   });
 
+  it('opens a line from the change journal by its kind, asking only that collection', async () => {
+    const id = 'd'.repeat(24);
+    const asked = [];
+    const one = (name, row) => ({ findOne: () => { asked.push(name); return { select: () => ({ lean: async () => row }) }; } });
+    const models = {
+      Article: one('Article', { _id: id, title: 'Should not be asked', content: '', highlights: [] }),
+      NotebookEntry: one('NotebookEntry', { _id: id, title: 'Reading notes', blocks: [{ text: 'A thought.' }] })
+    };
+    expect(await readSource({ userId: 'u1', id: `note:${id}`, models })).toMatchObject({ type: 'notebook', fullText: 'A thought.' });
+    expect(asked).toEqual(['NotebookEntry']);
+    expect(await readSource({ userId: 'u1', id: `connection:${id}`, models })).toBeNull();
+  });
+
+  it('reads a Work note from Work, and only for a caller who may read Work', async () => {
+    const mongoose = require('mongoose');
+    const { knowledgeContext } = require('../../models/knowledgeContext');
+    const schema = new mongoose.Schema({ userId: String, title: String, blocks: [{ text: String }] });
+    schema.plugin(knowledgeContext);
+    const NotebookEntry = mongoose.model(`WorkReadProbe${Date.now()}`, schema);
+    const id = 'e'.repeat(24);
+    let filter = null;
+    jest.spyOn(mongoose.Query.prototype, '_findOne').mockImplementation(async function findOne() {
+      filter = this.getFilter();
+      return { _id: id, title: 'Monday plan', blocks: [{ text: 'Ship the reader.' }] };
+    });
+    try {
+      expect(await readSource({ userId: 'u1', id: `work_note:${id}`, models: { NotebookEntry } })).toBeNull();
+      expect(filter).toBeNull();
+      const note = await readSource({ userId: 'u1', id: `work_note:${id}`, models: { NotebookEntry }, work: true });
+      expect(note).toMatchObject({ title: 'Monday plan', fullText: 'Ship the reader.' });
+      expect(JSON.stringify(filter)).toContain('"knowledgeContext":"work"');
+    } finally {
+      mongoose.Query.prototype._findOne.mockRestore();
+    }
+  });
+
   it('reads a long notebook page once from its blocks, not overlapping search passages or stale content', async () => {
     const one = row => ({ findOne: () => ({ select: () => ({ lean: async () => row }) }) });
     const id = 'c'.repeat(24);
