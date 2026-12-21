@@ -82,7 +82,10 @@ const workers = () => {
           limit: number('WIKI_SOURCE_EVENT_WORKER_BATCH_SIZE', 10),
           perUserLimit: number('WIKI_SOURCE_EVENT_WORKER_PER_USER', 3)
         });
-        if (result.processed || result.failed) console.log(`[wiki-worker] processed=${result.processed} failed=${result.failed}`);
+        if (result.processed || result.failed || result.deferred) {
+          const reasons = [...new Set(result.results.map(row => row.reason).filter(Boolean))].join(',');
+          console.log(`[wiki-worker] processed=${result.processed} failed=${result.failed} deferred=${result.deferred}${reasons ? ` (${reasons})` : ''}`);
+        }
       }
     },
     watcher('edgar-watch-worker', drainDueEdgarWatches, 'EDGAR_WATCH', {
@@ -164,7 +167,11 @@ const startWorkers = () => whenConnected(() => {
   models.dropLegacyConnectionIndex();
   recoverDossierBuilds();
   setInterval(recoverDossierBuilds, MINUTE).unref?.();
-  for (const { name, off, everyMs, runOnStart, work } of workers()) {
+  const all = workers();
+  // A worker switched off by env is otherwise silent forever; say so once per boot.
+  const switchedOff = all.filter(worker => worker.off).map(worker => worker.name);
+  if (switchedOff.length) console.log(`[workers] off: ${switchedOff.join(', ')}`);
+  for (const { name, off, everyMs, runOnStart, work } of all) {
     if (off) continue;
     const run = job(name, work);
     setInterval(run, everyMs);
