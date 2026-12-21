@@ -60,21 +60,31 @@ export default function useArticleReadingPlace({
       lastKey = '',
       pending = null,
       inFlight = null;
-    const visible = () =>
-      readingCandidates(root).find((node) => {
+    // Highlighting replaces the article DOM. Keep only the current passage list.
+    let passages;
+    const invalidate = () => { passages = null; };
+    const changes = new MutationObserver(invalidate);
+    changes.observe(root, { childList: true, subtree: true });
+    const visible = () => {
+      if (!passages || changes.takeRecords().length) passages = readingCandidates(root);
+      return passages.find((node) => {
         const rect = node.getBoundingClientRect();
         return (
           rect.height > 0 && rect.bottom > 140 && rect.top < window.innerHeight
         );
       });
-    const initial = visible();
+    };
+    let initial = visible();
+    let lastVisible = null;
     let baselineKey = initial
       ? keyOf({ anchor: anchorForReadingNode(root, initial) })
       : '';
     let leftBaseline = false;
     const position = () => {
-      const node = visible();
-      if (!moved || !node) return null;
+      if (!moved) return null;
+      const node = visible() || lastVisible;
+      if (!node || !root.contains(node)) return null;
+      moved = false;
       const snapshot = canonicalArticleSnapshot(root);
       const anchor = anchorForReadingNode(root, node, snapshot);
       if (anchor && keyOf({ anchor }) !== baselineKey) leftBaseline = true;
@@ -144,6 +154,7 @@ export default function useArticleReadingPlace({
           }
           found.node.focus({ preventScroll: true });
         }
+        initial = found.node;
         baselineKey = keyOf({ anchor: anchorForReadingNode(root, found.node) });
         fade = window.setTimeout(() => found.node.classList.add('is-stopped-faded'), LINE_MS);
         arrive('shown');
@@ -152,7 +163,8 @@ export default function useArticleReadingPlace({
     const arm = (event) => {
       if (
         event.type === 'pointerdown' &&
-        event.clientX < document.documentElement.clientWidth
+        event.clientX < document.documentElement.clientWidth &&
+        !event.target?.closest?.('[data-reading-rail]')
       )
         return;
       if (
@@ -180,12 +192,16 @@ export default function useArticleReadingPlace({
       if (!armed) return;
       moved = true;
       unmark();
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => {
-        pending = position() || pending;
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => persist(), 1200);
+      // A route change can detach the page before cleanup. Remember the node
+      // while it is visible, but build its full source anchor only on flush.
+      if (!frame) frame = window.requestAnimationFrame(() => {
+        frame = null;
+        const node = visible();
+        if (node && node !== initial) leftBaseline = true;
+        if (node) lastVisible = node;
       });
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => persist(), 1200);
     };
     const hide = () => {
       if (document.visibilityState === 'hidden') persist(true);
@@ -206,6 +222,7 @@ export default function useArticleReadingPlace({
       if (flushRef) flushRef.current = null;
       persist(true);
       active = false;
+      changes.disconnect();
       window.clearTimeout(timer);
       window.cancelAnimationFrame(frame);
       unmark();
