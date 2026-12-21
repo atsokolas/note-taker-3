@@ -1,5 +1,6 @@
 // The reader: their account, settings, first run and feedback.
 const mongoose = require('mongoose');
+require('./tenant');
 
 // --- AUTHENTICATION ADDITIONS: User Schema and Model ---
 const userAgentProfileSchema = new mongoose.Schema({

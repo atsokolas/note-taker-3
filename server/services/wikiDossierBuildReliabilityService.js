@@ -1,6 +1,7 @@
 const BUILD_KIND = 'company_dossier_build';
 const MAX_STAGE_RECEIPTS = 80;
 const STALE_ACTIVE_BUILD_MS = 45 * 1000;
+const { everyReader } = require('../models/tenant');
 
 const plain = value => (
   value?.toObject ? value.toObject({ virtuals: false }) : { ...(value || {}) }
@@ -54,7 +55,7 @@ const createDossierBuildRun = async ({
     return { run, acquired: true };
   } catch (error) {
     if (Number(error?.code) !== 11000 || !WikiMaintenanceRun.findOne) throw error;
-    const existingQuery = WikiMaintenanceRun.findOne({ leaseKey, status: 'running' });
+    const existingQuery = WikiMaintenanceRun.findOne({ userId, leaseKey, status: 'running' });
     const existing = await (existingQuery?.sort
       ? existingQuery.sort({ createdAt: -1 })
       : existingQuery);
@@ -72,6 +73,7 @@ const createDossierBuildRun = async ({
       const claimed = await WikiMaintenanceRun.updateOne(
         {
           _id: existing._id,
+          userId,
           status: 'running',
           leaseKey,
           updatedAt: { $lte: staleCutoff }
@@ -115,7 +117,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const dossierBuildAllowance = async ({ WikiMaintenanceRun = null, userId = null, pageId = null, run = null, now = new Date() } = {}) => {
   const limit = Number(process.env.DOSSIER_WEEKLY_BUILD_LIMIT ?? 3);
   if (!(limit > 0) || !WikiMaintenanceRun?.find) return { allowed: true };
-  if (pageId && await WikiMaintenanceRun.exists({ pageId, 'metadata.kind': BUILD_KIND, status: 'running' })) {
+  if (pageId && await WikiMaintenanceRun.exists({ userId, pageId, 'metadata.kind': BUILD_KIND, status: 'running' })) {
     return { allowed: true };
   }
   const runs = await WikiMaintenanceRun.find({
@@ -208,17 +210,17 @@ const recoverInterruptedDossierBuilds = async ({
 } = {}) => {
   if (!WikiMaintenanceRun?.find || !WikiPage?.updateOne) return { recovered: 0 };
   const cutoff = new Date(now.getTime() - Math.max(0, Number(graceMs) || 0));
-  const query = WikiMaintenanceRun.find({
+  const query = everyReader(WikiMaintenanceRun.find({
     status: 'running',
     trigger: 'manual',
     'metadata.kind': BUILD_KIND,
     updatedAt: { $lte: cutoff }
-  });
+  }));
   const runs = await (query.lean?.() || query);
   let recovered = 0;
   for (const raw of (Array.isArray(runs) ? runs : [])) {
     const claimed = await WikiMaintenanceRun.updateOne(
-      { _id: raw._id, status: 'running' },
+      { _id: raw._id, userId: raw.userId, status: 'running' },
       {
         $set: {
           status: 'failed',
@@ -259,14 +261,15 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitForDossierBuildRun = async ({
   WikiMaintenanceRun,
   runId,
+  userId = null,
   timeoutMs = 4 * 60 * 1000,
   pollMs = 2500,
   onPoll = null
 } = {}) => {
-  if (!WikiMaintenanceRun?.findById || !runId) return null;
+  if (!WikiMaintenanceRun?.findOne || !runId) return null;
   const deadline = Date.now() + Math.max(1000, Number(timeoutMs) || 0);
   while (Date.now() < deadline) {
-    const query = WikiMaintenanceRun.findById(runId);
+    const query = WikiMaintenanceRun.findOne({ _id: runId, userId });
     const current = await (query?.lean ? query.lean() : query);
     if (!current || current.status !== 'running') return current || null;
     await onPoll?.(current);

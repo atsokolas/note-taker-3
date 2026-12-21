@@ -160,8 +160,8 @@ const createArticleModel = () => {
     this.highlights = Array.isArray(this.highlights) ? this.highlights : [];
   }
 
-  Article.findOne = async ({ userId, url } = {}) => {
-    const article = byUrl.get(String(url || ''));
+  Article.findOne = async ({ _id, userId, url } = {}) => {
+    const article = _id ? [...byUrl.values()].find(item => item._id === _id) : byUrl.get(String(url || ''));
     if (!article || String(article.userId || '') !== String(userId || '')) return null;
     return article;
   };
@@ -169,7 +169,6 @@ const createArticleModel = () => {
   Article.find = ({ userId } = {}) => ({
     select: async () => [...byUrl.values()].filter(article => article.userId === userId && /^import:\/\//.test(article.url))
   });
-  Article.findById = async id => [...byUrl.values()].find(article => article._id === id) || null;
 
   Article.prototype.save = async function save() {
     byUrl.set(String(this.url || ''), this);

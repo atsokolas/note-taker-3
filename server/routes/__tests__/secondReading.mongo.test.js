@@ -38,7 +38,7 @@ test('a second reading is private, grounded in one saved article and reviewable 
   app.use(express.json());
   const jobs = [];
   app.use(buildHandoffRouter({ authenticateToken, humanOnly: requireHumanReader, Article, Handoff, AgentToken,
-    canRead: () => true, onHandedToNoeis: h => jobs.push(h._id) }));
+    canRead: () => true, onHandedToNoeis: h => jobs.push(h) }));
   app.use(buildLegacyContentRouter({ authenticateToken, mongoose, Article }));
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   t.after(() => server.close());
@@ -114,7 +114,7 @@ test('a second reading is private, grounded in one saved article and reviewable 
     assert.ok(messages[1].content.endsWith(quote));
     return { text: output };
   };
-  await workHandoff({ handoffId: jobs[0], models: { Handoff, AgentToken }, apiUrl, chat });
+  await workHandoff({ handoff: jobs[0], models: { Handoff, AgentToken }, apiUrl, chat });
   assert.equal(calls, 1);
   assert.equal((await call('/api/handoffs/' + builtIn.id)).reading.summary, 'Hours were cut.');
   await call(ask, { to, detailed: 'yes' }, 'reader', 400);
@@ -129,7 +129,7 @@ test('a second reading is private, grounded in one saved article and reviewable 
   await client.finishHandoff({ handoffId: detailed.id, did: report });
   assert.equal((await call('/api/handoffs/' + detailed.id)).reading.summary, long);
   const own = await call(ask, { to: 'noeis', detailed: true }, 'reader', 201);
-  await workHandoff({ handoffId: own.id, models: { Handoff, AgentToken }, apiUrl, chat: async input => {
+  await workHandoff({ handoff: { _id: own.id, userId }, models: { Handoff, AgentToken }, apiUrl, chat: async input => {
     assert.match(input.messages[0].content, /several paragraphs/);
     assert.ok(input.maxTokens > 1400);
     return { text: report };

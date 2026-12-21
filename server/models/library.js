@@ -1,5 +1,6 @@
 // What the reader saves: sources, folders, highlights and the threads between them.
 const mongoose = require('mongoose');
+require('./tenant');
 const { THREAD_ANSWERS } = require('../services/threads');
 const { importMetaSchema, pencilSchema } = require('./pieces');
 const { journaled } = require('../services/journal');

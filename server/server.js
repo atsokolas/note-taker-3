@@ -1248,7 +1248,7 @@ app.use(buildSyncRouter({
 
 // What the reader hands the built-in agent is worked at once, and again on waking if the server slept first.
 const handoffModels = { Handoff, AgentToken };
-const workForNoeis = handoff => workHandoff({ handoffId: handoff._id, models: handoffModels, apiUrl: internalApiUrl })
+const workForNoeis = handoff => workHandoff({ handoff, models: handoffModels, apiUrl: internalApiUrl })
   .catch(error => console.error('[handoff] built-in agent failed', error.message));
 // What an agent wrote for a handoff is held against the views it bears on, and other agents' pencil.
 const disagreementModels = { Article, NotebookEntry, TagMeta, WikiPage, Question, Disagreement };

@@ -1,5 +1,6 @@
 // The Museum: the few pieces that shaped how someone thinks, hung on one wall others can visit.
 const mongoose = require('mongoose');
+require('./tenant');
 const { pencilSchema } = require('./pieces');
 
 /* A piece is what the owner chose to show, frozen as they chose it. The
@@ -35,7 +36,7 @@ const museumSchema = new mongoose.Schema({
   pieces: { type: [museumPieceSchema], default: [] },
   // Accessions of pieces taken down: their links say so rather than show another piece.
   retired: { type: [String], default: [] }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['handle'] });
 
 museumSchema.index({ handle: 1 }, { unique: true, partialFilterExpression: { handle: { $gt: '' } } });
 

@@ -1,5 +1,6 @@
 // Imports: connected services and the sessions that bring their writing in.
 const mongoose = require('mongoose');
+require('./tenant');
 
 const integrationConnectionSchema = new mongoose.Schema({
   provider: { type: String, required: true, trim: true },

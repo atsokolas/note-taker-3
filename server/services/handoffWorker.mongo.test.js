@@ -24,9 +24,9 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
     const authenticateToken = buildAuthenticateAgentToken({ AgentToken, isAccountActive: async () => true });
     app.use(buildHandoffRouter({ authenticateToken, humanOnly: (_req, _res, next) => next(), Handoff, Article, NotebookEntry }));
     app.get('/api/recall', authenticateToken, (_req, res) => res.json({ results: [{ kind: 'article', id: 'a1', passage: 'Base rates beat stories.' }] }));
-    app.get('/api/recall/read/:id', authenticateToken, async (req, res) => res.json({ text: (await NotebookEntry.findById(req.params.id)).blocks[0].text }));
+    app.get('/api/recall/read/:id', authenticateToken, async (req, res) => res.json({ text: (await NotebookEntry.findOne({ _id: req.params.id, userId })).blocks[0].text }));
     app.put('/api/notebook/:id', authenticateToken, async (req, res) => {
-      await NotebookEntry.updateOne({ _id: req.params.id }, { $set: { blocks: [{ id: 'b2', type: 'paragraph', text: req.body.markdown }], pencil: pencilOf(req) } });
+      await NotebookEntry.updateOne({ _id: req.params.id, userId }, { $set: { blocks: [{ id: 'b2', type: 'paragraph', text: req.body.markdown }], pencil: pencilOf(req) } });
       res.json({});
     });
     server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
@@ -41,20 +41,20 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
     const chat = async ({ messages }) => { seen.push(messages); return script.shift(); };
 
     const handoff = await Handoff.create({ userId, ask: 'Finish this.', to: 'noeis', context: { kind: 'note', id: String(note._id), title: 'Hiring' } });
-    const done = await workHandoff({ handoffId: handoff._id, models: { Handoff, AgentToken }, apiUrl, chat });
+    const done = await workHandoff({ handoff, models: { Handoff, AgentToken }, apiUrl, chat });
 
     assert.deepEqual([done.status, done.takenBy, done.did, done.open, done.next], ['done', 'Noeis', 'Finished the paragraph.', 'Which study?', 'Find the study.']);
     // It started from the page as it stood, and its recall came back to it.
     assert.match(seen[0][1].content, /Handed to you: Finish this\.[\s\S]*I keep hiring the best story\./);
     assert.match(seen[1][3].content, /Base rates beat stories/);
     // The page is rewritten in its pencil, and the handoff lists it as written.
-    const rewritten = await NotebookEntry.findById(note._id).lean();
+    const rewritten = await NotebookEntry.findOne({ _id: note._id, userId }).lean();
     assert.equal(rewritten.pencil.agent, 'Noeis');
     assert.deepEqual(done.wrote.map(item => [item.kind, item.title]), [['note', 'Hiring']]);
     // Its connection lasted only as long as the work.
     assert.equal(await AgentToken.countDocuments({}), 0);
     // A handoff for another agent, or already taken, is not the built-in agent's.
-    assert.equal(await workHandoff({ handoffId: handoff._id, models: { Handoff, AgentToken }, apiUrl, chat }), null);
+    assert.equal(await workHandoff({ handoff, models: { Handoff, AgentToken }, apiUrl, chat }), null);
 
     // On waking, a turn the last process left unfinished is finished for it; waiting ones are worked.
     const stale = await Handoff.create({ userId, ask: 'Old.', to: 'noeis', takenAt: new Date(Date.now() - 60 * 60 * 1000), takenBy: { agent: 'Noeis' } });
@@ -70,8 +70,8 @@ test('real Mongo: the built-in agent finishes the page it was handed, in pencil,
       { toolCalls: [{ id: 'c4', function: { name: 'recall', arguments: '{}' } }, { id: 'c5', function: { name: 'rewrite_page', arguments: JSON.stringify({ text: 'Not wanted.' }) } }] }
     );
     const cancelling = async ({ messages }) => { await Handoff.updateOne({ _id: calledOff._id }, { $set: { cancelledAt: new Date() } }); return chat({ messages }); };
-    assert.equal(await workHandoff({ handoffId: calledOff._id, models: { Handoff, AgentToken }, apiUrl, chat: cancelling }), null);
-    assert.notEqual((await NotebookEntry.findById(note._id).lean()).blocks[0].text, 'Not wanted.');
+    assert.equal(await workHandoff({ handoff: calledOff, models: { Handoff, AgentToken }, apiUrl, chat: cancelling }), null);
+    assert.notEqual((await NotebookEntry.findOne({ _id: note._id, userId }).lean()).blocks[0].text, 'Not wanted.');
     assert.equal(await AgentToken.countDocuments({}), 0);
   } finally {
     server?.close();

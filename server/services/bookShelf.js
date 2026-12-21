@@ -133,7 +133,7 @@ const shelveBooks = async ({ Article, userId }) => {
     const book = bookSource({ provider: 'readwise', title: stray.title, author: stray.author });
     const known = bookOnShelf(shelf, book);
     if (!known) {
-      await Article.updateOne({ _id: stray._id }, { $set: { url: book.url } });
+      await Article.updateOne({ _id: stray._id, userId }, { $set: { url: book.url } });
       shelf.push(Object.assign(stray, { url: book.url }));
       continue;
     }
@@ -142,12 +142,12 @@ const shelveBooks = async ({ Article, userId }) => {
     const ids = moving.map(mark => mark._id);
     if (moving.length) {
       await Article.updateOne(
-        { _id: known._id, 'highlights._id': { $nin: ids } },
+        { _id: known._id, userId, 'highlights._id': { $nin: ids } },
         { $push: { highlights: { $each: moving } }, ...(known.author ? {} : { $set: { author: stray.author } }) }
       );
     }
     await Article.updateOne(
-      { _id: stray._id },
+      { _id: stray._id, userId },
       { $pull: { highlights: { _id: { $in: ids } } }, $set: { mergedInto: known._id, archived: true, hiddenFromHome: true } }
     );
   }

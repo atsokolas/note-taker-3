@@ -92,8 +92,8 @@ class FakeWikiSourceEvent {
     };
   }
 
-  static async findByIdAndUpdate(id, update = {}) {
-    const row = FakeWikiSourceEvent.rows.find(event => String(event._id) === String(id));
+  static async updateOne({ _id }, update = {}) {
+    const row = FakeWikiSourceEvent.rows.find(event => String(event._id) === String(_id));
     if (row) Object.assign(row, update.$set || {});
     return row || null;
   }

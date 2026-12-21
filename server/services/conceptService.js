@@ -1,4 +1,5 @@
 const { sameName } = require('../utils/sameName');
+const { everyReader } = require('../models/tenant');
 
 const buildConceptService = ({ Article, TagMeta, NotebookEntry, ReferenceEdge, mongoose, workspaceAuthorization = null }) => {
   const normalizeName = (name) => String(name || '').trim();
@@ -191,7 +192,7 @@ const buildConceptService = ({ Article, TagMeta, NotebookEntry, ReferenceEdge, m
     const root = slugify(base) || 'concept';
     let candidate = root;
     let counter = 2;
-    while (await TagMeta.exists({ slug: candidate, _id: { $ne: currentId } })) {
+    while (await everyReader(TagMeta.exists({ slug: candidate, _id: { $ne: currentId } }))) {
       candidate = `${root}-${counter}`;
       counter += 1;
     }

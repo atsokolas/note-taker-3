@@ -18,6 +18,9 @@
  *   node scripts/run_server_tests.js wiki       # only files whose path contains "wiki"
  */
 const { execFile, spawnSync } = require('child_process');
+
+// A query on a reader's records that does not say whose fails the test that ran it.
+process.env.NOEIS_TENANT_GUARD ||= 'throw';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

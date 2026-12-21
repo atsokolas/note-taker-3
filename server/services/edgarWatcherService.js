@@ -348,8 +348,8 @@ const createMissingFilingEvents = async ({
     const payload = buildFilingEventPayload({ userId, page, watch, filing, filingText });
     if (documentError) payload.metadata.documentError = documentError;
     if (existing) {
-      if (filingText && typeof WikiSourceEvent.findByIdAndUpdate === 'function') {
-        await WikiSourceEvent.findByIdAndUpdate(existing._id, {
+      if (filingText && typeof WikiSourceEvent.updateOne === 'function') {
+        await WikiSourceEvent.updateOne({ _id: existing._id, userId }, {
           $set: {
             text: payload.text,
             url: payload.url,
@@ -506,9 +506,9 @@ const drainDueEdgarWatches = async ({
   if (!WikiPage || !WikiSourceEvent) return { processed: 0, failed: 0, skipped: true, results: [] };
   const max = Math.max(1, Math.min(Number(limit) || 10, 50));
   const cutoff = new Date(now.getTime() - Math.max(15 * 60 * 1000, Number(maxAgeMs) || DEFAULT_EDGAR_WATCH_MAX_AGE_MS));
-  const pages = await WikiPage.find(dueEdgarWatchQuery({ cutoff }))
+  const pages = await everyReader(WikiPage.find(dueEdgarWatchQuery({ cutoff }))
     .sort({ 'externalWatches.edgar.lastCheckedAt': 1, updatedAt: 1 })
-    .limit(max);
+    .limit(max));
   const results = [];
   for (const page of (Array.isArray(pages) ? pages : []).filter(page => !isHumanOnlyWikiArtifact(page))) {
     try {
@@ -572,3 +572,4 @@ module.exports = {
 };
 const { HUMAN_ONLY_WIKI_LABEL_PATTERN, isHumanOnlyWikiArtifact } = require('./wikiProtectedArtifactService');
 const { wordBoundaryTrim } = require('../lib/editorialText');
+const { everyReader } = require('../models/tenant');

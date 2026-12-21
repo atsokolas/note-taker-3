@@ -651,6 +651,7 @@ module.exports = (router, {
         const finalRun = await waitForDossierBuildRun({
           WikiMaintenanceRun,
           runId: dossierBuildRun._id,
+          userId: dossierBuildRun.userId,
           onPoll: current => writeSse(res, 'wiki-draft', {
             stage: current.metadata?.lastStage || 'heartbeat',
             summary: current.metadata?.stages?.at?.(-1)?.summary || 'The dossier build is still working.',
@@ -694,7 +695,7 @@ module.exports = (router, {
       if (dossierBuildClaim?.acquired) {
         const allowance = await dossierBuildAllowance({ WikiMaintenanceRun, userId: req.user.id, run: dossierBuildRun });
         if (!allowance.allowed) {
-          await WikiMaintenanceRun.deleteOne({ _id: dossierBuildRun._id });
+          await WikiMaintenanceRun.deleteOne({ _id: dossierBuildRun._id, userId: dossierBuildRun.userId });
           writeSse(res, 'error', { error: allowance.error, code: 'DOSSIER_WEEKLY_LIMIT', opensAt: allowance.opensAt });
           res.end();
           return;

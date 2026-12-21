@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+require('./tenant');
 
 // OAuth state is durable across workers/restarts. Only hashes of credentials are stored.
 const requestSchema = new mongoose.Schema({
@@ -27,7 +28,7 @@ const grantSchema = new mongoose.Schema({
   accessTokenId: { type: mongoose.Schema.Types.ObjectId, ref: 'AgentToken', default: null },
   revokedAt: { type: Date, default: null },
   expiresAt: { type: Date, required: true }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['familyId', 'refreshHash', 'usedRefreshHashes'] });
 // Retain expired grants briefly so refresh replay still fails closed.
 grantSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 86400 });
 // A bounded number of fixed rate/admission documents is shared by all workers.

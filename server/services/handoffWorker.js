@@ -4,6 +4,7 @@ const { BUILT_IN, runtimeLabel } = require('./agentRuntime');
 const { createAgentTokenSecret, hashAgentTokenSecret } = require('./agentTokenService');
 const { parseMarkdownNote } = require('./import/exportFiles');
 const { stripHtmlToLines } = require('./import/evernoteTransform');
+const { everyReader } = require('../models/tenant');
 
 /* The agent built into Noeis, working what the reader handed it while they
    are away. It is a connection like any other: a short-lived token of its
@@ -98,15 +99,15 @@ const apiFor = (apiUrl, secret) => async (path, { method = 'GET', body } = {}) =
   return json;
 };
 
-const workHandoff = async ({ handoffId, models: { Handoff, AgentToken }, apiUrl, chat = chatComplete, now = Date.now }) => {
-  const handoff = await Handoff.findOne({ _id: handoffId, to: BUILT_IN, takenAt: null, cancelledAt: null }).lean();
+const workHandoff = async ({ handoff: { _id, userId }, models: { Handoff, AgentToken }, apiUrl, chat = chatComplete, now = Date.now }) => {
+  const handoff = await Handoff.findOne({ _id, userId, to: BUILT_IN, takenAt: null, cancelledAt: null }).lean();
   if (!handoff) return null;
   const { token, secret } = await connect({ AgentToken, userId: handoff.userId, scopes: handoff.context?.kind === 'work_note' ? ['work'] : [] });
   const api = apiFor(apiUrl, secret);
   const finish = body => api(`/api/handoffs/${handoff._id}/finish`, { method: 'POST', body });
   const startedAt = now();
   // Called off by the reader: it stops before the next thing it would do, and its connection goes with it.
-  const calledOff = () => Handoff.exists({ _id: handoff._id, cancelledAt: { $ne: null } });
+  const calledOff = () => Handoff.exists({ _id, userId, cancelledAt: { $ne: null } });
   try {
     const taken = await api(`/api/handoffs/${handoff._id}/take`, { method: 'POST', body: {} });
     if (handoff.reading) {
@@ -161,7 +162,7 @@ const workHandoff = async ({ handoffId, models: { Handoff, AgentToken }, apiUrl,
     console.error('[handoff] built-in agent stopped', error.message);
     return finish({ did: `Stopped: ${error.message}`, open: 'The work is unfinished.' }).catch(() => null);
   } finally {
-    await AgentToken.deleteOne({ _id: token._id });
+    await AgentToken.deleteOne({ _id: token._id, userId });
   }
 };
 
@@ -169,12 +170,12 @@ const workHandoff = async ({ handoffId, models: { Handoff, AgentToken }, apiUrl,
    turn the last process never finished is finished for it. */
 const resumeHandoffs = async ({ models, apiUrl, chat }) => {
   const { Handoff } = models;
-  await Handoff.updateMany(
+  await everyReader(Handoff.updateMany(
     { to: BUILT_IN, takenAt: { $lt: new Date(Date.now() - 2 * TIME_LIMIT_MS) }, finishedAt: null, cancelledAt: null },
     { $set: { finishedAt: new Date(), did: 'Stopped: Noeis restarted before this was finished.', open: 'The work is unfinished; what was written is in pencil.' } }
-  );
-  const waiting = await Handoff.find({ to: BUILT_IN, takenAt: null, cancelledAt: null }).select('_id').lean();
-  for (const { _id } of waiting) await workHandoff({ handoffId: _id, models, apiUrl, chat });
+  ));
+  const waiting = await everyReader(Handoff.find({ to: BUILT_IN, takenAt: null, cancelledAt: null }).select('userId').lean());
+  for (const handoff of waiting) await workHandoff({ handoff, models, apiUrl, chat });
 };
 
 module.exports = { workHandoff, resumeHandoffs, connect, apiFor, TOOLS, NAME };

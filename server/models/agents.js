@@ -1,5 +1,6 @@
 // Agents: tokens, approvals, threads, runs, and what they hand back to the reader.
 const mongoose = require('mongoose');
+require('./tenant');
 const { AGENT_TOKEN_SCOPES } = require('../services/agentTokenService');
 const { pencilSchema } = require('./pieces');
 const { PERSONA_KEYS } = require('../services/agentPersonas');
@@ -51,7 +52,7 @@ const personalAgentSchema = new mongoose.Schema({
   apiKeyPrefix: { type: String, default: '', trim: true },
   lastUsedAt: { type: Date, default: null },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['apiKeyHash'] });
 
 personalAgentSchema.index({ userId: 1, status: 1, updatedAt: -1 });
 personalAgentSchema.index({ userId: 1, name: 1 });
@@ -77,7 +78,7 @@ const agentTokenSchema = new mongoose.Schema({
   lastUsedAt: { type: Date, default: null },
   revokedAt: { type: Date, default: null },
   status: { type: String, enum: ['active', 'revoked'], default: 'active', index: true }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: ['hashedSecret', 'oauthFamilyId'] });
 
 agentTokenSchema.index({ userId: 1, status: 1, updatedAt: -1 });
 agentTokenSchema.index({ hashedSecret: 1 }, { unique: true });

@@ -127,7 +127,7 @@ const buildChatgptOAuthRouter = ({ config, authenticateToken, isAccountActive, R
     // A concurrent replay/revocation cannot resurrect the grant.
     const updated = await Grant.findOneAndUpdate({ familyId: grant.familyId, revokedAt: null }, { $set: { accessTokenId: token._id } }, { new: true });
     if (!updated) {
-      await AgentToken.updateOne({ _id: token._id }, { $set: { revokedAt: current(), status: 'revoked' } });
+      await AgentToken.updateOne({ _id: token._id, userId: token.userId }, { $set: { revokedAt: current(), status: 'revoked' } });
       return null;
     }
     return secret;

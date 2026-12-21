@@ -55,7 +55,7 @@ async function run() {
         { _id: id(), type: 'article', objectId: article._id }
       ]
     });
-    const page = await WikiPage.findById(stored.insertedId).lean();
+    const page = await WikiPage.findOne({ _id: stored.insertedId, userId }).lean();
     assert.equal(await linkPageSources({ Article, WikiSourceEvent, WikiPage, page }), 4);
 
     const [fromArticleEvent, fromHighlightEvent, web, orphan, unsaved, direct] = page.sourceRefs;
@@ -71,7 +71,7 @@ async function run() {
     assert.equal(direct.parentObjectId, undefined);
     assert.ok(someoneElses);
 
-    const reread = await WikiPage.findById(page._id).lean();
+    const reread = await WikiPage.findOne({ _id: page._id, userId }).lean();
     assert.deepEqual(
       JSON.parse(JSON.stringify(reread.sourceRefs)),
       JSON.parse(JSON.stringify(page.sourceRefs)),
@@ -223,7 +223,7 @@ async function run() {
     const eightK = { _id: id(), userId: filer, sourceRefs: [{ ...filingRef(), objectId: pendingEvent._id, url: pendingUrl, metadata: { source: 'sec-edgar', hasFilingText: false } }] };
     assert.equal(await linkPageSources({ Article, WikiSourceEvent, WikiPage, page: eightK }), 0, 'the watch will fetch it again');
     assert.equal(await Article.countDocuments({ userId: filer }), 2);
-    await WikiSourceEvent.updateOne({ _id: pendingEvent._id }, { $set: { text: 'CoreWeave, Inc. filed 8-K.\n\nItem 2.02 results.', 'metadata.hasFilingText': true } });
+    await WikiSourceEvent.updateOne({ _id: pendingEvent._id, userId: filer }, { $set: { text: 'CoreWeave, Inc. filed 8-K.\n\nItem 2.02 results.', 'metadata.hasFilingText': true } });
     assert.equal(await linkPageSources({ Article, WikiSourceEvent, WikiPage, page: eightK }), 1, 'the ref still says not fetched; the event knows better');
     const eightKArticle = await Article.findById(eightK.sourceRefs[0].parentObjectId).lean();
     assert.ok(eightKArticle.content.includes('Item 2.02 results.'));

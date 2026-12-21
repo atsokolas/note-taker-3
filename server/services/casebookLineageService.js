@@ -7,6 +7,7 @@
  */
 
 const { serializePublicCasebook, digest } = require('./judgmentPublicProjection');
+const { everyReader } = require('../models/tenant');
 
 class CasebookLineageError extends Error {
   constructor(message, status = 400, code = 'invalid_request') {
@@ -93,10 +94,10 @@ const unfollowCasebook = async ({ CasebookLineage, userId, originPageId, now = (
 
 const publicBranches = async ({ CasebookLineage, WikiPage, originPageId }) => {
   if (!CasebookLineage?.find) return [];
-  const rows = await resolveQuery(CasebookLineage.find({
+  const rows = await resolveQuery(everyReader(CasebookLineage.find({
     originPageId,
     action: { $in: ['fork', 'adopt'] }
-  }));
+  })));
   const listed = Array.isArray(rows) ? rows : [];
   const childIds = listed.map((row) => id(row.childPageId)).filter(Boolean);
   if (!childIds.length || !WikiPage?.find) {
@@ -132,16 +133,16 @@ const publicBranches = async ({ CasebookLineage, WikiPage, originPageId }) => {
 
 const publicOrigin = async ({ CasebookLineage, WikiPage, page }) => {
   if (!CasebookLineage?.findOne) return null;
-  const row = await resolveQuery(CasebookLineage.findOne({
+  const row = await resolveQuery(everyReader(CasebookLineage.findOne({
     childPageId: id(page),
     action: { $in: ['fork', 'adopt'] }
-  }));
+  })));
   const adopted = plain(page?.adoptedFrom) || {};
   const originId = id(row?.originPageId || adopted.originPageId);
   if (!originId && !clean(row?.originTitle || adopted.originTitle)) return null;
   let live = null;
   if (originId && WikiPage?.findOne) {
-    let liveQuery = WikiPage.findOne({ _id: originId });
+    let liveQuery = everyReader(WikiPage.findOne({ _id: originId }));
     if (liveQuery?.select) liveQuery = liveQuery.select('title slug visibility status');
     live = await resolveQuery(liveQuery);
   }

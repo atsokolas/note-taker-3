@@ -1,3 +1,4 @@
+const { everyReader } = require('../models/tenant');
 const DEFAULT_MAX_AGE_MS = 4 * 60 * 60 * 1000;
 const MIN_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -34,9 +35,9 @@ const drainDueReadwiseSyncs = async ({
     return { processed: 0, failed: 0, importedHighlights: 0 };
   }
   const cutoff = new Date(now.getTime() - Math.max(MIN_MAX_AGE_MS, Number(maxAgeMs) || DEFAULT_MAX_AGE_MS));
-  const connections = await IntegrationConnection.find(dueReadwiseQuery(cutoff))
+  const connections = await everyReader(IntegrationConnection.find(dueReadwiseQuery(cutoff))
     .sort({ lastSyncAt: 1 })
-    .limit(Math.max(1, Math.min(Number(limit) || 20, 100)));
+    .limit(Math.max(1, Math.min(Number(limit) || 20, 100))));
 
   let processed = 0;
   let failed = 0;

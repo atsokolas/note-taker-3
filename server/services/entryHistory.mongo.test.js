@@ -129,7 +129,7 @@ test('real Mongo: saving a note through its route keeps its history, read back t
     assert.equal((await put({ title: 'Costco', blocks: withPartner[1].snapshot.blocks, restoredFrom: withPartner[1].id })).status, 200);
     const after = await read();
     assert.equal(after[0].reason, 'restore');
-    assert.equal((await NotebookEntry.findById(entry._id)).blocks[0].text, 'Members renew.');
+    assert.equal((await NotebookEntry.findOne({ _id: entry._id, userId })).blocks[0].text, 'Members renew.');
     assert.equal((await fetch(`${url}/api/think/history/wiki/${entry._id}`)).status, 400);
     const move = trashed => fetch(`${url}/api/notebook/${entry._id}/trash`, {
       method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed })

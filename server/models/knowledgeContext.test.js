@@ -35,7 +35,7 @@ test('scope capability cannot be forged and populate, raw background scan and em
   const secretId = new mongoose.Types.ObjectId();
   const work = await NotebookEntry.create({ title: 'Hidden', content: String(secretId), userId, folder: folder._id, knowledgeContext: 'work' });
   const personal = await NotebookEntry.create({ title: 'Visible', userId, folder: folder._id });
-  assert.equal((await NotebookEntry.findById(personal._id).populate('folder')).folder, null);
+  assert.equal((await NotebookEntry.findById(personal._id).populate({ path: 'folder', match: { userId } })).folder, null);
   assert.equal((await NotebookEntry.find({ knowledgeContext: 'work' }).setOptions({ knowledgeContext: 'work' })).length, 0);
   assert.equal((await inWork(NotebookEntry.find({ userId }))).length, 1);
   assert.equal((await inWork(NotebookEntry.aggregate([{ $match: { userId } }]))).length, 1);

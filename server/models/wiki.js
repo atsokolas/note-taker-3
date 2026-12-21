@@ -1,5 +1,6 @@
 // The wiki: pages, their judgments and claims, revisions and the runs that keep them.
 const mongoose = require('mongoose');
+require('./tenant');
 const { WIKI_PAGE_TYPES } = require('../services/wikiPageStructureService');
 const { journaled } = require('../services/journal');
 
@@ -784,7 +785,7 @@ const wikiPageSchema = new mongoose.Schema({
   hiddenFromHome: { type: Boolean, default: false },
   debugOnly: { type: Boolean, default: false },
   archived: { type: Boolean, default: false }
-}, { timestamps: true });
+}, { timestamps: true, addressedBy: [{ visibility: 'shared' }] });
 
 wikiPageSchema.index({ userId: 1, updatedAt: -1 });
 wikiPageSchema.index({ userId: 1, evergreen: 1, updatedAt: -1 });

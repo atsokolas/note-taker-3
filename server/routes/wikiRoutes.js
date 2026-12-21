@@ -60,6 +60,7 @@ const { CasebookLineageError, publicLineageTree } = require('../services/caseboo
 const { syncWikiPageGraphConnections } = require('../services/wikiGraphConnectionService');
 const { lintWiki: defaultLintWiki } = require('../services/wikiLintService');
 const { docText } = require('../lib/editorialText');
+const { everyReader } = require('../models/tenant');
 const {
   activeProposalsNeedClusteringRefresh,
   autoMergeProposalCandidates,
@@ -641,10 +642,10 @@ const buildWikiRouter = ({
 
   const loadCasebookRevisions = async (pageId) => {
     if (!WikiRevision?.find) return [];
-    let query = WikiRevision.find({
+    let query = everyReader(WikiRevision.find({
       pageId,
       promotionStatus: { $nin: ['candidate', 'rejected', 'deferred'] }
-    });
+    }));
     if (query.select) query = query.select('summary reason createdAt promotionStatus');
     if (query.sort) query = query.sort({ createdAt: 1 });
     if (query.limit) query = query.limit(80);

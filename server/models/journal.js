@@ -1,5 +1,6 @@
 // The journal: a line for each change to what a reader keeps. See services/journal.js.
 const mongoose = require('mongoose');
+require('./tenant');
 
 const KEPT_DAYS = 90;
 

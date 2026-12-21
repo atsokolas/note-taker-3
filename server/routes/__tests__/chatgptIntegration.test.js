@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { everyReader } = require('../../models/tenant');
 const os = require('node:os');
 const vm = require('node:vm');
 const express = require('express');
@@ -104,9 +105,9 @@ test('actual OAuth grants and content routes preserve two-account boundaries in 
     });
     await t.test('cross-account direct content writes are denied without changing private content',async()=>{
       const other=fixtures[1];
-      const snapshots=await Promise.all([Article.findById(other.article.id).lean(),NotebookEntry.findById(other.notebook.id).lean(),WikiPage.findById(other.wiki.id).lean()]);
+      const snapshots=await Promise.all([Article.findById(other.article.id).lean(),NotebookEntry.findById(other.notebook.id).lean(),WikiPage.findById(other.wiki.id).lean()].map(everyReader));
       for(const [url,method,body] of [[`/articles/${other.article.id}/placement`,'PATCH',{placement:'setAside'}],[`/articles/${other.article.id}/highlights/${other.article.highlights[0].id}`,'PATCH',{note:'attacker'}],[`/api/notebook/${other.notebook.id}`,'PUT',{content:'attacker'}],[`/api/wiki/pages/${other.wiki.id}`,'PATCH',{body:'attacker',visibility:'shared'}]]) assert.equal((await call(url,tokens[0],method,body)).status,403,url);
-      const after=await Promise.all([Article.findById(other.article.id).lean(),NotebookEntry.findById(other.notebook.id).lean(),WikiPage.findById(other.wiki.id).lean()]);assert.deepEqual(after,snapshots);
+      const after=await Promise.all([Article.findById(other.article.id).lean(),NotebookEntry.findById(other.notebook.id).lean(),WikiPage.findById(other.wiki.id).lean()].map(everyReader));assert.deepEqual(after,snapshots);
     });
     await t.test('source preparation is permitted but cannot attach to another account page',async()=>{
       const payload={type:'article',objectId:fixtures[0].article.id,title:'Owned evidence',snippet:'Exact owned passage',addedBy:'ai'};

@@ -45,6 +45,8 @@ const buildConceptQuestionBoardRouter = ({
   normalizeBoardRelation
 }) => {
   const router = express.Router();
+  // A change to an item or edge counts as a change to its board.
+  const touch = board => Board.updateOne({ _id: board._id, userId: board.userId }, { $set: { updatedAt: new Date() } });
 
   const loadWikiOpenQuestions = async (userId, filters = {}) => {
     if (!WikiPage?.find) return [];
@@ -572,7 +574,7 @@ const buildConceptQuestionBoardRouter = ({
         h: normalizeBoardNumber(req.body?.h, 220, { min: 120, max: 1400 })
       });
 
-      await Board.updateOne({ _id: board._id }, { $set: { updatedAt: new Date() } });
+      await touch(board);
       res.status(201).json(item);
     } catch (error) {
       console.error('❌ Error creating board item:', error);
@@ -607,7 +609,7 @@ const buildConceptQuestionBoardRouter = ({
 
       if (ops.length > 0) {
         await BoardItem.bulkWrite(ops, { ordered: false });
-        await Board.updateOne({ _id: board._id }, { $set: { updatedAt: new Date() } });
+        await touch(board);
       }
 
       const items = await BoardItem.find({ boardId: board._id }).sort({ createdAt: 1, _id: 1 });
@@ -651,7 +653,7 @@ const buildConceptQuestionBoardRouter = ({
       );
       if (!item) return res.status(404).json({ error: 'Board item not found.' });
 
-      await Board.updateOne({ _id: board._id }, { $set: { updatedAt: new Date() } });
+      await touch(board);
       res.status(200).json(item);
     } catch (error) {
       console.error('❌ Error patching board item:', error);
@@ -701,7 +703,7 @@ const buildConceptQuestionBoardRouter = ({
         }
       }
 
-      await Board.updateOne({ _id: board._id }, { $set: { updatedAt: new Date() } });
+      await touch(board);
       res.status(201).json(edge);
     } catch (error) {
       console.error('❌ Error creating board edge:', error);
@@ -718,7 +720,7 @@ const buildConceptQuestionBoardRouter = ({
       const removed = await BoardEdge.findOneAndDelete({ _id: req.params.edgeId, boardId: board._id });
       if (!removed) return res.status(404).json({ error: 'Board edge not found.' });
 
-      await Board.updateOne({ _id: board._id }, { $set: { updatedAt: new Date() } });
+      await touch(board);
       res.status(200).json({ message: 'Deleted.' });
     } catch (error) {
       console.error('❌ Error deleting board edge:', error);
@@ -740,7 +742,7 @@ const buildConceptQuestionBoardRouter = ({
           { toItemId: removed._id }
         ]
       });
-      await Board.updateOne({ _id: board._id }, { $set: { updatedAt: new Date() } });
+      await touch(board);
       res.status(200).json({ message: 'Deleted.' });
     } catch (error) {
       console.error('❌ Error deleting board item:', error);

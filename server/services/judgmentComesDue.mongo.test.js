@@ -24,7 +24,7 @@ const view = (title, judgment = {}, page = {}) => WikiPage.create({
 
 test.before(async () => { mongo = await MongoMemoryServer.create(); await mongoose.connect(mongo.getUri()); });
 test.after(async () => { await mongoose.disconnect(); if (mongo) await mongo.stop(); });
-test.beforeEach(() => WikiPage.deleteMany({}));
+test.beforeEach(() => WikiPage.collection.deleteMany({}));
 
 test('the view that has waited longest past its date comes back, with its test', async () => {
   await view('Recent', { resolutionHorizonAt: new Date(now - day) });

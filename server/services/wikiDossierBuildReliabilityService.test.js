@@ -143,7 +143,7 @@ const run = async () => {
   let polls = 0;
   const followed = await waitForDossierBuildRun({
     WikiMaintenanceRun: {
-      findById: () => ({
+      findOne: () => ({
         lean: async () => {
           polls += 1;
           return polls < 2
