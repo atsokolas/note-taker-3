@@ -43,7 +43,7 @@ import LibraryCollection from '../components/library/LibraryCollection';
 import LibraryReadingRoom from '../components/library/LibraryReadingRoom';
 import Reading from '../components/library/Reading';
 import LibraryPasteLink from '../components/library/LibraryPasteLink';
-import { libraryReturnLink } from '../utils/sourceRoutes';
+import { articleDestination, libraryReturnLink } from '../utils/sourceRoutes';
 import LibraryShelfNav from '../components/library/LibraryShelfNav';
 import LibraryActions from '../components/library/LibraryActions';
 import ScreenWord from '../components/library/ScreenWord';
@@ -165,8 +165,10 @@ const Library = () => {
     includeSuppressed: showSuppressedItems,
     enabled: !collectionView
   });
+  const { focusOnArrival, explicitDestination } = articleDestination(location, requestedHighlightId);
   const {
     article: selectedArticle,
+    initialPlace,
     highlights: articleHighlights,
     references,
     loading: articleLoading,
@@ -176,7 +178,10 @@ const Library = () => {
     addHighlightOptimistic,
     replaceHighlight,
     removeHighlight
-  } = useArticleDetail(selectedArticleId, { showTextFirst: true });
+  } = useArticleDetail(selectedArticleId, {
+    showTextFirst: true,
+    resumeReading: focusOnArrival && !explicitDestination
+  });
 
   useEffect(() => {
     setSourceContext(null);
@@ -954,6 +959,7 @@ const Library = () => {
     <LibraryMain
       selectedArticleId={selectedArticleId}
       selectedArticle={selectedArticle}
+      initialPlace={initialPlace}
       articleHighlights={articleHighlights}
       focusedHighlightId={activeHighlightId}
       articleGraphConnections={articleGraphConnections}

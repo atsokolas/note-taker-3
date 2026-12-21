@@ -12,13 +12,16 @@ export const normalizeHighlightColor = (value) => (
 
 export const buildTextSnapshot = (root) => {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  // Most saved pages have no controls. Avoid climbing every text node's ancestors.
+  const control = '[data-reader-control]';
+  const hasControls = root.closest?.(control) || root.querySelector(control);
   const nodes = [];
   let fullText = '';
   let current;
 
   while ((current = walker.nextNode())) {
     const parentTag = current.parentElement?.tagName?.toUpperCase() || '';
-    if (SKIP_TEXT_TAGS.has(parentTag) || current.parentElement?.closest('[data-reader-control]')) continue;
+    if (SKIP_TEXT_TAGS.has(parentTag) || (hasControls && current.parentElement?.closest(control))) continue;
     const value = current.nodeValue || '';
     if (!value) continue;
     const start = fullText.length;
@@ -31,7 +34,6 @@ export const buildTextSnapshot = (root) => {
 
 const collectMatchStarts = (haystack, needle) => {
   const matches = [];
-  if (!needle) return matches;
   let index = haystack.indexOf(needle);
   while (index >= 0) {
     matches.push(index);
@@ -48,43 +50,46 @@ const scoreBoundary = (actual, expected, mode) => {
   return 0;
 };
 
-export const resolveHighlightOffsets = (root, highlight, exact = false) => {
-  const { fullText } = buildTextSnapshot(root);
+const resolveHighlightOffsets = (fullText, highlight, exact) => {
   const anchor = highlight?.anchor || null;
   const targetText = String(anchor?.text || highlight?.text || '').trim();
   if (!targetText) return null;
-
-  const starts = collectMatchStarts(fullText, targetText);
-  if (starts.length === 0) return null;
 
   const prefix = String(anchor?.prefix || '');
   const suffix = String(anchor?.suffix || '');
   const approx = Number.isFinite(anchor?.startOffsetApprox) ? anchor.startOffsetApprox : null;
 
-  if (exact && starts.length > 1) {
-    const matches = starts.filter(start => (
-      (!prefix || fullText.slice(Math.max(0, start - prefix.length), start) === prefix)
-      && (!suffix || fullText.slice(start + targetText.length, start + targetText.length + suffix.length) === suffix)
-    ));
-    const start = matches.length === 1 ? matches[0] : matches.find(position => position === approx);
-    return start === undefined ? null : { start, end: start + targetText.length };
+  const matchesContext = start => fullText.endsWith(prefix, start)
+    && fullText.startsWith(suffix, start + targetText.length);
+
+  // An exact quote and context at the saved offset already win every tie.
+  if (Number.isInteger(approx) && approx >= 0
+      && fullText.startsWith(targetText, approx) && matchesContext(approx)) {
+    return { start: approx, end: approx + targetText.length };
   }
 
-  const ranked = starts.map((start) => {
-    const end = start + targetText.length;
-    const actualPrefix = prefix ? fullText.slice(Math.max(0, start - prefix.length), start) : '';
-    const actualSuffix = suffix ? fullText.slice(end, end + suffix.length) : '';
-    let score = 0;
-    score += scoreBoundary(actualPrefix, prefix, 'suffix');
-    score += scoreBoundary(actualSuffix, suffix, 'prefix');
-    if (approx !== null) {
-      score -= Math.abs(start - approx) / 8;
-    }
-    return { start, end, score };
-  });
+  const starts = collectMatchStarts(fullText, targetText);
+  if (!starts.length) return null;
+  if (starts.length === 1) return { start: starts[0], end: starts[0] + targetText.length };
+  if (exact) {
+    const matches = starts.filter(matchesContext);
+    return matches.length === 1 ? { start: matches[0], end: matches[0] + targetText.length } : null;
+  }
 
-  ranked.sort((a, b) => b.score - a.score || a.start - b.start);
-  return ranked[0];
+  let bestScore = -Infinity;
+  let bestStart = starts[0];
+  for (const start of starts) {
+    const end = start + targetText.length;
+    const before = fullText.slice(Math.max(0, start - prefix.length), start);
+    const after = fullText.slice(end, end + suffix.length);
+    const score = scoreBoundary(before, prefix, 'suffix') + scoreBoundary(after, suffix, 'prefix')
+      - (approx === null ? 0 : Math.abs(start - approx) / 8);
+    if (score > bestScore) {
+      bestScore = score;
+      bestStart = start;
+    }
+  }
+  return { start: bestStart, end: bestStart + targetText.length };
 };
 
 /* A passage you keep coming back to takes the ink a little deeper each
@@ -96,36 +101,65 @@ export const inkDepth = (opens) => {
   return count >= 1 ? 1 : 0;
 };
 
-const wrapTextNodeSegment = (node, start, end, highlightId, color, depth = 0) => {
-  if (!node || end <= start) return;
-  let target = node;
-  if (start > 0) target = target.splitText(start);
-  if (end - start < target.nodeValue.length) target.splitText(end - start);
-  if (!target.parentNode) return;
-  if (target.parentNode.nodeName === 'MARK') return;
+// Keep ranges in document order. Earlier highlights own the overlap, so
+// insert only the uncovered parts of a later selection.
+const insertHighlight = (ranges, { start, end }, highlight) => {
+  let index = 0;
+  let limit = ranges.length;
+  while (index < limit) {
+    const mid = Math.floor((index + limit) / 2);
+    if (ranges[mid].end <= start) index = mid + 1;
+    else limit = mid;
+  }
+  while (index < ranges.length && ranges[index].start < end) {
+    const covered = ranges[index];
+    if (start < covered.start) {
+      ranges.splice(index, 0, { start, end: covered.start, highlight });
+      index++;
+    }
+    start = covered.end;
+    index++;
+  }
+  if (start < end) ranges.splice(index, 0, { start, end, highlight });
+};
+
+const wrapTextNodeSegment = (node, start, end, highlight) => {
+  if (node.parentNode.nodeName === 'MARK') return;
+  const target = start ? node.splitText(start) : node;
+  if (end - start < target.length) target.splitText(end - start);
 
   const mark = target.ownerDocument.createElement('mark');
+  const color = normalizeHighlightColor(highlight.color);
+  const depth = inkDepth(highlight.opens);
   mark.className = 'highlight';
-  mark.dataset.highlightId = `highlight-${highlightId}`;
-  mark.style.setProperty('--highlight-color', normalizeHighlightColor(color));
-  mark.style.backgroundColor = normalizeHighlightColor(color);
+  mark.dataset.highlightId = `highlight-${highlight._id}`;
+  mark.style.setProperty('--highlight-color', color);
+  mark.style.backgroundColor = color;
   if (depth) mark.dataset.ink = String(depth);
   target.parentNode.replaceChild(mark, target);
   mark.appendChild(target);
 };
 
-export const applyStoredHighlight = (root, highlight, exact = false) => {
-  const resolved = resolveHighlightOffsets(root, highlight, exact);
-  if (!resolved) return;
-  const { start, end } = resolved;
-  const { nodes } = buildTextSnapshot(root);
-  nodes
-    .filter(({ end: nodeEnd, start: nodeStart }) => nodeEnd > start && nodeStart < end)
-    .forEach(({ node, start: nodeStart }) => {
-      const segmentStart = Math.max(0, start - nodeStart);
-      const segmentEnd = Math.min(node.nodeValue.length, end - nodeStart);
-      wrapTextNodeSegment(node, segmentStart, segmentEnd, highlight?._id, highlight?.color, inkDepth(highlight?.opens));
-    });
+const applyStoredHighlights = (root, highlights, focusedHighlightId) => {
+  if (!highlights.length) return;
+  const { fullText, nodes } = buildTextSnapshot(root);
+  const ranges = [];
+  for (const highlight of highlights) {
+    const focused = focusedHighlightId && String(highlight?._id) === String(focusedHighlightId);
+    const offsets = resolveHighlightOffsets(fullText, highlight, focused);
+    if (offsets) insertHighlight(ranges, offsets, highlight);
+  }
+
+  // Split from the end so earlier offsets still refer to the original nodes.
+  let index = nodes.length - 1;
+  for (let i = ranges.length - 1; i >= 0; i--) {
+    const { start, end, highlight } = ranges[i];
+    while (index >= 0 && nodes[index].start >= end) index--;
+    for (let j = index; j >= 0 && nodes[j].end > start; j--) {
+      const { node, start: offset } = nodes[j];
+      wrapTextNodeSegment(node, Math.max(0, start - offset), Math.min(node.length, end - offset), highlight);
+    }
+  }
 };
 
 /* Pasted text is stored as written: blocks separated by blank lines, no markup.
@@ -209,7 +243,7 @@ export const renderArticleContentWithHighlights = (article, highlights = [], foc
     media.style.display = 'block';
   });
 
-  highlights.forEach((highlight) => applyStoredHighlight(doc.body, highlight, Boolean(focusedHighlightId) && String(highlight?._id) === String(focusedHighlightId)));
+  applyStoredHighlights(doc.body, highlights, focusedHighlightId);
 
   return doc.body.innerHTML;
 };

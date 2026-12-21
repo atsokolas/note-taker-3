@@ -232,3 +232,70 @@ test('leaving during the debounce keeps the last visible paragraph after detachm
   hook.unmount();
   expect(saveArticleReadingState.mock.calls[0][1].anchor.text).toBe(root.lastChild.textContent);
 });
+
+test('Resume lands and focuses in one snapshot without fetching or saving again', async () => {
+  const target = root.children[1];
+  const initialPlace = { anchor: anchorForReadingNode(root, target) };
+  const snapshot = jest.spyOn(anchors, 'canonicalArticleSnapshot');
+  try {
+    const hook = await open({ initialPlace, focusOnArrival: true });
+    expect(hook.result.current).toBe('shown');
+    expect(target).toHaveFocus();
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(snapshot).toHaveBeenCalledTimes(1);
+    hook.unmount();
+    expect(getArticleReadingState).not.toHaveBeenCalled();
+    expect(saveArticleReadingState).not.toHaveBeenCalled();
+  } finally {
+    snapshot.mockRestore();
+  }
+});
+
+test('an empty Resume result opens the article without retrying the request', async () => {
+  const hook = await open({ initialPlace: null, focusOnArrival: true });
+  expect(hook.result.current).toBe('none');
+  expect(getArticleReadingState).not.toHaveBeenCalled();
+  hook.unmount();
+});
+
+test('late highlights preserve the Resume marker and focus until the reader takes over', async () => {
+  const initialPlace = { anchor: anchorForReadingNode(root, root.children[1]) };
+  const hook = await open({ initialPlace, focusOnArrival: true });
+  await act(async () => {
+    root.innerHTML = root.innerHTML.replace('remembered', '<mark>remembered</mark>');
+    root.querySelectorAll('[class]').forEach(node => node.removeAttribute('class'));
+  });
+  expect(root.children[1]).toHaveClass('is-reading-place');
+  expect(root.children[1]).toHaveFocus();
+  expect(root.children[0]).toHaveClass('is-reading-before');
+  await act(async () => {
+    window.dispatchEvent(new Event('wheel'));
+    root.children[1].replaceWith(root.children[1].cloneNode(true));
+  });
+  expect(root.children[1]).not.toHaveFocus();
+  expect(saveArticleReadingState).not.toHaveBeenCalled();
+  hook.unmount();
+});
+
+test('Resume compensates for a late header only until the first input', async () => {
+  const reader = document.createElement('div');
+  document.body.append(reader);
+  reader.append(root);
+  const target = root.children[1];
+  const initialPlace = { anchor: anchorForReadingNode(root, target) };
+  const hook = await open({ initialPlace, focusOnArrival: true });
+  try {
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+    target.getBoundingClientRect = () => ({ top: 1300, bottom: 1350, height: 50 });
+    await act(async () => { reader.prepend(document.createElement('header')); });
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      window.dispatchEvent(new Event('wheel'));
+      reader.firstElementChild.remove();
+    });
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(2);
+  } finally {
+    hook.unmount();
+    reader.remove();
+  }
+});

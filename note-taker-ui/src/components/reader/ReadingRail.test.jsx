@@ -48,3 +48,20 @@ test('a piece that fits on screen keeps the return action without a fake scrollb
   expect(screen.queryByRole('slider')).toBeNull();
   expect(screen.getByRole('link', { name: 'Back to Library' })).toBeVisible();
 });
+
+test('uses the page edge and switches to compact controls when the margin shrinks', () => {
+  const contentRef = article();
+  const page = document.createElement('div');
+  page.className = 'fixture app-shell-new__body';
+  document.body.append(page);
+  page.append(contentRef.current);
+  page.getBoundingClientRect = () => ({ right: 850 });
+  render(<ReadingRail contentRef={contentRef} />);
+  const rail = screen.getByRole('group', { name: 'Reading controls' });
+  expect(rail.style.getPropertyValue('--page-inset')).toBe(window.innerWidth - 850 + 'px');
+  expect(rail).not.toHaveClass('is-narrow');
+  page.getBoundingClientRect = () => ({ right: 635 });
+  fireEvent.resize(window);
+  expect(rail.style.getPropertyValue('--page-inset')).toBe(window.innerWidth - 635 + 'px');
+  expect(rail).toHaveClass('is-narrow');
+});

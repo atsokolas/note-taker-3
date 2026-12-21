@@ -22,6 +22,12 @@ export const buildConceptPath = ({ name = '', conceptId = '', versionId = '' } =
   return `/think?${params.toString()}`;
 };
 
+export const articleDestination = ({ state, hash, search }, highlightId) => ({
+  focusOnArrival: Boolean(state?.resumeReading || state?.fromWikiReading),
+  explicitDestination: Boolean(highlightId || hash || state?.passageQuery ||
+    state?.explicitPassage || new URLSearchParams(search).has('searchMissing'))
+});
+
 export const isLibraryHref = (href = '') => /^\/library(\?|$)/.test(clean(href));
 
 /** highlight:article:highlight or article:article — the origin a Why keeps. */
