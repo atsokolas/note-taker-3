@@ -54,30 +54,25 @@ const matchStarts = (text, passage) => {
 
 const syntheticSpace = () => ({ character: ' ', node: null, start: 0, end: 0 });
 
-const sourceUnits = (root, readableNodes) => {
-  const units = [];
-  const visit = (parent) => {
-    Array.from(parent.childNodes || []).forEach((child) => {
+// Adjacent source elements have a word boundary. A highlight is transparent
+// because its wrapper can split a single word into several text nodes.
+const visitSource = (root, emit) => {
+  const readable = new Set(buildTextSnapshot(root).nodes.map(({ node }) => node));
+  const visit = parent => {
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
       if (child.nodeType === 3) {
-        if (!readableNodes.has(child)) return;
-        String(child.nodeValue || '').split('').forEach((character, offset) => {
-          units.push({ character, node: child, start: offset, end: offset + 1 });
-        });
-        return;
+        if (readable.has(child)) emit(child);
+      } else if (child.nodeType !== 1) {
+        emit(null);
+      } else if (!child.hasAttribute('data-reader-control')) {
+        const mark = child.matches('mark.highlight[data-highlight-id]');
+        if (!mark) emit(null);
+        visit(child);
+        if (!mark) emit(null);
       }
-      if (child.nodeType !== 1) {
-        units.push(syntheticSpace());
-        return;
-      }
-      if (child.matches?.('[data-reader-control]')) return;
-      const storedHighlight = child.matches?.('mark.highlight[data-highlight-id]');
-      if (!storedHighlight) units.push(syntheticSpace());
-      visit(child);
-      if (!storedHighlight) units.push(syntheticSpace());
-    });
+    }
   };
   visit(root);
-  return units;
 };
 
 const unitText = (units) => units.map((unit) => unit.character).join('');
@@ -152,12 +147,64 @@ const canonicalizeUnits = (initial) => {
   return collapseWhitespace(units);
 };
 
-export const canonicalArticleSnapshot = (root) => {
-  // Reuse the reader's snapshot to preserve its exclusions, then carry the
-  // same import cleanup as the chooser through units that still point home.
-  const snapshot = buildTextSnapshot(root);
-  const units = canonicalizeUnits(sourceUnits(root, new Set(snapshot.nodes.map(({ node }) => node))));
+// Import cleanup and exact citation markup need individual source offsets.
+const detailedSnapshot = root => {
+  const source = [];
+  visitSource(root, node => {
+    if (!node) return source.push(syntheticSpace());
+    const text = node.nodeValue;
+    for (let i = 0; i < text.length; i++) {
+      source.push({ character: text[i], node, start: i, end: i + 1 });
+    }
+  });
+  const units = canonicalizeUnits(source);
   return { fullText: unitText(units), units };
+};
+
+export const canonicalArticleSnapshot = root => {
+  const runs = [];
+  let fullText = '';
+  let space = false;
+  let owner = null;
+
+  // A collapsed space belongs to the first real whitespace in the gap.
+  // Synthetic gaps count toward the ratio but never anchor a paragraph.
+  visitSource(root, node => {
+    if (!node) {
+      space = true;
+      return;
+    }
+    const text = node.nodeValue.replace(/\s+/g, ' ');
+    if (text.startsWith(' ')) {
+      space = true;
+      owner ||= node;
+    }
+    const value = text.trim();
+    if (!value) return;
+    if (space && fullText) {
+      if (owner) runs.push({ node: owner, start: fullText.length, end: fullText.length + 1 });
+      fullText += ' ';
+    }
+    const start = fullText.length;
+    fullText += value;
+    runs.push({ node, start, end: fullText.length });
+    space = text.endsWith(' ');
+    owner = space ? node : null;
+  });
+
+  // Keep the importer's order of operations for sources with cleanup syntax.
+  if (/attr\(href\)|\[\[|reading time:|url:|name:|\||thought and opinion|·$/i.test(fullText)) {
+    const detailed = detailedSnapshot(root);
+    runs.length = 0;
+    detailed.units.forEach(({ node }, index) => {
+      if (!node) return;
+      const last = runs[runs.length - 1];
+      if (last?.node === node && last.end === index) last.end++;
+      else runs.push({ node, start: index, end: index + 1 });
+    });
+    fullText = detailed.fullText;
+  }
+  return { fullText, runs };
 };
 
 export const resolveExactArticlePassage = (fullText = '', anchor = null) => {
@@ -187,7 +234,7 @@ export const resolveExactArticlePassage = (fullText = '', anchor = null) => {
 
 export const markExactArticlePassage = (root, anchor) => {
   if (!root) return { status: 'missing' };
-  const snapshot = canonicalArticleSnapshot(root);
+  const snapshot = detailedSnapshot(root);
   const resolved = resolveExactArticlePassage(snapshot.fullText, anchor);
   if (resolved.status !== 'found') return resolved;
   const segments = [];

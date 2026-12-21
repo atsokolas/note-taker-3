@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../api';
-import { getArticleReadingState } from '../api/articleReadingState';
+import { resumeReadingPlace } from '../api/articleReadingState';
 import { getAuthHeaders } from './useAuthHeaders';
 import { endPerfTimer, logPerf, startPerfTimer } from '../utils/perf';
 import { normalizeHighlights } from '../utils/highlightModel';
@@ -26,18 +26,6 @@ export const classifyArticleDetailError = (error) => {
   };
 };
 
-// Limit how long Resume can hold the text, including any backend wake-up retries.
-const resumePlace = (articleId, controller) => {
-  const { signal } = controller;
-  const cancelled = new Promise(resolve => {
-    signal.addEventListener('abort', () => resolve(null), { once: true });
-  });
-  const timer = setTimeout(() => controller.abort(), 3000);
-  return Promise.race([getArticleReadingState(articleId, signal), cancelled])
-    .catch(() => null)
-    .finally(() => clearTimeout(timer));
-};
-
 const useArticleDetail = (articleId, options = {}) => {
   const { enabled = true, showTextFirst = false } = options;
   const scope = getStoredAuthScope();
@@ -58,7 +46,7 @@ const useArticleDetail = (articleId, options = {}) => {
     if (!articleId || !enabled) return;
     const requestId = ++requestSequence.current;
     placeRequest.current?.abort();
-    const controller = resume.current ? new AbortController() : null;
+    const { controller, place } = resume.current ? resumeReadingPlace(articleId) : {};
     placeRequest.current = controller;
     const current = () => requestSequence.current === requestId && scope === getStoredAuthScope();
     const startedAt = startPerfTimer();
@@ -76,7 +64,6 @@ const useArticleDetail = (articleId, options = {}) => {
       const references = api.get(`/api/articles/${articleId}/backlinks`, getAuthHeaders())
         .then(res => res.data || { notebookBlocks: [], collections: [] })
         .catch(() => ({ notebookBlocks: [], collections: [] }));
-      const place = controller ? resumePlace(articleId, controller) : undefined;
       const source = api.get(`/articles/${articleId}`, getAuthHeaders());
       const marks = api.get(`/api/articles/${articleId}/highlights`, getAuthHeaders()).catch(() => ({ data: [] }));
       const [response, initialPlace] = await Promise.all([source, place]);

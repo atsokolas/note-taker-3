@@ -25,16 +25,14 @@ const sourceText = (fragment) => {
 };
 const insideControl = (node) => (node?.nodeType === 1 ? node : node?.parentElement)?.closest(READER_CONTROLS);
 
-const buildAnchor = (container, range, rawText) => {
-  const containerText = sourceText(container.cloneNode(true));
-  const trimmedText = rawText.trim();
-  if (!trimmedText) return null;
+const buildAnchor = (container, range, rawText, trimmedText, hasControls) => {
+  const containerText = hasControls ? sourceText(container.cloneNode(true)) : container.textContent;
 
   const leadingWhitespace = rawText.length - rawText.trimStart().length;
   const preRange = document.createRange();
   preRange.selectNodeContents(container);
   preRange.setEnd(range.startContainer, range.startOffset);
-  const baseOffset = sourceText(preRange.cloneContents()).length;
+  const baseOffset = (hasControls ? sourceText(preRange.cloneContents()) : preRange.toString()).length;
   const startOffset = baseOffset + leadingWhitespace;
   const endOffset = startOffset + trimmedText.length;
 
@@ -103,12 +101,13 @@ const useTextSelection = ({ containerRef, menuRef, minLength = 3 }) => {
     if (!container.contains(range.commonAncestorContainer)) return close();
 
     if (insideControl(range.startContainer)) return close();
-    const rawText = sourceText(range.cloneContents());
+    const hasControls = Boolean(container.querySelector(READER_CONTROLS));
+    const rawText = hasControls ? sourceText(range.cloneContents()) : range.toString();
     const trimmedText = rawText.trim();
     if (trimmedText.length < minLength) return close();
 
     const rect = range.getBoundingClientRect();
-    const anchor = buildAnchor(container, range, rawText);
+    const anchor = buildAnchor(container, range, rawText, trimmedText, hasControls);
 
     return setSelectionState({
       isOpen: true,

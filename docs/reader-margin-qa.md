@@ -74,3 +74,29 @@ The browser comparison used optimized builds against `12687317` on macOS arm64. 
 Times are medians of four paired batch averages after one warm-up pair. Use 40, 8 and 3 renders per batch for 60, 400 and 1,200 paragraphs respectively. The full HTML render includes sanitization and serialization. Both timings exclude loading the source, React updates, reading-position restoration and browser paint. Use the text walk count as the regression check. Wall times depend on the device.
 
 For the Library Resume check, use the same long fixture with local responses and measure from the click to the first animation frame containing highlight markup. After one warm-up pair, the median of five paired opens with 200 highlights fell from 379 to 199 ms in Chromium and from 465 to 158 ms in WebKit. The saved paragraph can appear earlier than the highlights. On the seven-highlight fixture with the original simulated network delays, this measure stayed essentially flat at 486 to 485 ms in Chromium and 471 ms in both WebKit runs. These results cover the local build with fixture data.
+
+## Resume and selection after #812
+
+Compare optimized builds against `47e7789e` at 1920 × 900. Use the numbered paragraphs above with the saved sentence at 65% through the article. Open it from Library six times per case, returning to the shelf between opens. Keep the first open for layout checks. Report the median of the next five, timed from click to the first sampled animation frame with the saved paragraph in view. The short article uses seven highlights and simulated delays of 320 ms for the article and 450 ms for the place. The longer articles use local responses without added delay.
+
+| Fixture | Chromium before → after (ms) | WebKit before → after (ms) |
+| --- | ---: | ---: |
+| Short, immediate click | 489 → 465 | 473 → 465 |
+| Short, 120 ms between pointer down and release | 473 → 344 | 474 → 341 |
+| 400 paragraphs, 100 highlights | 67 → 49 | 70 → 51 |
+| 1,200 paragraphs, 200 highlights | 142 → 76 | 166 → 100 |
+
+The 120 ms press is excluded from both click timings. Starting the position lookup on press let it overlap the gesture. The server delays were unchanged. Check for exactly one reading-state GET and one article GET per open. Cancel a press and check that the article GET never starts. Pressing another source, changing session, saving progress or waiting three seconds must prevent reuse of the earlier lookup. Verify that books, writer lists and modified clicks keep their original destinations.
+
+For the first medium open, let the italic font load on demand. In WebKit the original build sampled one frame with the saved paragraph above the viewport. Across all 24 opens per browser in the new build, the target stayed in view on every sampled article frame. Scroll before fonts settle and check that the reader yields immediately. Replay highlight, Undo, failed save, keyboard actions, dragging, reload and passage jumps at 1440, 1320 and 430 px. These checks passed in Chromium and WebKit with fixture responses. Native Safari, live account sync and real network latency remain unverified.
+
+### Work inside the reader
+
+The long fixture produced 6,796 text runs for 218,400 UTF-16 units. Compare the old and new functions in the same rendered document at 5%, 33%, 65%, 83% and 97%. Alternate their order, discarding a warm-up pair. Use one fresh snapshot and paragraph anchor per position and ten quote preparations per position. Median times exclude scroll debounce, network, layout and showing the menu.
+
+| Work | Chromium before → after (ms) | WebKit before → after (ms) |
+| --- | ---: | ---: |
+| Prepare a saved position | 65.4 → 2.6 | 57 → 3 |
+| Prepare a selection and its context | 0.94 → 0.16 | 1.4 → 0.1 |
+
+Compare approximate matches at every whole percentage from 0 through 100. Check canonical text, character ownership and paragraph anchors across combinations of whitespace, emphasis, split highlights, comments, import syntax, emoji and reader controls. All 101 positions and 256 combinations matched in both engines. Imported text that needs cleanup and exact citation markup retain detailed character mapping. Selections in articles containing controls still use filtered copies to exclude private writing.

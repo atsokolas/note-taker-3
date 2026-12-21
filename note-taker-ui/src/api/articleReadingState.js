@@ -1,5 +1,5 @@
 import api from '../api';
-import { recordReadingProgress } from '../system/authScopedSnapshotCache';
+import { getReadingScope, recordReadingProgress } from '../system/authScopedSnapshotCache';
 import { getAuthHeaders } from '../hooks/useAuthHeaders';
 
 export const getArticleReadingState = async (articleId, signal) =>
@@ -9,6 +9,45 @@ export const getArticleReadingState = async (articleId, signal) =>
       { ...getAuthHeaders(), signal }
     )
   ).data?.readingState || null;
+
+// A press can start the read-only place lookup. Only an actual open may
+// request the article, because that endpoint records a visit.
+let pressed;
+
+const requestPlace = articleId => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const timer = setTimeout(() => controller.abort(), 3000);
+  const cancelled = new Promise(resolve => {
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      if (pressed?.controller === controller) pressed = null;
+      resolve(null);
+    }, { once: true });
+  });
+  const place = Promise.race([getArticleReadingState(articleId, signal), cancelled])
+    .catch(() => {
+      // A failed press must leave activation free to retry.
+      controller.abort();
+      return null;
+    });
+  return { articleId, scope: getReadingScope(), controller, place };
+};
+
+export const cancelReadingPress = () => pressed?.controller.abort();
+
+export const prepareReadingPlace = articleId => {
+  cancelReadingPress();
+  pressed = requestPlace(articleId);
+};
+
+export const resumeReadingPlace = articleId => {
+  const request = pressed;
+  pressed = null;
+  if (request?.articleId === articleId && request.scope === getReadingScope()) return request;
+  request?.controller.abort();
+  return requestPlace(articleId);
+};
 
 export const saveArticleReadingState = async (
   articleId,

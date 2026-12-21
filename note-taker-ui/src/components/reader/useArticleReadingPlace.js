@@ -187,6 +187,8 @@ export default function useArticleReadingPlace({
           }
           if (Math.abs(initial.getBoundingClientRect().top - top) > 1) align();
         };
+        // WebKit can swap the italic face before the first resize callback.
+        document.fonts?.ready?.then(() => stabilize?.());
         const reader = root.parentElement;
         if (reader) changes.observe(reader, { childList: true });
         if (reader && typeof ResizeObserver !== 'undefined') {
