@@ -108,8 +108,7 @@ body.noeis-editorial .passage-door {
 }
 
 body.noeis-editorial .article-reader:not([data-read-fresh]) .article-reader-content mark.highlight {
-  --wash: color-mix(in srgb, var(--highlight-color) calc(68% + var(--ink-deepen, 0%)), transparent);
-  background: linear-gradient(179.6deg, transparent 3%, var(--wash) 10% 92%, transparent 99%) !important;
+  background: linear-gradient(179.6deg, transparent 3%, var(--highlight-wash) 10% 92%, transparent 99%) !important;
   border-radius: 4px 2px 5px 2px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;

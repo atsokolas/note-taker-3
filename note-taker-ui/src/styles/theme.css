@@ -3056,6 +3056,11 @@ body.noeis-editorial :is(.connections-approval-card, .agent-task-run-card) > .se
   margin: 24px 0 12px;
 }
 
+.article-reader-content mark.highlight {
+  --highlight-wash: color-mix(in srgb, var(--highlight-color, #f6e27a) calc(68% + var(--ink-deepen, 0%)), transparent);
+  background: var(--highlight-wash) !important;
+}
+
 .article-reader-content .is-cited-passage,
 .article-cited-passage.is-cited-passage {
   outline: 1px solid color-mix(in srgb, var(--wiki-warm-accent) 55%, transparent);
