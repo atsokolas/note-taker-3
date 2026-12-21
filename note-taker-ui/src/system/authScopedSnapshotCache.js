@@ -43,7 +43,7 @@ export const getEditionScope = () => `${getLibraryScope()}:${editionRevision}`;
 
 // Reading further changes Resume and today's shelf, without discarding the catalogue.
 export const recordReadingProgress = () => { readingRevision += 1; };
-const getReadingScope = () => [getLibraryScope(), readingRevision, new Date().toDateString()].join(':');
+export const getReadingScope = () => [getLibraryScope(), readingRevision, new Date().toDateString()].join(':');
 
 // The collection can change outside Library, including from an import or an issue.
 export const recordLibraryWrite = ({ method, url = '' } = {}) => {

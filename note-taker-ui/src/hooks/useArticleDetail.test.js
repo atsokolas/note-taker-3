@@ -1,5 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import api from '../api';
+import { cancelReadingPress } from '../api/articleReadingState';
+import { readingLink } from '../components/library/readingModel';
+import { endSession, recordReadingProgress } from '../system/authScopedSnapshotCache';
 import useArticleDetail, { classifyArticleDetailError } from './useArticleDetail';
 
 jest.mock('../api', () => ({ get: jest.fn() }));
@@ -64,6 +67,82 @@ describe('useArticleDetail', () => {
 
     await act(async () => { answerLinks({ data: { notebookBlocks: [], collections: [{ _id: 'c1' }] } }); });
     expect(result.current.references.collections).toEqual([{ _id: 'c1' }]);
+  });
+
+  describe('Resume presses', () => {
+    const path = '/api/articles/a1/reading-state';
+    const link = readingLink({ id: 'a1', ratio: 0.6 });
+    const press = () => link.onPointerDown({ type: 'pointerdown', button: 0 });
+    const open = () => renderHook(() => useArticleDetail('a1', link.state));
+    const lookups = () => api.get.mock.calls.filter(([url]) => url.endsWith('/reading-state'));
+    beforeEach(() => {
+      api.get.mockImplementation(async url => {
+        if (url.endsWith('/reading-state')) return { data: { readingState: { visit: lookups().length } } };
+        return url === '/articles/a1' ? articleResponse('a1') : supportingResponse(url);
+      });
+    });
+    afterEach(cancelReadingPress);
+
+    it.each(['pointer', 'Enter'])('starts only the place on %s and consumes it once', async input => {
+      if (input === 'pointer') press();
+      else link.onKeyDown({ type: 'keydown', key: 'Enter' });
+      expect(api.get.mock.calls.map(([url]) => url)).toEqual([path]);
+      const first = open();
+      await waitFor(() => expect(first.result.current.initialPlace).toEqual({ visit: 1 }));
+      expect(lookups()).toHaveLength(1);
+      first.unmount();
+      const second = open();
+      await waitFor(() => expect(second.result.current.initialPlace).toEqual({ visit: 2 }));
+    });
+
+    it.each([
+      ['cancellation', link.onPointerCancel],
+      ['new session', endSession],
+      ['saved progress', recordReadingProgress]
+    ])('discards an old place after %s', async (_, invalidate) => {
+      press();
+      const signal = lookups()[0][1].signal;
+      invalidate();
+      const { result } = open();
+      expect(signal.aborted).toBe(true);
+      await waitFor(() => expect(result.current.initialPlace).toEqual({ visit: 2 }));
+    });
+
+    it('expires even a completed lookup when a press never opens the reader', async () => {
+      jest.useFakeTimers();
+      try {
+        await act(async () => { press(); });
+        jest.advanceTimersByTime(3000);
+        expect(lookups()[0][1].signal.aborted).toBe(true);
+        expect(api.get).toHaveBeenCalledTimes(1);
+        const { result } = open();
+        await waitFor(() => expect(result.current.initialPlace).toEqual({ visit: 2 }));
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('never reuses a different article or a failed press', async () => {
+      readingLink({ id: 'a2', ratio: 0.1 }).onPointerDown({ type: 'pointerdown', button: 0 });
+      const first = open();
+      await waitFor(() => expect(first.result.current.initialPlace).toEqual({ visit: 2 }));
+      first.unmount();
+      api.get.mockRejectedValueOnce(new Error('offline'));
+      await act(async () => { press(); });
+      const second = open();
+      await waitFor(() => expect(second.result.current.initialPlace).toEqual({ visit: 4 }));
+    });
+
+    it('ignores modified presses, secondary input, new articles, books and writer lists', () => {
+      link.onPointerDown({ type: 'pointerdown', button: 0, metaKey: true });
+      link.onPointerDown({ type: 'pointerdown', button: 1 });
+      link.onKeyDown({ type: 'keydown', key: 'Tab' });
+      link.onKeyDown({ type: 'keydown', key: 'Enter', repeat: true });
+      expect(api.get).not.toHaveBeenCalled();
+      for (const item of [{ ratio: 0 }, { book: true }, { writer: { _id: 'a1' } }]) {
+        expect(readingLink({ id: 'a1', ratio: 0.6, ...item }).onPointerDown).toBeUndefined();
+      }
+    });
   });
 
   it('requests the place with the article and opens both together ahead of slow marks', async () => {

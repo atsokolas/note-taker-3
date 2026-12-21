@@ -37,30 +37,31 @@ export const anchorForReadingNode = (
   node,
   snapshot = canonicalArticleSnapshot(root)
 ) => {
-  const indices = [];
-  snapshot.units.forEach((unit, index) => {
-    if (unit.node && node.contains(unit.node)) indices.push(index);
-  });
-  if (!indices.length) return null;
-  return passageAnchorAt(snapshot, indices[0], indices[indices.length - 1] + 1);
+  let start, end;
+  for (const run of snapshot.runs) {
+    if (node.contains(run.node)) {
+      start ??= run.start;
+      end = run.end;
+    } else if (start !== undefined) break;
+  }
+  return start === undefined ? null : passageAnchorAt(snapshot, start, end);
 };
+
+const passageAt = (snapshot, start, end = snapshot.fullText.length) =>
+  snapshot.runs.find(run => run.end > start && run.start < end)
+    ?.node.parentElement?.closest(READING_PASSAGES);
 
 export const resolveReadingPlace = (root, place, suppliedSnapshot) => {
   if (!root || !place?.anchor) return null;
   const snapshot = suppliedSnapshot || canonicalArticleSnapshot(root);
   const resolved = resolveExactArticlePassage(snapshot.fullText, place.anchor);
   if (resolved.status === 'found') {
-    const unit = snapshot.units
-      .slice(resolved.start, resolved.end)
-      .find((item) => item.node);
-    const node = unit?.node?.parentElement?.closest(READING_PASSAGES);
+    const node = passageAt(snapshot, resolved.start, resolved.end);
     if (node && root.contains(node)) return { node, exact: true };
   }
   if (!Number.isFinite(place.ratio) || place.ratio < 0 || place.ratio > 1)
     return null;
-  const target = Math.floor(snapshot.units.length * place.ratio);
-  const unit = snapshot.units.slice(target).find((item) => item.node);
-  const node = unit?.node?.parentElement?.closest(READING_PASSAGES);
+  const node = passageAt(snapshot, Math.floor(snapshot.fullText.length * place.ratio));
   return node && root.contains(node) ? { node, exact: false } : null;
 };
 
@@ -83,10 +84,7 @@ export const previewPassage = (
   if (query) {
     const at = snapshot.fullText.toLowerCase().indexOf(query.toLowerCase());
     if (at >= 0) {
-      const node = snapshot.units
-        .slice(at)
-        .find((unit) => unit.node)
-        ?.node.parentElement.closest(READING_PASSAGES);
+      const node = passageAt(snapshot, at);
       return node
         ? anchorForReadingNode(root, node, snapshot)
         : passageAnchorAt(

@@ -66,3 +66,25 @@ test('the stopped line names the day the way a person would', () => {
   expect(stoppedHereLine(new Date(2026, 9, 6, 12), { now, exact: false })).toBe('You stopped near here on Tuesday.');
   expect(stoppedHereLine(null)).toBe('You stopped here.');
 });
+
+test('a saved place maps text runs across ink, emphasis and synthetic gaps', () => {
+  const lead = 'a'.repeat(12000);
+  const root = rootFor('<p>' + lead + '</p><p>re<mark class="highlight" data-highlight-id="h">ad</mark>er\t  📚<em>here</em></p>');
+  const snapshot = canonicalArticleSnapshot(root);
+  expect(snapshot.fullText).toBe(lead + ' reader 📚 here');
+  expect(snapshot.runs).toHaveLength(5);
+  const target = root.lastElementChild;
+  const anchor = anchorForReadingNode(root, target, snapshot);
+  expect(anchor).toMatchObject({ text: 'reader 📚 here', startOffsetApprox: lead.length + 1 });
+  const ratio = (lead.length + 0.5) / snapshot.fullText.length;
+  expect(resolveReadingPlace(root, { anchor: { ...anchor, text: 'removed' }, ratio }, snapshot))
+    .toEqual({ node: target, exact: false });
+});
+
+test('import cleanup preserves the same canonical text and destination', () => {
+  const root = rootFor('<p>Name: [[Margin of Safety]] ( attr(href) ) | Reading Time: 2 minutes</p><p>Last | line</p>');
+  const snapshot = canonicalArticleSnapshot(root);
+  expect(snapshot.fullText).toBe('Margin of Safety Last · line');
+  const anchor = anchorForReadingNode(root, root.lastElementChild, snapshot);
+  expect(resolveReadingPlace(root, { anchor }, snapshot)).toEqual({ node: root.lastElementChild, exact: true });
+});

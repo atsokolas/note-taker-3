@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
+import { cancelReadingPress, prepareReadingPlace } from '../../api/articleReadingState';
 import { getReadingList } from '../../api/readingRoom';
 import { createReadingSnapshot } from '../../system/authScopedSnapshotCache';
 import { currentAccountId } from '../../utils/browserScope';
@@ -27,10 +28,20 @@ export const useReading = () => {
   return { ...(account === result.account ? result : {}), refresh, applyOrder };
 };
 
-export const readPath = item => {
-  if (item.book) return '/books/' + item.id;
-  if (item.writer && item.id === item.writer._id) return '/library/writers/' + item.id + '?open=next';
-  return buildCanonicalArticlePath(item.id);
+export const readingLink = item => {
+  const state = { resumeReading: true };
+  if (item.book) return { to: '/books/' + item.id, state };
+  if (item.writer && item.id === item.writer._id) {
+    return { to: '/library/writers/' + item.id + '?open=next', state };
+  }
+  const link = { to: buildCanonicalArticlePath(item.id), state };
+  if (!item.ratio) return link;
+  const prepare = event => {
+    if (event.isPrimary === false || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.type === 'keydown' ? event.key !== 'Enter' || event.repeat : event.button !== 0) return;
+    prepareReadingPlace(item.id);
+  };
+  return { ...link, onPointerDown: prepare, onPointerCancel: cancelReadingPress, onKeyDown: prepare };
 };
 
 export const duration = item => {

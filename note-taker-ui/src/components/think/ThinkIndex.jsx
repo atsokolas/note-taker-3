@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { questionSources } from '../../api/readingRoom';
 import { ReadingItemMove } from '../library/ReadingMove';
-import { readPath, duration } from '../library/readingModel';
+import { readingLink, duration } from '../library/readingModel';
 import '../../styles/reading.css';
 import ThinkMark from './ThinkMark';
 import { STAGES, dayLabel, stageLine } from './notebook/notebookStages';
@@ -88,7 +88,7 @@ const ThinkIndex = ({ view, items, onOpen, onName, creating, restoring }) => {
                 </svg>
                 {sources[item.id].map(source => (
                   <span className="reading-line" key={source.id}>
-                    <Link to={readPath(source)} state={{ resumeReading: true }}>
+                    <Link {...readingLink(source)}>
                       <span>{source.title}<small>{source.reason || source.by}</small></span>
                       <small>{duration(source)}</small>
                     </Link>

@@ -9,7 +9,7 @@ import { ReadingItemMove } from './ReadingMove';
 import LibraryPasteLink from './LibraryPasteLink';
 import WriterCover from './WriterCover';
 import { lastDay } from './Writers';
-import { duration, readPath } from './readingModel';
+import { duration, readingLink } from './readingModel';
 import { readingSections } from './LibraryLinks';
 
 function Contents({ writer }) {
@@ -75,7 +75,7 @@ export default function Reading({ shelves }) {
         return <ReadingRow key={id} item={item} lane={lane} index={index} count={rows.length} fading={aging} drop={drop}>
           {writer && <Link className="reading-cover" aria-label={writer.name + ' contents'} to={'/library/writers/' + writer._id}><WriterCover name={writer.name} /></Link>}
           <div className="reading-title">
-            <Link to={readPath(item)} state={{ resumeReading: true }}>{item.title}</Link>
+            <Link {...readingLink(item)}>{item.title}</Link>
             <small>{writer ? writer.name + ', No. ' + writer.current.number + ' of ' + writer.count : item.via || item.reason || item.by}
               {aging && ' · ' + Math.floor(item.age * list.sawDays / 7) + ' weeks ago'}</small>
           </div>
@@ -86,7 +86,7 @@ export default function Reading({ shelves }) {
               : duration(item)}
           </span>
           {lane === 'reading' && <div className="reading-actions">
-            <Link to={readPath(item)} state={{ resumeReading: true }}>{ratio || item.book ? 'Resume' : 'Start reading'}</Link>
+            <Link {...readingLink(item)}>{ratio || item.book ? 'Resume' : 'Start reading'}</Link>
             {menu}
             {!item.book && <button type="button" onClick={() => act(() => writer ? markPieceRead(writer._id, writer.current.index) : setArticlePlacement(id, 'stream'), 'Marked as read.')}>Mark as read</button>}
           </div>}

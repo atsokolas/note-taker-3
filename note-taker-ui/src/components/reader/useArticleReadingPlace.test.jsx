@@ -299,3 +299,25 @@ test('Resume compensates for a late header only until the first input', async ()
     reader.remove();
   }
 });
+
+test.each([false, true])('font changes realign only before input (wheel %s)', async moved => {
+  const fonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+  let loaded;
+  const ready = new Promise(resolve => { loaded = resolve; });
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } });
+  const target = root.children[1];
+  const initialPlace = { anchor: anchorForReadingNode(root, target) };
+  try {
+    await open({ initialPlace });
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+    target.getBoundingClientRect = () => ({ top: 1300, bottom: 1350, height: 50 });
+    await act(async () => {
+      if (moved) window.dispatchEvent(new Event('wheel'));
+      loaded();
+    });
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(moved ? 1 : 2);
+  } finally {
+    if (fonts) Object.defineProperty(document, 'fonts', fonts);
+    else delete document.fonts;
+  }
+});

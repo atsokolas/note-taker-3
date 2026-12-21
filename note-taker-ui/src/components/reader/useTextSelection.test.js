@@ -45,6 +45,25 @@ describe('useTextSelection', () => {
     expect(result.current.selectionState.text).toBe('worth selecting');
   });
 
+  it('anchors a selection across markup without cloning ordinary articles', () => {
+    container.innerHTML = '<p>📚 Before  <em>selected</em> words  after</p>';
+    const paragraph = container.firstChild;
+    const range = document.createRange();
+    range.setStart(paragraph.firstChild, '📚 Before'.length);
+    range.setEnd(paragraph.lastChild, ' words  '.length);
+    range.getBoundingClientRect = () => ({ top: 200, left: 100, width: 300, height: 20 });
+    jest.spyOn(window, 'getSelection').mockReturnValue({ rangeCount: 1, getRangeAt: () => range });
+    const clone = jest.spyOn(container, 'cloneNode');
+    const contents = jest.spyOn(Range.prototype, 'cloneContents');
+    const { result } = setup();
+    mouseUp();
+    expect(result.current.selectionState.anchor).toEqual({
+      text: 'selected words', prefix: '📚 Before  ', suffix: '  after', startOffsetApprox: '📚 Before  '.length
+    });
+    expect(clone).not.toHaveBeenCalled();
+    expect(contents).not.toHaveBeenCalled();
+  });
+
   it('excludes inline controls and private pockets from quotations and source anchors', () => {
     container.innerHTML = '<p>Before.</p><div data-reader-control>Private words</div><p>An exact passage.<span data-reader-control><button>Open</button></span></p><p>After.</p>';
     const range = document.createRange();

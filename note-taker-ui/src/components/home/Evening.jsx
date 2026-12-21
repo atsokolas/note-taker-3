@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import RouteLoadingFallback from '../../layout/RouteLoadingFallback';
 import FirstReading from './FirstReading';
 import { ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from '../library/ReadingDrag';
-import { duration, eveningChoices, readPath } from '../library/readingModel';
+import { duration, eveningChoices, readingLink } from '../library/readingModel';
 import { ReadingItemMove } from '../library/ReadingMove';
 import { readingSections } from '../library/LibraryLinks';
 import lake from './lake.avif';
@@ -32,7 +32,7 @@ function Choice({ item, lane, rows, kept, refresh, drop }) {
       <Link to={'/library#' + section.id}>{section.label}</Link>
       <ReadingItemMove item={item} current={section} onMoved={refresh} />
     </div>
-    <h3><Link to={readPath(item)} state={{ resumeReading: true }}>{item.title}</Link></h3>
+    <h3><Link {...readingLink(item)}>{item.title}</Link></h3>
     <div className="reading-line">
       {author && <span>{author}</span>}
       {item.ratio > 0 && <span className="evening__progress">
@@ -42,7 +42,7 @@ function Choice({ item, lane, rows, kept, refresh, drop }) {
       {time && <span>{time}</span>}
     </div>
     {passage && <blockquote><q>{passage.text}</q></blockquote>}
-    <Link className="evening__resume" to={readPath(item)} state={{ resumeReading: true }}>
+    <Link className="evening__resume" {...readingLink(item)}>
       {started ? 'Resume reading' : 'Start reading'} <span aria-hidden="true">→</span>
     </Link>
   </ReadingRow>;
@@ -55,7 +55,7 @@ function HomeRows({ lane, rows, first, next, arranging, drop, refresh }) {
     const Title = item === next ? 'h4' : 'span';
     return <ReadingRow key={item.id} className="reading-line" item={item} lane={lane}
       index={index} count={rows.length} featured={item === next} drop={drop}>
-      <Link to={readPath(item)} state={{ resumeReading: true }}>
+      <Link {...readingLink(item)}>
         <Title>{item.title}</Title>
         {details && <small>{details}</small>}
       </Link>
