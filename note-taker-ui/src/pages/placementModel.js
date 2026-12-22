@@ -25,7 +25,7 @@ export const placementOf = (article = {}) => {
 };
 
 export const savedPlacement = article => ({
-  [PLACEMENT_LATER]: 'on your nightstand',
+  [PLACEMENT_LATER]: 'in Up next',
   [PLACEMENT_SET_ASIDE]: 'on your desk',
   reading: 'in Reading now',
   inbox: 'in your Inbox',

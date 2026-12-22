@@ -34,7 +34,7 @@ import { inkPencil } from '../../api/pencil';
 const QUIET = {
   'set-aside': 'A clear desk.',
   'for-now': 'Nothing read lately. What you save, read or mark stays here for a fortnight.',
-  underneath: 'Nothing has sunk yet. What you read stays on For now for a fortnight first.'
+  underneath: 'Nothing has sunk yet. What you read stays in Lately for a fortnight first.'
 };
 const LABELS = {
   unfiled: 'Unfiled',

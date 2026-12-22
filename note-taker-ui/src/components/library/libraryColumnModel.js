@@ -6,7 +6,7 @@ import { normalizeSpaces } from '../../utils/editorialText';
    and everything that sank beneath it, still there to find. */
 export const SHELVES = [
   ['kept', 'Kept'],
-  ['for-now', 'For now'],
+  ['for-now', 'Lately'],
   ['underneath', 'Underneath'],
   ['pencil', 'Read by agents']
 ];

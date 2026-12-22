@@ -374,3 +374,6 @@ body .reading-move > button[aria-disabled=true] { cursor: wait; }
 @container reading (max-width: 850px) {
   .reading-row :is(.reading-when, .reading-actions) { flex-wrap: wrap; gap: 0 var(--space-3); }
 }
+
+.home .evening__page small.reading-why, .reading-title small.reading-why, .evening__why { font-family: var(--font-serif); font-style: italic; font-size: 1rem; color: var(--noeis-ink-muted); }
+.evening__why { margin: var(--space-2) 0 0; text-align: center; }

@@ -182,7 +182,7 @@ const LaterPile = ({ articles, ledger = [], onSelect, onDone, onPlace, hinting }
       onDrop={drop.handleDrop}
     >
       {drop.intent ? <span role="status" className="sr-only">{drop.intent}</span> : null}
-      <p className="library-pile__eyebrow">Nightstand</p>
+      <p className="library-pile__eyebrow">Up next</p>
       {line ? <p className="library-pile__line">{line}</p> : null}
       <ul ref={listRef} className="library-pile__list">
         {articles.map((article) => (

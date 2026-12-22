@@ -41,6 +41,7 @@ function Choice({ item, lane, rows, kept, refresh, drop }) {
       </span>}
       {time && <span>{time}</span>}
     </div>
+    {item.reason && <p className="reading-why evening__why">{item.reason}</p>}
     {passage && <blockquote><q>{passage.text}</q></blockquote>}
     <Link className="evening__resume" {...readingLink(item)}>
       {started ? 'Resume reading' : 'Start reading'} <span aria-hidden="true">→</span>
@@ -58,6 +59,7 @@ function HomeRows({ lane, rows, first, next, arranging, drop, refresh }) {
       <Link {...readingLink(item)}>
         <Title>{item.title}</Title>
         {details && <small>{details}</small>}
+        {item.reason && <small className="reading-why">{item.reason}</small>}
       </Link>
       {arranging && <ReadingItemMove item={item} current={section} onMoved={refresh} />}
     </ReadingRow>;

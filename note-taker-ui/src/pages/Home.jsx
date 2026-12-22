@@ -82,7 +82,7 @@ function Depths({ home, keep, putAside, read }) {
 
       <section className="home__now" aria-labelledby="home-now">
         <div className="home__section-head">
-          <h2 id="home-now">For now</h2>
+          <h2 id="home-now">Lately</h2>
           <Link to="/library?scope=for-now">See recent reading <span aria-hidden="true">→</span></Link>
         </div>
         <ForNow works={home.forNow} empty="Nothing lately. What you read and mark rests here for a while, then sinks." />

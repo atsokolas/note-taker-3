@@ -15,7 +15,7 @@ export const waitingSince = (row, now = Date.now()) => {
   const when = now - since.getTime() > SEASON_DAYS * 86400000
     ? since.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
     : SEASONS[since.getMonth()];
-  return `On your nightstand since ${when}`;
+  return `In Up next since ${when}`;
 };
 
 export const hasWaitedLong = (row, now = Date.now()) =>

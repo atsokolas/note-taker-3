@@ -88,7 +88,7 @@ export default function EditionFinding({ editionId, item, number, section = '', 
             </button>
           )}
           {item.readerStatus === 'later' ? (
-            <Link to="/library?scope=later">On your nightstand</Link>
+            <Link to="/library?scope=later">In Up next</Link>
           ) : (
             <button disabled={Boolean(busy)} onClick={() => onAct(item.itemId, 'later')}>
               {busy === `${item.itemId}:later` ? 'Saving…' : 'Later'}
