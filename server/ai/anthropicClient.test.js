@@ -180,6 +180,21 @@ test('an answer cut at the context window reads as cut off', async () => {
   assert.strictEqual(completion.raw.choices[0].finish_reason, 'length');
 });
 
+test('thinking stays off until an effort is set, then Claude thinks at it', async () => {
+  claudeReply = { blocks: [{ type: 'text', text: 'Thought it through.' }] };
+  await client.chatComplete({ messages: [{ role: 'user', content: 'Hello' }] });
+  process.env.ANTHROPIC_EFFORT = 'low';
+  try {
+    await client.chatComplete({ messages: [{ role: 'user', content: 'Hello' }] });
+  } finally {
+    delete process.env.ANTHROPIC_EFFORT;
+  }
+  assert.deepStrictEqual(seen.claude.map(sent => [sent.body.thinking, sent.body.output_config]), [
+    [{ type: 'disabled' }, undefined],
+    [{ type: 'adaptive' }, { effort: 'low' }]
+  ]);
+});
+
 test('a revoked key falls back too', async () => {
   claudeReply = { status: 401, message: 'invalid x-api-key' };
   const completion = await client.chatComplete({ messages: [{ role: 'user', content: 'Hello' }] });

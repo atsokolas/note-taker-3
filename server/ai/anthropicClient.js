@@ -95,11 +95,16 @@ const toChatCompletion = (message) => {
 };
 
 // Sampling and reasoning hints are left behind: current Claude models refuse
-// temperature, and thinking stays off so the token caps each route sets go to
-// the answer, as they did when the same model came through OpenRouter.
+// temperature. Thinking stays off, so the token caps each route sets go to the
+// answer, until ANTHROPIC_EFFORT is set: then Claude thinks at that effort.
+// Models from Sonnet 5.6 on cannot turn thinking off and need it set.
 // Streamed and collected so long drafts never hit a response timeout. The
 // cache breakpoint follows the last block, so each step of a tool loop reads
 // the turns before it from cache instead of paying for them again.
+const thinkingFor = (effort = String(process.env.ANTHROPIC_EFFORT || '').trim()) => (effort
+  ? { thinking: { type: 'adaptive' }, output_config: { effort } }
+  : { thinking: { type: 'disabled' } });
+
 const requestAnthropic = async ({ token, model, timeoutMs, payload = {}, signal }) => {
   const tools = Array.isArray(payload.tools) && payload.tools.length ? toolsFor(payload.tools) : null;
   const { system, messages } = toMessagesRequest(payload.messages);
@@ -110,7 +115,7 @@ const requestAnthropic = async ({ token, model, timeoutMs, payload = {}, signal 
       cache_control: { type: 'ephemeral' },
       ...(system ? { system } : {}),
       messages,
-      thinking: { type: 'disabled' },
+      ...thinkingFor(),
       ...(tools ? { tools, tool_choice: toolChoiceFor(payload.tool_choice) || { type: 'auto' } } : {})
     }, { signal, timeout: timeoutMs }).finalMessage();
     // These arrive as a 200, sometimes after partial text.
