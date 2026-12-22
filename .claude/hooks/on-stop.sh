@@ -5,9 +5,10 @@
 cd "$CLAUDE_PROJECT_DIR" || exit 2
 
 head=$(git rev-parse HEAD)
-# Nothing new since the last pass, or nothing on this branch beyond main: no checks.
+# Nothing new since the last pass, or nothing on this branch beyond main: no
+# checks. Without a merge base to compare against, run them all.
 [ "$(cat /tmp/check.passed 2>/dev/null)" = "$head" ] && exit 0
-[ -z "$(git diff --name-only "$(git merge-base origin/main HEAD)" HEAD)" ] && exit 0
+base=$(git merge-base origin/main HEAD 2>/dev/null) && git diff --quiet "$base" HEAD && exit 0
 
 if bash scripts/check.sh > /tmp/check.log 2>&1 < /dev/null; then
   echo "$head" > /tmp/check.passed; rm -f /tmp/check.tries; exit 0
