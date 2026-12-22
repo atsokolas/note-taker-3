@@ -118,6 +118,12 @@
 .reading-why { margin: 0 0 20px; max-width: 62ch; font: italic 18px/1.5 var(--reading-serif); color: var(--reading-muted); }
 .reading-why cite { margin-left: .5em; font: normal 13px/1.4 var(--reading-sans); color: var(--reading-subtle); }
 .reading-why cite::before { content: '— '; }
+/* Up next, set as a quiet line wherever a finding is printed. */
+.edition-up-next { align-self: flex-start; margin: 4px 0 0; padding: 0; border: 0; background: none; font: 13px/1.4 var(--reading-sans); color: var(--reading-muted); text-decoration: underline; text-decoration-color: var(--reading-rule-strong); text-underline-offset: 3px; cursor: pointer; }
+.edition-up-next:hover, .edition-up-next:focus-visible { color: var(--reading-ink); text-decoration-color: currentColor; }
+.edition-up-next:disabled { cursor: default; opacity: .6; }
+.edition-up-next.is-added { text-decoration: none; color: var(--reading-ink); }
+.reading-actions .edition-up-next { margin: 0; padding: 0 12px; font-size: 15px; text-decoration: none; }
 /* The source: its name opens the original; what kind of source follows. */
 .reading-source { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0 0 18px; font: 14px/1.5 var(--reading-sans); color: var(--reading-muted); }
 .edition-reading .reading-source a { color: var(--reading-ink); text-decoration: underline; text-decoration-color: var(--reading-rule-strong); text-underline-offset: 3px; }
@@ -447,7 +453,7 @@
 .stand__number { grid-row: span 2; font: 800 24px/1.1 var(--noeis-font-editorial, Georgia, serif); color: var(--noeis-danger, #9b5a46); }
 .stand__contents li > a { font: 700 19px/1.25 var(--noeis-font-editorial, Georgia, serif); text-decoration: none; }
 .stand__contents li > a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.stand__contents .reading-source { grid-column: 2; margin: 2px 0 0; font-size: 13px; }
+.stand__contents :is(.reading-source, .edition-up-next) { grid-column: 2; justify-self: start; margin: 2px 0 0; font-size: 13px; }
 .stand__contents .reading-why { grid-column: 2; margin: 2px 0 0; max-width: 62ch; font: italic 16px/1.45 var(--reading-serif); color: var(--reading-muted); }
 .edition-reading .stand__feature h3 { margin: 6px 0 10px; font: 700 clamp(28px, 2.6vw, 40px)/1.05 var(--noeis-font-editorial, Georgia, serif); letter-spacing: -.02em; }
 .stand__feature h3 a { text-decoration: none; }
@@ -683,3 +689,7 @@
   .edition-press, .edition-stand__bar { display: none; }
   .edition-reading--index { display: block; }
 }
+
+/* A line of the finding standing in for a missing why is not the agent's voice. */
+.reading-why.reading-why--finding { font-style: normal; }
+.stand__contents li > .edition-up-next, .stand__feature .edition-up-next { font: 13px/1.4 var(--reading-sans); }

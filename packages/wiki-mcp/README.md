@@ -22,7 +22,9 @@ the difference between an edition and a newsletter. A section nobody filled is
 printed rather than dropped.
 
 An item can also carry what a reader weighs it by: a `plain` line, a `why`
-(a sentence on why you picked it for this reader), the `passage` it quotes
+(a sentence or two on why you picked it for this reader, naming something they
+already hold and what this adds to it; refile the same link to improve your
+own), the `passage` it quotes
 (checked word for word when the reader saves the source, and never shown as a
 quotation until it holds), its `sourceKind`, a
 `confidence`, and up to three `figures`, each of which must appear in the

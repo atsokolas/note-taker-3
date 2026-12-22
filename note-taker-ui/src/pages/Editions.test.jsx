@@ -548,8 +548,8 @@ it.each([false, true])('only marks a uniquely located checked passage in the sav
 it('Later calls the real API and a partial failure remains actionable', async () => {
   api.saveEditionItemLater.mockResolvedValue({ placed: false, edition: { ...edition, items: [{ ...item, savedArticleId: 'article' }] } });
   render(<Editions />); await screen.findByText(item.finding);
-  fireEvent.click(within(document.getElementById('edition-item-one')).getByRole('button', { name: 'Later' }));
-  expect(await screen.findByText(/could not put it on your nightstand/)).toBeVisible();
+  fireEvent.click(within(document.getElementById('edition-item-one')).getByRole('button', { name: '+ Up next' }));
+  expect(await screen.findByText(/could not add it to Up next/)).toBeVisible();
   expect(api.saveEditionItemLater).toHaveBeenCalledWith('e1', 'one');
   expect(screen.getByText(item.finding)).toBeVisible();
 });

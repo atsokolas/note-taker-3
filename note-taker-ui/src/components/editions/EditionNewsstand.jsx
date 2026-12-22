@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { costLine, coverFigure, frontPage, headlineOf, hasNew, issueLine, latestOf, sourcePath, updatedLine, windowLine } from '../../pages/editionModel';
 import { LeadReading, SourceLink, Why } from './EditionLayer';
+import UpNext from './UpNext';
 
 /* Each paper wears its own cover, in the house's own inks. */
 const COVERS = ['ink', 'thread', 'living', 'slate', 'danger'];
@@ -76,6 +77,7 @@ function Spread({ papers, paper, opened }) {
                     <Link to={findingPath(issue, item)}>{headlineOf(item)}</Link>
                     <SourceLink item={item} editionId={issue._id} />
                     <Why item={item} brief />
+                    <UpNext editionId={issue._id} item={item} />
                   </li>
                 ))}
               </ol>
@@ -84,6 +86,7 @@ function Spread({ papers, paper, opened }) {
                   <span className="front-kicker">The feature</span>
                   <h3><Link to={findingPath(issue, lead.item)}>{headlineOf(lead.item)}</Link></h3>
                   <LeadReading issue={issue} item={lead.item} />
+                  <UpNext editionId={issue._id} item={lead.item} />
                 </article>
               ) : null}
             </>

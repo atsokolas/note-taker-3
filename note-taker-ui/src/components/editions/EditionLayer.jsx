@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getEditionHeld } from '../../api/editions';
 import { buildPassagePath } from '../../utils/sourceRoutes';
-import { barsOf, dekOf, sourceNote, sourcePath } from '../../pages/editionModel';
+import { barsOf, dekOf, sourceNote, sourcePath, whyOf } from '../../pages/editionModel';
 import AgentMark from './AgentMark';
 import { agentOf } from './editionAgent';
 
@@ -12,13 +12,15 @@ import { agentOf } from './editionAgent';
  * optional, and a finding without them reads exactly as it always did.
  */
 
-/* Why the agent picked it for this reader, signed by the agent. */
+/* Why the agent picked it for this reader, signed by the agent. Set brief,
+   a line of the finding stands in when there is no reason, unsigned. */
 export function Why({ item, brief = false }) {
-  const text = brief ? dekOf(item) : item.why;
+  const why = whyOf(item);
+  const text = why || (brief ? dekOf(item) : '');
   if (!text) return null;
-  const agent = agentOf({ runtime: item.filedByRuntime, label: item.filedBy });
+  const agent = why && agentOf({ runtime: item.filedByRuntime, label: item.filedBy });
   return (
-    <p className="reading-why">
+    <p className={why ? 'reading-why' : 'reading-why reading-why--finding'}>
       {text}
       {agent ? <cite>{agent.name}</cite> : null}
     </p>

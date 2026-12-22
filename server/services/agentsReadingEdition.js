@@ -27,6 +27,8 @@ const itemFor = article => {
     url: article.url,
     sourceLabel: saver,
     finding: (passage ? passage.text.slice(0, LINE_CHARS) : opening(article.content)) || article.title,
+    // The agent's own reason, when it gave one on saving, is the why.
+    why: String(article.placementReason || '').trim().slice(0, 280),
     boundary: `${credit} You have not read it yourself yet.`
   };
 };
@@ -40,7 +42,7 @@ const fileAgentsReading = async ({ userId, models: { Article, Edition, AgentToke
     userId,
     'pencil.agent': { $nin: ['', null] },
     'pencil.at': { $gte: windowStart, $lt: new Date(windowEnd.getTime() + DAY_MS) }
-  }).sort({ 'pencil.at': -1 }).limit(ITEMS).select('_id title url content highlights pencil').lean()).filter(onTheWeb);
+  }).sort({ 'pencil.at': -1 }).limit(ITEMS).select('_id title url content highlights pencil placementReason').lean()).filter(onTheWeb);
   if (!read.length) return null;
 
   const { token, secret } = await connect({ AgentToken, userId });

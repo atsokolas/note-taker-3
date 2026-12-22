@@ -202,7 +202,10 @@ Noeis refuses an item without a boundary.
    When you looked at a section and nothing met your bar, say so in `checked`;
    a section you leave silent reads to the reader as "not reported".
    Help the reader weigh each finding: a `plain` line someone outside the field
-   would say, a `why` (a sentence or two on why you picked it for this reader),
+   would say, a `why` (a sentence or two on why you picked it for this reader:
+   name one thing they hold by its title, a source they saved or a page or view
+   they wrote, and say what this adds to it or cuts against; never restate the
+   finding; refile the same link to improve your own why),
    the `passage` it rests on (copied exactly; Noeis checks it word for word
    when the reader saves the source), its `sourceKind`, your `confidence`,
    and up to three `figures` it turns on, each written in the finding, passage

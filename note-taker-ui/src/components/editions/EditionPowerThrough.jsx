@@ -9,6 +9,7 @@ import EditionReadings from './EditionReadings';
 import SourcePeek from './SourcePeek';
 import { useEditionThoughts } from './ThoughtComposer';
 import useEditionArrivals from './useEditionArrivals';
+import { UP_NEXT, upNextPath } from './UpNext';
 
 const metaLine = (row) => [
   [row.profileLabel, issueLine(row)].filter(Boolean).join(' · '),
@@ -137,7 +138,7 @@ export default function EditionPowerThrough({ papers = [], paper = '', by = '', 
         <p className="power-through__receipt" role="status">
           {receipt.action === 'kept'
             ? <>Kept <i>{receipt.row.title}</i> in your Library.</>
-            : receipt.fromSetAside ? 'Moved from Set Aside to your nightstand.' : <>Put <i>{receipt.row.title}</i> on your nightstand.</>}
+            : receipt.fromSetAside ? `Moved from Set Aside to ${UP_NEXT}.` : <>Added <i>{receipt.row.title}</i> to {UP_NEXT}.</>}
         </p>
       ) : null}
       {undo ? (
@@ -180,7 +181,7 @@ export default function EditionPowerThrough({ papers = [], paper = '', by = '', 
             <button disabled={Boolean(busy)} onClick={() => choose(keep)}>
               <span>{row.savedArticleId ? 'Keep and clear' : 'Keep in Library'}</span><kbd>S</kbd>
             </button>
-            <button disabled={Boolean(busy)} onClick={() => choose(later)}><span>Later</span><kbd>L</kbd></button>
+            <button disabled={Boolean(busy)} onClick={() => choose(later)}><span>{UP_NEXT}</span><kbd>L</kbd></button>
             <button disabled={Boolean(busy)} onClick={() => choose(seen)}><span>Seen</span><kbd>E</kbd></button>
           </nav>
         </article>
@@ -196,7 +197,7 @@ export default function EditionPowerThrough({ papers = [], paper = '', by = '', 
         <span><kbd>J</kbd><kbd>K</kbd> Move</span>
         <span><kbd>O</kbd> Read it here</span>
         <span><kbd>Esc</kbd> Done for now</span>
-        <Link to="/library?scope=later">Open your nightstand</Link>
+        <Link to={upNextPath}>Open {UP_NEXT}</Link>
       </footer>
       {reading && row ? (
         <PowerPeek
