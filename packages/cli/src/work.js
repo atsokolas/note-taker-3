@@ -22,7 +22,8 @@ export const LAUNCH = {
   'claude-code': prompt => ['claude', ['-p', prompt,
     '--allowedTools', `${MCP}__*`,
     '--disallowedTools', 'WebFetch', 'WebSearch', ...UNWATCHED_OFF.map(name => `${MCP}__${name}`)]],
-  codex: prompt => ['codex', ['exec', '--skip-git-repo-check', prompt]]
+  codex: prompt => ['codex', ['exec', '--skip-git-repo-check', prompt]],
+  muse: prompt => ['muse', ['exec', prompt]]
 };
 
 export const promptFor = handoff => [

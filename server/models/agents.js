@@ -76,6 +76,8 @@ const agentTokenSchema = new mongoose.Schema({
   quotaWindowStartedAt: { type: Date, default: null },
   expiresAt: { type: Date, default: null, index: true },
   lastUsedAt: { type: Date, default: null },
+  // When it last asked what was handed to it: work waits until it asks.
+  checkedHandoffsAt: { type: Date, default: null },
   revokedAt: { type: Date, default: null },
   status: { type: String, enum: ['active', 'revoked'], default: 'active', index: true }
 }, { timestamps: true, addressedBy: ['hashedSecret', 'oauthFamilyId'] });

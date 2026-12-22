@@ -3,26 +3,23 @@ import { Link } from 'react-router-dom';
 import { cancelHandoff, getHandoff, readingAgents, requestReading, reviewReading } from '../../api/handoffs';
 import { formatSurfaceDate } from '../../utils/dateDisplay';
 import ReaderDetails from './ReaderDetails';
+import { waitingLine } from '../handoff/waitingLine';
 
 const CHECK_INTERVAL = 5000;
 const CHECK_LIMIT = 12;
 const PICKUP_INTERVAL = 30000;
 const isPending = handoff => ['waiting', 'taken'].includes(handoff?.status);
 
+// Whether a connection has ever asked Noeis for work: it only sees a request when it asks.
+const checked = ({ checkedAt }) => (checkedAt ? 'checked ' + formatSurfaceDate(checkedAt) : 'never checks for work');
+
 function readerOptions(readers) {
-  const counts = new Map();
-  for (const { label } of readers) counts.set(label, (counts.get(label) || 0) + 1);
   const seen = new Map();
-  return readers.map(({ id, label, work, lastUsedAt }) => {
-    let name = label;
-    if (counts.get(label) > 1) {
-      const used = lastUsedAt ? 'last used ' + formatSurfaceDate(lastUsedAt) : 'unused';
-      const detail = id === 'noeis' ? 'built in' : [work && 'Work', used].filter(Boolean).join(' · ');
-      name += ' · ' + detail;
-      const number = (seen.get(name) || 0) + 1;
-      seen.set(name, number);
-      if (number > 1) name += ' (' + number + ')';
-    }
+  return readers.map(({ id, label, work, checkedAt }) => {
+    let name = id === 'noeis' ? label + ' · built in, starts now' : [label, work && 'Work', checked({ checkedAt })].filter(Boolean).join(' · ');
+    const number = (seen.get(name) || 0) + 1;
+    seen.set(name, number);
+    if (number > 1) name += ' (' + number + ')';
     return <option key={id} value={id}>{name}</option>;
   });
 }
@@ -68,7 +65,7 @@ export function AskForReading({ articleId, again, onRequested }) {
         {choices ? 'Request reading' : again ? 'Ask again' : 'Ask my agent'}
       </button>}
       {choices && <button type="button" disabled={busy} onClick={() => { setChoices(null); setError(''); }}>Cancel</button>}
-      {choices && choices.readers.length > 0 && <small>Connected agents pick this up the next time they check their handoffs.</small>}
+      {choices && choices.readers.length > 0 && <small>An agent sees this the next time it checks Noeis. <Link to="/connections">Connect another</Link></small>}
       {error && <span role="alert">{error}</span>}
     </form>
   );
@@ -106,7 +103,7 @@ function Takeaways({ handoff, save, busy }) {
   );
 }
 
-export default function SecondReading({ articleId, latest, initial, hidden }) {
+export default function SecondReading({ articleId, latest, initial, hidden, onRequested = () => {} }) {
   const [handoff, setHandoff] = useState(initial);
   const [id, setId] = useState(latest);
   const [busy, setBusy] = useState(false);
@@ -168,12 +165,27 @@ export default function SecondReading({ articleId, latest, initial, hidden }) {
     }
   };
 
+  const wait = handoff?.status === 'waiting' ? waitingLine(handoff) : {};
+  const toNoeis = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      // One step on the server: the waiting request is called off only if Noeis takes it.
+      onRequested(await requestReading(articleId, 'noeis', Boolean(handoff.reading.detailed), { replace: true }));
+    } catch (err) {
+      setError(err.response?.data?.error || 'Noeis could not take it. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="second-reading" data-reader-control hidden={hidden} aria-label="Second reading">
       {!loaded && !error && <p role="status">Opening the second reading…</p>}
       {handoff?.reading.summary && <Takeaways handoff={handoff} save={save} busy={busy} />}
       {pending && <p role="status">
-        {handoff.status === 'taken' ? `${handoff.takenBy} is reading.` : `Waiting for ${handoff.reading.recipient} to pick this up.`}
+        {handoff.status === 'taken' ? `${handoff.takenBy} is reading.` : wait.text}
+        {wait.offer && <button disabled={busy} onClick={toNoeis}>Give it to Noeis</button>}
         <button disabled={busy} onClick={() => load(id)}>Check now</button>
         <button disabled={busy} onClick={() => save()}>Call it off</button>
       </p>}

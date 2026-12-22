@@ -1,4 +1,6 @@
 import {
+  TAKE_WORK,
+  connectCommand,
   createConnectionHandoff,
   projectAgentGrant,
   projectConnectionActivity,
@@ -169,5 +171,16 @@ describe('Connections production model', () => {
 
     expect(handoff.markdown).toContain("--label 'Research '\\''$(echo owned)'\\'''");
     expect(handoff.markdown).not.toContain('--label "Research');
+  });
+
+  it('connects an agent to take handed-off work, and says how it will hear of it', () => {
+    expect(connectCommand({ runtime: 'muse', scope: 'agent-write' })).toBe('noeis connect muse --scope read-write');
+    const handoff = createConnectionHandoff({ runtime: 'muse', scope: 'agent-write', task: TAKE_WORK, label: 'Muse' });
+    expect(handoff.markdown).toContain('noeis connect muse --scope read-write --label');
+    expect(handoff.markdown).toContain('noeis work muse --watch');
+    expect(createConnectionHandoff({ runtime: 'muse', scope: 'read', task: TAKE_WORK }).markdown).not.toContain('noeis work');
+    const now = new Date('2026-12-21T20:00:00Z');
+    expect(projectAgentGrant({ id: 'm', scopes: ['read', 'agent-write'] }, now).checksForWork).toMatch(/Never asked/);
+    expect(projectAgentGrant({ id: 'm', scopes: ['read', 'agent-write'], checkedHandoffsAt: '2026-12-21T19:58:00Z' }, now).checksForWork).toBe('Last asked 2m ago');
   });
 });

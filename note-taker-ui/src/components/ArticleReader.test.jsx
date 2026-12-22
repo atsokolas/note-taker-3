@@ -1,6 +1,7 @@
 import { act, fireEvent, render as renderSync, screen, waitFor, within } from '@testing-library/react';
 import ArticleReader from './ArticleReader';
 import SecondReading from './reader/SecondReading';
+import { waitingLine } from './handoff/waitingLine';
 import { getHandoff, readingAgents, requestReading, reviewReading } from '../api/handoffs';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import * as Router from 'react-router-dom';
@@ -163,7 +164,7 @@ describe('ArticleReader', () => {
 
   it('distinguishes same-name connections and submits the selected grant', async () => {
     readingAgents.mockResolvedValue({ ask: 'A brief summary.', detailedAsk: 'A detailed summary.', readers: [
-      { id: 'a', label: 'Muse', work: true, lastUsedAt: new Date().toISOString() },
+      { id: 'a', label: 'Muse', work: true, checkedAt: new Date().toISOString() },
       { id: 'b', label: 'Muse' }, { id: 'c', label: 'Muse' }, { id: 'd', label: 'Codex' }
     ] });
     requestReading.mockRejectedValueOnce(new Error('Offline'));
@@ -171,7 +172,7 @@ describe('ArticleReader', () => {
     fireEvent.click(screen.getByText('Ask my agent'));
     const chooser = await screen.findByLabelText('With');
     expect(Array.from(chooser.options, item => item.text)).toEqual([
-      'Muse · Work · last used just now', 'Muse · unused', 'Muse · unused (2)', 'Codex'
+      'Muse · Work · checked just now', 'Muse · never checks for work', 'Muse · never checks for work (2)', 'Codex · never checks for work'
     ]);
     fireEvent.change(chooser, { target: { value: 'c' } });
     expect(screen.getByText('A brief summary.')).toBeVisible();
@@ -180,6 +181,20 @@ describe('ArticleReader', () => {
     fireEvent.click(screen.getByText('Request reading'));
     expect(await screen.findByText(/Could not reach your agent/)).toBeVisible();
     expect(requestReading).toHaveBeenCalledWith('a1', 'c', true);
+  });
+
+  it('says whether the chosen agent has asked since, and offers Noeis when it will not come', () => {
+    const at = '2026-12-21T19:16:00Z';
+    const now = Date.parse(at) + 60 * 1000;
+    const base = { to: 'm', createdAt: at, reading: { recipient: 'Muse' } };
+    const never = waitingLine({ ...base, waitingOn: { label: 'Muse', checkedAt: null } }, now);
+    expect(never.text).toMatch(/Muse has never checked Noeis for work/);
+    expect(never.offer).toBe(true);
+    expect(waitingLine({ ...base, waitingOn: { label: 'Muse', gone: true } }, now)).toEqual({ text: 'Muse was disconnected, so nothing will pick this up.', offer: true });
+    const before = waitingLine({ ...base, waitingOn: { label: 'Muse', checkedAt: '2026-12-21T12:00:00Z' } }, now);
+    expect([before.text.includes("hasn't checked Noeis since you asked"), before.offer]).toEqual([true, false]);
+    expect(waitingLine({ ...base, waitingOn: { label: 'Muse', checkedAt: '2026-12-21T12:00:00Z' } }, now + 16 * 60 * 1000).offer).toBe(true);
+    expect(waitingLine({ ...base, to: 'noeis' }, now)).toEqual({ text: 'Noeis is starting.', offer: false });
   });
 
   it('stays responsive across a three-minute pickup without exhausting the request budget', async () => {

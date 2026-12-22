@@ -678,7 +678,7 @@ const ArticleReader = ({
           </ReaderDetails>
         </div>
       </div>
-      {latest && <SecondReading key={latest} articleId={articleId} latest={latest} initial={request} hidden={reading.readFresh} />}
+      {latest && <SecondReading key={latest} articleId={articleId} latest={latest} initial={request} hidden={reading.readFresh} onRequested={setRequested} />}
       {new URLSearchParams(location.search).has('searchMissing') ? <p role="status">The matching text could not be located in the readable source. Your source record is still here.</p> : null}
       {passageReturnStatus ? (
         <p className="status-message" role="status">{passageReturnStatus}</p>

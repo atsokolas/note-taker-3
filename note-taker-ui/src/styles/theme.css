@@ -975,9 +975,16 @@ body.noeis-editorial .palette-list {
   margin: 0;
 }
 
-.connections-paste-address code {
+.connections-paste-address code,
+.connections-own-line code {
   color: var(--text-primary);
   user-select: all;
+}
+
+.connections-own-line {
+  margin: 18px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
 }
 
 .connections-source-group + .connections-source-group {

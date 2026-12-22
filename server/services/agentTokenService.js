@@ -54,6 +54,7 @@ const sanitizeAgentToken = (doc = {}) => {
     quotaWindowStartedAt: object?.quotaWindowStartedAt || null,
     expiresAt: object?.expiresAt || null,
     lastUsedAt: object?.lastUsedAt || null,
+    checkedHandoffsAt: object?.checkedHandoffsAt || null,
     revokedAt: object?.revokedAt || null,
     status: object?.status || 'active',
     secretPrefix: object?.secretPrefix || '',

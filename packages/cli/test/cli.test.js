@@ -517,6 +517,42 @@ const run = async () => {
     }
   }
 
+  /* Muse Code is told through its own CLI, which validates the entry; and
+     with no NOEIS_CONFIG_DIR, each runtime keeps a token of its own, so
+     connecting Muse leaves the CLI's (and every other runtime's) alone. */
+  {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'noeis-own-token-test-'));
+    fs.mkdirSync(path.join(home, 'bin'));
+    const museLog = path.join(home, 'muse.log');
+    fs.writeFileSync(path.join(home, 'bin', 'muse'), `#!/bin/sh\necho "$@" >> ${museLog}\n`, { mode: 0o755 });
+    const root = path.join(home, '.config', 'noeis');
+    fs.mkdirSync(root, { recursive: true });
+    fs.writeFileSync(path.join(root, 'config.json'), JSON.stringify({ token: 'ntk_at_claude_code' }));
+    const out = makeIo();
+    await runCli(['connect', 'muse', '--scope', 'read-write', '--no-browser', '--api-url', 'https://api.test', '--app-url', 'https://noeis.example'], {
+      env: { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), PATH: path.join(home, 'bin') },
+      fetchImpl: connectFetch, io: out.io, sleep: async () => {}
+    });
+    const asked = fs.readFileSync(museLog, 'utf8').trim().split('\n');
+    assert.strictEqual(asked[0], 'mcp remove noeis-wiki --user');
+    const own = path.join(root, 'agents', 'muse');
+    const [, entry] = asked[1].match(/^mcp add-json noeis-wiki (\{.*\}) --user$/);
+    assert.deepStrictEqual(JSON.parse(entry), { type: 'stdio', command: 'noeis', args: ['mcp'], env: { NOEIS_CONFIG_DIR: own, NOEIS_API_URL: 'https://api.test' } });
+    assert(!asked[1].includes('ntk_at_'));
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8')).token, 'ntk_at_claude_code');
+    assert(JSON.parse(fs.readFileSync(path.join(own, 'config.json'), 'utf8')).token);
+    assert(out.stdout.includes('noeis work muse --watch'));
+
+    // Claude Code's reading hook saves with Claude Code's own connection.
+    fs.writeFileSync(path.join(home, 'bin', 'claude'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    await runCli(['connect', 'claude-code', '--scope', 'read-write', '--no-browser', '--api-url', 'https://api.test', '--app-url', 'https://noeis.example'], {
+      env: { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), PATH: path.join(home, 'bin') },
+      fetchImpl: connectFetch, io: makeIo().io, sleep: async () => {}
+    });
+    const hooks = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8')).hooks.PostToolUse;
+    assert.deepStrictEqual(hooks.map(entry => entry.hooks[0].command), [`NOEIS_CONFIG_DIR='${path.join(root, 'agents', 'claude-code')}' noeis save --hook`]);
+  }
+
   /* The hook hands the fetched URL to a save of its own and returns; what it
      cannot read it lets go. */
   const spawned = [];

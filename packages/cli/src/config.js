@@ -12,6 +12,13 @@ export const resolveConfigDir = ({ env = process.env } = {}) => (
 
 export const resolveConfigPath = (options = {}) => path.join(resolveConfigDir(options), 'config.json');
 
+/* Each connected runtime keeps its own token, so connecting one never swaps
+   another's connection out from under it (and with it the work handed to
+   it). An explicit NOEIS_CONFIG_DIR still names the one place to use. */
+export const agentEnv = (env = process.env, runtime = 'agent') => (env.NOEIS_CONFIG_DIR
+  ? env
+  : { ...env, NOEIS_CONFIG_DIR: path.join(resolveConfigDir({ env }), 'agents', runtime) });
+
 export const readConfig = ({ env = process.env } = {}) => {
   const configPath = resolveConfigPath({ env });
   try {

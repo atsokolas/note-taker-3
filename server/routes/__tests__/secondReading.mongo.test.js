@@ -20,7 +20,7 @@ test('a second reading is private, grounded in one saved article and reviewable 
   const article = await Article.create({ userId, title: 'Hours', url: 'https://example.org/hours', content });
   const other = await Article.create({ userId, title: 'Other', url: 'https://example.org/other', content: '<p>Other</p>' });
   const token = { userId, label: 'Codex', runtime: 'codex', scopes: ['agent-write'], hashedSecret: 'test', secretPrefix: 'test' };
-  const agent = await AgentToken.create(token);
+  const agent = await AgentToken.create({ ...token, lastUsedAt: new Date(Date.now() - 60_000) });
   await AgentToken.create({ ...token, hashedSecret: 'revoked', status: 'revoked' });
   await AgentToken.create({ ...token, hashedSecret: 'expired', expiresAt: new Date(0) });
   await AgentToken.create({ ...token, hashedSecret: 'read', scopes: ['read'] });
