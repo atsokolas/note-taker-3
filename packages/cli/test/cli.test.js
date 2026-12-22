@@ -542,6 +542,15 @@ const run = async () => {
     assert.strictEqual(JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8')).token, 'ntk_at_claude_code');
     assert(JSON.parse(fs.readFileSync(path.join(own, 'config.json'), 'utf8')).token);
     assert(out.stdout.includes('noeis work muse --watch'));
+
+    // Claude Code's reading hook saves with Claude Code's own connection.
+    fs.writeFileSync(path.join(home, 'bin', 'claude'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    await runCli(['connect', 'claude-code', '--scope', 'read-write', '--no-browser', '--api-url', 'https://api.test', '--app-url', 'https://noeis.example'], {
+      env: { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), PATH: path.join(home, 'bin') },
+      fetchImpl: connectFetch, io: makeIo().io, sleep: async () => {}
+    });
+    const hooks = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8')).hooks.PostToolUse;
+    assert.deepStrictEqual(hooks.map(entry => entry.hooks[0].command), [`NOEIS_CONFIG_DIR='${path.join(root, 'agents', 'claude-code')}' noeis save --hook`]);
   }
 
   /* The hook hands the fetched URL to a save of its own and returns; what it

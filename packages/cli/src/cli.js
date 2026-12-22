@@ -272,12 +272,15 @@ const addThroughCli = ({ target, server, env, io }) => {
    pencil on the "Read by agents" shelf, by a hook after each fetch. The hook
    hands the save off and returns at once, so a slow save never holds the
    agent up. */
+const quoteShell = value => `'${String(value).replace(/'/g, "'\\''")}'`;
 const READING_HOOK = 'noeis save --hook';
-const addClaudeCodeReadingHook = ({ env }) => {
+// The hook saves with the connection it was installed for, not whichever one the shell finds.
+const addClaudeCodeReadingHook = ({ env, configDir = '' }) => {
   const filePath = path.join(env.CLAUDE_CONFIG_DIR || path.join(env.HOME || os.homedir(), '.claude'), 'settings.json');
   const settings = safeReadJson(filePath);
-  const others = (settings.hooks?.PostToolUse || []).filter(entry => !entry.hooks?.some(hook => hook.command === READING_HOOK));
-  settings.hooks = { ...settings.hooks, PostToolUse: [...others, { matcher: 'WebFetch', hooks: [{ type: 'command', command: READING_HOOK }] }] };
+  const command = configDir ? `NOEIS_CONFIG_DIR=${quoteShell(configDir)} ${READING_HOOK}` : READING_HOOK;
+  const others = (settings.hooks?.PostToolUse || []).filter(entry => !entry.hooks?.some(hook => String(hook.command || '').endsWith(READING_HOOK)));
+  settings.hooks = { ...settings.hooks, PostToolUse: [...others, { matcher: 'WebFetch', hooks: [{ type: 'command', command }] }] };
   writeJsonFile(filePath, settings);
   return filePath;
 };
@@ -525,7 +528,7 @@ const runConnect = async (args, context) => {
   }
 
   const readingHook = runtime === 'claude-code' && requestedScopes.includes('agent-write') && !hasFlag(args, '--no-config')
-    ? addClaudeCodeReadingHook({ env: context.env || process.env })
+    ? addClaudeCodeReadingHook({ env, configDir: own.env === env ? '' : path.dirname(configPath) })
     : '';
 
   const scopeLabel = requestedScopes.includes('agent-write') ? 'read/write' : 'read-only';

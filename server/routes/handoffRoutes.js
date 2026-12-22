@@ -141,7 +141,9 @@ const buildHandoffRouter = ({
       ? 'This article is too long for a complete second reading.' : 'This article has no saved text to read.' });
     const previous = article.readingHandoff || null;
     if (previous && await Handoff.exists({ _id: previous, userId, finishedAt: null, cancelledAt: null })) {
-      return res.status(409).json({ error: 'An agent already has this article. Reload to see its progress.' });
+      // A request nobody has taken may be handed to someone else; only once the new reader is known good.
+      const replaced = req.body?.replace === true && await Handoff.updateOne({ _id: previous, userId, ...STATUS.waiting }, { $set: { cancelledAt: new Date() } });
+      if (!replaced?.modifiedCount) return res.status(409).json({ error: 'An agent already has this article. Reload to see its progress.' });
     }
     const h = await Handoff.create({ userId, ask: askFor(detailed), to, context: { kind: 'article', id, title: article.title },
       reading: { detailed, source: fingerprint(source), previous, recipient: reader.label } });

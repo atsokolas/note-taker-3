@@ -170,8 +170,8 @@ export default function SecondReading({ articleId, latest, initial, hidden, onRe
     setBusy(true);
     setError('');
     try {
-      await cancelHandoff(id);
-      onRequested(await requestReading(articleId, 'noeis', Boolean(handoff.reading.detailed)));
+      // One step on the server: the waiting request is called off only if Noeis takes it.
+      onRequested(await requestReading(articleId, 'noeis', Boolean(handoff.reading.detailed), { replace: true }));
     } catch (err) {
       setError(err.response?.data?.error || 'Noeis could not take it. Try again.');
     } finally {

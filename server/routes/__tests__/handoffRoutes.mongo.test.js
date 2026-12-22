@@ -112,12 +112,13 @@ test('real Mongo: the reader sees whether the agent they chose has asked for its
     const muse = await token({ label: 'Muse Code local', runtime: 'muse', lastUsedAt: new Date('2026-12-21T12:00:00Z') });
     await token({ label: 'Never called', runtime: 'agent' });
     const agents = { muse: { id: String(muse._id), label: muse.label, scopes: muse.scopes } };
+    let noeisReads = true;
 
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => { req.user = { id: String(userId) }; req.agentToken = agents[req.get('x-agent')]; next(); });
     const humanOnly = (req, res, next) => (req.agentToken ? res.status(403).end() : next());
-    app.use(buildHandoffRouter({ authenticateToken: (_req, _res, next) => next(), humanOnly, Handoff, AgentToken, Article, NotebookEntry, canRead: () => true }));
+    app.use(buildHandoffRouter({ authenticateToken: (_req, _res, next) => next(), humanOnly, Handoff, AgentToken, Article, NotebookEntry, canRead: () => noeisReads }));
     server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
     const call = async (path, { as, body } = {}) => {
       const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
@@ -146,6 +147,17 @@ test('real Mongo: the reader sees whether the agent they chose has asked for its
 
     await call(`/api/handoffs/${handed.id}/take`, { as: 'muse', body: {} });
     assert.equal((await call(`/api/handoffs/${handed.id}`)).waitingOn, undefined);
+
+    // Handing a waiting reading to Noeis instead calls the first off only once Noeis can take it.
+    const article = await Article.create({ userId, title: 'Class 11', url: 'https://example.com/c11', content: '<p>Competition is for losers.</p>' });
+    const first = await call(`/api/articles/${article._id}/readings`, { body: { to: String(muse._id) } });
+    noeisReads = false;
+    assert.equal((await call(`/api/articles/${article._id}/readings`, { body: { to: 'noeis', replace: true } })).code, 400);
+    assert.equal((await call(`/api/handoffs/${first.id}`)).status, 'waiting');
+    noeisReads = true;
+    assert.equal((await call(`/api/articles/${article._id}/readings`, { body: { to: 'noeis' } })).code, 409);
+    const instead = await call(`/api/articles/${article._id}/readings`, { body: { to: 'noeis', replace: true } });
+    assert.deepEqual([instead.code, instead.to, (await call(`/api/handoffs/${first.id}`)).status], [201, 'noeis', 'cancelled']);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await mongoose.disconnect();
