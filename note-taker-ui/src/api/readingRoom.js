@@ -22,7 +22,12 @@ export const explainBack = async (articleId, text) =>
 
 const reading = '/api/library/reading';
 export const getReadingList = async () => (await api.get(reading, getAuthHeaders())).data;
-export const orderReading = (lane, ids) => api.put(reading + '/order', { lane, ids }, getAuthHeaders());
+export const editUpNext = async (version, change) =>
+  (await api.post(reading + '/up-next', { version, ...change }, getAuthHeaders())).data;
+export const orderReading = async (lane, ids, version) => {
+  if (lane === 'next') return editUpNext(version, { ids });
+  await api.put(reading + '/order', { lane, ids }, getAuthHeaders());
+};
 export const declineWriter = site => api.put(reading + '/decline', { site }, getAuthHeaders());
 export const questionSources = async ids =>
   (await api.get(reading + '/questions?ids=' + ids.join(','), getAuthHeaders())).data;

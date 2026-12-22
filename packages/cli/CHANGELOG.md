@@ -2,6 +2,14 @@
 
 Releases of `@noeis/noeis-cli` on npm.
 
+## 0.1.16 (2026-12-22)
+
+- Read the shared Home and Library queue with `noeis up-next`. Use
+  `noeis up-next arrange` with the current version to prioritize unpinned
+  items. Use `noeis up-next undo` to reverse your connection’s latest edit.
+- Include the new Up next tools in `noeis mcp` through `@noeis/wiki-mcp` 0.5.4.
+- Support Muse and additional agent connections.
+
 ## 0.1.15 (2026-12-18)
 
 ### Added

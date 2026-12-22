@@ -61,6 +61,9 @@ Usage:
   noeis brief ["topic"] [--json]
   noeis search "what you want to find" [--limit n] [--json]
   noeis read <id> [--json]
+  noeis up-next [--json]
+  noeis up-next arrange <id...> --version n [--json]
+  noeis up-next undo --version n [--json]
   noeis save <url|file|-> [--later] [--title title] [--json]
   noeis save --hook    (an agent hook: saves the URL it just fetched)
   noeis note "text"|- [--title title] [--json]
@@ -646,6 +649,29 @@ export const runCli = async (argv = [], context = {}) => {
     const source = await client.read(positional[1]);
     if (json) printJson(source, io);
     else io.stdout.write(`${source.title}\n\n${source.text}\n`);
+    return;
+  } else if (command === 'up-next') {
+    const [, action, ...ids] = positional;
+    const path = '/api/library/reading/up-next';
+    if (!action) {
+      const queue = await client.request(path);
+      if (json) printJson(queue, io);
+      else {
+        io.stdout.write('Up next · version ' + queue.version + (queue.canUndo ? ' · undo available' : '') + '\n');
+        for (const item of queue.items) {
+          io.stdout.write((item.pinned ? '[Pinned] ' : '') + item.title + (item.minutes ? ' · ' + item.minutes + ' min' : '') + ' (' + item.id + ')\n');
+        }
+      }
+      return;
+    }
+    const version = optionValue(args, '--version');
+    if (!/^\d+$/.test(version) || !(action === 'undo' && !ids.length || action === 'arrange' && ids.length)) {
+      throw new NoeisCliError('Run noeis up-next first, then noeis up-next arrange <id...> --version n or noeis up-next undo --version n.');
+    }
+    const change = action === 'undo' ? { undo: true } : { ids };
+    const updated = await client.request(path, { method: 'POST', body: { version: Number(version), ...change } });
+    if (json) printJson(updated, io);
+    else io.stdout.write('Up next · version ' + updated.version + '\n');
     return;
   } else if (command === 'save' && hasFlag(args, '--hook')) {
     /* Called by an agent's hook with what it just fetched on standard input.

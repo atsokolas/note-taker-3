@@ -53,3 +53,27 @@ Across three loads per size and build, all five titles were eligible for renderi
 With a disposable local account, Chromium saved both lists directly from Home at 1440, 1320 and 430 pixels. Each within-list drag produced one order write and no Reading refetch. Escape cancelled desktop drags without writing. Both first titles matched after reload and in Library. Phone checks used simulated touch. In the production bundle with a mocked Reading API and service workers disabled, four Home moves each at 4 and 200 queued titles made one order write per move.
 
 Chromium rendered the three screens at all three widths. Separate browser sessions restored the same paragraph after moving from desktop to phone width and back. Real imports, dragging, declining the invitation, both Inbox decisions, Underneath retrieval, marking an essay read and a saved thought were exercised against a disposable Mongo replica set. The optimized UI build compiled successfully. Physical devices, production data, and outbound email were outside this run.
+
+## Shared Up next
+
+Home and Library use the same order. A pin reserves an item's current position during agent rearrangements. The reader can still move it, unpin it, or move it out of Up next. Undo reverses the latest pin or order edit, including one made by an agent. It survives reload. It does not reverse changing shelves, opening an article, or reading progress.
+
+1. With four queued articles A, B, C and D, open Home → Edit. Pin B and choose Done.
+2. On a regular Noeis MCP connection call `list_up_next`. Confirm B is pinned. Pass the returned version and only D's ID to `arrange_up_next`. The result should be D, B, A, C. Remaining titles retain their relative order. The equivalent CLI commands are `noeis up-next --json` and `noeis up-next arrange <id> --version <n>`.
+3. Return to Home, then reload. Check the agent name, pinned title and Undo. Undo restores A, B, C, D and B stays pinned. If the first manual order is undone, Home returns to the time budget when Reading now has no saved order either.
+4. On Library → Up next, move C up with the reorder menu. Check the agent sees A, C, B, D. Send the preceding version again. The API must return 409 and leave the queue intact. Undo the latest change, then check a second undo cannot replay it.
+5. Read access permits inspecting Up next. Writing requires agent-write. Agents cannot change pins, undo a different connection's edit or use the full reader endpoint. The restricted ChatGPT review profile keeps its existing tool list. The two new tools are available in the regular MCP server. Local CLI and stdio installs need updated packages.
+6. Test readiness with the API and UI together. Up next writes now use POST /api/library/reading/up-next with the observed version. Reading now keeps PUT /api/library/reading/order. Refresh older open tabs after deployment.
+
+Local replay used an optimized frontend, a disposable MongoDB database, fixture authentication and a real in-memory MCP connection to the local queue routes. Unrelated pages and account data were simulated. Chromium and WebKit passed at 1440, 1320 and 430 px, including the initial order, pin, agent change, return to Home, reload, Undo and Library reorder. Native Safari, installed agent connections and production accounts remain unverified.
+
+## Reading list performance
+
+Against d18c7de0, compare `readingList` with the same local MongoDB, account and clock in Node 22 on macOS arm64. Use 40 and 2,000 recent articles, each containing 600 repetitions of “word ”. Place every fifth article in Up next and the rest in the stream. Assign every fourth article to one feed. Stagger creation by one second. Alternate baseline and candidate order. Separate the first call from 25 warm pairs. Deep-compare every original response field, excluding only the new upNext metadata.
+
+| Articles | First baseline / new (ms) | Warm median baseline / new (ms) | Warm p95 baseline / new (ms) |
+| --- | ---: | ---: | ---: |
+| 40 | 17.35 / 4.92 | 2.70 / 2.18 | 7.19 / 6.21 |
+| 2,000 | 73.86 / 17.50 | 77.16 / 17.45 | 114.97 / 24.97 |
+
+First calls share a running database, so they are not independent cold starts. The old aggregate joined folders for every article. The current reader fetches the owner's feed names once alongside the account and positions. This adds a small query on full lists without feeds. The agent queue skips folders, Inbox and unrelated articles. The Mongo route test checks feed query count, ownership and labels. These measurements cover the server function only. Network and browser rendering were outside the timer.

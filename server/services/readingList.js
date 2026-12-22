@@ -1,3 +1,4 @@
+const { arrange, queueStatus } = require('./upNext');
 const { BOOK_URL } = require('./import/exportFiles');
 const { readingMinutes, lengthProjection, TONIGHT_MINUTES } = require('./nightstand');
 const { FINISHED, readWriters, writerView, siteOf } = require('./writerArchive');
@@ -40,37 +41,35 @@ const byPlace = rows => new Map(rows.map(place => [id(place.articleId), place]))
 const placesFor = (ArticleReadingState, userId, filter = {}) =>
   ArticleReadingState.find({ userId, ...filter }).select('articleId ratio visitedAt').lean().exec();
 
-// Keep the chosen order. Unranked arrivals follow in each list's usual order.
-const arrange = (rows, saved, direction) => {
-  const order = new Map((saved || []).map((key, index) => [id(key), index]));
-  const rank = item => order.get(item.id) ?? order.size;
-  rows.sort((a, b) => rank(a) - rank(b) || direction * (date(a.at) - date(b.at)) || a.id.localeCompare(b.id));
-  return order.has(rows[0]?.id);
-};
-
-const readingList = async ({ Article, ArticleReadingState, Writer, User }, userId, now = Date.now()) => {
+const readingList = async ({ Article, ArticleReadingState, Writer, User, Folder }, userId, now = Date.now(), queueOnly = false) => {
   const since = new Date(now - SAW_DAYS * DAY);
   const positions = placesFor(ArticleReadingState, userId, { ratio: { $gt: 0 } });
-  const [places, volumes, account] = await Promise.all([
+  const [places, volumes, account, feeds] = await Promise.all([
     positions,
-    readWriters({ Writer, Article, ArticleReadingState, userId, positions }),
-    User.findById(userId).select('readingOrder readingNowOrder declinedWriterSites').lean()
+    readWriters({ Writer, Article, ArticleReadingState, userId, positions, saveProgress: !queueOnly }),
+    User.findById(userId).select(queueOnly ? 'readingOrder upNext'
+      : 'readingOrder readingNowOrder declinedWriterSites upNext.version upNext.pins upNext.previous.agent').lean(),
+    queueOnly ? [] : Folder.find({ userId, asFeed: true }).select('name').lean()
   ]);
   const ribbonIds = volumes.map(({ writer }) => writer.pieces[writer.ribbon]?.articleId).filter(Boolean);
+  /** @type {object[]} */
+  const candidates = [
+    { placement: { $in: ['later', 'setAside'] } },
+    { _id: { $in: ribbonIds } }
+  ];
+  if (!queueOnly) candidates.push(
+    { placement: 'reading' },
+    { placement: 'inbox', placementAt: { $gte: since } },
+    { createdAt: { $gte: since } },
+    { _id: { $in: places.filter(p => p.ratio > 0 && p.ratio < FINISHED).map(p => p.articleId) } },
+    { url: BOOK_URL, 'highlights.page': { $exists: true } }
+  );
   const rows = await Article.aggregate([
-    { $match: { userId, ...visible, finishedOn: { $in: [null, ''] }, $or: [
-      { placement: { $in: ['later', 'setAside', 'reading'] } },
-      { placement: 'inbox', placementAt: { $gte: since } },
-      { createdAt: { $gte: since } },
-      { _id: { $in: ribbonIds } },
-      { _id: { $in: places.filter(p => p.ratio > 0 && p.ratio < FINISHED).map(p => p.articleId) } },
-      { url: BOOK_URL, 'highlights.page': { $exists: true } }
-    ] } },
-    { $project: { ...fields, folder: 1 } },
-    { $lookup: { from: 'folders', localField: 'folder', foreignField: '_id', pipeline: [
-      { $match: { userId, asFeed: true } }, { $project: { name: 1 } }
-    ], as: 'feed' } }
+    { $match: { userId, ...visible, finishedOn: { $in: [null, ''] }, $or: candidates } },
+    { $project: queueOnly ? fields : { ...fields, folder: 1 } }
   ]).option({ maxTimeMS: 10000 });
+  // Resolve each feed once, including when many articles share a folder.
+  const feedNames = new Map(feeds.map(feed => [id(feed._id), feed.name]));
   const byArticle = byPlace(places);
   const bound = new Map();
   const ribbons = new Map();
@@ -87,6 +86,7 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
   const current = new Map();
   const reading = [], next = [], saw = [];
   for (const row of rows) {
+    if (row.folder) row.feed = feedNames.get(id(row.folder));
     const key = id(row._id);
     const place = byArticle.get(key);
     const writer = ribbons.get(key);
@@ -110,7 +110,7 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
       const at = inbox ? row.placementAt : row.createdAt;
       if (item.book || at < since || (!inbox && (row.lastMark || row.placementAt))) continue;
       const via = row.pencil ? savedBy(row)
-        : row.feed[0] ? 'New from ' + row.feed[0].name
+        : row.feed ? 'New from ' + row.feed
         : row.importMeta?.provider === 'url' ? 'Pasted link' : item.by || 'Saved link';
       saw.push({ ...item, via, at, age: (now - date(at)) / (SAW_DAYS * DAY) });
     }
@@ -119,17 +119,18 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
     const piece = writer.current;
     next.push({ id: id(writer._id), title: piece.title, minutes: piece.minutes, by: writer.name, writer, at: writer.foundAt });
   }
-  const orderedReading = arrange(reading, account?.readingNowOrder, -1);
   const orderedNext = arrange(next, account?.readingOrder, 1);
+  if (queueOnly) return { next, state: account?.upNext || {}, saved: account?.readingOrder || [] };
+  const orderedReading = arrange(reading, account?.readingNowOrder, -1);
   saw.sort((a, b) => date(b.at) - date(a.at));
   const invitation = secondSave(rows, saw[0], current, [...(account?.declinedWriterSites || []), ...volumes.map(v => v.writer.site)]);
-  return { reading, next, saw, finished, invitation, hasOrder: orderedReading || orderedNext, shortMinutes: TONIGHT_MINUTES, sawDays: SAW_DAYS };
+  return { reading, next, upNext: queueStatus(account?.upNext), saw, finished, invitation, hasOrder: orderedReading || orderedNext, shortMinutes: TONIGHT_MINUTES, sawDays: SAW_DAYS };
 };
 
 // Only deliberate saves count. Two posts from a feed or a batch of agent finds are not a request.
 const secondSave = (rows, newest, current, ignored) => {
   if (!newest) return null;
-  const human = rows.filter(r => !r.pencil && !r.feed.length && !r.readingClosedAt && !r.importMeta?.importSessionId);
+  const human = rows.filter(r => !r.pencil && !r.feed && !r.readingClosedAt && !r.importMeta?.importSessionId);
   const latest = human.find(row => id(row._id) === newest.id);
   if (!latest) return null;
   const site = siteOf(latest.url);

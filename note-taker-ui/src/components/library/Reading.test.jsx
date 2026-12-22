@@ -2,12 +2,12 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { setArticlePlacement } from '../../api/articles';
-import { orderReading } from '../../api/readingRoom';
+import { editUpNext, orderReading } from '../../api/readingRoom';
 import { useReading } from './readingModel';
 import { dragArticle } from './dragArticle.testHelper';
 import Reading from './Reading';
 
-jest.mock('../../api/readingRoom', () => ({ orderReading: jest.fn() }));
+jest.mock('../../api/readingRoom', () => ({ editUpNext: jest.fn(), orderReading: jest.fn() }));
 jest.mock('../../api/articles', () => ({ setArticlePlacement: jest.fn() }));
 jest.mock('./readingModel', () => ({ ...jest.requireActual('./readingModel'), useReading: jest.fn() }));
 
@@ -98,8 +98,8 @@ test.each(['reading', 'next'])('reorders %s without moving articles or downloadi
   const { applyOrder } = useReading();
   setArticlePlacement.mockClear();
   await dragArticle('Third', 'Second');
-  expect(orderReading).toHaveBeenLastCalledWith(lane, ['a', 'c', 'b']);
-  expect(applyOrder).toHaveBeenCalledWith(lane, [rows[0], rows[2], rows[1]]);
+  expect(orderReading).toHaveBeenLastCalledWith(lane, ['a', 'c', 'b'], 0);
+  expect(applyOrder).toHaveBeenCalledWith(lane, [rows[0], rows[2], rows[1]], undefined);
   expect(setArticlePlacement).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
 });
@@ -118,13 +118,13 @@ test('a writer moves from an Up next volume to an article in Reading now', async
   const writer = { _id: 'writer', name: 'Author', current: { articleId: 'article', index: 0, number: 1 }, count: 5 };
   show({ reading: [{ id: 'a', title: 'First' }], next: [{ id: 'writer', title: 'Essay', writer }] });
   await dragArticle('Essay', 'Reading now');
-  expect(orderReading).toHaveBeenLastCalledWith('reading', ['article', 'a']);
+  expect(orderReading).toHaveBeenLastCalledWith('reading', ['article', 'a'], 0);
 });
 
 test('a drop on the Up next heading inserts before the first item', async () => {
   show({ next: [{ id: 'a', title: 'Essay' }], saw: [{ id: 'b', title: 'Story' }] });
   await dragArticle('Story', 'Up next');
-  await waitFor(() => expect(orderReading).toHaveBeenCalledWith('next', ['b', 'a']));
+  await waitFor(() => expect(orderReading).toHaveBeenCalledWith('next', ['b', 'a'], 0));
   expect(setArticlePlacement).toHaveBeenLastCalledWith('b', 'later');
 });
 
@@ -150,7 +150,7 @@ test('keyboard reordering persists the whole order, without changing length labe
   expect(screen.getByText('Long').closest('li')).toHaveTextContent('this weekend');
   fireEvent.click(screen.getByRole('button', { name: 'Reorder Long' }));
   fireEvent.click(screen.getByRole('button', { name: 'Up' }));
-  await waitFor(() => expect(orderReading).toHaveBeenCalledWith('next', ['b','a']));
+  await waitFor(() => expect(orderReading).toHaveBeenCalledWith('next', ['b','a'], 0));
 });
 
 test('Up next and Inbox stay reachable even when the queue is empty', () => {
@@ -160,4 +160,14 @@ test('Up next and Inbox stay reachable even when the queue is empty', () => {
     expect(heading.id).toBe(hash.slice(1));
   }
   expect(screen.getByRole('region', { name: 'Up next' })).toHaveTextContent('Add to Up next');
+});
+
+test('the Library queue uses the same pin control and reloads on conflict', async () => {
+  const refresh = show({ next: [{ id: 'a', title: 'Essay' }], upNext: { version: 7, pins: ['a'] } });
+  editUpNext.mockRejectedValueOnce({ response: { data: { error: 'Up next changed.' } } });
+  fireEvent.click(screen.getByRole('button', { name: 'Unpin Essay' }));
+  expect(editUpNext).toHaveBeenCalledWith(7, { pin: 'a' });
+  expect(await screen.findByText('Up next changed.')).toBeVisible();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(useReading().applyOrder).not.toHaveBeenCalled();
 });

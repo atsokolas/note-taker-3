@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from './ReadingDrag';
+import { QueuePin, QueueUndo, ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from './ReadingDrag';
 import { useFirstContent } from '../../navigation/firstContent';
 import { setArticlePlacement } from '../../api/articles';
 import { declineWriter } from '../../api/readingRoom';
@@ -51,7 +51,7 @@ function Invitation({ offer, act }) {
 export default function Reading({ shelves }) {
   const navigate = useNavigate();
   const { hash, key } = useLocation();
-  const { list, failed, refresh, busy, message, say, act, drop } = useReadingActions();
+  const { list, failed, refresh, busy, message, say, act, drop, queue } = useReadingActions();
   const [shown, setShown] = useState(20);
   useFirstContent(list || failed);
   const ready = Boolean(list);
@@ -67,7 +67,10 @@ export default function Reading({ shelves }) {
     const { id, label } = readingSections[lane];
     if (!rows.length && !placeholder) return null;
     return <ReadingSection lane={lane}>
-      <h2 id={id} tabIndex={-1}>{label}</h2>
+      <div>
+        <h2 id={id} tabIndex={-1}>{label}</h2>
+        {lane === 'next' && <QueueUndo queue={queue} />}
+      </div>
       {!rows.length ? <p className="reading-hint">{placeholder}</p> : <ol>{rows.map((item, index) => {
         const { id, writer, ratio } = item;
         const menu = <ReadingItemMove item={item} current={readingSections[lane]} onMoved={refresh} />;
@@ -91,6 +94,7 @@ export default function Reading({ shelves }) {
             {!item.book && <button type="button" onClick={() => act(() => writer ? markPieceRead(writer._id, writer.current.index) : setArticlePlacement(id, 'stream'), 'Marked as read.')}>Mark as read</button>}
           </div>}
           {lane === 'next' && <span className="reading-when">
+            <QueuePin item={item} queue={queue} />
             {item.minutes ? (item.left || item.minutes) <= list.shortMinutes ? 'tonight' : 'this weekend' : ''}
             {menu}
           </span>}

@@ -384,6 +384,16 @@ export const writeTools = [
     handler: (client, args) => client.keepArticle(args)
   },
   {
+    name: 'arrange_up_next',
+    description: 'Arrange Up next using the latest list_up_next version. Send priority IDs in order, omitting pins. Other items keep their relative order. Or undo your own last change. On conflict read again and reconsider the reader’s changes.',
+    inputSchema: {
+      version: z.number().int().nonnegative(),
+      ids: z.array(z.string().min(1)).min(1).max(10000).optional(),
+      undo: z.literal(true).optional()
+    },
+    handler: (client, args) => client.arrangeUpNext(args)
+  },
+  {
     name: 'place_article',
     description: 'Put a saved article in one of the Library\'s piles. later is owed a move, setAside is at hand this week, stream is home. This is the reader\'s daily triage; keep_article (the Shelf) is separate and permanent.',
     inputSchema: {

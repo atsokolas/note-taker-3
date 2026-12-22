@@ -5,10 +5,10 @@ import Home from './Home';
 import { dragArticle } from '../components/library/dragArticle.testHelper';
 import { setArticlePlacement } from '../api/articles';
 import { endSession, recordReadingProgress } from '../system/authScopedSnapshotCache';
-import { getReadingList, orderReading } from '../api/readingRoom';
+import { editUpNext, getReadingList, orderReading } from '../api/readingRoom';
 
 jest.mock('../api/articles', () => ({ setArticlePlacement: jest.fn() }));
-jest.mock('../api/readingRoom', () => ({ getReadingList: jest.fn(), orderReading: jest.fn() }));
+jest.mock('../api/readingRoom', () => ({ getReadingList: jest.fn(), editUpNext: jest.fn(), orderReading: jest.fn() }));
 import { answerThread, keepPassage, readHome } from '../api/home';
 import { readKept } from '../utils/readerState';
 
@@ -45,6 +45,7 @@ describe('Home', () => {
     endSession();
     localStorage.setItem('token', 'test.' + btoa(JSON.stringify({ id: 'reader' })) + '.test');
     setArticlePlacement.mockReset().mockResolvedValue({});
+    editUpNext.mockReset();
     orderReading.mockReset().mockResolvedValue({});
     getReadingList.mockReset().mockResolvedValue({ reading: [], next: [], saw: [] });
     readHome.mockReset().mockResolvedValue(shelf);
@@ -168,7 +169,7 @@ describe('Home', () => {
     await dragArticle('Long', 'Lead');
     expect(await screen.findByRole('heading', { name: 'Long' })).toBeVisible();
     expect(setArticlePlacement).toHaveBeenCalledWith('Long', 'reading');
-    expect(orderReading).toHaveBeenCalledWith('reading', ['Long', 'lead']);
+    expect(orderReading).toHaveBeenCalledWith('reading', ['Long', 'lead'], 0);
     expect(screen.getAllByText('Long')).toHaveLength(1);
     expect(screen.getByText('Last').closest('li')).toBeVisible();
   });
@@ -184,7 +185,7 @@ describe('Home', () => {
     click('Reorder Three');
     fireEvent.click(screen.getByText('Up'));
     await screen.findByText('Reading order saved.');
-    expect(orderReading).toHaveBeenCalledWith('next', ['One', 'Three', 'Two']);
+    expect(orderReading).toHaveBeenCalledWith('next', ['One', 'Three', 'Two'], 0);
     expect(screen.getByText('Two').closest('li')).toBeVisible();
   });
 
@@ -203,13 +204,13 @@ describe('Home', () => {
     await screen.findByText('Reading order saved.');
     click('Done');
     expect(choices()).toEqual(['Other', 'Brief']);
-    expect(orderReading).toHaveBeenCalledWith('reading', ['b', 'a']);
+    expect(orderReading).toHaveBeenCalledWith('reading', ['b', 'a'], 0);
     fireEvent.change(screen.getByLabelText('Reading time'), { target: { value: '10' } });
     click('Edit');
     click('Reorder Long');
     click('Up');
     await screen.findByText('Reading order saved.');
-    expect(orderReading).toHaveBeenCalledWith('next', ['d', 'c']);
+    expect(orderReading).toHaveBeenCalledWith('next', ['d', 'c'], 0);
     click('Done');
     expect(choices()).toEqual(['Other', 'Long']);
     expect(screen.getByLabelText('Reading time')).toHaveValue('order');
@@ -231,7 +232,7 @@ describe('Home', () => {
     await dragArticle('An essay', 'Move to ' + label);
     expect(await screen.findByRole('link', { name: label })).toBeVisible();
     expect(setArticlePlacement).toHaveBeenCalledWith('a', placement);
-    expect(orderReading).toHaveBeenCalledWith(to, ['a']);
+    expect(orderReading).toHaveBeenCalledWith(to, ['a'], 0);
     expect(screen.getByText('35% through')).toBeVisible();
   });
 
@@ -245,7 +246,48 @@ describe('Home', () => {
     expect(setArticlePlacement).not.toHaveBeenCalled();
     await dragArticle('Lead', 'Brief');
     expect(setArticlePlacement).toHaveBeenCalledWith('a', 'later');
-    expect(orderReading).toHaveBeenCalledWith('next', ['a', 'b', 'c']);
+    expect(orderReading).toHaveBeenCalledWith('next', ['a', 'b', 'c'], 0);
+  });
+
+  it('pins an article without refetching and sends the new version on the next move', async () => {
+    const next = ['One', 'Two'].map(title => ({ id: title, title }));
+    getReadingList.mockResolvedValue({ reading: [], next, saw: [], upNext: { version: 3 } });
+    editUpNext.mockResolvedValue({ version: 4, pins: ['Two'], canUndo: true });
+    orderReading.mockResolvedValue({ version: 5, pins: ['Two'], canUndo: true });
+    renderHome();
+    await screen.findByText('Two');
+    click('Edit');
+    click('Pin Two');
+    await screen.findByRole('button', { name: 'Unpin Two' });
+    expect(editUpNext).toHaveBeenCalledWith(3, { pin: 'Two' });
+    click('Reorder Two');
+    click('Up');
+    await screen.findByText('Reading order saved.');
+    expect(orderReading).toHaveBeenCalledWith('next', ['Two', 'One'], 4);
+    expect(getReadingList).toHaveBeenCalledTimes(1);
+    click('Done');
+    expect(choices()[0]).toBe('Two');
+    click('Unpin Two');
+    expect(editUpNext).toHaveBeenLastCalledWith(5, { pin: 'Two' });
+    await screen.findByText('Unpinned.');
+  });
+
+  it('shows an agent edit on return, then restores the reader’s earlier order', async () => {
+    const next = ['One', 'Two'].map(title => ({ id: title, title }));
+    const initial = { reading: [], next, saw: [], hasOrder: true };
+    getReadingList.mockResolvedValueOnce(initial).mockResolvedValueOnce({
+      ...initial, next: [...next].reverse(), upNext: { version: 2, agent: 'Muse', canUndo: true }
+    }).mockResolvedValue({ ...initial, upNext: { version: 3, canUndo: false } });
+    editUpNext.mockResolvedValue({ version: 3 });
+    renderHome();
+    await screen.findByText('One');
+    fireEvent.focus(window);
+    await screen.findByText('Muse arranged Up next');
+    expect(choices()[0]).toBe('Two');
+    click('Undo');
+    await waitFor(() => expect(choices()[0]).toBe('One'));
+    expect(editUpNext).toHaveBeenCalledWith(2, { undo: true });
+    expect(screen.queryByText('Undo')).toBeNull();
   });
 
   it('keeps the lead and restores the saved list if a reorder fails', async () => {

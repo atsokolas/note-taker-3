@@ -4,9 +4,14 @@ Releases of `@noeis/wiki-mcp` on npm. The hosted endpoint at `<api>/mcp` runs
 the source in this folder and updates when the API redeploys; this file tracks
 what reaches `noeis mcp` and `noeis-wiki-mcp` through npm.
 
-## Unreleased
+## 0.5.4 (2026-12-22)
 
 ### Added
+
+- `list_up_next` and `arrange_up_next` share the reading queue with Home and
+  Library. The reader controls pinned positions. Write-enabled agents can
+  prioritize the remaining items and undo their own latest edit. Stale
+  versions require a fresh read. Requires the Up next API.
 
 - `changes` (core): what changed in the reader's Noeis after a journal line,
   oldest first, each line a `kind:id` record, the change and whose hand made

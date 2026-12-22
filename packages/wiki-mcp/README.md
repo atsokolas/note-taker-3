@@ -224,10 +224,10 @@ Both lists below are the complete tool surface, checked against `toolDefinitions
 by `test/server.test.js` — a tool added without a line here fails the suite.
 
 An agent is shown the **core** tools unless its runtime asks for more, because
-every listed tool costs context on each turn. Core is nineteen tools:
+every listed tool costs context on each turn. Core includes
 `connection_info`, `brief`, `recall`, `read`, `changes`, `added`, `take_handoff`,
 `finish_handoff`, `hand_off`, `cite`, `list_pages`, `get_page_markdown`,
-`create_page`, `create_article`, `create_highlight`, `create_notebook_entry`,
+`create_page`, `list_up_next`, `arrange_up_next`, `create_article`, `create_highlight`, `create_notebook_entry`,
 `update_notebook_entry`, `list_edition_profiles` and `file_edition_items`.
 Every other tool below stays callable and is listed when you ask for its
 toolset: `library`, `think`, `wiki`, `editions`, `work`, `museum` or `all`.
@@ -236,6 +236,13 @@ toolset: `library`, `think`, `wiki`, `editions`, `work`, `museum` or `all`.
 noeis mcp --toolsets=wiki,library     # local, or NOEIS_TOOLSETS=wiki,library
 https://<api>/mcp?toolsets=wiki        # hosted
 ```
+
+To arrange Home and Library, read `list_up_next` and give `arrange_up_next`
+the returned version and the IDs you want first, in order. Leave out pinned
+items. They keep their positions and everything else keeps its relative order.
+Only the reader controls pins. Use the latest version and `undo: true` to undo
+your own latest edit when `canUndo` is true. On conflict, read again before
+deciding whether the change still makes sense. Writes require `agent-write`.
 
 Work tools are listed by themselves for a connection approved with `--work`.
 
@@ -290,6 +297,7 @@ Each hit carries a passage, an id, a link and the tool that opens it, usually
 - `list_autolinks`
 - `get_lint_run`
 - `list_folders`
+- `list_up_next`
 - `search_articles`
 - `get_article`
 - `list_article_highlights`
@@ -336,6 +344,7 @@ Write tools require a token with the `agent-write` scope. Read-only tokens recei
 - `create_folder`
 - `file_article`
 - `keep_article`
+- `arrange_up_next`
 - `place_article`
 - `delete_article`
 - `delete_folder`
