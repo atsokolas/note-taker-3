@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { createConnectionHandoff, projectAgentGrant } from './connectionsModel';
+import { TAKE_WORK, connectCommand, createConnectionHandoff, projectAgentGrant } from './connectionsModel';
 import { Button } from '../ui';
 import { formatCalendarDate, formatSurfaceDate } from '../../utils/dateDisplay';
 
@@ -21,6 +21,7 @@ const RUNTIMES = [
 const CONNECTOR_URL = 'https://www.noeis.io/mcp';
 
 const TASKS = [
+  TAKE_WORK,
   'Connect and verify only',
   'Find material I already saved',
   'Prepare an Edition'
@@ -52,8 +53,8 @@ export default function ConnectionsAgents({ tokenModel }) {
   const [draft, setDraft] = useState({
     label: 'Research companion',
     runtime: 'claude-code',
-    scope: 'read',
-    task: 'Connect and verify only',
+    scope: 'agent-write',
+    task: TAKE_WORK,
     target: ''
   });
   const grants = useMemo(
@@ -173,11 +174,23 @@ export default function ConnectionsAgents({ tokenModel }) {
               <small>Goes into the instructions exactly as you type it.</small>
             </label>
 
-            {draft.task === 'Prepare an Edition' && draft.scope === 'read' ? (
+            {[TAKE_WORK, 'Prepare an Edition'].includes(draft.task) && draft.scope === 'read' ? (
               <p className="connections-inline-notice">
-                To file an Edition it needs Read and write.
+                {draft.task === TAKE_WORK ? 'To take what you hand it, it needs Read and write.' : 'To file an Edition it needs Read and write.'}
               </p>
             ) : null}
+
+            <p className="connections-own-line">
+              Or connect it yourself, in a terminal on the computer it runs on:
+              {' '}<code>{connectCommand(draft)}</code>
+              {' '}<button
+                type="button"
+                className="connections-text-button"
+                onClick={() => copy(connectCommand(draft), 'Command copied. Run it, then approve here.')}
+              >
+                Copy
+              </button>
+            </p>
 
             <div className="connections-actions">
               <Button
@@ -299,6 +312,7 @@ export default function ConnectionsAgents({ tokenModel }) {
                   <dl>
                     <div><dt>Permission</dt><dd>{view.scopeLabel}</dd></div>
                     <div><dt>Working</dt><dd>{view.ready ? 'Yes, it has reached Noeis' : 'Not yet, it has not reached Noeis'}</dd></div>
+                    {view.scopes.includes('agent-write') ? <div><dt>Handed-off work</dt><dd>{view.checksForWork}</dd></div> : null}
                     <div><dt>Expires</dt><dd>{view.expiresAt ? formatCalendarDate(view.expiresAt) : 'Never'}</dd></div>
                   </dl>
                   <div className="connections-actions">

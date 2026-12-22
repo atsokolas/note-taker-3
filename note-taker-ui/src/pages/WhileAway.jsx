@@ -5,6 +5,7 @@ import { getTaste, inkPencil, listPencil, strikePencil } from '../api/pencil';
 import { listDisagreements, settleDisagreement } from '../api/disagreements';
 import { WHO, timeOf } from '../components/handoff/HandOff';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import { waitingLine } from '../components/handoff/waitingLine';
 
 const hrefOf = item => ({
   note: `/think?tab=notebook&entryId=${item.id}`,
@@ -20,6 +21,7 @@ const standing = (handoff) => {
   if (handoff.status === 'done') return `${handoff.takenBy} finished at ${timeOf(handoff.finishedAt)}.`;
   if (handoff.status === 'taken') return `With ${handoff.takenBy} since ${timeOf(handoff.takenAt)}.`;
   if (handoff.status === 'cancelled') return 'Called off.';
+  if (handoff.waitingOn) return waitingLine(handoff).text;
   return `Waiting for ${WHO[handoff.to] || 'an agent'} since ${timeOf(handoff.createdAt)}.`;
 };
 

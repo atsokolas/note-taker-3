@@ -8,7 +8,7 @@ import { stdin as input, stdout as output } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { NoeisCliClient, NoeisCliError } from './client.js';
-import { DEFAULT_API_URL, DEFAULT_APP_URL, readConfig, resolveAuth, writeConfig } from './config.js';
+import { DEFAULT_API_URL, DEFAULT_APP_URL, agentEnv, readConfig, resolveAuth, writeConfig } from './config.js';
 import { syncFolder } from './sync.js';
 import { LAUNCH, workHandoffs } from './work.js';
 
@@ -26,13 +26,16 @@ const appSupport = (at, name) => {
    marks one started from the Dock or Start menu, which never sees the
    shell's PATH and so is given absolute paths. */
 const RUNTIMES = {
-  'claude-code': { label: 'Claude Code' },
+  'claude-code': { label: 'Claude Code', cli: { bin: 'claude', remove: ['mcp', 'remove', '--scope', 'user', 'noeis-wiki'], add: json => ['mcp', 'add-json', '--scope', 'user', 'noeis-wiki', json] } },
   'claude-desktop': { label: 'Claude Desktop', app: true, key: 'mcpServers', file: at => path.join(appSupport(at, 'Claude'), 'claude_desktop_config.json') },
   codex: { label: 'Codex', toml: at => path.join(at.home, '.codex', 'config.toml') },
   cursor: { label: 'Cursor', app: true, key: 'mcpServers', file: at => path.join(at.home, '.cursor', 'mcp.json') },
   grok: { label: 'Grok Build', toml: at => path.join(at.home, '.grok', 'config.toml') },
   hermes: { label: 'Hermes', key: 'servers', entry: { transport: 'stdio' }, file: at => path.join(xdgConfig(at), 'hermes', 'mcp.json') },
-  muse: { label: 'Muse Code', key: 'mcpServers', entry: { type: 'stdio' }, file: at => path.join(xdgConfig(at), 'muse', 'settings.json') },
+  muse: {
+    label: 'Muse Code', key: 'mcpServers', entry: { type: 'stdio' }, file: at => path.join(xdgConfig(at), 'muse', 'settings.json'), fileDefaults: { schema_version: 1 },
+    cli: { bin: 'muse', remove: ['mcp', 'remove', 'noeis-wiki', '--user'], add: json => ['mcp', 'add-json', 'noeis-wiki', json, '--user'] }
+  },
   openclaw: { label: 'OpenClaw', key: 'servers', entry: { transport: 'stdio' }, file: at => path.join(xdgConfig(at), 'openclaw', 'mcp.json') },
   opencode: { label: 'OpenCode', key: 'mcp', file: at => path.join(xdgConfig(at), 'opencode', 'opencode.json') },
   vscode: { label: 'VS Code', app: true, key: 'servers', entry: { type: 'stdio' }, file: at => path.join(appSupport(at, 'Code'), 'User', 'mcp.json') }
@@ -250,15 +253,18 @@ const writeOpenClawRootConfig = ({ filePath, server }) => {
   return filePath;
 };
 
-/* Claude Code keeps its servers in its own state file, so it is told
-   through its CLI rather than by editing that file. Without the CLI the
-   command is printed for the person to run. */
-const addClaudeCodeServer = ({ server, env, io }) => {
-  const run = command => spawnSync('claude', ['mcp', ...command], { env, encoding: 'utf8' });
+/* Claude Code and Muse Code keep their servers through their own CLI, which
+   validates what it writes, so they are told through it rather than by
+   editing their files. Without the CLI, a runtime with a known file gets the
+   file written; one without has the command printed for the person to run. */
+const addThroughCli = ({ target, server, env, io }) => {
+  const { bin, remove, add } = target.cli;
   const json = JSON.stringify({ type: 'stdio', ...server });
-  run(['remove', '--scope', 'user', 'noeis-wiki']);
-  if (run(['add-json', '--scope', 'user', 'noeis-wiki', json]).status === 0) return 'Claude Code user settings (claude mcp add-json)';
-  io.stdout.write(`Could not reach the claude CLI. Run this once:\n  claude mcp add-json --scope user noeis-wiki '${json}'\n`);
+  const run = command => spawnSync(bin, command, { env, encoding: 'utf8' });
+  run(remove);
+  if (run(add(json)).status === 0) return `${target.label} user settings (${bin} ${add('').slice(0, 2).join(' ')})`;
+  if (target.file) return null;
+  io.stdout.write(`Could not reach the ${bin} CLI. Run this once:\n  ${bin} ${add(`'${json}'`).join(' ')}\n`);
   return [];
 };
 
@@ -280,13 +286,16 @@ const writeRuntimeMcpConfig = ({ runtime, apiUrl, configDir, env = process.env, 
   const at = { env, home: env.HOME || os.homedir(), platform };
   const target = RUNTIMES[runtime] || ANY_AGENT;
   const server = mcpServerConfig({ configDir, apiUrl, app: target.app });
-  if (runtime === 'claude-code') return addClaudeCodeServer({ server, env, io });
+  if (target.cli) {
+    const added = addThroughCli({ target, server, env, io });
+    if (added) return added;
+  }
   if (target.toml) {
     writeTomlMcpConfig(target.toml(at), { configDir, apiUrl });
     return target.toml(at);
   }
   const filePath = target.file(at);
-  const config = safeReadJson(filePath);
+  const config = { ...target.fileDefaults, ...safeReadJson(filePath) };
   config[target.key] = { ...(config[target.key] || {}), 'noeis-wiki': { ...target.entry, ...server } };
   delete config['noeis-wiki'];
   writeJsonFile(filePath, config);
@@ -498,7 +507,11 @@ const runConnect = async (args, context) => {
     );
   }
 
-  const configPath = writeConfig({ ...readConfig(context), token: approved.secret, apiUrl, appUrl }, context);
+  const env = context.env || process.env;
+  const own = { env: agentEnv(env, runtime) };
+  const configPath = writeConfig({ ...readConfig(own), token: approved.secret, apiUrl, appUrl }, own);
+  // The CLI's own commands use the first connection until told otherwise.
+  if (own.env !== env && !resolveAuth({ env }).token) writeConfig({ ...readConfig({ env }), token: approved.secret, apiUrl, appUrl }, { env });
   let runtimeConfigPath = '';
   if (!hasFlag(args, '--no-config')) {
     runtimeConfigPath = writeRuntimeMcpConfig({
@@ -517,6 +530,8 @@ const runConnect = async (args, context) => {
 
   const scopeLabel = requestedScopes.includes('agent-write') ? 'read/write' : 'read-only';
   io.stdout.write(`Connected ${runtimeLabel(runtime)} with ${scopeLabel} Noeis access${requestedScopes.includes('work') ? ', Work included' : ''}.\n`);
+  if (!requestedScopes.includes('agent-write')) io.stdout.write(`Read-only, it cannot take what you hand it. To let it: noeis connect ${runtime} --scope read-write\n`);
+  else if (LAUNCH[runtime]) io.stdout.write(`To work what you hand it while you are away: noeis work ${runtime} --watch\n`);
   io.stdout.write(`Verified workspace ${connectionInfo?.workspace?.label || connectionInfo?.workspace?.id || 'identity unavailable'}.\n`);
   io.stdout.write(`Saved Noeis CLI config to ${configPath}\n`);
   const runtimeConfigPaths = Array.isArray(runtimeConfigPath) ? runtimeConfigPath : (runtimeConfigPath ? [runtimeConfigPath] : []);
@@ -711,8 +726,10 @@ export const runCli = async (argv = [], context = {}) => {
   } else if (command === 'work') {
     const runtime = normalizeRuntime(positional[1] || 'claude-code');
     const log = line => io.stdout.write(`${line}\n`);
+    const own = agentEnv(env, runtime);
+    const worker = context.client || (resolveAuth({ env: own }).token ? new NoeisCliClient({ env: own, fetchImpl: context.fetchImpl || global.fetch }) : client);
     do {
-      const worked = await workHandoffs({ client, runtime, run: context.spawnSync, env, log });
+      const worked = await workHandoffs({ client: worker, runtime, run: context.spawnSync, env, log });
       if (!hasFlag(args, '--watch')) log(worked ? `Worked ${worked} handoff${worked === 1 ? '' : 's'}.` : 'Nothing handed off is waiting.');
       else await (context.sleep || sleep)(WATCH_EVERY_MS);
     } while (hasFlag(args, '--watch'));

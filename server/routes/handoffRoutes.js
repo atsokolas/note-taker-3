@@ -62,10 +62,32 @@ const forWhom = ({ agentToken }) => {
   };
 };
 
+/* Nothing tells an agent that work is waiting: it finds out when it asks.
+   So each asking is written down, and the reader can see whether the agent
+   they chose has asked since. */
+const checkedIn = (AgentToken, req) => (req.agentToken?.id && AgentToken
+  ? AgentToken.updateOne({ _id: req.agentToken.id, userId: req.user.id }, { $set: { checkedHandoffsAt: new Date() } }).catch(() => {})
+  : null);
+
 // What is waiting for whoever is asking, oldest first: the brief opens with it.
-const waitingFor = async ({ Handoff, req }) => (
-  await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).select('-reading.source').sort({ createdAt: 1 }).limit(10).lean()
-).map(shown);
+const waitingFor = async ({ Handoff, AgentToken, req }) => {
+  checkedIn(AgentToken, req);
+  return (await Handoff.find({ userId: req.user.id, ...STATUS.waiting, ...forWhom(req) }).select('-reading.source').sort({ createdAt: 1 }).limit(10).lean()).map(shown);
+};
+
+// For the reader: whether the one connection a handoff waits for has asked since.
+const withRecipients = async ({ AgentToken, rows }) => {
+  const ids = [...new Set(rows.filter(h => statusOf(h) === 'waiting' && mongoose.isValidObjectId(h.to)).map(h => h.to))];
+  if (!ids.length || !AgentToken) return rows.map(shown);
+  const tokens = new Map((await AgentToken.find({ _id: { $in: ids } }).select('label status revokedAt checkedHandoffsAt lastUsedAt').lean())
+    .map(t => [String(t._id), t]));
+  return rows.map(h => {
+    const t = statusOf(h) === 'waiting' && tokens.get(String(h.to));
+    return { ...shown(h), ...(t && { waitingOn: {
+      label: t.label, checkedAt: t.checkedHandoffsAt, usedAt: t.lastUsedAt, gone: t.status !== 'active' || Boolean(t.revokedAt)
+    } }) };
+  });
+};
 
 const handle = fn => (req, res, next) => fn(req, res).catch(next);
 
@@ -86,10 +108,12 @@ const buildHandoffRouter = ({
       ...(to ? { _id: to } : {}),
       userId, status: 'active', revokedAt: null, scopes: 'agent-write', runtime: { $ne: BUILT_IN },
       $nor: [{ runtime: 'chatgpt', oauthFamilyId: { $gt: '' } }],
-      $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }]
-    }).select('label lastUsedAt scopes').sort({ lastUsedAt: -1, _id: -1 }).lean();
-    const choices = tokens.map(({ _id, label, lastUsedAt, scopes }) => ({
-      id: String(_id), label, lastUsedAt, work: scopes.includes('work')
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
+      // One that has never called Noeis has nothing listening on the other end.
+      lastUsedAt: { $ne: null }
+    }).select('label lastUsedAt checkedHandoffsAt scopes').sort({ checkedHandoffsAt: -1, lastUsedAt: -1, _id: -1 }).lean();
+    const choices = tokens.map(({ _id, label, lastUsedAt, checkedHandoffsAt, scopes }) => ({
+      id: String(_id), label, lastUsedAt, checkedAt: checkedHandoffsAt, work: scopes.includes('work')
     }));
     if ((!to || to === BUILT_IN) && canRead()) choices.unshift({ id: BUILT_IN, label: runtimeLabel(BUILT_IN) });
     return choices;
@@ -189,8 +213,9 @@ const buildHandoffRouter = ({
     const status = String(req.query.status || '');
     if (status && !STATUS[status]) return res.status(400).json({ error: `status is one of ${Object.keys(STATUS).join(', ')}.` });
     try {
+      checkedIn(AgentToken, req);
       const rows = await Handoff.find({ userId: req.user.id, ...(STATUS[status] || {}), ...forWhom(req) }).select(status === 'waiting' ? '-reading.source' : '-reading').sort({ createdAt: -1 }).limit(50).lean();
-      return res.json({ handoffs: rows.map(shown) });
+      return res.json({ handoffs: req.agentToken ? rows.map(shown) : await withRecipients({ AgentToken, rows }) });
     } catch (error) {
       console.error('[handoffs] list failed', error.message);
       return res.status(500).json({ error: 'Your handoffs could not be listed.' });
@@ -202,8 +227,9 @@ const buildHandoffRouter = ({
     try {
       const handoff = await Handoff.findOne({ _id: req.params.id, userId: req.user.id, ...forWhom(req) }).lean();
       if (!handoff) return res.status(404).json({ error: 'No handoff of yours has that id.' });
-      if (handoff.reading) return res.json({ ...(req.agentToken ? shown(handoff) : readingView(handoff)), wrote: [] });
-      return res.json({ ...shown(handoff), wrote: await wroteDuring({ userId: req.user.id, ...handoff }) });
+      const [seen] = req.agentToken ? [shown(handoff)] : await withRecipients({ AgentToken, rows: [handoff] });
+      if (handoff.reading) return res.json(req.agentToken ? { ...seen, wrote: [] } : { ...readingView(handoff), ...seen, wrote: [] });
+      return res.json({ ...seen, wrote: await wroteDuring({ userId: req.user.id, ...handoff }) });
     } catch (error) {
       console.error('[handoffs] read failed', error.message);
       return res.status(500).json({ error: 'That handoff could not be read.' });

@@ -133,7 +133,7 @@ const tasteOf = async ({ Verdict, userId }) => {
   };
 };
 
-const buildRecallRouter = ({ authenticateToken, Article, NotebookEntry, TagMeta, WikiPage, Question = null, Handoff = null, Citation = null, RecallCheck = null, Verdict = null, Disagreement = null, Connection = null, ConnectionJudgment = null, Thread = null, added = whatItAdded, humanOnly = (_req, _res, next) => next(), semanticSearch = null }) => {
+const buildRecallRouter = ({ authenticateToken, Article, NotebookEntry, TagMeta, WikiPage, Question = null, Handoff = null, AgentToken = null, Citation = null, RecallCheck = null, Verdict = null, Disagreement = null, Connection = null, ConnectionJudgment = null, Thread = null, added = whatItAdded, humanOnly = (_req, _res, next) => next(), semanticSearch = null }) => {
   const router = express.Router();
   const models = { Article, NotebookEntry, TagMeta, WikiPage, Question };
   const recalled = async ({ userId, query, limit }) => withConnections({
@@ -165,7 +165,7 @@ const buildRecallRouter = ({ authenticateToken, Article, NotebookEntry, TagMeta,
         ? groupByKind(await recalled({ userId, query: topic, limit: BRIEF_LIMIT }))
         : await standing({ userId, models });
       const [handedToYou, kept, thisWeek, taste, disagreements] = await Promise.all([
-        Handoff ? waitingFor({ Handoff, req }) : [],
+        Handoff ? waitingFor({ Handoff, AgentToken, req }) : [],
         keptFor({ Article, Thread, userId }),
         ConnectionJudgment && Verdict ? addedThisWeek({ userId, models: { Article, ConnectionJudgment, Verdict }, added }) : [],
         tasteOf({ Verdict, userId }),

@@ -1224,6 +1224,7 @@ app.use(buildRecallRouter({
   WikiPage,
   Question,
   Handoff,
+  AgentToken,
   Citation,
   RecallCheck,
   Verdict,

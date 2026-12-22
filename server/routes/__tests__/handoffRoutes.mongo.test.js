@@ -100,3 +100,55 @@ test('real Mongo: the reader hands off, one agent takes it, and what it wrote co
     await memory.stop();
   }
 });
+
+test('real Mongo: the reader sees whether the agent they chose has asked for its work since', async () => {
+  const memory = await MongoMemoryServer.create();
+  let server;
+  try {
+    await mongoose.connect(memory.getUri());
+    const { Article, NotebookEntry, Handoff, AgentToken } = require('../../models');
+    const userId = new mongoose.Types.ObjectId();
+    const token = fields => AgentToken.create({ userId, hashedSecret: String(Math.random()), scopes: ['read', 'agent-write'], ...fields });
+    const muse = await token({ label: 'Muse Code local', runtime: 'muse', lastUsedAt: new Date('2026-12-21T12:00:00Z') });
+    await token({ label: 'Never called', runtime: 'agent' });
+    const agents = { muse: { id: String(muse._id), label: muse.label, scopes: muse.scopes } };
+
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.user = { id: String(userId) }; req.agentToken = agents[req.get('x-agent')]; next(); });
+    const humanOnly = (req, res, next) => (req.agentToken ? res.status(403).end() : next());
+    app.use(buildHandoffRouter({ authenticateToken: (_req, _res, next) => next(), humanOnly, Handoff, AgentToken, Article, NotebookEntry, canRead: () => true }));
+    server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+    const call = async (path, { as, body } = {}) => {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json', ...(as ? { 'x-agent': as } : {}) },
+        body: body && JSON.stringify(body)
+      });
+      return { code: response.status, ...(await response.json().catch(() => ({}))) };
+    };
+
+    // A connection that has never called Noeis is not offered: nothing would pick it up.
+    const { readers } = await call('/api/handoffs/readers');
+    assert.deepEqual(readers.map(r => [r.id, r.label, r.checkedAt]), [['noeis', 'Noeis', undefined], [String(muse._id), 'Muse Code local', null]]);
+
+    const handed = await call('/api/handoffs', { body: { ask: 'Review my Class 11 notes.', to: String(muse._id) } });
+    const before = await call(`/api/handoffs/${handed.id}`);
+    assert.deepEqual([before.waitingOn.label, before.waitingOn.checkedAt, before.waitingOn.gone], ['Muse Code local', null, false]);
+
+    // Asking for its work is the check-in the reader sees.
+    assert.deepEqual((await call('/api/handoffs?status=waiting', { as: 'muse' })).handoffs.map(h => h.id), [handed.id]);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const after = await call(`/api/handoffs/${handed.id}`);
+    assert.ok(after.waitingOn.checkedAt);
+    assert.equal((await call('/api/handoffs')).handoffs[0].waitingOn.label, 'Muse Code local');
+    assert.equal((await call(`/api/handoffs/${handed.id}`, { as: 'muse' })).waitingOn, undefined);
+
+    await call(`/api/handoffs/${handed.id}/take`, { as: 'muse', body: {} });
+    assert.equal((await call(`/api/handoffs/${handed.id}`)).waitingOn, undefined);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await mongoose.disconnect();
+    await memory.stop();
+  }
+});

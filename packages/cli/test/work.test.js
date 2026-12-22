@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 
-import { promptFor, workHandoffs } from '../src/work.js';
+import { LAUNCH, promptFor, workHandoffs } from '../src/work.js';
 
 /* A Noeis holding three handoffs: one the reader made, one an agent handed
    on, and one another runner takes first. */
@@ -33,6 +33,8 @@ const fakeNoeis = () => {
 };
 
 const run = async () => {
+  // Muse Code works a handoff headless, the way Codex does.
+  assert.deepStrictEqual(LAUNCH.muse('Read it.'), ['muse', ['exec', 'Read it.']]);
   const noeis = fakeNoeis();
   const launched = [];
   // The agent finishes the handoff itself; the runner leaves it be.
