@@ -366,7 +366,8 @@ it('gives a contents line the first sentence of the finding, unless the headline
   expect(dekOf({ title: 'Source', finding: 'Few recover.  Most stop at the first error.' })).toBe('Few recover.');
   expect(dekOf({ plain: 'Few recover.', finding: 'Few recover. Most stop.' })).toBe('Most stop.');
   expect(dekOf({ title: 'A study', why: 'A study.', finding: 'A study.', boundary: 'Unclear in winter.' })).toBe('Unclear in winter.');
-  expect(dekOf({ title: 'A study', why: 'Look here. Next sentence.' })).toBe('Look here.');
+  expect(dekOf({ title: 'A study', why: 'Look here. Next sentence.' })).toBe('Look here. Next sentence.');
+  expect(dekOf({ title: 'A study', why: 'A study. It answers your March question.', finding: 'Few recover.' })).toBe('It answers your March question.');
   expect(dekOf({ finding: 'Word '.repeat(100) }).length).toBeLessThanOrEqual(185);
   expect(dekOf({ title: 'Source', finding: 'No full stop here' })).toBe('No full stop here');
   expect(dekOf({ title: 'Source' })).toBe('');

@@ -16,6 +16,9 @@ what reaches `noeis mcp` and `noeis-wiki-mcp` through npm.
 
 - `read` opens a `kind:id` ref from `changes` directly, asking only that
   kind's collection; a bare id still works.
+- `file_edition_items`: refiling your own link with a new `why` replaces the
+  old one, and the answer lists `withoutWhy`. The `why` guidance asks for one
+  thing the reader holds, by title, and what this adds to it.
 
 ## 0.5.3 (2026-12-18)
 

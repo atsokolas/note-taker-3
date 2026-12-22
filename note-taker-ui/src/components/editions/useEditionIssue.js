@@ -114,7 +114,7 @@ export default function useEditionIssue(id, listed, itemId) {
           }
         }));
         if (result?.placed === false) {
-          setError(result.error || 'Saved in Library; could not put it on your nightstand — Retry');
+          setError(result.error || 'Saved in Library; could not add it to Up next — Retry');
           return false;
         }
         return true;

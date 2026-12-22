@@ -460,22 +460,27 @@ export const watchThreads = (issues = []) => {
 /* What a finding means, in its own plain line, before the title of the source it rests on. */
 export const headlineOf = (item = {}) => item.plain || item.title;
 
-/* Use only filed words. Prefer the agent's reason, then a short finding,
-   skipping any sentence that just repeats the headline or the source title. */
+/* Use only filed words. The agent's reason prints whole: it was written to
+   be read as one thought, and its second sentence is usually the point.
+   Without one, a short line of the finding stands in, skipping any sentence
+   that just repeats the headline or the source title. */
 const comparable = text => String(text || '').toLowerCase().replace(/[\s.!?…]+$/u, '').trim();
-export const dekOf = (item = {}) => {
+const sentencesOf = text => String(text || '').replace(/\s+/g, ' ').trim().match(/.+?(?:[.!?](?=\s+[^a-z])|$)/gu) || [];
+const freshSentences = (item, text) => {
   const headings = [item.plain, item.title].map(comparable);
-  const fields = [item.why, item.finding, item.note, item.boundary];
-  for (const field of fields) {
-    const text = String(field || '').replace(/\s+/g, ' ').trim();
-    if (!text) continue;
-    for (const sentence of text.match(/.+?(?:[.!?](?=\s+[^a-z])|$)/gu) || []) {
-      const line = sentence.trim();
-      if (headings.includes(comparable(line))) continue;
-      if (line.length <= 185) return line;
-      const excerpt = line.slice(0, 182).replace(/\s+\S*$/, '').trimEnd();
-      return excerpt + '…';
-    }
+  return sentencesOf(text).map(sentence => sentence.trim()).filter(line => line && !headings.includes(comparable(line)));
+};
+
+export const whyOf = (item = {}) => freshSentences(item, item.why).join(' ');
+
+export const dekOf = (item = {}) => {
+  const why = whyOf(item);
+  if (why) return why;
+  for (const field of [item.finding, item.note, item.boundary]) {
+    const [line] = freshSentences(item, field);
+    if (!line) continue;
+    if (line.length <= 185) return line;
+    return line.slice(0, 182).replace(/\s+\S*$/, '').trimEnd() + '…';
   }
   // Older issues sometimes contain the same words in every field.
   return String(item.finding || item.why || '').trim().slice(0, 185);

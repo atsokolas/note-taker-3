@@ -84,12 +84,17 @@ const addToHeld = (held, incoming, profile, filedBy, filedAt) => {
   const usedIds = new Set(kept.map(item => item.itemId));
   const added = [];
   const readings = [];
+  const whys = [];
   incoming.forEach((raw, index) => {
     const item = normalizeItem(raw, kept.length + index, profile);
     const first = keptByUrl.get(item.url);
     if (first) {
       const hands = [first.filedBy, ...(first.readings || []).map(reading => reading.filedBy)]
         .map(signer => signer?.agentTokenId || '');
+      /* The agent that filed it may come back with a better reason. */
+      if (item.why && item.why !== first.why && filedBy.agentTokenId && hands[0] === filedBy.agentTokenId) {
+        whys.push({ url: item.url, why: item.why });
+      }
       const fresh = filedBy.agentTokenId && hands[0] && !hands.includes(filedBy.agentTokenId)
         && hands.length <= MAX_READINGS && !readings.some(reading => reading.url === item.url);
       if (fresh) {
@@ -107,7 +112,7 @@ const addToHeld = (held, incoming, profile, filedBy, filedAt) => {
     usedIds.add(item.itemId);
     added.push({ ...item, filedBy, filedAt });
   });
-  return { added, readings, items: [...kept, ...added] };
+  return { added, readings, whys, items: [...kept, ...added] };
 };
 
 /* Searching the stand. Every word of the query must appear somewhere in the
@@ -465,17 +470,19 @@ const buildEditionRouter = ({
     return { article, readable: Boolean(text), readError: text ? '' : source?.error || '' };
   };
 
-  const placeLater = async (article, userId) => {
+  /* Up next says why it is there: the agent's reason for filing it, unless
+     the reader already wrote one of their own. */
+  const placeLater = async (article, userId, why = '') => {
     if (article.placement === 'later') return article;
     const now = new Date();
+    const reason = article.placementReason || String(why || '').trim();
     const updated = await Article.findOneAndUpdate(
       { _id: article._id, userId },
-      { $set: { placement: 'later', placementAt: now } },
+      { $set: { placement: 'later', placementAt: now, placementReason: reason } },
       { new: true }
     );
     if (updated) return updated;
-    article.placement = 'later';
-    article.placementAt = now;
+    Object.assign(article, { placement: 'later', placementAt: now, placementReason: reason });
     return article;
   };
 
@@ -543,7 +550,7 @@ const buildEditionRouter = ({
         );
       }
       const remaining = merged.added;
-      if (!remaining.length) return { saved: held, added: [], readings: merged.readings };
+      if (!remaining.length) return { saved: held, added: [], readings: merged.readings, whys: merged.whys };
 
       const saved = await Edition.findOneAndUpdate(
         {
@@ -564,7 +571,7 @@ const buildEditionRouter = ({
         },
         { new: true }
       );
-      if (saved) return { saved, added: remaining, readings: merged.readings };
+      if (saved) return { saved, added: remaining, readings: merged.readings, whys: merged.whys };
 
       held = await Edition.findOne({ _id: held._id, userId });
       if (!held) throw new Error('No such edition.');
@@ -612,6 +619,19 @@ const buildEditionRouter = ({
        with the issue as it now stands, not as this request first read it. */
     if (missed) saved = (await Edition.findOne({ _id: saved._id, userId })) || saved;
     return { saved, added };
+  };
+
+  /* A why is rewritten only on the item its own agent filed. */
+  const rewriteWhys = async ({ existing, userId, whys, filedBy }) => {
+    let saved = existing;
+    for (const { url, why } of whys) {
+      saved = await Edition.findOneAndUpdate(
+        { _id: existing._id, userId, items: { $elemMatch: { url, 'filedBy.agentTokenId': filedBy.agentTokenId } } },
+        { $set: { 'items.$.why': why, updatedAt: new Date() } },
+        { new: true }
+      ) || saved;
+    }
+    return saved;
   };
 
   /* One line at a time, so two agents answering different lines of the same
@@ -790,6 +810,7 @@ const buildEditionRouter = ({
       let created = false;
       let added = [];
       let readingsAdded = 0;
+      let whysRewritten = 0;
       let checksAdded = [];
       if (!existing) {
         const prepared = addToHeld([], incoming, profile, filedBy, filedAt);
@@ -832,13 +853,15 @@ const buildEditionRouter = ({
           filedAt,
           writtenBy
         });
-        const read = await appendReadings({ existing: appended.saved, userId, readings: appended.readings });
+        const reasoned = await rewriteWhys({ existing: appended.saved, userId, whys: appended.whys, filedBy });
+        const read = await appendReadings({ existing: reasoned, userId, readings: appended.readings });
         const checked = await appendChecks({ existing: read.saved, userId, checks });
         saved = checked.saved;
         /* The newest headline is the one that has seen the most of the week. */
         if (headline) saved = await Edition.findOneAndUpdate({ _id: saved._id, userId }, { $set: { headline } }, { new: true });
         if (answered.length) saved = await answerFollowUps({ existing: saved, userId, followUps: answered });
         added = appended.added;
+        whysRewritten = appended.whys.length;
         readingsAdded = read.added;
         checksAdded = checked.added;
       }
@@ -848,7 +871,10 @@ const buildEditionRouter = ({
         added: added.length,
         readingsAdded,
         alreadyHeld: incoming.length - added.length - readingsAdded,
-        checksAdded: checksAdded.length
+        whysRewritten,
+        checksAdded: checksAdded.length,
+        /* The reader sees the finding's first line where a why is missing. */
+        withoutWhy: added.filter(item => !item.why).map(item => item.title)
       });
     } catch (error) {
       return refuse(res, error, 'Failed to file into that edition.');
@@ -1138,7 +1164,7 @@ const buildEditionRouter = ({
       const previous = taken.article.placement || 'stream';
       let placed = true;
       try {
-        await placeLater(taken.article, userId);
+        await placeLater(taken.article, userId, item.why);
       } catch (_placeError) {
         placed = false;
       }
@@ -1153,7 +1179,7 @@ const buildEditionRouter = ({
         placed,
         fromSetAside: previous === 'setAside',
         edition: await present(edition, req.user.id, profiles),
-        error: placed ? '' : 'Saved to Library; could not put it on your nightstand — Retry'
+        error: placed ? '' : 'Saved to Library; could not add it to Up next — Retry'
       });
     } catch (error) {
       return refuse(res, error, 'Failed to save that source for later.');

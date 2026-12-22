@@ -151,7 +151,12 @@ const makeStore = () => {
         return attach(row);
       }
       if (patch && (patch.$set || patch.$push)) {
-        if (patch.$set) Object.assign(row, patch.$set);
+        const positional = Object.entries(patch.$set || {}).filter(([key]) => key.startsWith('items.$.'));
+        if (patch.$set) Object.assign(row, Object.fromEntries(Object.entries(patch.$set).filter(([key]) => !key.startsWith('items.$.'))));
+        if (positional.length) {
+          const item = row.items.find(entry => elementMatches(entry, query.items.$elemMatch));
+          positional.forEach(([key, value]) => { item[key.slice('items.$.'.length)] = value; });
+        }
         const each = patch.$push?.items?.$each;
         if (Array.isArray(each)) row.items = [...(row.items || []), ...each];
         const checks = patch.$push?.checks?.$each;
@@ -854,14 +859,16 @@ describe('the newsstand', () => {
       expect(after.body.items.map(row => row.itemId)).toEqual(['item-2']);
     });
 
-    it('saves a source into Later and takes it out of New', async () => {
+    it('saves a source into Up next with the agent’s why, and takes it out of New', async () => {
       asAgent = true;
-      const made = await send('/api/editions', 'POST', week());
+      const why = 'It answers the question you left on your Scaling page.';
+      const made = await send('/api/editions', 'POST', week({ items: [item({ why }), item({ title: 'A second', url: 'https://example.com/two' })] }));
       asAgent = false;
       const later = await send(`/api/editions/${made.body._id}/items/item-1/later`, 'POST');
       expect(later.status).toBe(200);
       expect(later.body.placed).toBe(true);
       expect(articles[0].placement).toBe('later');
+      expect(articles[0].placementReason).toBe(why);
       expect((await send('/api/editions/inbox')).body.items.map(row => row.itemId)).toEqual(['item-2']);
     });
 
@@ -1346,6 +1353,7 @@ describe('a section keeps its own byline', () => {
   let EditionProfile;
   let agent;
   let runtime;
+  let tokenId;
 
   const listen3 = (app) => new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -1356,12 +1364,13 @@ describe('a section keeps its own byline', () => {
     EditionProfile = makeStore();
     agent = 'Jarvis';
     runtime = undefined;
+    tokenId = 'token-1';
     const app = express();
     app.use(express.json());
     app.use(buildEditionRouter({
       auth: (req, _res, next) => {
         req.user = { id: 'user-1' };
-        req.agentToken = { id: 'token-1', label: agent, runtime };
+        req.agentToken = { id: tokenId, label: agent, runtime };
         next();
       },
       Edition,
@@ -1400,6 +1409,20 @@ describe('a section keeps its own byline', () => {
     expect(second.body.items.map(item => item.filedBy)).toEqual(['Jarvis', 'Hermes']);
     /* The masthead moves to whoever wrote last; the items do not. */
     expect(second.body.writtenBy).toBe('Hermes');
+  });
+
+  it('lets an agent come back with a better why for its own item, and only its own', async () => {
+    const first = await send('/api/editions/file', 'POST', { profile: 'this_week_in_ai', items: [finding()] });
+    expect(first.body.withoutWhy).toEqual(['A paper']);
+    const why = 'It is the replication your Scaling notes page asked for in March.';
+    const better = await send('/api/editions/file', 'POST', { profile: 'this_week_in_ai', items: [finding({ why })] });
+    expect(better.body).toMatchObject({ added: 0, whysRewritten: 1, withoutWhy: [] });
+    expect(better.body.items[0].why).toBe(why);
+    agent = 'Hermes';
+    tokenId = 'token-2';
+    const other = await send('/api/editions/file', 'POST', { profile: 'this_week_in_ai', items: [finding({ why: 'Mine now.' })] });
+    expect(other.body.whysRewritten).toBe(0);
+    expect(other.body.items[0].why).toBe(why);
   });
 
   /* An agent's claim about its own name is not evidence. */

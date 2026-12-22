@@ -7,6 +7,7 @@ import AgentMark from './AgentMark';
 import EditionReadings from './EditionReadings';
 import { Figures, Held, Passage, SourceLink, Why } from './EditionLayer';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
+import { InUpNext, UP_NEXT } from './UpNext';
 
 export const EditionBoundary = ({ children }) => (
   <aside className="reading-boundary">
@@ -21,7 +22,7 @@ const HANDS = ['', 'one', 'two', 'three', 'four'];
  * One finding, led by what it means for you: the plain line is the heading,
  * the numbers carry it, the agent's finding and its limit follow, and the
  * margin says where it comes from and how sure to be. The choices are the
- * reader's: keep it, read the source, save it for later, or set it aside.
+ * reader's: keep it, read the source, add it to Up next, or set it aside.
  */
 export default function EditionFinding({ editionId, item, number, section = '', late = false, zoomed, busy, receipt, onAct, onPeek, selectionTools, clippingCredit }) {
   const href = publicSourceHref(item.url);
@@ -88,10 +89,10 @@ export default function EditionFinding({ editionId, item, number, section = '', 
             </button>
           )}
           {item.readerStatus === 'later' ? (
-            <Link to="/library?scope=later">On your nightstand</Link>
+            <InUpNext />
           ) : (
             <button disabled={Boolean(busy)} onClick={() => onAct(item.itemId, 'later')}>
-              {busy === `${item.itemId}:later` ? 'Saving…' : 'Later'}
+              {busy === `${item.itemId}:later` ? 'Adding…' : `+ ${UP_NEXT}`}
             </button>
           )}
           {item.savedArticleId ? null : (

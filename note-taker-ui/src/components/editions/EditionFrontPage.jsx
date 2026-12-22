@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { frontPage, headlineOf, issueLine, sourcePath, updatedLine } from '../../pages/editionModel';
 import { EditionBoundary } from './EditionFinding';
 import { LeadReading, SourceLink, Why } from './EditionLayer';
+import UpNext from './UpNext';
 
 const issuePath = issue => `/editions/${encodeURIComponent(issue._id)}`;
 const storyPath = ({ issue, item }) => sourcePath(issue._id, item.itemId);
@@ -23,6 +24,7 @@ const Story = ({ story }) => (
     <h3><Link to={storyPath(story)} data-noeis-item>{headlineOf(story.item)}</Link></h3>
     <SourceLink item={story.item} editionId={story.issue._id} />
     <Why item={story.item} brief />
+    <UpNext editionId={story.issue._id} item={story.item} />
   </article>
 );
 
@@ -56,6 +58,7 @@ export default function EditionFrontPage({ papers, opened, news }) {
               </Link>
               <LeadReading issue={lead.issue} item={lead.item} />
               <EditionBoundary>{lead.item.boundary}</EditionBoundary>
+              <UpNext editionId={lead.issue._id} item={lead.item} />
             </article>
 
             <aside className="front__rest">
