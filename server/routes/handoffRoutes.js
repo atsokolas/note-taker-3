@@ -76,10 +76,10 @@ const waitingFor = async ({ Handoff, AgentToken, req }) => {
 };
 
 // For the reader: whether the one connection a handoff waits for has asked since.
-const withRecipients = async ({ AgentToken, rows }) => {
+const withRecipients = async ({ AgentToken, userId, rows }) => {
   const ids = [...new Set(rows.filter(h => statusOf(h) === 'waiting' && mongoose.isValidObjectId(h.to)).map(h => h.to))];
   if (!ids.length || !AgentToken) return rows.map(shown);
-  const tokens = new Map((await AgentToken.find({ _id: { $in: ids } }).select('label status revokedAt checkedHandoffsAt lastUsedAt').lean())
+  const tokens = new Map((await AgentToken.find({ _id: { $in: ids }, userId }).select('label status revokedAt checkedHandoffsAt lastUsedAt').lean())
     .map(t => [String(t._id), t]));
   return rows.map(h => {
     const t = statusOf(h) === 'waiting' && tokens.get(String(h.to));
@@ -217,7 +217,7 @@ const buildHandoffRouter = ({
     try {
       checkedIn(AgentToken, req);
       const rows = await Handoff.find({ userId: req.user.id, ...(STATUS[status] || {}), ...forWhom(req) }).select(status === 'waiting' ? '-reading.source' : '-reading').sort({ createdAt: -1 }).limit(50).lean();
-      return res.json({ handoffs: req.agentToken ? rows.map(shown) : await withRecipients({ AgentToken, rows }) });
+      return res.json({ handoffs: req.agentToken ? rows.map(shown) : await withRecipients({ AgentToken, userId: req.user.id, rows }) });
     } catch (error) {
       console.error('[handoffs] list failed', error.message);
       return res.status(500).json({ error: 'Your handoffs could not be listed.' });
@@ -229,7 +229,7 @@ const buildHandoffRouter = ({
     try {
       const handoff = await Handoff.findOne({ _id: req.params.id, userId: req.user.id, ...forWhom(req) }).lean();
       if (!handoff) return res.status(404).json({ error: 'No handoff of yours has that id.' });
-      const [seen] = req.agentToken ? [shown(handoff)] : await withRecipients({ AgentToken, rows: [handoff] });
+      const [seen] = req.agentToken ? [shown(handoff)] : await withRecipients({ AgentToken, userId: req.user.id, rows: [handoff] });
       if (handoff.reading) return res.json(req.agentToken ? { ...seen, wrote: [] } : { ...readingView(handoff), ...seen, wrote: [] });
       return res.json({ ...seen, wrote: await wroteDuring({ userId: req.user.id, ...handoff }) });
     } catch (error) {
