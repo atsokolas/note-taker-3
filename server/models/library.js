@@ -29,6 +29,13 @@ const Folder = mongoose.model('Folder', folderSchema);
 
 const articleSchema = new mongoose.Schema({
   readingHandoff: { type: mongoose.Schema.Types.ObjectId, ref: 'Handoff', select: false },
+  /* The sealed guess (services/seal.js): the lines Noeis expected you to
+     mark, kept out of every read until you break the seal. */
+  seal: {
+    type: new mongoose.Schema({ lines: [String], sealedAt: Date, openedAt: { type: Date, default: null } }, { _id: false }),
+    select: false,
+    default: undefined
+  },
   url: { type: String, required: true },
   title: { type: String, required: true },
   content: String,

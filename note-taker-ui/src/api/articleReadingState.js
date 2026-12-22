@@ -89,3 +89,9 @@ export const markPassageOpened = async (articleId, highlightId) => {
 export const checkOriginalSource = async (articleId) => (
   await api.post(`/api/articles/${encodeURIComponent(articleId)}/source-check`, null, getAuthHeaders())
 ).data?.sourceGoneAt || null;
+
+/* The sealed guess: the first open of an unmarked piece seals it; breaking
+   the seal shows what it held. Neither ever carries the guess early. */
+const sealPath = (articleId) => `/api/articles/${encodeURIComponent(articleId)}/seal`;
+export const sealArticle = async (articleId) => (await api.post(sealPath(articleId), null, getAuthHeaders())).data?.seal || null;
+export const breakSeal = async (articleId) => (await api.post(`${sealPath(articleId)}/open`, null, getAuthHeaders())).data?.seal || null;

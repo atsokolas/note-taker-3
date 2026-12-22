@@ -1,5 +1,6 @@
 const express = require('express');
 const { isGoneStatus, publicUrlStatus } = require('../lib/publicUrlFetch');
+const { projectSeal, sealFor, surprisesSince } = require('../services/seal');
 
 /* One look at an original a day is plenty; it answers a click, never a clock. */
 const SOURCE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -36,7 +37,8 @@ const buildArticleReadingStateRouter = ({
   ownDesktop = [auth, humanOnly],
   Article,
   ArticleReadingState,
-  checkStatus = publicUrlStatus
+  checkStatus = publicUrlStatus,
+  complete
 }) => {
   const router = express.Router();
   const owned = async (req, res, next) => {
@@ -161,6 +163,39 @@ const buildArticleReadingStateRouter = ({
         await Article.updateOne({ _id: article._id, userId: req.user.id }, { $set: { sourceGoneAt } }, { timestamps: false });
       }
       res.json({ sourceGoneAt });
+    } catch (error) {
+      res.sendStatus(error.name === 'CastError' ? 404 : 503);
+    }
+  });
+  /* The sealed guess. The first open of an unmarked piece seals it; the seal
+     says only when, until the reader breaks it at the end of the piece. */
+  const sealOf = async (req) => {
+    const article = await Article.findOne({ _id: req.params.id, userId: req.user.id }).select('+seal highlights.text highlights.createdAt').lean();
+    return article && projectSeal(article.seal, article.highlights);
+  };
+  router.post('/api/articles/:id/seal', auth, humanOnly, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const seal = await sealFor({ Article, userId: req.user.id, articleId: req.params.id, complete });
+      res.json({ seal: seal?.openedAt ? await sealOf(req) : projectSeal(seal) || null });
+    } catch (error) {
+      if (error.name === 'CastError') return res.sendStatus(404);
+      console.warn('[seal] not sealed', String(error?.message || error).slice(0, 160));
+      res.json({ seal: null });
+    }
+  });
+  router.post('/api/articles/:id/seal/open', auth, humanOnly, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      await Article.updateOne(
+        { _id: req.params.id, userId: req.user.id, 'seal.sealedAt': { $exists: true }, 'seal.openedAt': null },
+        { $set: { 'seal.openedAt': new Date() } },
+        { timestamps: false }
+      );
+      const seal = await sealOf(req);
+      if (!seal) return res.sendStatus(404);
+      const since = new Date(new Date().getFullYear(), 0, 1);
+      res.json({ seal: { ...seal, surprisesThisYear: await surprisesSince({ Article, userId: req.user.id, since }) } });
     } catch (error) {
       res.sendStatus(error.name === 'CastError' ? 404 : 503);
     }
