@@ -31,7 +31,7 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     const app = express();
     app.use(express.json());
     const auth = (req, _res, next) => { req.user = { id: String(userId) }; next(); };
-    app.use(buildReadingRoomRouter({ auth, humanOnly: (_req, _res, next) => next(), mongoose, Article, ArticleReadingState, User, Writer, Question }));
+    app.use(buildReadingRoomRouter({ auth, humanOnly: (_req, _res, next) => next(), mongoose, Article, ArticleReadingState, User, Writer, Folder, Question }));
     server = await listen(app);
     const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -41,7 +41,16 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     const put = (path, data) => fetch(url + path, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
     });
+    const queries = [];
+    mongoose.set('debug', (collection, operation, query) => {
+      if (collection === 'folders' && operation === 'find') queries.push(query);
+      if (collection === 'articles' && operation === 'aggregate') queries.push(...query.filter(stage => stage.$lookup));
+    });
     const initial = await read();
+    mongoose.set('debug', false);
+    assert.equal(queries.length, 1);
+    assert.equal(String(queries[0].userId), String(userId));
+    assert.deepEqual(queries[0]._id.$in.map(String), [String(feed._id)]);
     assert.deepEqual(initial.reading.map(item => item.title), ['Halfway through']);
     assert.deepEqual(initial.saw.map(item => item.via), ['New from Stratechery']);
     assert.deepEqual(initial.next, []);

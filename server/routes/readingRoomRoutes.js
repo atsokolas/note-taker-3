@@ -21,12 +21,12 @@ const buildReadingRoomRouter = ({
   mongoose,
   Article,
   ArticleReadingState,
-  User, Writer, Question,
+  User, Writer, Folder, Question,
   room = { buildReadingRoom, buildReadingContinuation, loadWorthSaying, phraseWorthSaying, explainItBack, canExplainBack }
 }) => {
   const router = express.Router();
   const owner = (req) => new mongoose.Types.ObjectId(req.user.id);
-  const models = { Article, ArticleReadingState, User, Writer, Question };
+  const models = { Article, ArticleReadingState, User, Writer, Folder, Question };
   const idsOnly = ids => Array.isArray(ids) && ids.every(key => typeof key === 'string' && mongoose.isObjectIdOrHexString(key));
 
   router.get('/api/library/reading', auth, humanOnly, async (req, res) => {

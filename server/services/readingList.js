@@ -48,7 +48,7 @@ const arrange = (rows, saved, direction) => {
   return order.has(rows[0]?.id);
 };
 
-const readingList = async ({ Article, ArticleReadingState, Writer, User }, userId, now = Date.now()) => {
+const readingList = async ({ Article, ArticleReadingState, Writer, User, Folder }, userId, now = Date.now()) => {
   const since = new Date(now - SAW_DAYS * DAY);
   const positions = placesFor(ArticleReadingState, userId, { ratio: { $gt: 0 } });
   const [places, volumes, account] = await Promise.all([
@@ -66,11 +66,16 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
       { _id: { $in: places.filter(p => p.ratio > 0 && p.ratio < FINISHED).map(p => p.articleId) } },
       { url: BOOK_URL, 'highlights.page': { $exists: true } }
     ] } },
-    { $project: { ...fields, folder: 1 } },
-    { $lookup: { from: 'folders', localField: 'folder', foreignField: '_id', pipeline: [
-      { $match: { userId, asFeed: true } }, { $project: { name: 1 } }
-    ], as: 'feed' } }
+    { $project: { ...fields, folder: 1 } }
   ]).option({ maxTimeMS: 10000 });
+  // A correlated folder lookup used to run even for every loose article.
+  const folders = new Set();
+  for (const row of rows) if (row.folder) folders.add(id(row.folder));
+  const feeds = folders.size
+    ? await Folder.find({ userId, asFeed: true, _id: { $in: [...folders] } }).select('name').lean()
+    : [];
+  const feedNames = new Map(feeds.map(feed => [id(feed._id), feed.name]));
+  for (const row of rows) if (row.folder) row.feed = feedNames.get(id(row.folder));
   const byArticle = byPlace(places);
   const bound = new Map();
   const ribbons = new Map();
@@ -110,7 +115,7 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
       const at = inbox ? row.placementAt : row.createdAt;
       if (item.book || at < since || (!inbox && (row.lastMark || row.placementAt))) continue;
       const via = row.pencil ? savedBy(row)
-        : row.feed[0] ? 'New from ' + row.feed[0].name
+        : row.feed ? 'New from ' + row.feed
         : row.importMeta?.provider === 'url' ? 'Pasted link' : item.by || 'Saved link';
       saw.push({ ...item, via, at, age: (now - date(at)) / (SAW_DAYS * DAY) });
     }
@@ -129,7 +134,7 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User }, userI
 // Only deliberate saves count. Two posts from a feed or a batch of agent finds are not a request.
 const secondSave = (rows, newest, current, ignored) => {
   if (!newest) return null;
-  const human = rows.filter(r => !r.pencil && !r.feed.length && !r.readingClosedAt && !r.importMeta?.importSessionId);
+  const human = rows.filter(r => !r.pencil && !r.feed && !r.readingClosedAt && !r.importMeta?.importSessionId);
   const latest = human.find(row => id(row._id) === newest.id);
   if (!latest) return null;
   const site = siteOf(latest.url);
