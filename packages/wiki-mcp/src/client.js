@@ -670,6 +670,14 @@ export class NoeisClient {
   /* The Imbox piles. Later is owed a move, set aside is at hand this week,
      stream is home — the triage a reader does by hand every day, and the one
      part of organizing the Library no agent could reach. */
+  listUpNext() {
+    return this.request('/api/library/reading/up-next');
+  }
+
+  arrangeUpNext({ version, ids, undo }) {
+    return this.request('/api/library/reading/up-next', { method: 'POST', body: { version, ids, undo } });
+  }
+
   placeArticle({ articleId, placement, reason } = {}) {
     return this.request(`/articles/${encodeURIComponent(articleId)}/placement`, {
       method: 'PATCH',

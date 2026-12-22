@@ -4,6 +4,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const { buildReadingRoomRouter } = require('../readingRoomRoutes');
+const { buildAuthenticateAgentToken, requireHumanReader, hashAgentTokenSecret } = require('../../services/agentTokenService');
 const { loadWorthSaying } = require('../../services/readingRoomService');
 
 const listen = (app) => new Promise((resolve) => {
@@ -30,8 +31,19 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
 
     const app = express();
     app.use(express.json());
-    const auth = (req, _res, next) => { req.user = { id: String(userId) }; next(); };
-    app.use(buildReadingRoomRouter({ auth, humanOnly: (_req, _res, next) => next(), mongoose, Article, ArticleReadingState, User, Writer, Folder, Question }));
+    const tokens = ['editor', 'other', 'reader'].map(label => ({
+      _id: new mongoose.Types.ObjectId(), label, userId, scopes: [label === 'reader' ? 'read' : 'agent-write']
+    }));
+    const agent = buildAuthenticateAgentToken({
+      AgentToken: { findOne: ({ hashedSecret }) => tokens.find(t => hashAgentTokenSecret('ntk_at_' + t.label) === hashedSecret) },
+      isAccountActive: () => true, consume: false
+    });
+    const auth = (req, res, next) => {
+      if (req.headers.authorization) return agent(req, res, next);
+      req.user = { id: String(userId) };
+      next();
+    };
+    app.use(buildReadingRoomRouter({ auth, humanOnly: requireHumanReader, mongoose, Article, ArticleReadingState, User, Writer, Folder, Question }));
     server = await listen(app);
     const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -50,7 +62,7 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     mongoose.set('debug', false);
     assert.equal(queries.length, 1);
     assert.equal(String(queries[0].userId), String(userId));
-    assert.deepEqual(queries[0]._id.$in.map(String), [String(feed._id)]);
+    assert.equal(queries[0].asFeed, true);
     assert.deepEqual(initial.reading.map(item => item.title), ['Halfway through']);
     assert.deepEqual(initial.saw.map(item => item.via), ['New from Stratechery']);
     assert.deepEqual(initial.next, []);
@@ -107,9 +119,16 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     assert.equal((await put('/decline', { site: 'writer.test' })).status, 204);
     assert.equal((await read()).invitation, null);
     await Article.updateOne({ _id: b._id }, { $set: { placement: 'later' } });
-    assert.equal((await put('/order', { ids: [a._id, a._id] })).status, 400);
-    assert.equal((await put('/order', { ids: [excluded[4]._id] })).status, 409);
-    assert.equal((await put('/order', { ids: [b._id, a._id] })).status, 204);
+    const headers = label => label ? { Authorization: 'Bearer ntk_at_' + label } : {};
+    const inspect = async () => (await fetch(url + '/up-next', { headers: headers('editor') })).json();
+    const edit = (version, change, label = '') => fetch(url + '/up-next', {
+      method: 'POST', headers: { ...headers(label), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, ...change })
+    });
+    const [A, B] = [a, b].map(item => String(item._id));
+    assert.equal((await edit(0, { ids: [A, A] })).status, 400);
+    assert.equal((await edit(0, { ids: [excluded[4]._id] })).status, 409);
+    assert.equal((await edit(0, { ids: [B, A] })).status, 200);
     const ordered = await read();
     assert.deepEqual(ordered.next.map(item => item.title), ['B','A']);
     assert.ok(!ordered.reading.some(item => item.title === 'Halfway through'));
@@ -128,7 +147,55 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     assert.deepEqual(reopened.reading.slice(0, 2).map(row => row.title), ['My lead', 'More recent']);
     assert.equal(reopened.reading[1].ratio, .55);
     assert.deepEqual(reopened.next.map(row => row.title), ['B', 'A']);
-    assert.equal((await put('/order', { lane: 'next', ids: [a._id, b._id] })).status, 204);
+    assert.equal((await edit(1, { ids: [A, B] })).status, 200);
+    assert.equal((await fetch(url, { headers: headers('editor') })).status, 403);
+    assert.equal((await fetch(url + '/order', { method: 'PUT', headers: headers('editor') })).status, 403);
+    const c = await Article.create({ userId, title: 'C', url: 'https://queue.test/3', placement: 'later', content: body });
+    const C = String(c._id);
+    const snapshot = await inspect();
+    assert.deepEqual(snapshot.items.map(i => i.id), [A, B, C]);
+    assert.deepEqual(Object.keys(snapshot).sort(), ['canUndo', 'items', 'version']);
+    assert.equal(snapshot.canUndo, false);
+    assert.equal((await edit(2, { ids: [C] }, 'reader')).status, 403);
+    assert.equal((await edit(2, { undo: true, ids: [C] }, 'editor')).status, 400);
+    assert.equal((await edit(2, { ids: [excluded[1]._id] }, 'editor')).status, 409);
+    assert.equal((await edit(2, { ids: [A, B] })).status, 409);
+    assert.equal((await edit(2, { ids: [lead._id] }, 'editor')).status, 409);
+    assert.equal((await edit(2, { ids: [excluded[4]._id] }, 'editor')).status, 409);
+    assert.equal((await edit(2, { pin: B }, 'editor')).status, 403);
+    assert.equal((await edit(2, { pin: B })).status, 200);
+    assert.deepEqual((await read()).upNext.pins, [B]);
+    assert.equal((await inspect()).items[1].pinned, true);
+    assert.equal((await edit(2, { ids: [C] }, 'editor')).status, 409);
+    assert.equal((await edit(3, { ids: [B] }, 'editor')).status, 409);
+    const applied = await edit(3, { ids: [C] }, 'editor');
+    assert.deepEqual(await applied.json(), { version: 4, ids: [C, B, A], canUndo: true });
+    const changed = await read();
+    assert.equal(changed.upNext.agent, 'editor');
+    assert.deepEqual(changed.next.map(i => i.id), [C, B, A]);
+    assert.equal((await edit(4, { undo: true }, 'other')).status, 409);
+    assert.equal((await edit(4, { ids: [C] }, 'editor')).status, 200);
+    const arrivalDuringUndo = await Article.create({
+      userId, title: 'New arrival', url: 'https://queue.test/new', placement: 'later', content: body,
+      placementAt: new Date(Date.now() + 20000)
+    });
+    assert.equal((await edit(4, { undo: true })).status, 200);
+    assert.deepEqual((await inspect()).items.map(i => i.id), [A, B, C, String(arrivalDuringUndo._id)]);
+    await Article.deleteOne({ _id: arrivalDuringUndo._id });
+    assert.deepEqual((await inspect()).items.map(i => i.id), [A, B, C]);
+    assert.equal((await read()).upNext.canUndo, false);
+    assert.equal((await edit(5, { undo: true })).status, 409);
+    const race = await Promise.all([edit(5, { pin: B }), edit(5, { ids: [C] }, 'editor')]);
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    assert.equal((await edit(5, { undo: true })).status, 409);
+    await Article.deleteOne({ _id: c._id });
+    assert.equal((await edit(6, { undo: true })).status, 200);
+    assert.deepEqual((await inspect()).items.map(i => i.id), [A, B]);
+    assert.deepEqual((await read()).upNext.pins, [B]);
+    assert.equal((await edit(7, { pin: B })).status, 200);
+    assert.deepEqual((await read()).upNext.pins, []);
+    assert.equal((await edit(8, { ids: [B] }, 'editor')).status, 200);
+    assert.equal((await edit(9, { undo: true }, 'editor')).status, 200);
     assert.equal((await read()).reading[0].title, 'My lead');
     await Article.updateOne({ _id: lead._id }, { $set: { readingClosedAt: new Date(), placement: 'stream' } });
     assert.equal((await read()).reading[0].title, 'More recent');
@@ -168,6 +235,7 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     const parked = await choose(b, 'later');
     assert.equal(parked.next.filter(item => item.title === 'B').length, 1);
     assert.equal(parked.next.find(item => item.title === 'B').id, String(writer._id));
+    assert.deepEqual((await inspect()).items.map(i => i.id), parked.next.map(i => i.id));
     assert.ok(!parked.reading.some(item => item.title === 'B'));
     assert.equal((await choose(b, 'inbox')).saw.find(item => item.title === 'B').writer.name, 'Writer');
     await choose(b, 'reading');

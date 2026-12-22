@@ -1,4 +1,5 @@
 const express = require('express');
+const { queueView, queueStatus, changeQueue } = require('../services/upNext');
 const { readingList, questionSources } = require('../services/readingList');
 const {
   buildReadingRoom,
@@ -48,20 +49,46 @@ const buildReadingRoomRouter = ({
     } catch (_) { res.sendStatus(503); }
   });
 
-  router.put('/api/library/reading/order', auth, humanOnly, async (req, res) => {
-    const { ids, lane = 'next' } = req.body || {};
-    if (lane !== 'reading' && lane !== 'next') return res.sendStatus(400);
-    if (!idsOnly(ids) || ids.length > 10000 || new Set(ids.map(id => id.toLowerCase())).size !== ids.length) return res.sendStatus(400);
+  const validOrder = ids => Array.isArray(ids) && ids.length <= 10000
+    && idsOnly(ids) && new Set(ids.map(id => id.toLowerCase())).size === ids.length;
+  const queue = userId => readingList(models, userId, Date.now(), true);
+  const path = '/api/library/reading/up-next';
+  router.get(path, auth, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      res.json(queueView(await queue(owner(req)), req.agentToken));
+    } catch (_) { res.sendStatus(503); }
+  });
+
+  router.post(path, auth, async (req, res) => {
+    const { ids, pin, undo, version } = req.body || {};
+    if (!Number.isSafeInteger(version) || version < 0 ||
+        [ids, pin, undo].filter(value => value !== undefined).length !== 1 ||
+        (ids !== undefined && (!validOrder(ids) || !ids.length)) ||
+        (pin !== undefined && !idsOnly([pin])) ||
+        (undo !== undefined && undo !== true)) return res.sendStatus(400);
     const userId = owner(req);
     try {
-      const match = { userId, _id: { $in: ids } };
+      const current = await queue(userId);
+      const result = await changeQueue(User, userId, current, { ids, pin, undo, version }, req.agentToken);
+      if (result.error) return res.status(result.status).json({ error: result.error });
+      const status = queueStatus(result.state, req.agentToken);
+      if (!req.agentToken) return res.json(status);
+      res.json({ version: status.version, canUndo: status.canUndo, ids: result.ids });
+    } catch (error) {
+      console.error('Up next:', error.message);
+      res.sendStatus(503);
+    }
+  });
+
+  router.put('/api/library/reading/order', auth, humanOnly, async (req, res) => {
+    const { ids, lane } = req.body || {};
+    if (lane !== 'reading' || !validOrder(ids)) return res.sendStatus(400);
+    const userId = owner(req);
+    try {
       // Reading now always uses the open article ID, including a writer's current essay.
-      const [sources, writers] = await Promise.all([
-        Article.countDocuments(match), lane === 'next' ? Writer.countDocuments(match) : 0
-      ]);
-      if (sources + writers !== ids.length) return res.sendStatus(409);
-      const field = lane === 'reading' ? 'readingNowOrder' : 'readingOrder';
-      await User.updateOne({ _id: userId }, { $set: { [field]: ids } });
+      if (await Article.countDocuments({ userId, _id: { $in: ids } }) !== ids.length) return res.sendStatus(409);
+      await User.updateOne({ _id: userId }, { $set: { readingNowOrder: ids } });
       res.sendStatus(204);
     } catch (_) { res.sendStatus(503); }
   });

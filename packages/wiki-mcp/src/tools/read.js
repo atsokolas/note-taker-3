@@ -235,6 +235,12 @@ export const readTools = [
     handler: (client) => client.listFolders()
   },
   {
+    name: 'list_up_next',
+    description: 'Read the ordered Up next queue shared by Home and Library. Includes pinned spots, reading times and the version needed to arrange it.',
+    inputSchema: {},
+    handler: client => client.listUpNext()
+  },
+  {
     name: 'search_articles',
     description: 'Search the user library for saved articles. Use this before fetching article detail or article highlights.',
     inputSchema: {

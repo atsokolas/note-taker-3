@@ -14,15 +14,23 @@ export const useReading = () => {
     if (!account) return undefined;
     let live = true;
     snapshot.read({ force: true }).then(list => {
-      if (live && currentAccountId() === account) setResult({ account, list });
+      if (live && currentAccountId() === account) {
+        setResult(previous => previous.account === account && previous.list?.upNext?.version > list?.upNext?.version
+          ? previous : { account, list });
+      }
     }, () => {
       if (live) setResult(previous => ({ ...previous, failed: true }));
     });
-    return () => { live = false; };
+    // An agent can arrange the queue while the reader is in another app.
+    window.addEventListener('focus', refresh);
+    return () => {
+      live = false;
+      window.removeEventListener('focus', refresh);
+    };
   }, [account, revision]);
-  const applyOrder = (lane, rows) => {
-    setResult(previous => previous.account === account
-      ? { account, list: { ...previous.list, [lane]: rows, hasOrder: true } }
+  const applyOrder = (lane, rows, upNext) => {
+    setResult(previous => previous.account === account && !(previous.list?.upNext?.version > upNext?.version)
+      ? { account, list: { ...previous.list, [lane]: rows, upNext: upNext ?? previous.list.upNext, hasOrder: true } }
       : previous);
   };
   return { ...(account === result.account ? result : {}), refresh, applyOrder };

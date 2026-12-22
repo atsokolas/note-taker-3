@@ -16,6 +16,9 @@ This installs the `noeis` command.
 noeis brief "hiring"                               # where you stand: views, notes, marks, questions, pencil
 noeis search "what have I written about hiring"   # your notes, highlights, views and pages
 noeis read <id>                                    # the whole of any hit
+noeis up-next --json                             # shared queue with version, IDs and pinned spots
+noeis up-next arrange ID1 ID2 --version 3         # prioritize unpinned items using the version above
+noeis up-next undo --version 4                    # undo this connection’s last change if still current
 noeis save https://example.com/essay               # into your Library (--later: the nightstand)
 some-command | noeis save - --title "Transcript"   # text from standard input
 noeis note "Hiring is a bet on slope."              # a note in Think

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import RouteLoadingFallback from '../../layout/RouteLoadingFallback';
 import FirstReading from './FirstReading';
-import { ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from '../library/ReadingDrag';
+import { QueuePin, QueueUndo, ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from '../library/ReadingDrag';
 import { duration, eveningChoices, readingLink } from '../library/readingModel';
 import { ReadingItemMove } from '../library/ReadingMove';
 import { readingSections } from '../library/LibraryLinks';
@@ -18,7 +18,7 @@ const edgeScroll = { threshold: { x: 0, y: 0.05 } };
 
 const byline = ({ writer, by }) => writer ? `${writer.name}, No. ${writer.current.number} of ${writer.count}` : by;
 
-function Choice({ item, lane, rows, kept, refresh, drop }) {
+function Choice({ item, lane, rows, kept, refresh, drop, queue }) {
   const section = readingSections[lane];
   const started = item.ratio > 0 || item.book;
   const time = duration(item);
@@ -30,6 +30,7 @@ function Choice({ item, lane, rows, kept, refresh, drop }) {
     index={0} count={rows.length} drop={drop}>
     <div className="evening__label">
       <Link to={'/library#' + section.id}>{section.label}</Link>
+      {lane === 'next' && <QueuePin item={item} queue={queue} />}
       <ReadingItemMove item={item} current={section} onMoved={refresh} />
     </div>
     <h3><Link {...readingLink(item)}>{item.title}</Link></h3>
@@ -48,10 +49,11 @@ function Choice({ item, lane, rows, kept, refresh, drop }) {
   </ReadingRow>;
 }
 
-function HomeRows({ lane, rows, first, next, arranging, drop, refresh }) {
+function HomeRows({ lane, rows, first, next, arranging, drop, refresh, queue }) {
   const section = readingSections[lane];
   const row = (item, index) => {
-    const details = [byline(item), duration(item)].filter(Boolean).join(' · ');
+    const pinned = lane === 'next' && queue.fixed.has(item.id);
+    const details = [!arranging && pinned && 'Pinned', byline(item), duration(item)].filter(Boolean).join(' · ');
     const Title = item === next ? 'h4' : 'span';
     return <ReadingRow key={item.id} className="reading-line" item={item} lane={lane}
       index={index} count={rows.length} featured={item === next} drop={drop}>
@@ -59,6 +61,7 @@ function HomeRows({ lane, rows, first, next, arranging, drop, refresh }) {
         <Title>{item.title}</Title>
         {details && <small>{details}</small>}
       </Link>
+      {arranging && lane === 'next' && <QueuePin item={item} queue={queue} />}
       {arranging && <ReadingItemMove item={item} current={section} onMoved={refresh} />}
     </ReadingRow>;
   };
@@ -81,7 +84,7 @@ export default function Evening({ shortReads, kept, children }) {
   const [time, setTime] = useState(null);
   const [choice, choose] = useState(0);
   const [arranging, arrange] = useState(false);
-  const { list, failed, refresh, busy, message, say, drop } = useReadingActions(() => {
+  const { list, failed, refresh, busy, message, say, drop, queue } = useReadingActions(() => {
     setTime(null);
     choose(0);
   });
@@ -97,7 +100,7 @@ export default function Evening({ shortReads, kept, children }) {
   const alsoReading = list?.reading.length > 1;
   const heading = queued ? <Link to={upNextPath}>{readingSections.next.label}</Link> : 'Also reading';
   const inbox = <Link to={'/library#' + readingSections.saw.id}>View Inbox <span aria-hidden="true">→</span></Link>;
-  const actions = { drop, refresh };
+  const actions = { drop, refresh, queue };
 
   return <section className="evening" aria-label="Continue reading" data-editing={arranging || undefined}>
     <div className="reading-line evening__header">
@@ -128,6 +131,7 @@ export default function Evening({ shortReads, kept, children }) {
             {arranging ? 'Done' : 'Edit'}
           </button>
         </div>}
+        <QueueUndo queue={queue} />
         {arranging ? lanes.map(lane => (
           <HomeRows key={lane} lane={lane} rows={list[lane]} arranging {...actions} />
         )) : first && <>

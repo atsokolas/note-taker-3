@@ -275,7 +275,7 @@ const howFar = ratio => (ratio < 0.25 ? 'just started' : ratio < 0.42 ? 'a third
 
 /* Your writers as you left them. A piece read to its last pages counts as
    read here, and the ribbon moves on; that is the only way it moves on its own. */
-const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = null, positions = null }) => {
+const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = null, positions = null, saveProgress = true }) => {
   const writers = await Writer.find({ userId, ...(id ? { _id: id } : {}) }).sort({ updatedAt: -1 });
   const opened = writers.flatMap(writer => writer.pieces.map(piece => piece.articleId).filter(Boolean));
   const current = writers.map(writer => writer.pieces[writer.ribbon]?.articleId).filter(Boolean);
@@ -294,7 +294,7 @@ const readWriters = async ({ Writer, Article, ArticleReadingState, userId, id = 
     if (finishedNow.length) {
       // Finish the others first, so the ribbon passes over them too.
       finishedNow.sort((a, b) => Number(a === writer.ribbon) - Number(b === writer.ribbon)).forEach(index => finish(writer, index));
-      await writer.save();
+      if (saveProgress) await writer.save();
     }
     return { writer, places, lengths };
   }));

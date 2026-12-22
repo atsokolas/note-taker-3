@@ -77,6 +77,19 @@ const userSchema = new mongoose.Schema({
   agentProtocolPolicy: { type: userAgentProtocolPolicySchema, default: () => ({}) },
   readingNowOrder: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
   readingOrder: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
+  upNext: {
+    version: Number,
+    pins: [mongoose.Schema.Types.ObjectId],
+    previous: {
+      type: new mongoose.Schema({
+        ids: [mongoose.Schema.Types.ObjectId],
+        pins: [mongoose.Schema.Types.ObjectId],
+        agent: String,
+        tokenId: mongoose.Schema.Types.ObjectId
+      }, { _id: false }),
+      default: undefined
+    }
+  },
   declinedWriterSites: { type: [String], default: undefined },
   morningPaper: { type: morningPaperSettingsSchema, default: () => ({}) }
 }, { timestamps: true });

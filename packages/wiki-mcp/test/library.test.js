@@ -25,6 +25,16 @@ const FOLDERS = [
 
 const run = async () => {
   {
+    const { client, calls } = clientWith([{ version: 4, items: [] }, { version: 5 }, { version: 6 }]);
+    assert.equal((await client.listUpNext()).version, 4);
+    await client.arrangeUpNext({ ids: ['a'], version: 4 });
+    await client.arrangeUpNext({ undo: true, version: 5 });
+    assert.ok(calls.every(c => new URL(c.url).pathname === '/api/library/reading/up-next'));
+    assert.deepStrictEqual(calls.map(c => c.method), ['GET', 'POST', 'POST']);
+    assert.deepStrictEqual(calls.map(c => c.body), [null, { ids: ['a'], version: 4 }, { undo: true, version: 5 }]);
+  }
+
+  {
     const { client } = clientWith([FOLDERS]);
     assert.deepStrictEqual(await client.listFolders(), [
       { id: 'f1', name: 'AI & Computing', parentFolderId: null, asFeed: false },

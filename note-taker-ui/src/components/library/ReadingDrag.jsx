@@ -4,7 +4,7 @@ import { useCombinedRefs } from '@dnd-kit/utilities';
 import {
   DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors
 } from '@dnd-kit/core';
-import { orderReading } from '../../api/readingRoom';
+import { editUpNext, orderReading } from '../../api/readingRoom';
 import { readingSections } from './LibraryLinks';
 import { moveReadingItem } from './ReadingMove';
 import { useReading } from './readingModel';
@@ -20,13 +20,31 @@ export function useReadingActions(onOrdered) {
     try {
       const result = await change();
       say(receipt || result);
-      onSaved();
+      onSaved(result);
     } catch (error) {
       say(error.response?.data?.error || 'That change didn’t save. Try again.');
       refresh();
     } finally {
       setBusy(false);
     }
+  };
+  const { version = 0, pins = [], canUndo, agent } = list?.upNext || {};
+  const fixed = new Set(pins);
+  const saved = (lane, rows) => status => {
+    applyOrder(lane, rows, status);
+    onOrdered?.();
+  };
+  const queue = {
+    fixed, agent,
+    pin: item => act(
+      () => editUpNext(version, { pin: item.id }),
+      fixed.has(item.id) ? 'Unpinned.' : 'Pinned. Your agent will keep this spot.',
+      saved('next', list.next)
+    ),
+    undo: canUndo && (() => act(
+      () => editUpNext(version, { undo: true }), 'Up next restored.',
+      () => { onOrdered?.(); refresh(); }
+    ))
   };
   const drop = ({ item, lane, index }, targetLane, to = 0) => {
     const { label, placement } = readingSections[targetLane];
@@ -35,12 +53,9 @@ export function useReadingActions(onOrdered) {
       const rows = list[lane].slice();
       rows.splice(to, 0, rows.splice(index, 1)[0]);
       return act(
-        () => orderReading(lane, rows.map(row => row.id)),
+        () => orderReading(lane, rows.map(row => row.id), version),
         'Reading order saved.',
-        () => {
-          applyOrder(lane, rows);
-          onOrdered?.();
-        }
+        saved(lane, rows)
       );
     }
     if (item.book) return;
@@ -51,7 +66,7 @@ export function useReadingActions(onOrdered) {
         const ids = list[targetLane].map(row => row.id);
         ids.splice(to, 0, id);
         try {
-          await orderReading(targetLane, ids);
+          await orderReading(targetLane, ids, version);
         } catch {
           return 'Added to ' + label + '. Drag it again to set the order.';
         }
@@ -60,7 +75,23 @@ export function useReadingActions(onOrdered) {
       return 'Moved to ' + label + '.';
     });
   };
-  return { list, failed, refresh, busy, message, say, act, drop };
+  return { list, failed, refresh, busy, message, say, act, drop, queue };
+}
+
+export function QueuePin({ item, queue }) {
+  const pinned = queue.fixed.has(item.id);
+  const label = pinned ? 'Unpin' : 'Pin';
+  return <button type="button" className="queue-pin" aria-label={label + ' ' + item.title}
+    title={pinned ? 'Unpin this spot' : 'Keep this spot when your agent arranges Up next'}
+    onClick={() => queue.pin(item)}>{label}</button>;
+}
+
+export function QueueUndo({ queue }) {
+  if (!queue.undo) return null;
+  return <div className="queue-undo">
+    <span>{queue.agent ? queue.agent + ' arranged Up next' : 'Up next updated'}</span>
+    <button type="button" onClick={queue.undo}>Undo</button>
+  </div>;
 }
 
 // The heading, shelf shortcut and section all point to the same destination.

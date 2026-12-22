@@ -27,6 +27,26 @@ const run = async () => {
   }
   CORE_TOOLS.forEach(name => assert.ok(all.includes(name), `${name} is a tool`));
 
+  {
+    const calls = [];
+    const client = {
+      listUpNext: async () => ({ items: [], version: 2 }),
+      arrangeUpNext: async change => { calls.push(change); return { version: 3 }; }
+    };
+    const read = await connect({ client, grantedScopes: ['read'] });
+    assert.equal((await read.callTool({ name: 'arrange_up_next', arguments: { version: 2, ids: ['a'] } })).isError, true);
+    assert.deepStrictEqual(calls, []);
+    await read.close();
+    const editor = await connect({ client, grantedScopes: ['agent-write'] });
+    const listed = await names(editor);
+    assert.ok(listed.includes('list_up_next') && listed.includes('arrange_up_next'));
+    const result = await editor.callTool({ name: 'list_up_next', arguments: {} });
+    assert.match(result.content[0].text, /version/);
+    await editor.callTool({ name: 'arrange_up_next', arguments: { version: 2, ids: ['b', 'a'] } });
+    assert.deepStrictEqual(calls, [{ version: 2, ids: ['b', 'a'] }]);
+    await editor.close();
+  }
+
   /* By default an agent sees core and nothing else. */
   {
     const mcp = await connect({ client: noCalls, grantedScopes: ['read', 'agent-write'] });

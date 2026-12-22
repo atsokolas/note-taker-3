@@ -42,6 +42,9 @@ const run = async () => {
   const fetchImpl = async (url, init) => {
     seen.push({ url: String(url), init });
     const requestUrl = new URL(String(url));
+    if (requestUrl.pathname === '/api/library/reading/up-next') {
+      return jsonResponse({ version: 2, items: [{ id: 'a', title: 'Essay', pinned: true }] });
+    }
     if (requestUrl.pathname.endsWith('/api/wiki/pages') && init.method === 'GET') {
       return jsonResponse([{ _id: 'page-1', title: 'Compounding', pageType: 'concept' }]);
     }
@@ -146,6 +149,17 @@ const run = async () => {
   const readIo = makeIo();
   await runCli(['read', 'n1'], { env, fetchImpl, io: readIo.io });
   assert.strictEqual(readIo.stdout, 'Hiring notes\n\nHire for slope, not intercept.\n');
+
+  const queueIo = makeIo();
+  const queue = args => runCli(['up-next', ...args], { env, fetchImpl, io: queueIo.io });
+  await queue([]);
+  assert.match(queueIo.stdout, /version 2/);
+  assert.match(queueIo.stdout, /Pinned.*Essay/);
+  await assert.rejects(queue(['arrange', 'b']), /version/);
+  await queue(['arrange', 'b', 'c', '--version', '2']);
+  assert.deepStrictEqual(bodyOf('/api/library/reading/up-next'), { version: 2, ids: ['b','c'] });
+  await queue(['undo', '--version', '3']);
+  assert.deepStrictEqual(bodyOf('/api/library/reading/up-next'), { version: 3, undo: true });
 
   /* save takes a link to the Library, or to the nightstand with --later,
      and a file or standard input as text. */
