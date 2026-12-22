@@ -98,6 +98,17 @@ const run = async () => {
     assert(!('content' in filed));
   }
 
+  {
+    const { client, calls } = clientWith([[{ _id: 'a1', placement: 'later', placementAt: '2026-01-01', createdAt: '2025-01-01' }], { articleIds: ['a1', 'a2'], placement: 'later' }]);
+    const results = await client.searchArticles({ placement: 'later', offset: 20 });
+    assert.strictEqual(results[0].placement, 'later');
+    assert.strictEqual(results[0].placementAt, '2026-01-01');
+    assert.match(calls[0].url, /placement=later/);
+    assert.match(calls[0].url, /offset=20/);
+    await client.placeArticles({ articleIds: ['a1', 'a2'], placement: 'later', position: 0 });
+    assert.deepStrictEqual(calls[1].body, { articleIds: ['a1', 'a2'], placement: 'later', position: 0 });
+  }
+
   // The Imbox piles. later and setAside carry a reason; stream clears it.
   {
     const { client, calls } = clientWith([

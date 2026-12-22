@@ -99,7 +99,9 @@ const normalizeArticleSummary = (article = {}) => ({
   folder: article.folder || null,
   highlightCount: Number(article.highlightCount ?? (Array.isArray(article.highlights) ? article.highlights.length : 0)),
   createdAt: article.createdAt || null,
-  updatedAt: article.updatedAt || null
+  updatedAt: article.updatedAt || null,
+  placement: article.placement || 'stream',
+  placementAt: article.placementAt || null
 });
 
 const normalizeFolder = (folder = {}) => ({
@@ -532,9 +534,9 @@ export class NoeisClient {
     return this.request(`/api/wiki/lint/${encodeURIComponent(runId)}`);
   }
 
-  searchArticles({ query = '', scope = 'all', folderId, sort = 'recent', limit = 20 } = {}) {
+  searchArticles({ query = '', scope = 'all', folderId, sort = 'recent', limit = 20, placement, offset } = {}) {
     return this.request('/api/articles', {
-      query: { query, scope, folderId, sort, limit }
+      query: { query, scope, folderId, sort, limit, placement, offset }
     }).then(payload => normalizeArrayPayload(payload, 'articles').map(normalizeArticleSummary));
   }
 
@@ -680,6 +682,10 @@ export class NoeisClient {
       placementAt: payload?.placementAt || null,
       placementReason: payload?.placementReason || ''
     }));
+  }
+
+  placeArticles({ articleIds, placement, position, reason } = {}) {
+    return this.request('/api/articles/placement', { method: 'PATCH', body: { articleIds, placement, position, reason } });
   }
 
   deleteArticle({ articleId } = {}) {

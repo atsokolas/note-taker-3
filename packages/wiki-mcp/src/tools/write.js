@@ -394,6 +394,17 @@ export const writeTools = [
     handler: (client, args) => client.placeArticle(args)
   },
   {
+    name: 'place_articles',
+    description: 'Place up to 100 articles together, in the given display order. Position is zero-based; omitted appends to Later or prepends to Set Aside.',
+    inputSchema: {
+      articleIds: z.array(z.string()).min(1).max(100),
+      placement: z.enum(['stream', 'later', 'setAside']),
+      position: z.number().int().min(0).optional(),
+      reason: z.string().optional()
+    },
+    handler: (client, args) => client.placeArticles(args)
+  },
+  {
     name: 'delete_article',
     description: 'High-impact: permanently remove a saved article and every highlight on it. There is no undo. Confirm with the reader first, and prefer place_article or file_article when the article should merely be out of the way.',
     inputSchema: {

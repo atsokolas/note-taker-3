@@ -499,7 +499,9 @@ const buildLegacyContentRouter = ({
         sort = 'recent',
         limit,
         includeSuppressed = '',
-        includePreview = ''
+        includePreview = '',
+        placement = '',
+        offset = 0
       } = req.query;
       let match = { userId };
       const normalizedScope = String(scope || 'all').trim();
@@ -515,12 +517,18 @@ const buildLegacyContentRouter = ({
         match.evergreen = true;
       }
 
+      if (placement && !['stream', 'later', 'setAside'].includes(placement)) {
+        return res.status(400).json({ error: 'Unknown article placement.' });
+      }
+      if (placement === 'stream') match.placement = { $in: ['stream', null] };
+      else if (placement) match.placement = placement;
+
       const normalizedQuery = String(q || query || '').trim();
       if (normalizedQuery) {
         const regex = new RegExp(escapeRegex(normalizedQuery), 'i');
         match.$and = [
           ...(match.$and || []),
-          { $or: [{ title: regex }, { url: regex }, { siteName: regex }] }
+          { $or: [{ title: regex }, { url: regex }, { author: regex }, { siteName: regex }] }
         ];
       }
       match = applyDefaultArticleVisibility(match, {
@@ -580,7 +588,8 @@ const buildLegacyContentRouter = ({
             ...(preview ? { content: { $substrCP: [{ $ifNull: ['$content', ''] }, 0, 4000] } } : {})
           }
         },
-        { $sort: buildArticleSort(sort) },
+        { $sort: placement ? (placement === 'later' ? { placementAt: 1, createdAt: 1, _id: 1 } : { placementAt: -1, createdAt: -1, _id: -1 }) : buildArticleSort(sort) },
+        { $skip: Math.max(0, Math.min(100000, parseInt(offset, 10) || 0)) },
         { $limit: clampListLimit(limit) },
         {
           $lookup: {
@@ -880,6 +889,48 @@ const buildLegacyContentRouter = ({
       }
       console.error('Error reading article placement:', error);
       return res.status(500).json({ error: 'Failed to read this source.' });
+    }
+  });
+
+  // Insert a group in display order. Reassign timestamps in the target pile so
+  // every existing reader of placementAt sees the same order.
+  router.patch('/api/articles/placement', authenticateToken, async (req, res) => {
+    try {
+      const { articleIds, placement, position, reason } = req.body || {};
+      if (!Array.isArray(articleIds) || !articleIds.length || articleIds.length > 100 ||
+          new Set(articleIds.map(String)).size !== articleIds.length ||
+          !articleIds.every(id => mongoose.isValidObjectId(id)) ||
+          !['stream', 'later', 'setAside'].includes(placement) ||
+          (position !== undefined && (!Number.isInteger(position) || position < 0 || placement === 'stream'))) {
+        return res.status(400).json({ error: 'Invalid placement, article IDs, or position.' });
+      }
+      const userId = req.user.id;
+      const selected = await Article.find({ userId, _id: { $in: articleIds } });
+      if (selected.length !== articleIds.length) return res.status(404).json({ error: 'One or more articles were not found.' });
+      const byId = new Map(selected.map(row => [String(row._id), row]));
+      const ordered = articleIds.map(id => byId.get(String(id)));
+      if (placement === 'stream') {
+        await Article.bulkWrite(ordered.map(row => ({ updateOne: { filter: { _id: row._id, userId }, update: { $set: { placement, placementAt: null, placementReason: '', readingClosedAt: new Date() } } } })));
+      } else {
+        const direction = placement === 'later' ? 1 : -1;
+        const existing = await Article.find({ userId, placement, _id: { $nin: articleIds } }).sort({ placementAt: direction, createdAt: direction, _id: direction });
+        const index = position === undefined ? (placement === 'later' ? existing.length : 0) : Math.min(position, existing.length);
+        existing.splice(index, 0, ...ordered);
+        const now = Date.now();
+        const selectedIds = new Set(articleIds.map(String));
+        await Article.bulkWrite(existing.map((row, i) => {
+          const set = { placementAt: new Date(now + (direction === 1 ? i - existing.length : -i)) };
+          if (selectedIds.has(String(row._id))) {
+            Object.assign(set, { placement, readingClosedAt: null });
+            if (reason !== undefined) set.placementReason = String(reason || '').trim().slice(0, 280);
+          }
+          return { updateOne: { filter: { _id: row._id, userId }, update: { $set: set } } };
+        }));
+      }
+      return res.json({ articleIds: articleIds.map(String), placement });
+    } catch (error) {
+      console.error('Error placing articles:', error);
+      return res.status(500).json({ error: 'Failed to update these sources.' });
     }
   });
 

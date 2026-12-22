@@ -335,6 +335,7 @@ Write tools require a token with the `agent-write` scope. Read-only tokens recei
 - `file_article`
 - `keep_article`
 - `place_article`
+- `place_articles`
 - `delete_article`
 - `delete_folder`
 - `nest_folder`
