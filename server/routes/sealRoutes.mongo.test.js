@@ -8,7 +8,8 @@ const { buildArticleReadingStateRouter } = require('./articleReadingStateRoutes'
 const PIECE = '<p>Read not to contradict and confute; nor to believe and take for granted; but to weigh and consider.</p>'
   + '<p>Some books are to be tasted, others to be swallowed, and some few to be chewed and digested.</p>'
   + '<p>Reading maketh a full man; conference a ready man; and writing an exact man.</p>'
-  + '<p>Histories make men wise; poets witty; the mathematics subtile.</p>';
+  + '<p>Histories make men wise; poets witty; the mathematics subtile.</p>'
+  + '<p>Studies serve for delight, for ornament, &amp; for ability.</p>';
 
 test('real Mongo: a piece is sealed on its first unmarked open, says nothing until broken, then counts hits and surprises', async () => {
   const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 }, instanceOpts: [{ launchTimeout: 60000 }] });
@@ -31,6 +32,7 @@ test('real Mongo: a piece is sealed on its first unmarked open, says nothing unt
         'Some books are to be tasted, others to be swallowed, and some few to be chewed and digested.',
         'Reading maketh a full man; conference a ready man; and writing an exact man.',
         'A sentence the piece never says.',
+        'Studies serve for delight, for ornament, & for ability.',
         'Read not to contradict and confute; nor to believe and take for granted; but to weigh and consider.'
       ] }) };
     };
@@ -69,7 +71,8 @@ test('real Mongo: a piece is sealed on its first unmarked open, says nothing unt
     assert.equal((await post(`/api/articles/${piece._id}/seal/open`, stranger)).status, 404);
     const opened = (await post(`/api/articles/${piece._id}/seal/open`)).body.seal;
     assert.ok(opened.openedAt);
-    assert.deepEqual(opened.guesses.map(guess => guess.hit), [true, false, false], 'only words the piece says are kept, in order');
+    assert.deepEqual(opened.guesses.map(guess => guess.text.slice(0, 12)), ['Some books a', 'Reading make', 'Studies serv'], 'only words the piece says are kept, entities read as the reader sees them');
+    assert.deepEqual(opened.guesses.map(guess => guess.hit), [true, false, false]);
     assert.deepEqual(opened.surprises, ['Histories make men wise; poets witty; the mathematics subtile.']);
     assert.equal(opened.surprisesThisYear, 1);
 
@@ -77,7 +80,10 @@ test('real Mongo: a piece is sealed on its first unmarked open, says nothing unt
     const again = (await post(`/api/articles/${piece._id}/seal/open`)).body.seal;
     assert.equal(again.openedAt, opened.openedAt, 'a seal breaks once');
     assert.deepEqual(again.guesses.map(guess => guess.hit), [true, false, false], 'marks made after it broke do not count');
-    assert.ok((await post(`/api/articles/${piece._id}/seal`)).body.seal.guesses, 'a broken seal shows what it held on the next open');
+    await Article.updateOne({ _id: piece._id, userId }, { $pull: { highlights: { text: /^Histories/ } } });
+    const later = (await post(`/api/articles/${piece._id}/seal`)).body.seal;
+    assert.deepEqual(later.surprises, opened.surprises, 'the verdict stays as it was when the seal broke');
+    assert.equal(later.surprisesThisYear, 1, 'and the year count comes back with it');
     assert.equal((await post(`/api/articles/${marked._id}/seal/open`)).status, 404, 'no seal, nothing to break');
   } finally {
     server?.close();

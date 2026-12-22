@@ -32,7 +32,7 @@ const articleSchema = new mongoose.Schema({
   /* The sealed guess (services/seal.js): the lines Noeis expected you to
      mark, kept out of every read until you break the seal. */
   seal: {
-    type: new mongoose.Schema({ lines: [String], sealedAt: Date, openedAt: { type: Date, default: null } }, { _id: false }),
+    type: new mongoose.Schema({ lines: [String], sealedAt: Date, openedAt: { type: Date, default: null }, marked: [String] }, { _id: false }),
     select: false,
     default: undefined
   },

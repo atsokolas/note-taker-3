@@ -1,11 +1,13 @@
 const { chatComplete, parseStructuredText } = require('../ai/hfTextClient');
+const { stripTags } = require('./readableArticle');
 
 /* The sealed guess. When you first open a piece you have not marked, Noeis
    reads it beside the lines you have marked elsewhere and seals the three it
    expects you to mark. Nothing of the guess is shown until you break the
    seal. Then each guess is a hit or not, and each line you marked that it did
    not guess is a surprise: the record of where your reading is changing.
-   Only marks made before the seal was broken count. */
+   The marks you had made when you broke it are kept with it, so the verdict
+   never changes afterwards. */
 const LINES = 3;
 // A guess needs something to go on: fewer marks than this, and there is no seal.
 const KNOWN_MARKS = 12;
@@ -15,9 +17,8 @@ const BODY_KEPT = 24000;
 // Two passages are the same line when most of the shorter one's words are in the other.
 const SAME_LINE = 0.6;
 
-const plain = (value = '') => String(value)
-  .replace(/<[^>]*>/g, ' ')
-  .replace(/&nbsp;/g, ' ')
+// Text as the reader sees it: tags gone, entities decoded, quotes and spaces made plain.
+const plain = (value = '') => stripTags(value)
   .replace(/[\u2018\u2019]/g, "'")
   .replace(/[\u201c\u201d]/g, '"')
   .replace(/\s+/g, ' ')
@@ -85,28 +86,33 @@ const sealFor = async ({ Article, userId, articleId, complete }) => {
   return (await Article.findOne({ _id: articleId, userId }).select('+seal').lean())?.seal || null;
 };
 
-// What a broken seal says, from the guess and the marks made before it was broken.
-const readSeal = (seal, highlights = []) => {
-  const marked = highlights
-    .filter(mark => mark?.text && new Date(mark.createdAt) < new Date(seal.openedAt))
-    .map(mark => plain(mark.text));
-  return {
-    guesses: seal.lines.map(text => ({ text, hit: marked.some(mark => sameLine(mark, text)) })),
-    surprises: marked.filter(mark => !seal.lines.some(line => sameLine(mark, line)))
-  };
-};
+// What a broken seal says, from the guess and the marks kept when it broke.
+const readSeal = ({ lines, marked = [] }) => ({
+  guesses: lines.map(text => ({ text, hit: marked.some(mark => sameLine(mark, text)) })),
+  surprises: marked.filter(mark => !lines.some(line => sameLine(mark, line)))
+});
 
-// The sealed piece as the reader may see it: when it was sealed, and only once broken, what it held.
-const projectSeal = (seal, highlights) => seal && {
+// The seal as the reader may see it: when it was sealed, and only once broken, what it held.
+const projectSeal = seal => seal && {
   sealedAt: seal.sealedAt,
   openedAt: seal.openedAt || null,
-  ...(seal.openedAt ? readSeal(seal, highlights) : {})
+  ...(seal.openedAt ? readSeal(seal) : {})
 };
 
-// Every line you marked this year that a seal did not see coming.
+// Breaking the seal keeps the marks made until now; a seal breaks once.
+const breakSeal = async ({ Article, userId, articleId }) => {
+  const article = await Article.findOne({ _id: articleId, userId }).select('+seal highlights.text').lean();
+  if (!article?.seal) return null;
+  if (article.seal.openedAt) return article.seal;
+  const marked = (article.highlights || []).map(mark => plain(mark.text)).filter(Boolean);
+  await Article.updateOne({ _id: articleId, userId, 'seal.openedAt': null }, { $set: { 'seal.openedAt': new Date(), 'seal.marked': marked } }, { timestamps: false });
+  return (await Article.findOne({ _id: articleId, userId }).select('+seal').lean())?.seal || null;
+};
+
+// Every line you marked since `since` that a seal did not see coming.
 const surprisesSince = async ({ Article, userId, since }) => {
-  const opened = await Article.find({ userId, 'seal.openedAt': { $gte: since } }).select('+seal highlights.text highlights.createdAt').lean();
-  return opened.reduce((count, article) => count + readSeal(article.seal, article.highlights).surprises.length, 0);
+  const opened = await Article.find({ userId, 'seal.openedAt': { $gte: since } }).select('+seal').lean();
+  return opened.reduce((count, article) => count + readSeal(article.seal).surprises.length, 0);
 };
 
-module.exports = { LINES, KNOWN_MARKS, guessLines, sealFor, projectSeal, sameLine, surprisesSince, tasteOf };
+module.exports = { LINES, KNOWN_MARKS, breakSeal, guessLines, sealFor, projectSeal, sameLine, surprisesSince, tasteOf };
