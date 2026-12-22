@@ -14,6 +14,11 @@ export const InUpNext = () => <Link className="edition-up-next is-added" to={upN
  * page, the newsstand, a column. The agent's why goes with it as the reason.
  */
 export default function UpNext({ editionId, item }) {
+  /* A refreshed stand can put another finding in the same spot: start over. */
+  return <UpNextButton key={`${editionId}:${item.itemId}:${item.readerStatus}`} editionId={editionId} item={item} />;
+}
+
+function UpNextButton({ editionId, item }) {
   const [state, setState] = useState(item.readerStatus === 'later' ? 'added' : '');
   if (state === 'added') return <InUpNext />;
   const add = async () => {
