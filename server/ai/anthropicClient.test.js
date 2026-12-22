@@ -168,6 +168,18 @@ test('a refusal, even after partial text, goes to OpenRouter', async () => {
   assert.strictEqual(completion.text, 'From the router.');
 });
 
+test('a stop reason that is not an answer goes to OpenRouter', async () => {
+  claudeReply = { blocks: [{ type: 'text', text: '{"title":' }], stopReason: 'schema_enforcement_failed' };
+  const completion = await client.chatComplete({ messages: [{ role: 'user', content: 'Hello' }] });
+  assert.strictEqual(completion.text, 'From the router.');
+});
+
+test('an answer cut at the context window reads as cut off', async () => {
+  claudeReply = { blocks: [{ type: 'text', text: 'Half an' }], stopReason: 'model_context_window_exceeded' };
+  const completion = await client.chatComplete({ messages: [{ role: 'user', content: 'Go on.' }] });
+  assert.strictEqual(completion.raw.choices[0].finish_reason, 'length');
+});
+
 test('a revoked key falls back too', async () => {
   claudeReply = { status: 401, message: 'invalid x-api-key' };
   const completion = await client.chatComplete({ messages: [{ role: 'user', content: 'Hello' }] });

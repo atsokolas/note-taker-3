@@ -66,7 +66,15 @@ const toolChoiceFor = (choice) => {
   return { type: choice === 'required' ? 'any' : choice };
 };
 
-const FINISH_REASONS = { max_tokens: 'length', tool_use: 'tool_calls' };
+// Every stop that is an answer, whole or cut at a limit. Anything else (a
+// refusal, a failed schema, a stop reason newer than this file) is not one.
+const FINISH_REASONS = {
+  end_turn: 'stop',
+  stop_sequence: 'stop',
+  max_tokens: 'length',
+  model_context_window_exceeded: 'length',
+  tool_use: 'tool_calls'
+};
 
 const toChatCompletion = (message) => {
   const text = message.content.filter(block => block.type === 'text').map(block => block.text).join('');
@@ -80,7 +88,7 @@ const toChatCompletion = (message) => {
     model: message.model,
     choices: [{
       message: { role: 'assistant', content: text, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) },
-      finish_reason: FINISH_REASONS[message.stop_reason] || 'stop'
+      finish_reason: FINISH_REASONS[message.stop_reason]
     }],
     usage: message.usage
   };
@@ -105,8 +113,8 @@ const requestAnthropic = async ({ token, model, timeoutMs, payload = {}, signal 
       thinking: { type: 'disabled' },
       ...(tools ? { tools, tool_choice: toolChoiceFor(payload.tool_choice) || { type: 'auto' } } : {})
     }, { signal, timeout: timeoutMs }).finalMessage();
-    // A refusal arrives as a 200, sometimes after partial text; it is not an answer.
-    if (message.stop_reason === 'refusal') throw Object.assign(new Error('Claude declined to answer.'), { status: 502 });
+    // These arrive as a 200, sometimes after partial text.
+    if (!FINISH_REASONS[message.stop_reason]) throw Object.assign(new Error(`Claude stopped without an answer (${message.stop_reason}).`), { status: 502 });
     return { body: toChatCompletion(message), model, provider: '' };
   } catch (error) {
     const aborted = signal?.aborted || error instanceof Anthropic.APIUserAbortError;
