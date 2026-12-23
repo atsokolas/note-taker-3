@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import MuseumTree from './MuseumTree';
 import {
-  arrivedIn, atThePassage, frameOf, lanesOf, lineageOf, museumPath, reviewedLine, standsOn, tagOf, wallTitle
+  arrivedIn, atThePassage, frameOf, lanesOf, lineageOf, museumPath, reviewedLine, roomHeading, standsOn, tagOf, wallTitle
 } from './museumModel';
 
 // How far below a plate's top rule its node sits: level with the first line of its words.
@@ -28,7 +28,7 @@ const byline = (piece, name) => (piece.own ? name || 'You' : piece.author || 'Un
  * spread in place, the passage on the left page and the entry on the right,
  * so the tree still shows where it stands. Printing gives the catalogue.
  */
-export default function MuseumWall({ museum, portrait = false, open = '', onOpen, ownerActions = null, head = null, children = null }) {
+export default function MuseumWall({ museum, portrait = false, returnLink, open = '', onOpen, ownerActions = null, head = null, children = null }) {
   const { name, intro, handle, pieces = [], retired = [] } = museum;
   const [trace, setTrace] = useState(false);
   const story = portrait && !trace && !open;
@@ -43,7 +43,7 @@ export default function MuseumWall({ museum, portrait = false, open = '', onOpen
 
   useLayoutEffect(() => {
     const node = wall.current;
-    if (!node) return undefined;
+    if (story || !node) return undefined;
     const measure = () => setLayout({
       width: node.querySelector('.museum-tree').getBoundingClientRect().width,
       height: node.clientHeight,
@@ -92,7 +92,7 @@ export default function MuseumWall({ museum, portrait = false, open = '', onOpen
       {portrait && <nav className="portrait-nav" aria-label="Museum">
         <a href="/forum"><img src="/public-site/mark.svg" alt="" width="26" height="26" />Noeis</a>
         <span>Museum</span>
-        <a href="/forum">← Forum</a>
+        {returnLink || <a href="/forum">← Forum</a>}
       </nav>}
       <header className="museum__head">
         <h1>{portrait ? name || handle : wallTitle(name)}</h1>
@@ -106,9 +106,10 @@ export default function MuseumWall({ museum, portrait = false, open = '', onOpen
       {retired.includes(open) ? <p className="museum__retired" role="status">This piece was taken down from the wall.</p> : null}
       {pieces.length ? (
         <div className={`museum__wall${story ? ' museum-story' : ''}${active ? ' is-tracing' : ''}`} ref={wall} onKeyDown={key} onPointerLeave={() => setTouched('')}>
-          <MuseumTree pieces={pieces} lanes={lanes} lineage={lineage} active={active} {...layout} />
+          {!story && <MuseumTree pieces={pieces} lanes={lanes} lineage={lineage} active={active} {...layout} />}
           <ol className="museum__plates" aria-label={portrait ? 'Curated collection' : wallTitle(name)}>
             {pieces.map((piece, index) => {
+              const heading = story && museum.showRooms && roomHeading(pieces, index);
               const here = piece.accession === open;
               const read = piece.own ? piece.url : atThePassage(piece.url, piece.passage);
               const address = link(piece.accession);
@@ -121,6 +122,7 @@ export default function MuseumWall({ museum, portrait = false, open = '', onOpen
                   onFocus={() => setTouched(piece.accession)}
                   onBlur={() => setTouched('')}
                 >
+                  {heading && <h2 className="museum-room">{heading}</h2>}
                   <span className="museum-plate__year">{arrivedIn(piece) !== arrivedIn(pieces[index - 1] || {}) ? arrivedIn(piece) : ''}</span>
                   <button type="button" className="museum-plate__open" aria-expanded={here} aria-controls={`plate-${piece.accession}`} onClick={() => go(here ? '' : piece.accession)}>
                     {story ? (

@@ -33,6 +33,7 @@ const museumSchema = new mongoose.Schema({
   name: { type: String, default: '', trim: true, maxlength: 80 },
   intro: { type: String, default: '', trim: true, maxlength: 280 },
   open: { type: Boolean, default: false },
+  showRooms: { type: Boolean, default: false },
   pieces: { type: [museumPieceSchema], default: [] },
   // Accessions of pieces taken down: their links say so rather than show another piece.
   retired: { type: [String], default: [] }

@@ -124,17 +124,26 @@ test('real Mongo: a wall shows the one passage its owner hung, and nothing else 
       [`${year}.2`, '/share/wiki/alphabet-berkshire', []]
     ]);
 
+    assert.equal(wall.body.museum.showRooms, false);
+    assert.equal((await call('PUT', '/api/museum', { showRooms: 'true' })).status, 400);
+    assert.equal((await call('PUT', '/api/museum', { showRooms: true }, { agent: true })).status, 403);
+    await call('PUT', '/api/museum', { showRooms: true }, { as: stranger });
+    assert.equal((await call('GET', '/api/public/museums/athan')).body.museum.showRooms, false);
+    await call('PUT', '/api/museum', { showRooms: true });
+    assert.equal((await call('GET', '/api/public/museums/athan')).body.museum.showRooms, true);
     const reordered = await call('PUT', '/api/museum/order', { order: [`${year}.2`, `${year}.1`] });
     assert.deepEqual(reordered.body.museum.pieces.map(piece => piece.accession), [`${year}.2`, `${year}.1`]);
     assert.equal((await call('PUT', '/api/museum/order', { order: [`${year}.2`] })).status, 400);
 
     const takenDown = await call('DELETE', `/api/museum/pieces/${year}.1`);
     assert.deepEqual(takenDown.body.museum.pieces.map(piece => piece.accession), [`${year}.2`]);
+    assert.doesNotMatch(JSON.stringify((await call('GET', '/api/public/museums/athan')).body), /Craft|Luck favors/);
     const next = await call('POST', '/api/museum/pieces', { kind: 'article', id: String(rams._id), passage: 'Good design is as little design as possible.', why: 'Less, but better.' });
     assert.equal(next.body.accession, `${year}.3`);
     assert.deepEqual((await call('GET', '/api/public/museums/athan')).body.museum.retired, [`${year}.1`]);
 
     await call('PUT', '/api/museum', { open: false });
+    await call('PUT', '/api/museum', { showRooms: true });
     assert.deepEqual(await call('GET', '/api/public/museums/athan'), { status: 404, body: { error: 'This museum is closed.' } });
   } finally {
     server?.close();
@@ -189,7 +198,9 @@ test('real Mongo: an agent hangs in pencil, off the public wall, until the owner
     assert.equal(relabelled.body.museum.pieces[1].room, 'Craft');
 
     await call('PUT', '/api/museum', { name: 'Athan', handle: 'athan', open: true });
+    await call('PUT', '/api/museum', { showRooms: true });
     const visitor = await call('GET', '/api/public/museums/athan');
+    assert.doesNotMatch(JSON.stringify(visitor.body), /Craft/);
     assert.deepEqual(visitor.body.museum.pieces.map(piece => piece.accession), [`${year}.1`]);
     assert.equal(JSON.stringify(visitor.body).includes('Less, but better'), false);
 

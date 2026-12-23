@@ -101,7 +101,7 @@ export default function PieceSheet({ kind, id, passage = '', onClose, onHung = (
             <div className="museum-sheet__row">
               <label className="museum-sheet__field">
                 <span>Room</span>
-                <input list="museum-rooms" value={form.room} onChange={event => set('room', event.target.value)} placeholder="Judgment, Craft, Time…" />
+                <input list="museum-rooms" value={form.room} onChange={event => set('room', event.target.value)} maxLength={60} placeholder="What changed my mind?" />
                 <datalist id="museum-rooms">{roomsOf(wall).map(room => <option key={room} value={room} />)}</datalist>
               </label>
               <label className="museum-sheet__check">

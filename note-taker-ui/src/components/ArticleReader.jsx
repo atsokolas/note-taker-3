@@ -10,6 +10,7 @@ import PlacementSwitch from './PlacementSwitch';
 import ReaderDetails from './reader/ReaderDetails';
 import useTextSelection from './reader/useTextSelection';
 import SelectionMenu from './reader/SelectionMenu';
+import PassageCredit from './reader/PassageCredit';
 import PassageThought from './reader/PassageThought';
 import ReadFresh, { useReadFresh } from './reader/ReadFresh';
 import { PASSAGES, walkPassages } from './reader/passageWalk';
@@ -282,7 +283,7 @@ const ArticleReader = ({
      and written about at its desk, on a page of its own. A second copy of a
      book that went onto the shelf opens the book it went into. */
   const atDesk = Boolean(article) && (Boolean(article.mergedInto) || (
-    !hasReadableContent(article.content)
+    !hasReadableContent(article.content) && !focusedHighlight?.forum
     && (highlights.length > 0 || /^import:\/\//.test(article.url || ''))
   ));
   const focusedPassage = focusedHighlight && !focusedPassageIsInArticle
@@ -687,6 +688,7 @@ const ArticleReader = ({
       {!focusedHighlight && passageFragment.status === 'ready' ? (
         <LibraryOriginReturn ticket={matchingReturnTicket({ articleId, passage: passageFragment.anchor.text, anchor: passageFragment.anchor })} />
       ) : null}
+      {!reading.readFresh && focusedPassageIsInArticle && <PassageCredit mark={focusedHighlight} />}
       <ReturnGreeting key={`greeting:${articleId}`} article={article} highlights={highlights} arrival={arrival} contentRef={contentRef} />
       {articleId ? (
         <OpenedLibraryPassage

@@ -38,6 +38,10 @@ const articleSchema = new mongoose.Schema({
     text: String,
     note: String,
     noteRevision: { type: Number, default: 0 },
+    // Source words stay in text and only the reader writes note.
+    forum: { type: new mongoose.Schema({
+      textHash: String, byline: String, framing: String, author: String, publishedAt: Date
+    }, { _id: false }), default: undefined },
     thoughtOperations: [{
       _id: false,
       operationId: String,

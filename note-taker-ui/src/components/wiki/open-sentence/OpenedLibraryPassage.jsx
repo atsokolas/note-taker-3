@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PassageCredit from '../../reader/PassageCredit';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { libraryExplorations } from '../../../api/authoredExplorations';
@@ -197,16 +198,17 @@ const LibraryPassage = ({
 
   return (
     <aside
-      className="article-cited-passage"
+      className="article-cited-passage" data-from-forum={highlight.forum ? true : undefined}
       data-highlight-id={`highlight-${highlightId}`}
       aria-label="Saved passage"
     >
       {arrival}
       <span className="eyebrow">Saved passage</span>
-      <p className="status-message">Its exact location in the current article could not be confirmed.</p>
-      {usePassage}
+      {!highlight.forum && <p className="status-message">Its exact location in the current article could not be confirmed.</p>}
       {pocket}
-      {highlight?.note ? <p>{highlight.note}</p> : null}
+      <PassageCredit mark={highlight} />
+      {usePassage}
+      {highlight?.note && !highlight.forum ? <p>{highlight.note}</p> : null}
     </aside>
   );
 };

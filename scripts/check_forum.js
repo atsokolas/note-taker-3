@@ -32,6 +32,133 @@ async function check() {
     await page.goto(server.url + route);
     await page.locator(selector).first().waitFor();
   };
+  async function checkReturn(width) {
+    const page = await reader(width, 11);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await go(page, '/forum?view=following', '.forum-row');
+    await page.locator('.forum-row').first().click();
+    const open = page.locator('#forum-open');
+    await open.scrollIntoViewIfNeeded();
+    const place = () => page.evaluate(() => [
+      location.pathname + location.search, scrollY,
+      document.querySelector('.forum-row[aria-current] strong').textContent,
+      document.querySelectorAll('.forum-descriptor').length
+    ]);
+    const before = await place();
+    await open.click();
+    await page.locator('#forum-credit').click();
+    await page.locator('.forum-shelf').waitFor();
+    await page.getByRole('button', { name: '← Discussion' }).click();
+    await page.locator('.forum-discussion').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'forum-credit');
+    assert.equal(await page.locator('.forum-thread').evaluate(el => getComputedStyle(el).animationName), 'none');
+    const calls = [];
+    page.on('request', req => { if (req.url().includes('/api/forum')) calls.push(req.method()); });
+    await page.getByRole('button', { name: 'Save source privately' }).click();
+    await page.locator('.forum-saved').waitFor();
+    await capture(page, 'saved', true);
+    assert.deepEqual(calls, ['POST']);
+    await page.getByRole('button', { name: '← Following' }).click();
+    await open.waitFor();
+    assert.deepEqual(await place(), before);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'forum-open');
+    await capture(page, 'returned');
+    await go(page, '/forum?view=topics&topic=Sound', '.forum-row');
+    await page.locator('.forum-row').last().click();
+    await open.scrollIntoViewIfNeeded();
+    const topic = await place();
+    await open.click();
+    await page.locator('.forum-discussion').waitFor();
+    await page.goBack();
+    await open.waitFor();
+    assert.deepEqual(await place(), topic);
+
+    await go(page, '/forum', '.forum-row');
+    await page.locator('.forum-notes').click();
+    await page.locator('.forum-row').last().click();
+    const original = page.locator('#forum-original');
+    if (width === 1440) await page.evaluate(() => window.scrollTo(0, 90));
+    await original.scrollIntoViewIfNeeded();
+    const ledger = await place();
+    assert.ok(ledger[1] > 0);
+    await original.click();
+    await page.getByTestId('shared-edition').waitFor();
+    await page.goBack();
+    await original.waitFor();
+    assert.deepEqual(await place(), ledger);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'forum-original');
+    const stored = await page.evaluate(() => history.state.forumPlace);
+    assert.deepEqual(Object.keys(stored).sort(), ['focus', 'notes', 'scope', 'selected', 'top']);
+    assert.doesNotMatch(JSON.stringify(stored), /PRIVATE_|100 units|ledger|eyJ/);
+    await open.click();
+    await page.locator('.forum-discussion').waitFor();
+    console.log('Saved, returned through Museum, Following, Topics and Edition, reduced motion, exact scroll', width, ledger[1]);
+    return page;
+  }
+  async function keepPassage(page) {
+    await go(page, '/forum', '.forum-row');
+    const requests = [];
+    page.on('request', r => {
+      if (r.url().includes('/api/forum')) requests.push(r.method());
+    });
+    await page.locator('.forum-row').first().press('Enter');
+    await capture(page, 'discover', true);
+    await page.getByRole('button', { name: 'Save source privately' }).click();
+    await page.locator('.forum-saved').waitFor();
+    assert.deepEqual(requests, ['POST']);
+    const open = page.getByRole('button', { name: 'Keep passage…' });
+    await open.press('Enter');
+    await page.keyboard.press('Escape');
+    await open.press('Enter');
+    const preview = page.getByRole('dialog');
+    await preview.getByRole('checkbox').check();
+    const thought = 'Could the change be in attention rather than volume?';
+    const field = preview.getByRole('textbox');
+    await field.fill(thought);
+    await capture(page, 'keep');
+    assert.doesNotMatch(await preview.innerText(), /PRIVATE_/);
+    const confirm = preview.getByRole('button', { name: 'Keep privately' });
+    await page.route('**/capture', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await confirm.press('Enter');
+    await preview.getByRole('alert').waitFor();
+    assert.equal(await field.inputValue(), thought);
+    let resume;
+    const gate = new Promise(resolve => { resume = resolve; });
+    await page.route('**/capture', async route => { await gate; await route.continue(); }, { times: 1 });
+    const response = page.waitForResponse(r => r.url().endsWith('/capture'));
+    await confirm.press('Enter');
+    const saving = preview.getByRole('button', { name: 'Saving…' });
+    await saving.waitFor();
+    assert.ok(await saving.isDisabled());
+    resume();
+    const data = await (await response).json();
+    assert.ok(data.highlightId);
+    assert.deepEqual(requests, ['POST', 'POST', 'POST']);
+    const next = page.getByRole('link', { name: /Open passage in Library/ });
+    await next.waitFor();
+    await capture(page, 'kept');
+    await next.click();
+    const credit = page.locator('.passage-credit').first();
+    await credit.waitFor();
+    await page.waitForLoadState('networkidle');
+    for (const path of ['articles/' + data.articleId, 'api/articles/' + data.articleId + '/highlights']) {
+      const denied = await page.request.get(f.url + '/' + path, { headers: { Authorization: 'Bearer ' + f.token(1) } });
+      assert.equal(denied.status(), 404);
+    }
+    assert.match(await credit.innerText(), /Mara Vale/);
+    assert.match(await credit.innerText(), /Eli Moss/);
+    assert.match(await credit.innerText(), /Did the wall change/);
+    assert.ok((await page.locator('body').innerText()).includes(thought));
+    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_/);
+    assert.doesNotMatch(await page.locator('body').innerText(), /Failed to|Couldn’t load/);
+    await page.locator('.article-passage-use summary').click();
+    await page.getByRole('button', { name: 'Quote in a note' }).waitFor();
+    await capture(page, 'library');
+    await page.reload();
+    await credit.waitFor();
+    console.log('Capture, save, provenance, permissions, keyboard, retry and reopen passed', page.viewportSize().width);
+    await page.close();
+  }
   async function assertStory(page, pieces) {
     await page.locator('.museum-story').waitFor();
     const displayed = await page.locator('.museum-plate').evaluateAll(rows => rows.map(row => ({
@@ -61,7 +188,7 @@ async function check() {
     const width = page.viewportSize().width;
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, name + ' overflow ' + overflow);
-    await page.screenshot({ path: path.join(output, name + '-' + width + '.png'), fullPage: true });
+    await page.screenshot({ path: path.join(output, name + '-' + width + '.png'), fullPage: !['keep', 'library', 'rooms-editor'].includes(name), animations: 'disabled' });
     if (FORUM_AXE && audit) {
       await page.addScriptTag({ path: FORUM_AXE });
       const issues = await page.evaluate(async () => (await window.axe.run(document.querySelector('main'), {
@@ -111,6 +238,7 @@ async function check() {
     await newcomer.getByRole('button', { name: 'Follow topic' }).click();
     await newcomer.getByRole('button', { name: 'Unfollow topic' }).waitFor();
     await newcomer.getByText('My topics').click();
+    await newcomer.locator('.forum-topics a[aria-current="page"]').filter({ hasText: 'My topics' }).waitFor();
     await newcomer.locator('.forum-row').first().waitFor();
     assert.equal(await newcomer.locator('.forum-row').count(), 2);
     await newcomer.close();
@@ -120,15 +248,22 @@ async function check() {
       const visitor = await reader(width, null);
       const other = await reader(width, 10);
       const owner = await reader(width, 9);
-      screens.push({ visitor, owner, other });
+      screens.push({ visitor, owner, other, returning: await checkReturn(width) });
+      await keepPassage(await reader(width, width === 390 ? 10 : 11));
       await go(visitor, '/', '.garden__hero');
       await capture(visitor, 'landing');
       await visitor.locator('a[href="/forum"]').first().click();
       await visitor.locator('.forum-row').first().waitFor();
       assert.equal(await visitor.locator('.forum-row').count(), 10);
       await capture(visitor, 'today', true);
+      await visitor.locator('.forum-notes').click();
+      assert.equal(await visitor.locator('.forum-descriptor').count(), 10);
+      await capture(visitor, 'notes', true);
+      await visitor.locator('.forum-notes').click();
       await visitor.locator('.forum-row').first().click();
-      if (width > 800) await visitor.getByText('Open discussion →').click();
+      await visitor.locator('#forum-open').waitFor();
+      await capture(visitor, 'focus', true);
+      await visitor.getByText('Open discussion →').click();
       await visitor.locator('.forum-discussion article').nth(1).waitFor();
       assert.equal(await visitor.locator('.forum-discussion article').count(), 2);
       await capture(visitor, 'discussion', true);
@@ -171,7 +306,7 @@ async function check() {
       }
       await go(other, '/forum/' + f.posts[9], '.forum-discussion');
       await other.getByText('Save source privately').click();
-      await other.getByText('Source saved privately in Library.').waitFor();
+      await other.getByText('Saved privately in Library').waitFor();
       await capture(other, 'original');
       // Start with a fresh issue. Complete the same share journey at both widths.
       const draft = await f.models.Edition.create({
@@ -201,6 +336,52 @@ async function check() {
       assert.equal((await f.call(null, 'public/editions/' + retained.slug)).title, draft.title);
       assert.equal((await f.request(null, 'public/forum?id=' + retained.discussion)).status, 404);
       await f.call(9, 'editions/' + draft.id + '/share', 'DELETE');
+    }
+
+    const topics = ['How does a city remember?', 'What can we hear on foot?'];
+    for (const [i, piece] of f.story.entries()) {
+      await f.call(0, 'museum/pieces/' + piece.accession, 'PATCH', { room: topics[Number(i >= 3)] });
+    }
+    for (const { visitor } of screens) {
+      const width = visitor.viewportSize().width;
+      const owner = await reader(width, 0);
+      await go(owner, '/museum', '.museum-settings');
+      await owner.locator('.museum-settings summary').press('Enter');
+      const calls = [];
+      owner.on('request', req => { if (new URL(req.url()).pathname === '/api/museum') calls.push(req.method()); });
+      await owner.getByLabel('Show room headings').press('Space');
+      const list = owner.getByRole('list', { name: 'Room preview' });
+      assert.deepEqual(await list.locator('strong').allTextContents(), topics);
+      await list.scrollIntoViewIfNeeded();
+      await capture(owner, 'rooms-editor');
+      assert.deepEqual(calls, []);
+      await go(visitor, '/museum/mara', '.forum-shelf');
+      assert.equal(await visitor.locator('.museum-room').count(), 0);
+      await owner.locator('.museum-settings').getByRole('button', { name: 'Save', exact: true }).press('Enter');
+      await owner.getByText('Wall settings saved.').waitFor();
+      assert.deepEqual(calls, ['PUT', 'GET']);
+      await visitor.reload();
+      await visitor.locator('.forum-shelf').waitFor();
+      await assertStory(visitor, f.story);
+      assert.deepEqual(await visitor.locator('.museum-room').allTextContents(), topics);
+      await capture(visitor, 'rooms', true);
+      await visitor.emulateMedia({ media: 'print' });
+      assert.equal(await visitor.locator('.museum-room:visible').count(), 0);
+      assert.equal(await visitor.locator('.museum-spread:visible').count(), 5);
+      await visitor.emulateMedia({ media: 'screen' });
+      await visitor.getByRole('button', { name: 'View lineage' }).press('Enter');
+      await visitor.locator('.museum-tree').waitFor();
+      // A vertical branch has no bounding-box width, even when its stroke is visible.
+      const branches = visitor.locator('.museum-tree path');
+      await branches.first().waitFor({ state: 'attached' });
+      assert.equal(await branches.count(), 4);
+      assert.ok(await branches.evaluateAll(paths => paths.every(p => p.getTotalLength() > 0 && getComputedStyle(p).stroke !== 'none')));
+      await visitor.getByRole('button', { name: 'Read the collection' }).press('Enter');
+      await visitor.locator('.museum-plate__open').nth(3).press('Enter');
+      await visitor.waitForURL('**/museum/mara/' + f.story[3].accession);
+      await owner.close();
+      await f.call(0, 'museum', 'PUT', { showRooms: false });
+      console.log('Room preview, edit, order, print and keyboard passed', width, calls);
     }
 
     // A new Forum reading changes only the compact shelf.
@@ -264,7 +445,11 @@ async function check() {
     await author.getByText('Withdraw…').click();
     await author.getByText('Remove from Forum and revoke Edition link').click();
     await author.waitForURL(f.url + '/forum');
-    for (const { visitor, other } of screens) {
+    for (const { visitor, other, returning } of screens) {
+      await returning.goBack();
+      await returning.locator('.forum-row').first().waitFor();
+      assert.doesNotMatch(await returning.locator('main').innerText(), /100 ordered|100 units shipped|A ledger at the dock/);
+      await returning.close();
       for (const page of [visitor, other]) {
         await go(page, '/forum/' + f.posts[9], '.forum-empty');
         await capture(page, page === other ? 'withdrawn-reader' : 'withdrawn');

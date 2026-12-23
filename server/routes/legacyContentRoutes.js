@@ -1,4 +1,5 @@
 const express = require('express');
+const { hashPublicEdition } = require('../services/editionShape');
 const { shaped, z } = require('../utils/requestShape');
 const { serializeHighlightWithArticle } = require('../utils/highlightUtils');
 const { deriveImportedTitle } = require('../services/importTitleService');
@@ -704,13 +705,16 @@ const buildLegacyContentRouter = ({
       if (!article) {
         return res.status(404).json({ error: "Article not found." });
       }
-      const highlights = (article.highlights || []).map(h => (
-        serializeHighlightWithArticle(article, h, {
-          includeAnchor: true,
-          normalizeItemType
-        })
-      ));
-      res.status(200).json(highlights);
+      const highlights = (article.highlights || []).map(h => {
+        const mark = serializeHighlightWithArticle(article, h, { includeAnchor: true, normalizeItemType });
+        if (h.forum) mark.forum = {
+          author: h.forum.author, byline: h.forum.byline, framing: h.forum.framing, publishedAt: h.forum.publishedAt,
+          edited: hashPublicEdition(h.text) !== h.forum.textHash, discussion: h.importMeta.parentExternalId,
+          version: h.importMeta.externalId, savedAt: h.importMeta.importedAt, sourceUrl: h.importMeta.sourceUrl
+        };
+        return mark;
+      });
+      res.set('Cache-Control', 'private, no-store').status(200).json(highlights);
     } catch (error) {
       console.error("❌ Error fetching article highlights:", error);
       res.status(500).json({ error: "Failed to fetch article highlights." });

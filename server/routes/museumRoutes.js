@@ -127,6 +127,10 @@ const buildMuseumRouter = ({ auth, humanOnly, Museum, Article, WikiPage, Noteboo
     if (museum.handle && !HANDLE.test(museum.handle.toLowerCase())) {
       return res.status(400).json({ error: 'An address is letters, numbers and dashes, up to 30.' });
     }
+    if (req.body?.showRooms !== undefined) {
+      if (typeof req.body.showRooms !== 'boolean') return res.status(400).json({ error: 'Choose whether to show room headings.' });
+      museum.showRooms = req.body.showRooms;
+    }
     if (req.body?.open !== undefined) museum.open = Boolean(req.body.open);
     if (museum.open && !visible(museum)) {
       return res.status(400).json({ error: 'Give the wall a name, an address and one inked piece before you open it.' });
