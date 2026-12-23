@@ -29,7 +29,10 @@ test('real Mongo: a pasted link saves once, and a link already saved opens the c
     const fetchImpl = async (url) => {
       fetches += 1;
       if (String(url).endsWith('/old')) return new Response('', { status: 301, headers: { location: ESSAY } });
-      return new Response(PAGE, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+      const body = String(url).endsWith('/illustrated')
+        ? PAGE.replace('</article>', '<figure><img src="/chart.png"><figcaption>Chart</figcaption></figure></article>')
+        : PAGE;
+      return new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
     };
     const app = express();
     app.use(express.json());
@@ -105,6 +108,12 @@ test('real Mongo: a pasted link saves once, and a link already saved opens the c
     const refused = await paste('http://93.184.216.35/other', { folderId: String(theirs._id) });
     assert.equal(refused.status, 400);
     assert.equal(fetches, before);
+
+    const illustrated = await paste('http://93.184.216.34/illustrated');
+    assert.equal(illustrated.status, 201);
+    const media = await Article.findById(illustrated.body.article._id).lean();
+    assert.ok(media.content.includes('<figure><img src="http://93.184.216.34/chart.png"'));
+    assert.ok(media.content.includes('<figcaption>Chart</figcaption>'));
 
     const text = async payload => {
       const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/import/text', {

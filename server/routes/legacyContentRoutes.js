@@ -1,4 +1,6 @@
 const express = require('express');
+const { statusId } = require('../services/articleMedia');
+const { xError, unavailable } = require('../services/xArticle');
 const { shaped, z } = require('../utils/requestShape');
 const { serializeHighlightWithArticle } = require('../utils/highlightUtils');
 const { deriveImportedTitle } = require('../services/importTitleService');
@@ -74,7 +76,7 @@ const buildLegacyContentRouter = ({
       url,
       fetchReadable: async (args) => {
         const readable = await fetchReadableArticle(args);
-        status = readable.status || 0;
+        status = 'status' in readable ? readable.status : 0;
         return readable;
       }
     });
@@ -212,6 +214,7 @@ const buildLegacyContentRouter = ({
       if (!url) {
         return res.status(400).json({ error: "Missing required fields: title and url." });
       }
+      if (xError(url, content)) return res.status(422).json({ error: unavailable().message });
       const safeTitle = deriveImportedTitle({
         metadataTitle: title,
         content,
@@ -246,6 +249,7 @@ const buildLegacyContentRouter = ({
       let sourceGone = false;
       if (!resolvedContent && !hasText(existing?.content)) {
         const fetched = await fetchArticleBody(url);
+        if (!fetched.content && statusId(url)) return res.status(422).json({ error: unavailable().message });
         resolvedContent = fetched.content;
         sourceGone = fetched.gone;
         contentSource = resolvedContent ? 'fetched' : 'missing';
@@ -254,7 +258,7 @@ const buildLegacyContentRouter = ({
       const articleData = {
         title: safeTitle,
         userId: userId,
-        ...(resolvedContent ? { content: resolvedContent } : {}),
+        ...(resolvedContent ? { content: resolvedContent, $unset: { readerMedia: 1 } } : {}),
         ...(folderId !== undefined ? { folder: actualFolderId } : {}),
         ...(author ? { author } : {}),
         ...(publicationDate ? { publicationDate } : {}),
@@ -654,6 +658,7 @@ const buildLegacyContentRouter = ({
           'finishedOn',
           'closingLine',
           'interview',
+          '+readerMedia',
           'readingHandoff',
           'readBefore',
           'lentAs',

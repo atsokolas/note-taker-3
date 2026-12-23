@@ -157,6 +157,7 @@ const buildImportRouter = ({
     userId,
     title,
     content,
+    html = '',
     url,
     author = '',
     siteName = '',
@@ -170,7 +171,7 @@ const buildImportRouter = ({
     pencil = null
   } = {}) => {
     const safeContent = normalizeIngestText(content);
-    if (!safeContent) {
+    if (!safeContent && !html) {
       const error = new Error('Source text is required.');
       error.statusCode = 400;
       throw error;
@@ -197,7 +198,7 @@ const buildImportRouter = ({
       article = new Article({
         url: safeUrl,
         title: safeTitle,
-        content: safeContent,
+        content: html || safeContent,
         userId,
         ...byline,
         pencil,
@@ -213,7 +214,10 @@ const buildImportRouter = ({
     } else if (!pencil || article.pencil) {
       // An agent refreshes only what it brought in; your copy stays yours.
       article.title = safeTitle || article.title;
-      article.content = safeContent || article.content;
+      if (safeContent && safeContent !== article.content) {
+        article.content = safeContent;
+        article.readerMedia = undefined;
+      }
       Object.assign(article, byline);
       article.importMeta = {
         ...(article.importMeta || {}),
@@ -341,7 +345,7 @@ const buildImportRouter = ({
     const fetched = await fetchUrlForIngest({ url: pasted, fetchImpl });
     const after = fetched.url !== pasted && await saved(fetched.url);
     if (after) return land(after, true);
-    if (!fetched.text) {
+    if (!fetched.text && !fetched.html) {
       const error = new Error('Could not extract readable text from that URL.');
       error.statusCode = 422;
       throw error;
@@ -350,13 +354,15 @@ const buildImportRouter = ({
       userId,
       title: title || fetched.title,
       content: fetched.text,
+      html: fetched.html,
       url: fetched.url,
       author,
       provider: 'url',
       sourceType: 'url',
       sourceLabel: 'Pasted URL',
       externalId: fetched.url,
-      pencil
+      pencil,
+      reuse: true
     });
     return land(result.article, !result.isNew, {
       sourceEventId: result.sourceEvent?._id || null,

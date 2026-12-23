@@ -1,3 +1,5 @@
+const { articleHtml, escapeHtml, statusId } = require('./articleMedia');
+const { readStatus } = require('./xArticle');
 const { fetchPublicText } = require('../lib/publicUrlFetch');
 const { readPdf, pdfParagraphs, PDF_TYPE, PDF_MAX_BYTES } = require('./import/pdfText');
 
@@ -98,19 +100,6 @@ const bodyFrom = (html = '') => {
 };
 
 /**
- * Fetch a URL and return what a reader would call the article.
- *
- * Never throws for the caller's sake: a source that will not fetch is still a
- * source worth saving, and a save that failed because a paywall answered 403
- * should file the row and say so — not lose the reader's click.
- */
-const escapeHtml = (value = '') => String(value || '')
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;');
-
-/**
  * The article as the reader's page will render it.
  *
  * `content` above is text with blank lines between blocks, and the reader
@@ -127,6 +116,11 @@ const paragraphsToHtml = (text = '') => String(text || '')
 
 const fetchReadableArticle = async ({ url, fetchImpl, lookup } = {}) => {
   try {
+    const fromPost = async href => {
+      const post = await readStatus({ url: href, fetchImpl, lookup });
+      return { ...post, ok: true, content: stripTags(post.html), error: '' };
+    };
+    if (statusId(url)) return await fromPost(url);
     const { text: rawHtml, url: finalUrl, contentType } = await fetchPublicText({
       url,
       subject: 'That source',
@@ -139,6 +133,7 @@ const fetchReadableArticle = async ({ url, fetchImpl, lookup } = {}) => {
       fetchImpl,
       lookup
     });
+    if (statusId(finalUrl)) return await fromPost(finalUrl);
     // A linked paper is kept as its words, like any page.
     if (PDF_TYPE.test(contentType)) {
       const pdf = await readPdf(rawHtml);
@@ -147,7 +142,7 @@ const fetchReadableArticle = async ({ url, fetchImpl, lookup } = {}) => {
     }
     const html = typeof rawHtml === 'string' ? rawHtml : rawHtml.toString('utf8');
     const content = bodyFrom(html).slice(0, MAX_CONTENT_LENGTH);
-    return { ok: true, url: finalUrl, title: titleFrom(html), content, error: '' };
+    return { ok: true, url: finalUrl, title: titleFrom(html), content, html: articleHtml(html, finalUrl), error: '' };
   } catch (error) {
     return {
       ok: false,
@@ -175,6 +170,7 @@ const fetchArticleBody = async ({ url, fetchReadable = fetchReadableArticle } = 
     console.warn(`Could not fetch a body for ${url}:`, readable.error);
     return '';
   }
+  if (readable.html && (statusId(url) || readable.content.length >= MIN_FETCHED_BODY_LENGTH)) return readable.html;
   const html = paragraphsToHtml(readable.content);
   return html.replace(/<[^>]*>/g, '').trim().length >= MIN_FETCHED_BODY_LENGTH ? html : '';
 };

@@ -32,6 +32,7 @@ const articleSchema = new mongoose.Schema({
   url: { type: String, required: true },
   title: { type: String, required: true },
   content: String,
+  readerMedia: { type: mongoose.Schema.Types.Mixed, select: false },
   folder: { type: mongoose.Schema.Types.ObjectId, ref: 'Folder', default: null },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   highlights: [{

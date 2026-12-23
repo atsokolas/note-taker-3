@@ -90,13 +90,20 @@ const run = async () => {
     /public HTTP\(S\)/
   );
 
-  // X answers with a notice instead of the post: that is no text, not an article called "X".
+  // A direct X link can now fail explicitly. On other URLs even a notice
+  // with a logo must leave neither words nor an image-only article to save.
+  const notice = async () => new Response(
+    '<title>X</title><body><h1>JavaScript is not available.</h1><p>Please enable JavaScript.</p><img src="/logo.jpg"></body>',
+    { headers: { 'content-type': 'text/html' } }
+  );
+  await assert.rejects(() => fetchUrlForIngest({
+    url: 'https://x.com/someone/status/1', lookup: publicLookup, fetchImpl: notice
+  }), { statusCode: 422 });
   const walled = await fetchUrlForIngest({
-    url: 'https://x.com/someone/status/1', lookup: publicLookup,
-    fetchImpl: async () => new Response('<title>X</title><body><h1>JavaScript is not available.</h1><p>Please enable JavaScript.</p></body>',
-      { headers: { 'content-type': 'text/html' } })
+    url: 'https://example.org/notice', lookup: publicLookup, fetchImpl: notice
   });
   assert.strictEqual(walled.text, '');
+  assert.strictEqual(walled.html, '');
 
   // A page titles itself for a browser tab. A library of "X - Wikipedia" reads as
   // a shelf of Wikipedia rather than a shelf of ideas, so the publication comes off

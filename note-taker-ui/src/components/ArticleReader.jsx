@@ -18,6 +18,7 @@ import useArticleReadingPlace from './reader/useArticleReadingPlace';
 import ReadingRail from './reader/ReadingRail';
 import ReturnGreeting from './reader/ReturnGreeting.jsx';
 import FootnotePeek from './reader/FootnotePeek';
+import { enlargeImage, ImageViewer, RestoreMedia } from './reader/ReaderMedia';
 import OpenSource from './reader/OpenSource';
 import usePassageOpens from './reader/usePassageOpens';
 import { sourceKind } from './reader/readerDress';
@@ -159,7 +160,7 @@ export const PushesAgainst = ({ reading, onSettled }) => {
 };
 
 const ArticleReader = ({
-  article,
+  article: savedArticle,
   initialPlace,
   highlights = [],
   marksPending = false,
@@ -180,6 +181,11 @@ const ArticleReader = ({
   onPrevious,
   sourceTrace = null
 }) => {
+  const [restored, setRestored] = useState(null);
+  const [image, showImage] = useState(null);
+  useEffect(() => { showImage(null); }, [savedArticle?._id]);
+  const article = useMemo(() => restored && restored.id === savedArticle?._id
+    ? { ...savedArticle, readerMedia: restored.readerMedia } : savedArticle, [savedArticle, restored]);
   const contentRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation() || { search: '', hash: '' };
@@ -408,6 +414,7 @@ const ArticleReader = ({
   }, [contentMarkup, passageIsInteractive]);
 
   const chooseMarkedPassage = event => {
+    if (enlargeImage(event, showImage)) return;
     if (!passageIsInteractive || event.target.closest?.('a, button, [data-reader-control]')) return;
     const mark = event.target.closest?.('mark[data-highlight-id]');
     if (!mark || mark.getAttribute('role') !== 'button' || window.getSelection()?.toString()) return;
@@ -454,13 +461,14 @@ const ArticleReader = ({
     return '';
   })();
 
+  const readingContent = article?.readerMedia?.article || article?.content;
   const arrival = useArticleReadingPlace({
-    articleId, contentRef, initialPlace, contentKey: article?.content,
+    articleId, contentRef, initialPlace, contentKey: readingContent,
     flushRef: flushReadingPlace,
     ...articleDestination(location, focusedHighlightId),
-    enabled: Boolean(articleId && hasReadableContent(article?.content))
+    enabled: Boolean(articleId && hasReadableContent(readingContent))
   });
-  const highlightSignature = highlightIdsOf(highlights).join('\n');
+  const highlightSignature = highlightIdsOf(highlights).join('\n') + (article?.readerMedia ? ':media' : '');
   const seenHighlights = useRef(highlightSignature);
   const readingAnchor = useRef(null);
   if (seenHighlights.current !== highlightSignature) {
@@ -644,7 +652,7 @@ const ArticleReader = ({
           {sourceLabel(article) ? (
             <p className="article-reader-provenance">{sourceLabel(article)}</p>
           ) : null}
-          <h1 ref={titleRef} className="article-reader-title">{article.title || 'Untitled article'}</h1>
+          <h1 ref={titleRef} className="article-reader-title">{article.readerMedia?.title || article.title || 'Untitled article'}</h1>
           <p className="article-reader-meta" hidden={!published}>{published}</p>
           {placement !== 'stream' && article.placementReason ? <p className="article-reader-why">{article.placementReason}</p> : null}
           {folioLine ? <ArticleFolioLine line={folioLine} articleId={article._id} /> : null}
@@ -655,6 +663,7 @@ const ArticleReader = ({
           <ReaderDetails key={articleId} summary="Article actions" className="article-source-actions" data-reader-control>
             <div className="article-source-actions__items">
               <OpenSource article={article} />
+              <RestoreMedia article={article} onRestored={setRestored} />
               <AddToProject kind="article" id={article._id} title={article.title} />
               <HangInMuseum kind="article" id={article._id} />
               <a href={`/forum/share/article/${article._id}`}>Share to Forum</a>
@@ -713,12 +722,13 @@ const ArticleReader = ({
         }}
         dangerouslySetInnerHTML={contentMarkup}
       />
+      {image && <ImageViewer image={image} close={() => showImage(null)} />}
       <FootnotePeek contentRef={contentRef} />
       <ArticleMargins
         articleId={articleId}
         contentRef={contentRef}
         frameRef={readerRootRef}
-        contentKey={article.content}
+        contentKey={readingContent}
         layoutKey={contentMarkup.__html}
         hidden={Boolean(reading.readFresh)}
         asking={asking}
