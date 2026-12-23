@@ -923,6 +923,7 @@ app.use(buildWikiRouter({
 app.use(buildUiTourRouter({
   mongoose,
   authenticateToken,
+  ownDesktop: [authenticateCapture, requireHumanOrDesktop],
   UiSettings,
   TourState,
   normalizeUiSettingsScope,
