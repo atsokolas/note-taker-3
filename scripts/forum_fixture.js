@@ -22,7 +22,7 @@ const selections = [
   ['Leave the seam visible', 'Craft', 'A conservator explains the value of a deliberate mismatch.'],
   ['A recipe in four hands', 'Memory', 'Four marginal notes trace a family’s changing kitchen.'],
   ['The archive of smells', 'Memory', 'A librarian records what cannot be put in a box.'],
-  ['Borrowing the night sky', 'Astronomy', 'One streetlamp makes a measurable difference.'],
+  ['Borrowing the night sky', 'Astronomy', 'One streetlamp makes a measurable difference to the night sky.'],
   ['A ledger at the dock', 'Trade', 'A quiet port record tests the headline against the order book.']
 ];
 

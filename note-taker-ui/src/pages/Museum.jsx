@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { readMuseum } from '../api/museum';
 import MuseumShelf from '../components/forum/MuseumShelf';
 import MuseumWall from '../components/museum/MuseumWall';
@@ -13,6 +13,7 @@ import PublicShareUnavailable from '../components/PublicShareUnavailable';
 export default function Museum() {
   const { handle = '', accession = '' } = useParams();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [museum, setMuseum] = useState();
 
   useEffect(() => {
@@ -45,6 +46,7 @@ export default function Museum() {
       <MuseumWall
         museum={museum}
         portrait
+        returnLink={!accession && state?.forumBack && <button type="button" onClick={() => navigate(-1)}>← {state.forumBack}</button>}
         open={accession}
         onOpen={next => navigate(museumPath(handle, next), { replace: Boolean(accession) })}
       >

@@ -143,8 +143,14 @@ function buildForumRouter({ auth, humanOnly, models, editors = [] }) {
     } else if (action === 'pick') {
       if (!isEditor(req)) return res.sendStatus(403);
       const { priority, counterclaim } = req.body;
-      const reason = text(req.body.reason, 220);
-      if (!reason || !Number.isInteger(priority) || priority < 1) return invalid(res, 'Supply a position and a reason.');
+      const note = req.body.reason ?? '';
+      if (typeof note !== 'string' || note.trim().length > 220) return invalid(res, 'Use a short editor’s note.');
+      if (!Number.isInteger(priority) || priority < 1) return invalid(res, 'Supply a position.');
+      const reason = note.trim();
+      const words = reason ? reason.split(/\s+/).length : 0;
+      if ((words && (words < 8 || words > 14)) || (counterclaim === true && !words)) {
+        return invalid(res, 'Use 8–14 words for the editor’s note. A counterclaim needs a note.');
+      }
       if (post.pick?.day && post.pick.day !== dateKey()) {
         return res.status(409).json({ error: 'This contribution belongs to an earlier selection.' });
       }

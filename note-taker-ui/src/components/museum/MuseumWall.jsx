@@ -28,7 +28,7 @@ const byline = (piece, name) => (piece.own ? name || 'You' : piece.author || 'Un
  * spread in place, the passage on the left page and the entry on the right,
  * so the tree still shows where it stands. Printing gives the catalogue.
  */
-export default function MuseumWall({ museum, portrait = false, open = '', onOpen, ownerActions = null, head = null, children = null }) {
+export default function MuseumWall({ museum, portrait = false, returnLink, open = '', onOpen, ownerActions = null, head = null, children = null }) {
   const { name, intro, handle, pieces = [], retired = [] } = museum;
   const [trace, setTrace] = useState(false);
   const story = portrait && !trace && !open;
@@ -92,7 +92,7 @@ export default function MuseumWall({ museum, portrait = false, open = '', onOpen
       {portrait && <nav className="portrait-nav" aria-label="Museum">
         <a href="/forum"><img src="/public-site/mark.svg" alt="" width="26" height="26" />Noeis</a>
         <span>Museum</span>
-        <a href="/forum">← Forum</a>
+        {returnLink || <a href="/forum">← Forum</a>}
       </nav>}
       <header className="museum__head">
         <h1>{portrait ? name || handle : wallTitle(name)}</h1>

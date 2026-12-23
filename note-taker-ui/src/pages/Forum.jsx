@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api, { hasUsableStoredToken } from '../api';
 import { getStoredAuthScope } from '../system/authScopedSnapshotCache';
@@ -22,33 +22,42 @@ const symbols = {
 };
 const Icon = ({ name }) => <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d={symbols[name]} /></svg>;
 
-function Credit({ post }) {
+function Credit({ post, from = 'Forum' }) {
   return <p className="forum-meta">
-    {post.author && <>{post.author} · </>}Shared by {post.museum ? <Link to={'/museum/' + post.museum}>{post.byline}</Link> : post.byline}
+    {post.author && <>{post.author} · </>}Shared by {post.museum ? <Link id="forum-credit" state={{ forumBack: from }} to={'/museum/' + post.museum}>{post.byline}</Link> : post.byline}
   </p>;
 }
 
 function Evidence({ post }) {
   return (
     <>
-      {post.passage && <blockquote><mark>“{post.passage}”</mark></blockquote>}
+      {post.passage && <>
+        <span className="forum-label">Source excerpt</span>
+        <blockquote><mark>“{post.passage}”</mark></blockquote>
+      </>}
       {post.boundary && <p>{post.boundary}</p>}
       {post.correction && <p className="forum-correction">Correction · {dateOf(post.correction.at)}<br />{post.correction.text}</p>}
       <div className="forum-actions">
-        {post.url && <a rel="noreferrer" href={post.url}>{post.sourceTitle || new URL(post.url).hostname} →</a>}
-        {post.path && <Link to={post.path}>Read {kinds[post.kind]} →</Link>}
+        {post.url && <a id="forum-source" rel="noreferrer" href={post.url}>{post.sourceTitle || new URL(post.url).hostname} →</a>}
+        {post.path && <Link id="forum-original" to={post.path}>Read {kinds[post.kind]} →</Link>}
       </div>
     </>
   );
 }
 
 function Save({ post, act }) {
+  const [saved, setSaved] = useState(false);
   if (!post.url) return null;
-  return <button onClick={() => act(post.id + '/save', {}, 'Source saved privately in Library.')}><Icon name="save" /> Save source privately</button>;
+  if (saved) return <span className="forum-saved" role="status"><Icon name="lock" />Saved privately in Library</span>;
+  return <button onClick={async () => {
+    if (await act(post.id + '/save', {}, '')) setSaved(true);
+  }}><Icon name="save" /> Save source privately</button>;
 }
 
 function Discussion({ post, signedIn, act, editor }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const { remember } = useReadingPlace();
   const [reply, setReply] = useState(null);
   const [confirm, setConfirm] = useState(false);
   const withdraw = async scope => {
@@ -60,16 +69,19 @@ function Discussion({ post, signedIn, act, editor }) {
   };
   return (
     <>
-      <Link className="forum-back" to="/forum">← Today</Link>
-      <div className="forum-layout">
+      {state?.forumBack
+        ? <button className="forum-back" onClick={() => navigate(-1)}>← {state.forumBack}</button>
+        : <Link className="forum-back" to="/forum">← Today</Link>}
+      <div className="forum-layout forum-thread" onClickCapture={e => remember(e)}>
         <article>
           <span className="forum-label">{kinds[post.kind]} &nbsp; / &nbsp; {post.topic}</span>
           <h1>{post.title}</h1>
-          <Credit post={post} />
+          <Credit post={post} from="Discussion" />
           <Evidence post={post} />
+          <span className="forum-label">From {post.byline}</span>
           <p className="forum-intro">{post.why}</p>
           {post.reason && <div className="forum-reason">
-            <span className="forum-label">{post.counterclaim ? 'Counterclaim' : 'Why selected'}</span>
+            <span className="forum-label">{post.counterclaim ? 'Counterclaim' : 'Why today · Editor'}</span>
             <p>{post.reason}</p>
           </div>}
           {signedIn && <Save post={post} act={act} />}
@@ -106,7 +118,7 @@ function Discussion({ post, signedIn, act, editor }) {
         <aside>
           <span className="forum-label">Contributor</span>
           <h2>{post.byline}</h2>
-          {post.museum && <Link to={'/museum/' + post.museum}>Visit Museum →</Link>}
+          {post.museum && <Link id="forum-portrait" state={{ forumBack: 'Discussion' }} to={'/museum/' + post.museum}>Visit Museum →</Link>}
           {!post.mine && signedIn && <>
             <p><button className="forum-primary" onClick={() => act(post.id + '/follow', { follow: !post.following }, post.following ? 'Unfollowed.' : 'Following in Noeis.')}>{post.following ? 'Unfollow' : 'Follow'}</button></p>
             <p className="forum-meta">Only public posts. No email.</p>
@@ -129,8 +141,8 @@ function Discussion({ post, signedIn, act, editor }) {
               act(post.id + '/pick', { priority: Number(fields.get('priority')), reason: fields.get('reason'), counterclaim: fields.has('counterclaim') }, 'Selected for Today.');
             }}>
               <label>Priority<input name="priority" type="number" min="1" required /></label>
-              <label>Why today?<textarea name="reason" maxLength={220} required /></label>
-              <label><input type="checkbox" name="counterclaim" /> Independent counterclaim</label>
+              <label>Why today? Optional · 8–14 words<textarea name="reason" maxLength={220} defaultValue={post.reason} /></label>
+              <label><input type="checkbox" name="counterclaim" defaultChecked={post.counterclaim} /> Independent counterclaim · reason required</label>
               <button>Choose for Today</button>
             </form>
           </details>}
@@ -140,19 +152,72 @@ function Discussion({ post, signedIn, act, editor }) {
   );
 }
 
+// History keeps a reading position, never a copy of the public content.
+// The route fetches current visibility before the place can be restored.
+function useReadingPlace() {
+  const [place] = useState(() => {
+    const saved = window.history.state?.forumPlace;
+    return saved?.scope === getStoredAuthScope() ? saved : {};
+  });
+  useLayoutEffect(() => {
+    window.scrollTo(0, place.top || 0);
+    if (place.focus) document.getElementById(place.focus)?.focus({ preventScroll: true });
+  }, [place]);
+  const remember = (event, selected, notes) => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    const forumPlace = { selected, notes, top: window.scrollY, scope: getStoredAuthScope(), focus: link.id };
+    window.history.replaceState({ ...window.history.state, forumPlace }, '');
+  };
+  return { place, remember };
+}
+
+function Focus({ post, index, view, signedIn, act, inlineNote }) {
+  const today = view === 'today';
+  return (
+    <aside className="forum-focus" id="forum-focus" aria-label="In focus" aria-live="polite">
+      <span className="forum-label">In focus &nbsp; / &nbsp; {number(index)}</span>
+      <h2>{post.title}</h2>
+      <Credit post={post} />
+      <Evidence post={post} />
+      {(!today || (post.reason && !inlineNote)) && <>
+        <hr />
+        <span className="forum-label">{today ? (post.counterclaim ? 'Counterclaim' : 'Why today · Editor') : post.byline + ' · ' + dateOf(post.createdAt)}</span>
+        <p>{today ? post.reason : post.why}</p>
+      </>}
+      <div className="forum-actions">
+        <Link className="forum-primary" id="forum-open" state={{ forumBack: views[view] }} to={thread(post)}>Open discussion →</Link>
+        {signedIn && <Save post={post} act={act} />}
+      </div>
+    </aside>
+  );
+}
+
 function Index({ view, data, act, signedIn }) {
   const [params] = useSearchParams();
-  const [selected, select] = useState(0);
+  const { place, remember } = useReadingPlace();
+  const [selected, select] = useState(place.selected);
+  const [notes, setNotes] = useState(Boolean(place.notes));
+  const [phone] = useState(() => window.matchMedia('(max-width: 800px)'));
+  const [compact, setCompact] = useState(phone.matches);
+  useEffect(() => {
+    const resize = () => setCompact(phone.matches);
+    phone.addEventListener('change', resize);
+    return () => phone.removeEventListener('change', resize);
+  }, [phone]);
   const { posts, topics, interests, day } = data;
   const topic = params.get('topic');
-  const lead = posts[selected] || posts[0];
+  const lead = posts.find(post => post.id === selected) || (!compact && posts[0]);
+  const focus = lead && <Focus key={lead.id} post={lead} index={posts.indexOf(lead)} inlineNote={compact && notes} {...{ view, signedIn, act }} />;
   const today = view === 'today';
   return (
     <>
       <div className="forum-title">
         <h1>{today && params.has('day') ? 'Archive' : views[view]}</h1>
-        <p className="forum-meta">{today ? (params.has('day') ? dateOf(day) : 'One selection for everyone') : view === 'following' ? 'People you follow · Newest first' : view === 'topics' ? 'Choose your interests · Newest first' : 'Public contributions'}</p>
-        {today && !params.has('day') && <span className="forum-label">Editor’s selection &nbsp; / &nbsp; {dateOf(day)}</span>}
+        <p className="forum-meta">{today ? (params.has('day') ? dateOf(day) : 'One selection for everyone · ' + dateOf(day)) : view === 'following' ? 'People you follow · Newest first' : view === 'topics' ? 'Choose your interests · Newest first' : 'Public contributions'}</p>
+        {today && posts.some(post => post.reason) && <button className="forum-notes" aria-pressed={notes} onClick={() => setNotes(!notes)}>
+          {notes ? 'Hide editors’ notes' : 'Show editors’ notes'}
+        </button>}
       </div>
       {view === 'topics' && (
         <div className="forum-actions forum-topics">
@@ -165,37 +230,39 @@ function Index({ view, data, act, signedIn }) {
         <input type="hidden" name="view" value="search" />
         <label>Search recent public work<input name="q" type="search" maxLength={100} defaultValue={params.get('q') || ''} /></label><button>Search</button>
       </form>}
-      {lead ? <div className="forum-layout">
+      {posts.length ? <div className="forum-layout" onClickCapture={e => remember(e, lead?.id, notes)}>
         <ol>
-          {posts.map((post, i) => (
-            <li key={post.id}>
-              <Link className="forum-row" aria-current={lead === post ? 'true' : undefined} to={thread(post)}
-                onClick={event => {
-                  if (event.detail === 0 || !window.matchMedia('(min-width: 801px)').matches || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                  event.preventDefault();
-                  select(i);
-                }}>
-                <span>{today ? number(i) : <Icon name={post.kind} />}</span>
-                <span>{today && <Icon name={post.kind} />} {kinds[post.kind]}</span>
-                <strong>{post.title}<small>{kinds[post.kind]} · {post.byline} · {post.topic}</small></strong>
-                <span>{lead === post ? '→' : post.topic}</span>
-              </Link>
-            </li>
-          ))}
+          {posts.map((post, i) => {
+            const active = lead === post;
+            return (
+              <li key={post.id}>
+                <button type="button" className="forum-row" aria-current={active || undefined}
+                  aria-expanded={compact ? active : undefined} aria-controls={active ? 'forum-focus' : undefined}
+                  onClick={event => {
+                    select(compact && active ? null : post.id);
+                    if (compact && !active) {
+                      const row = event.currentTarget;
+                      requestAnimationFrame(() => {
+                        const panel = document.getElementById('forum-focus');
+                        if (row.getBoundingClientRect().top < 0 || panel?.getBoundingClientRect().bottom > window.innerHeight) {
+                          row.scrollIntoView({ block: 'start' });
+                        }
+                      });
+                    }
+                  }}>
+                  <span>{today ? number(i) : <Icon name={post.kind} />}</span>
+                  <span>{today && <Icon name={post.kind} />} {kinds[post.kind]}</span>
+                  <strong>{post.title}<small>{kinds[post.kind]} · {compact && active ? '' : post.byline + ' · '}{post.topic}</small>
+                    {today && notes && post.reason && <span className="forum-descriptor">{post.reason}</span>}
+                  </strong>
+                  <span>{active ? '→' : post.topic}</span>
+                </button>
+                {compact && active && focus}
+              </li>
+            );
+          })}
         </ol>
-        <aside aria-live="polite">
-          <span className="forum-label">In focus &nbsp; / &nbsp; {number(posts.indexOf(lead))}</span>
-          <h2><Link to={thread(lead)}>{lead.title}</Link></h2>
-          <Credit post={lead} />
-          <Evidence post={lead} />
-          <hr />
-          <span className="forum-label">{today ? (lead.counterclaim ? 'Counterclaim' : 'Why today') : dateOf(lead.createdAt)}</span>
-          <p>{today ? lead.reason : lead.why}</p>
-          <div className="forum-actions">
-            <Link className="forum-primary" to={thread(lead)}>Open discussion →</Link>
-            {signedIn && <Save post={lead} act={act} />}
-          </div>
-        </aside>
+        {!compact && focus}
       </div> : <p className="forum-empty">{today ? 'No selections for this day yet.' : view === 'topics' ? 'Choose a topic to explore public work.' : view === 'following' ? 'Follow a contributor from their discussion to see new public work here.' : 'No matching contributions.'}</p>}
       <footer className="forum-actions">
         {today && <form action="/forum"><label>Archive <input name="day" type="date" defaultValue={day} /></label> <button>Open date</button></form>}
@@ -217,7 +284,7 @@ function ForumPage({ id, kind, sourceId, view, path }) {
     try {
       await api({ url: '/api/forum/' + action, method, data: body });
       setNotice(success);
-      if (method !== 'delete') reload();
+      if (method !== 'delete' && !action.endsWith('/save')) reload();
       return true;
     } catch (e) {
       setNotice(e.response?.data?.error || 'Please try again.');

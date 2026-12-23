@@ -32,6 +32,69 @@ async function check() {
     await page.goto(server.url + route);
     await page.locator(selector).first().waitFor();
   };
+  async function checkReturn(width) {
+    const page = await reader(width, 11);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await go(page, '/forum?view=following', '.forum-row');
+    await page.locator('.forum-row').first().click();
+    const open = page.locator('#forum-open');
+    await open.scrollIntoViewIfNeeded();
+    const place = () => page.evaluate(() => [
+      location.pathname + location.search, scrollY,
+      document.querySelector('.forum-row[aria-current] strong').textContent,
+      document.querySelectorAll('.forum-descriptor').length
+    ]);
+    const before = await place();
+    await open.click();
+    await page.locator('#forum-credit').click();
+    await page.locator('.forum-shelf').waitFor();
+    await page.getByRole('button', { name: '← Discussion' }).click();
+    await page.locator('.forum-discussion').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'forum-credit');
+    assert.equal(await page.locator('.forum-thread').evaluate(el => getComputedStyle(el).animationName), 'none');
+    const calls = [];
+    page.on('request', req => { if (req.url().includes('/api/forum')) calls.push(req.method()); });
+    await page.getByRole('button', { name: 'Save source privately' }).click();
+    await page.locator('.forum-saved').waitFor();
+    await capture(page, 'saved', true);
+    assert.deepEqual(calls, ['POST']);
+    await page.getByRole('button', { name: '← Following' }).click();
+    await open.waitFor();
+    assert.deepEqual(await place(), before);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'forum-open');
+    await capture(page, 'returned');
+    await go(page, '/forum?view=topics&topic=Sound', '.forum-row');
+    await page.locator('.forum-row').last().click();
+    await open.scrollIntoViewIfNeeded();
+    const topic = await place();
+    await open.click();
+    await page.locator('.forum-discussion').waitFor();
+    await page.goBack();
+    await open.waitFor();
+    assert.deepEqual(await place(), topic);
+
+    await go(page, '/forum', '.forum-row');
+    await page.locator('.forum-notes').click();
+    await page.locator('.forum-row').last().click();
+    const original = page.locator('#forum-original');
+    if (width === 1440) await page.evaluate(() => window.scrollTo(0, 90));
+    await original.scrollIntoViewIfNeeded();
+    const ledger = await place();
+    assert.ok(ledger[1] > 0);
+    await original.click();
+    await page.getByTestId('shared-edition').waitFor();
+    await page.goBack();
+    await original.waitFor();
+    assert.deepEqual(await place(), ledger);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'forum-original');
+    const stored = await page.evaluate(() => history.state.forumPlace);
+    assert.deepEqual(Object.keys(stored).sort(), ['focus', 'notes', 'scope', 'selected', 'top']);
+    assert.doesNotMatch(JSON.stringify(stored), /PRIVATE_|100 units|ledger|eyJ/);
+    await open.click();
+    await page.locator('.forum-discussion').waitFor();
+    console.log('Saved, returned through Museum, Following, Topics and Edition, reduced motion, exact scroll', width, ledger[1]);
+    return page;
+  }
   async function assertStory(page, pieces) {
     await page.locator('.museum-story').waitFor();
     const displayed = await page.locator('.museum-plate').evaluateAll(rows => rows.map(row => ({
@@ -61,7 +124,7 @@ async function check() {
     const width = page.viewportSize().width;
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, name + ' overflow ' + overflow);
-    await page.screenshot({ path: path.join(output, name + '-' + width + '.png'), fullPage: true });
+    await page.screenshot({ path: path.join(output, name + '-' + width + '.png'), fullPage: true, animations: 'disabled' });
     if (FORUM_AXE && audit) {
       await page.addScriptTag({ path: FORUM_AXE });
       const issues = await page.evaluate(async () => (await window.axe.run(document.querySelector('main'), {
@@ -120,15 +183,21 @@ async function check() {
       const visitor = await reader(width, null);
       const other = await reader(width, 10);
       const owner = await reader(width, 9);
-      screens.push({ visitor, owner, other });
+      screens.push({ visitor, owner, other, returning: await checkReturn(width) });
       await go(visitor, '/', '.garden__hero');
       await capture(visitor, 'landing');
       await visitor.locator('a[href="/forum"]').first().click();
       await visitor.locator('.forum-row').first().waitFor();
       assert.equal(await visitor.locator('.forum-row').count(), 10);
       await capture(visitor, 'today', true);
+      await visitor.locator('.forum-notes').click();
+      assert.equal(await visitor.locator('.forum-descriptor').count(), 10);
+      await capture(visitor, 'notes', true);
+      await visitor.locator('.forum-notes').click();
       await visitor.locator('.forum-row').first().click();
-      if (width > 800) await visitor.getByText('Open discussion →').click();
+      await visitor.locator('#forum-open').waitFor();
+      await capture(visitor, 'focus', true);
+      await visitor.getByText('Open discussion →').click();
       await visitor.locator('.forum-discussion article').nth(1).waitFor();
       assert.equal(await visitor.locator('.forum-discussion article').count(), 2);
       await capture(visitor, 'discussion', true);
@@ -171,7 +240,7 @@ async function check() {
       }
       await go(other, '/forum/' + f.posts[9], '.forum-discussion');
       await other.getByText('Save source privately').click();
-      await other.getByText('Source saved privately in Library.').waitFor();
+      await other.getByText('Saved privately in Library').waitFor();
       await capture(other, 'original');
       // Start with a fresh issue. Complete the same share journey at both widths.
       const draft = await f.models.Edition.create({
@@ -264,7 +333,11 @@ async function check() {
     await author.getByText('Withdraw…').click();
     await author.getByText('Remove from Forum and revoke Edition link').click();
     await author.waitForURL(f.url + '/forum');
-    for (const { visitor, other } of screens) {
+    for (const { visitor, other, returning } of screens) {
+      await returning.goBack();
+      await returning.locator('.forum-row').first().waitFor();
+      assert.doesNotMatch(await returning.locator('main').innerText(), /100 ordered|100 units shipped|A ledger at the dock/);
+      await returning.close();
       for (const page of [visitor, other]) {
         await go(page, '/forum/' + f.posts[9], '.forum-empty');
         await capture(page, page === other ? 'withdrawn-reader' : 'withdrawn');

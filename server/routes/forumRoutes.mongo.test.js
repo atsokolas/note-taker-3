@@ -114,11 +114,29 @@ test('Forum publication, discovery and withdrawal', async t => {
     await assertStatus(400, 1, 'forum/' + posts[0] + '/reply', 'POST', { byline: 'Ari', body: 'Response', url: 'javascript:alert(1)' });
   });
 
+  await t.test('Today accepts only a deliberate editor note or an empty line', async () => {
+    const path = 'forum/' + posts[8] + '/pick';
+    const pick = { priority: 9 };
+    await assertStatus(403, 8, path, 'POST', pick);
+    for (const reason of ['Too short', 'word '.repeat(15), 'x'.repeat(221)]) {
+      await assertStatus(400, 11, path, 'POST', { ...pick, reason });
+    }
+    await assertStatus(400, 11, path, 'POST', { ...pick, counterclaim: true });
+    await call(11, path, 'POST', pick);
+    const selected = async () => (await feed(null)).find(p => p.id === posts[8]);
+    assert.equal((await selected()).reason, '');
+    await call(11, path, 'POST', { ...pick, reason: '  ' });
+    assert.equal((await selected()).reason, '');
+    const reason = 'The change is visible from exactly one street away.';
+    await call(11, path, 'POST', { ...pick, reason });
+    assert.equal((await selected()).reason, reason);
+  });
+
   await t.test('tracking aliases collapse, a curator can keep an independent counterclaim', async () => {
     const duplicate = await Article.create({ userId: actors[1], title: 'Another title', url: 'https://www.field0.example/walk/?utm_campaign=another' });
     const alias = await publish(1, { ...specs[1], kind: 'article', sourceId: duplicate.id }, 10);
     assert.ok(!ids(await feed(null)).includes(alias));
-    await call(11, 'forum/' + alias + '/pick', 'POST', { priority: 10, reason: 'A competing measurement', counterclaim: true });
+    await call(11, 'forum/' + alias + '/pick', 'POST', { priority: 10, reason: 'A second independent measurement contradicts the first recording.', counterclaim: true });
     assert.ok(ids(await feed(null)).includes(alias));
     assert.equal((await feed(null)).filter(p => p.counterclaim).length, 1);
   });
