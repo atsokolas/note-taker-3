@@ -6,15 +6,15 @@ import "Model.js" as Model
 
 // Noeis from the bar: one field that takes a link or a search.
 //
-// Paste a link and Enter saves it, asked for the nightstand; the receipt
+// Paste a link and Enter saves it, to Inbox; the receipt
 // says where the server actually put it. Type words and your Library
 // answers as you type: sources, passages, notes, Wiki pages and views.
 // Opened with a link on the clipboard, the panel offers that link already,
 // selected, so typing replaces it. With the field empty it lists your
-// nightstand. Enter on any row reads it in the reading window, with the
+// reading. Enter on any row reads it in the reading window, with the
 // rest of the list a keypress away.
 //
-// The connection, the API and the nightstand live in the Service; the panel
+// The connection, the API and the reading list live in the Service; the panel
 // is how you connect, search and save.
 Panel {
   id: root
@@ -36,9 +36,9 @@ Panel {
   property bool fromClipboard: false
 
   property var results: []
-  readonly property var nightstand: service ? service.nightstand.slice(0, 6) : []
-  // What the list shows: what a search found, or with nothing typed, the nightstand.
-  readonly property var rows: link ? [] : words ? results : nightstand
+  readonly property var reading: service ? Model.panelRows(service.reading) : []
+  // What the list shows: what a search found, or with nothing typed, the reading list.
+  readonly property var rows: link ? [] : words ? results : reading
   property string searched: ""
   property int cursor: 0
   property int searchSeq: 0
@@ -55,7 +55,7 @@ Panel {
   function open() {
     controller.show()
     readClipboard()
-    if (service) service.loadNightstand()
+    if (service) service.loadReading()
   }
 
   function close() { controller.hide() }
@@ -74,7 +74,7 @@ Panel {
 
   // Reading happens in the window, on the list the row came from.
   function read(at) {
-    service.read(words ? results : null, at)
+    service.read(words ? results : null, words ? at : service.reading.indexOf(rows[at]))
     close()
   }
 
@@ -258,9 +258,9 @@ Panel {
 
         Note {
           text: root.line !== "" ? root.line
-            : root.link ? (root.fromClipboard ? "From your clipboard. Enter saves it to Noeis." : "Enter saves it to Noeis.")
+            : root.link ? (root.fromClipboard ? "From your clipboard. Enter saves it to Inbox." : "Enter saves it to Inbox.")
             : root.searched !== "" && root.searched === root.words && root.results.length === 0 ? "Nothing you keep matches that."
-            : root.query === "" && root.service && root.service.nightstandTotal ? "On your nightstand: " + root.service.nightstandTotal + ". Enter reads the newest."
+            : root.query === "" && root.service && root.service.readingTotal ? "Reading  ·  " + root.service.readingTotal
             : ""
           problem: root.line !== "" && root.lineIsProblem
           articleId: root.line !== "" ? root.lineId : ""
@@ -298,7 +298,7 @@ Panel {
 
               Text {
                 width: parent.width
-                text: row.modelData.kind + (row.modelData.detail ? "  ·  " + row.modelData.detail : "")
+                text: Model.readingDetail(row.modelData)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: root.foreground
@@ -356,7 +356,7 @@ Panel {
 
           Repeater {
             model: root.signedIn
-              ? Model.PLACES
+              ? Model.PLACES.concat([["Inbox", "/library#inbox"], ["Up next", "/library#up-next"]])
               : [["Make an account at noeis.io", "/"]]
 
             Place {

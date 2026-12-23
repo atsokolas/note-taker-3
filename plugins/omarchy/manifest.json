@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.noeis",
   "name": "Noeis",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": "atsokolas",
   "license": "ISC",
-  "description": "Read your Noeis nightstand in a tiled window, save links and highlighted text, and search your Library, Wiki and views",
+  "description": "Open Reading now and Up next in a tiled window, save links and highlighted text, and search your Library, Wiki and views",
   "kinds": [
     "service",
     "bar-widget"
@@ -16,7 +16,7 @@
   },
   "barWidget": {
     "displayName": "Noeis",
-    "description": "Save a link to read later and search your Noeis library, Wiki and views",
+    "description": "Save a link to Inbox and search your Noeis library, Wiki and views",
     "category": "Info",
     "allowMultiple": false,
     "defaultSection": "right",
@@ -32,7 +32,7 @@
         "type": "boolean",
         "label": "What fits tonight",
         "defaultValue": true,
-        "description": "A notification when short pieces wait on your nightstand. Clicking it opens the reading window."
+        "description": "A notification when short pieces wait in Reading now or Up next. Clicking it opens the reading window."
       },
       {
         "key": "hour",

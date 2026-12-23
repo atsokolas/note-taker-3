@@ -2,15 +2,15 @@
 
 A reader for [Omarchy](https://github.com/omacom/omarchy) 4 ("Quattro").
 
-![The reading window: a nightstand of essays on the left, one open on the right](preview.png)
+![The reading window: Reading now and Up next on the left, one open on the right](preview.png)
 
 [Noeis](https://www.noeis.io) is a place to keep what you read: the essays
 you mean to get to, the passages worth keeping, and what you come to think
 about them. On Omarchy it reads the way the rest of the desktop works, from
 the keyboard and in your theme, so it fits here better than a tab does.
 
-The reading window is drawn by the shell. Your nightstand is on the left, the
-piece on the right, set in the system font and your theme's colours, and `j`
+The reading window is drawn by the shell. Your reading list is on the left, the
+piece on the right, set in a serif face and your theme's colours, and `j`
 and `k` walk it a paragraph at a time. It is an ordinary window, so Hyprland
 tiles it beside your work. All nine Noeis rooms open in the native app or a tiled web app, and the Noeis mark in
 the bar opens a panel where one field takes either a link to save or a search.
@@ -91,9 +91,8 @@ The window follows a theme change at once.
 
 ## The panel
 
-- **Paste a link** and press Enter to save it to read later. The receipt says
-  where the piece actually landed: on your nightstand, on your desk, or
-  already yours since the day you saved it. Click the receipt to read it.
+- **Paste a link** and press Enter to save it to Inbox. A duplicate keeps
+  its placement. Click the receipt to read it.
 - **Type words** and everything you keep answers as you type: the views you
   hold first, then Wiki pages, then sources, passages and notes. Each kind
   gets two rows before any kind gets more, so a search full of sources still
@@ -102,14 +101,14 @@ The window follows a theme change at once.
   passage opens at the passage.
 - **Open the panel with a link on your clipboard** and it is already in the
   field, selected, so Enter saves it and typing replaces it.
-- **With the field empty** it lists your nightstand, newest first, so Enter
-  reads the next thing. The number beside the mark says how many wait there,
-  and the mark takes your theme's accent when something short fits tonight.
-- The foot of the panel opens all nine rooms. With Nightstand 0.7 or newer
-  they open in its existing window. Older installs use the tiled web app.
-  A saved reading position appears as a percentage beside its title. The
-  fallback reader uses that position when it opens a nightstand piece. **Sign out** ends the connection on the server as well as
-  forgetting it here.
+- **With the field empty** the panel shows up to six titles from Reading now
+  and Up next in the order you chose in Noeis. The bar counts both lists.
+  Inbox and Up next open the full lists. Books and writers open their own
+  pages. The desktop reader gets up to 20 titles per list.
+- The foot of the panel opens all nine rooms. The native reader needs version
+  0.8 or newer for the shared lists. The shell reader syncs your place after
+  you move through an article. **Sign out** ends the connection on the server
+  and forgets it here.
 
 Escape clears the field, and closes the panel when the field is empty.
 
@@ -119,7 +118,7 @@ Each answers with a notification; clicking it reads what was saved.
 
 - `omarchy-shell noeis saveClipboard` (Super+Alt+Shift+N) saves the link on
   your clipboard. After Omarchy's Alt+Shift+L (copy this tab's address), that
-  is two keys from a page to your nightstand.
+  is two keys from a page to your Inbox.
 - `omarchy-shell noeis saveSelection` (Super+Alt+T) saves the text you have
   highlighted in any app into your Library.
 - `omarchy-shell noeis saveScreenText` (Super+Ctrl+Alt+Print) reads text off a
@@ -131,11 +130,8 @@ Each answers with a notification; clicking it reads what was saved.
 ## What fits tonight
 
 At an hour you choose (8 pm unless you say otherwise, in the widget's
-settings), Noeis looks at your nightstand and, if short pieces wait there,
-says so: "Two short pieces fit tonight. Notes on craft has waited longest,
-12 min." Short is what noeis.io calls short, fifteen minutes or less. When
-nothing short waits it says nothing. Clicking it opens that piece in the
-reading window.
+settings), Noeis offers the first short article in reading order using
+the remaining time and short reading limit from Noeis. Click to open it.
 
 ## A passage you kept
 
@@ -176,7 +172,7 @@ noeis.io, where you approve this desktop the way you approve the Noeis CLI.
 The token is kept in `~/.config/noeis/omarchy.json`, which is written `0600`
 in a directory made `0700` before anything goes in; the CLI's own
 `config.json` beside it is left alone. The token may bring links, files and
-text in, search and read what you keep, and see your nightstand, and nothing
+text in, search and read what you keep, and see your reading list, and nothing
 else. It lasts until you sign out in the panel or revoke it under Connected
 agents on noeis.io; then the panel asks to connect again.
 
@@ -219,14 +215,14 @@ rm -f ~/.config/noeis/omarchy.json
 | File | What it is |
 |---|---|
 | `manifest.json` | The plugin's id (`io.noeis`), kinds (`service`, `bar-widget`), entry points and settings |
-| `Service.qml` | Noeis for the whole shell: the connection, the API, the nightstand, saving, `omarchy-shell noeis …`, the evening note and the day's passage, the hand-off to the app, the theme |
+| `Service.qml` | Noeis for the whole shell: the connection, the API, the reading list, saving, `omarchy-shell noeis …`, the evening note and the day's passage, the hand-off to the app, the theme |
 | `Daily.qml` | A moment once a day, at an hour on the clock |
 | `Reader.qml` | The reading window |
 | `BarWidget.qml` | The mark in the bar; hosts the panel and hands the Service its settings |
-| `Panel.qml` | The panel: connecting, the field, search results, the nightstand, receipts |
+| `Panel.qml` | The panel: connecting, the field, search results, the reading list, receipts |
 | `NoeisMark.qml` | The woven N, drawn natively at bar size |
 | `Model.js` | The decisions, tested in node by `scripts/omarchy_plugin.test.js` |
-| `bin/noeis-open` | The reading window, links onto the nightstand, files into your Library, and noeis.io itself with `--web` |
+| `bin/noeis-open` | The reading window, links into Inbox, files into your Library, and noeis.io itself with `--web` |
 | `bin/noeis-setup` | Keys, launcher entries and the Share menu; optional, with `--dry-run` and `--remove` |
 | `preview.png` | The reading window, with demo essays |
 | `LICENSE` | ISC |

@@ -187,23 +187,44 @@ function passageRow(h) {
 // How the Noeis app is asked for a row: a piece, at its passage if it names
 // one. Null for what the app does not read (a note, a page, a view).
 function appAsk(row) {
-  if (!row || !row.id || ["Nightstand", "Source", "Passage"].indexOf(row.kind) < 0) return null
+  if (!row || row.web || !row.id || ["Reading now", "Up next", "Source", "Passage"].indexOf(row.kind) < 0) return null
   return ["read", String(row.id)].concat(row.highlight ? [String(row.highlight)] : [])
 }
 
-// The nightstand as rows: what you set aside to read later, newest first,
-// each opening where it waits in the Library, or in the reading window.
-function nightstandRows(reply) {
+// Preserve the server's reading order. A writer or book opens its own reader.
+function readingRows(reply) {
   return ((reply && reply.items) || []).map(function(a) {
-    var row = { kind: "Nightstand", id: a._id, title: clip(a.title, TITLE_CHARS) || "Untitled", detail: clip(a.siteName || a.author, TITLE_CHARS),
-      minutes: Number(a.minutes || 0), path: articlePath(a._id) }
-    var place = a.readingState
-    if (place && place.anchor && place.anchor.text && typeof place.ratio === "number" && place.ratio >= 0 && place.ratio <= 1) {
-      row.place = { text: clip(place.anchor.text, 1600), ratio: place.ratio }
-      row.detail = ["Resume at " + Math.round(place.ratio * 100) + "%", row.detail].filter(Boolean).join("  ·  ")
-    }
-    return row
+    var id = encodeURIComponent(a._id)
+    var page = a.kind === "writer" ? "/library/writers/" + id + "?open=next" : a.kind === "book" ? "/books/" + id : ""
+    return { kind: a.section === "reading" ? "Reading now" : "Up next",
+      id: a._id, web: !!page, path: page || articlePath(a._id),
+      title: clip(a.title, TITLE_CHARS) || "Untitled", detail: clip(a.author, TITLE_CHARS),
+      minutes: Number(a.minutes || 0), started: a.ratio > 0 }
   })
+}
+
+function panelRows(rows) {
+  var limit = 6
+  var next = rows.filter(function(row) { return row.kind === "Up next" })
+  var count = Math.max(limit / 2, limit - next.length)
+  return rows.filter(function(row) { return row.kind === "Reading now" }).slice(0, count).concat(next).slice(0, limit)
+}
+
+function readingDetail(row) {
+  var time = row.minutes ? row.minutes + (row.started ? " min left" : " min") : ""
+  return [row.kind, row.detail, time].filter(Boolean).join("  ·  ")
+}
+
+function readingPlace(blocks, index) {
+  var start = 0, total = 0
+  for (var i = 0; i < blocks.length; i++) {
+    if (i === index) start = total
+    total += blocks[i].text.length + 1
+  }
+  var text = blocks[index].text.slice(0, 1600)
+  if (!text.trim()) return null
+  return { anchor: { text: text, prefix: "", suffix: "", startOffsetApprox: start },
+    ratio: start / Math.max(1, total - 1) }
 }
 
 // A piece as the reading window shows it: headings, paragraphs, quotes and
@@ -255,6 +276,28 @@ function pieceSource(row) {
     || "/articles/" + id
 }
 
+function placePath(row) { return "/api/articles/" + encodeURIComponent(row.id) + "/reading-state" }
+
+// Fetch the text and place together. A named passage takes precedence.
+function loadPiece(row, get, done) {
+  var waiting = !row.passage && !!appAsk(row)
+  var body, place
+  function ready() {
+    if (body && !waiting) done(200, body, place)
+  }
+  get(pieceSource(row), function(status, reply) {
+    if (status !== 200 || !reply) return done(status, reply)
+    body = reply
+    ready()
+  })
+  if (waiting) get(placePath(row), function(status, reply) {
+    var state = status === 200 && reply && reply.readingState
+    if (state && state.anchor) place = { text: state.anchor.text, ratio: state.ratio }
+    waiting = false
+    ready()
+  })
+}
+
 // The piece itself: a title, a line saying what it is, its blocks, and the
 // block to start at, which is the passage a passage row named.
 function pieceFrom(row, reply) {
@@ -271,7 +314,7 @@ function pieceFrom(row, reply) {
     piece = { title: clip(r.title, TITLE_CHARS) || "Untitled page", byline: row.kind,
       blocks: (claim ? [{ kind: "quote", text: claim }] : []).concat(body.length ? body : blocksOf(r.plainText)) }
   } else {
-    piece = { title: clip(r.title, TITLE_CHARS) || "Untitled", byline: clip(r.siteName || r.author, TITLE_CHARS), blocks: blocksOf(r.content) }
+    piece = { title: clip(r.title, TITLE_CHARS) || "Untitled", byline: clip(r.author || r.siteName, TITLE_CHARS), blocks: blocksOf(r.content) }
   }
   piece.blocks = piece.blocks.slice(0, MAX_BLOCKS)
   var start = row.passage ? trimmed(row.passage, BLOCK_CHARS) : row.place ? row.place.text : ""
@@ -293,19 +336,10 @@ function pieceFrom(row, reply) {
   return piece
 }
 
-// What the evening says: how many short pieces fit tonight, beginning with
-// the one that has waited longest. Short is what the web app's nightstand
-// calls short (server/services/nightstand.js). Nothing short waiting is
-// silence, never a long piece offered anyway.
-var TONIGHT_MINUTES = 15
-var COUNTS = ["", "One short piece fits", "Two short pieces fit", "Three short pieces fit", "Four short pieces fit"]
-
-function tonight(rows) {
-  var short = (rows || []).filter(function(r) { return r.minutes && r.minutes <= TONIGHT_MINUTES })
-  if (!short.length) return null
-  var first = short[short.length - 1]
-  return { id: first.id, text: (COUNTS[short.length] || short.length + " short pieces fit") + " tonight. "
-    + first.title + " has waited longest, " + first.minutes + " min." }
+function tonight(rows, minutes) {
+  var first = rows.find(function(row) { return !row.web && row.minutes && row.minutes <= minutes })
+  if (!first) return null
+  return { id: first.id, text: first.title + " · " + first.minutes + (first.started ? " min left" : " min") }
 }
 
 // One passage you kept, for the day, from the server's daily sample: whole
@@ -351,16 +385,15 @@ function dayOf(value) {
   return isNaN(date.getTime()) ? "" : MONTHS[date.getMonth()] + " " + date.getDate()
 }
 
-// What a save says is where the piece is now, as the server reports it, so
-// the line is true whether or not this server puts links on the nightstand.
 function saveReceipt(reply) {
   var article = (reply && reply.article) || {}
   var title = clip(article.title, TITLE_CHARS) || "Untitled"
-  var where = { later: "on your nightstand", setAside: "on your desk" }[article.placement] || ""
+  var where = { later: "in Up next", setAside: "in Up next", reading: "in Reading now", inbox: "in your Inbox" }[article.placement] || ""
   if (reply && reply.existing) {
     var since = dayOf(article.createdAt)
     return "Already yours" + (since ? " since " + since : "") + (where ? ", " + where : "") + ": " + title
   }
+  if (article.placement === "stream") where = "in your Inbox"
   return (where ? where.charAt(0).toUpperCase() + where.slice(1) : "Saved to your Library") + ": " + title
 }
 
