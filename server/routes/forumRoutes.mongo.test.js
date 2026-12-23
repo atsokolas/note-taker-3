@@ -187,4 +187,44 @@ test('Forum publication, discovery and withdrawal', async t => {
     await assertStatus(404, 10, 'forum?id=' + last);
     assert.deepEqual(await feed(10, 'view=following'), []);
   });
+
+  await t.test('saving a suppressed URL restores only the reader’s Library copy and keeps their notes', async () => {
+    const url = 'https://field0.example/walk';
+    const own = await Article.create({ userId: actors[11], title: 'My copy', url, archived: true, hiddenFromHome: true,
+      highlights: [{ text: 'My passage', note: 'PRIVATE_MARGIN' }] });
+    const other = await Article.create({ userId: actors[8], title: 'Another copy', url, archived: true });
+    await call(11, 'forum/' + posts[0] + '/save', 'POST');
+    const restored = await Article.findOne({ userId: actors[11], url }).lean();
+    assert.equal(restored.archived, false);
+    assert.equal(restored.hiddenFromHome, false);
+    assert.equal(String(restored._id), own.id);
+    assert.equal(restored.highlights[0].note, 'PRIVATE_MARGIN');
+    assert.equal(await Article.countDocuments({ userId: actors[11], url }), 1);
+    assert.equal((await Article.findOne({ userId: actors[8], _id: other.id })).archived, true);
+    assert.doesNotMatch(JSON.stringify(await feed(null)), /PRIVATE_MARGIN/);
+    await Article.updateOne({ userId: actors[8], _id: other.id }, { $set: { debugOnly: true } });
+    await assertStatus(400, 8, 'forum/' + posts[0] + '/save', 'POST');
+    assert.equal((await Article.findOne({ userId: actors[8], _id: other.id })).archived, true);
+  });
+
+  await t.test('closing an account withdraws its contributions, portrait and replies, leaving other readers intact', async () => {
+    const { takeSharesDown } = require('../services/accountShares');
+    const path = 'forum/' + posts[1] + '/reply';
+    await call(0, path, 'POST', { byline: 'Mara', body: 'My recording', url: 'https://audio.example/walk' });
+    await call(8, path, 'POST', { byline: 'Bo', body: 'Another recording', url: 'https://audio.example/street' });
+    await Museum.updateOne({ userId: actors[0] }, { $set: { open: true } });
+    await call(null, 'public/museums/mara');
+    await takeSharesDown({ models, userId: actors[0] });
+    await assertStatus(404, null, 'public/museums/mara');
+    for (const id of [posts[0], f.writingId, f.trailId]) {
+      await assertStatus(404, null, 'public/forum?id=' + id);
+      await assertStatus(404, 11, 'forum?id=' + id);
+    }
+    assert.deepEqual(await feed(11, 'view=following'), []);
+    assert.deepEqual(await feed(null, 'view=search&q=quiet%20side'), []);
+    assert.ok(!ids(await feed(null)).includes(posts[0]));
+    const [remaining] = await feed(null, 'id=' + posts[1]);
+    assert.deepEqual(remaining.replies.map(reply => reply.byline), ['Bo']);
+    await call(null, 'public/museums/ada');
+  });
 });

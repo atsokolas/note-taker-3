@@ -130,10 +130,16 @@ function buildForumRouter({ auth, humanOnly, models, editors = [] }) {
       const url = shown.url;
       if (!url) return invalid(res, 'There is no independent web source to save.');
       const existing = await findLibraryArticle({ Article, userId, url });
-      if (!existing) await Article.updateOne({ userId, url }, { $setOnInsert: {
-        title: shown.sourceTitle || shown.title, author: shown.author || '',
-        importMeta: { provider: 'forum', sourceUrl: url, sourceType: 'article' }
-      } }, { upsert: true });
+      if (!existing) {
+        const copy = await Article.findOneAndUpdate({ userId, url }, { $setOnInsert: {
+          title: shown.sourceTitle || shown.title, author: shown.author || '',
+          importMeta: { provider: 'forum', sourceUrl: url, sourceType: 'article' }
+        } }, { upsert: true, new: true }).select('archived hiddenFromHome debugOnly mergedInto').lean();
+        if (copy.debugOnly || copy.mergedInto) return invalid(res, 'This copy cannot be restored to Library.');
+        if (copy.archived || copy.hiddenFromHome) {
+          await Article.updateOne({ userId, _id: copy._id }, { $set: { archived: false, hiddenFromHome: false } });
+        }
+      }
     } else if (action === 'pick') {
       if (!isEditor(req)) return res.sendStatus(403);
       const { priority, counterclaim } = req.body;
