@@ -49,7 +49,7 @@ const buildReadingRoomRouter = ({
       if (result.error) return res.status(result.status).json({ error: result.error });
       res.json(result);
     } catch {
-      res.status(503).json({ error: 'Could not restore media. Try again.' });
+      res.sendStatus(503);
     }
   });
 

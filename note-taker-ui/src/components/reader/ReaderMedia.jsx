@@ -14,7 +14,7 @@ export function RestoreMedia({ article, onRestored }) {
       const { readerMedia } = await restoreArticleMedia(article._id);
       onRestored({ id: article._id, readerMedia });
     } catch (err) {
-      setError(err.response?.data?.error || 'Could not restore media. Try again.');
+      setError(err.response?.data?.error || 'That did not save.');
     } finally {
       setBusy(false);
     }
