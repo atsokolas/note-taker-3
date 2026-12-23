@@ -90,7 +90,7 @@ describe('appNavigation', () => {
     });
     /* Exact, so a room cannot creep back in unnoticed. Handed off is where
        the reader comes back to what agents did while they were away. */
-    expect(secondaryLabels).toEqual(['Handed off', 'Help']);
+    expect(secondaryLabels).toEqual(['Forum', 'Handed off', 'Help']);
   });
 
   it('keeps Wiki on W and gives every destination a shortcut', () => {

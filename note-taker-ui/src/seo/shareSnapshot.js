@@ -7,7 +7,7 @@
    app still mounts over it as before. */
 
 import { agentOf } from '../components/editions/editionAgent';
-import { museumPath, wallTitle } from '../components/museum/museumModel';
+import { museumPath } from '../components/museum/museumModel';
 import deskContent from '../pages/deskContent.json';
 
 /* "Codex’s reading", or a plain one when the paper does not name its agent. */
@@ -229,6 +229,7 @@ export const renderEditionSnapshot = (edition = {}, path = '') => {
         <header class="seo-hero">
           <p class="eyebrow">Shared Noeis edition${edition.windowStart && edition.windowEnd ? `, ${escapeHtml(edition.windowStart)} to ${escapeHtml(edition.windowEnd)}` : ''}</p>
           <h1>${escapeHtml(heading)}</h1>
+          ${edition.correction ? `<p>Correction · ${escapeHtml(String(edition.correction.at).slice(0, 10))} · ${escapeHtml(edition.correction.text)}</p>` : ''}
           ${edition.standfirst ? `<p class="lede">${escapeHtml(edition.standfirst)}</p>` : ''}
           ${edition.writtenBy ? `<p>Filed by ${escapeHtml(agentOf({ runtime: edition.writtenByRuntime, label: edition.writtenBy }).name)}</p>` : ''}
         </header>${items.map((item) => `
@@ -307,8 +308,8 @@ export const renderMuseumSnapshot = (museum = {}, path = '', handle = '', access
   const pieces = Array.isArray(museum.pieces) ? museum.pieces : [];
   const piece = accession ? pieces.find((hung) => hung.accession === accession) : null;
   if (accession && !piece) return null;
-  const wall = wallTitle(museum.name);
-  const title = [piece?.title, wall, 'Noeis'].filter(Boolean).join(' · ');
+  const wall = museum.name || handle;
+  const title = [piece?.title, wall, 'Noeis Museum'].filter(Boolean).join(' · ');
   const description = summaryOf(piece?.why || museum.intro)
     || 'The pieces that shaped how someone thinks, and why each one is there.';
   const canonical = `${HOST}${museumPath(handle, accession)}`;

@@ -40,12 +40,13 @@ describe('Hang in museum', () => {
     render(<MemoryRouter><HangInMuseum kind="article" id="a1" /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Hang in museum' }));
     const why = await screen.findByLabelText(/Why it is here/);
+    expect(why).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Use my private note as the label' }));
     expect(why).toHaveValue('It made me ask what matters.');
-    expect(screen.getByText('Started from the note you wrote beside this passage.')).toBeInTheDocument();
     expect(screen.getByText(/Your other 1 highlight and notes here stay private/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Luck favors the prepared mind.' }));
     expect(why).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Hang it' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hang it' })).toBeEnabled();
     fireEvent.change(why, { target: { value: 'Because it is true.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Hang it' }));
     await waitFor(() => expect(hangPiece).toHaveBeenCalledWith(expect.objectContaining({

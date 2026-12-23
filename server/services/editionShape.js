@@ -757,7 +757,12 @@ const collectInbox = (
   };
 };
 
+const correctionOf = share => share.correction
+  ? { correction: { text: share.correction, at: share.publishedAt } }
+  : {};
+
 module.exports = {
+  correctionOf,
   answerWatchList,
   EDITION_PROFILES,
   EDITION_PROFILE_KEYS,

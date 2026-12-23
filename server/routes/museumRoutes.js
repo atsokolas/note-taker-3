@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const { readKept } = require('../services/home');
 const { threadAsItIs } = require('../services/threads');
 const { pencilOf } = require('../services/agentTokenService');
-const { PASSAGE_MAX, PIECE_DETAIL, SOURCES, inked, nextAccession, ownerMuseum, publicMuseum, sourceOffer } = require('../services/museumShape');
+const { PASSAGE_MAX, PIECE_DETAIL, SOURCES, inked, visible, nextAccession, ownerMuseum, publicMuseum, sourceOffer } = require('../services/museumShape');
 
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 // Things you already kept for good, offered on an empty or growing wall. A handful, never a feed.
@@ -17,13 +17,10 @@ const detailFrom = (body = {}) => Object.fromEntries(PIECE_DETAIL
 
 // What stops a piece from hanging, said plainly, or '' when it may.
 const refusal = piece => {
-  if (!piece.why) return 'Say why it is here. That line is what visitors come for.';
+  if (!piece.passage && !piece.title) return 'Choose a passage or a title.';
   if (piece.passage.length > PASSAGE_MAX) return `A passage on the wall is ${PASSAGE_MAX} characters at most. Cut it to the lines that matter.`;
   return '';
 };
-
-// A wall is visible when its owner opened it and it has an address and something inked on it.
-const visible = museum => Boolean(museum?.open && museum.handle && museum.pieces.some(inked));
 
 /* An agent hangs, relabels and takes down as the owner does, in pencil: what
    it hangs waits off the public wall until the owner inks it. A piece the
@@ -180,7 +177,7 @@ const buildMuseumRouter = ({ auth, humanOnly, Museum, Article, WikiPage, Noteboo
     const museum = await Museum.findOne({ userId: req.user.id });
     const order = [].concat(req.body?.order || []).map(String);
     const byAccession = new Map((museum?.pieces || []).map(piece => [piece.accession, piece]));
-    if (!museum || order.length !== byAccession.size || !order.every(accession => byAccession.has(accession))) {
+    if (!museum || order.length !== byAccession.size || new Set(order).size !== order.length || !order.every(accession => byAccession.has(accession))) {
       return res.status(400).json({ error: 'The new order has to hold every piece on the wall once.' });
     }
     const inkedOrder = accessions => accessions.filter(accession => inked(byAccession.get(accession))).join();

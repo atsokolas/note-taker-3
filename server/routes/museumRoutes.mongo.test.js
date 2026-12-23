@@ -90,7 +90,7 @@ test('real Mongo: a wall shows the one passage its owner hung, and nothing else 
     const passage = 'Luck favors the prepared mind.';
     const hang = { kind: 'article', id: String(hamming._id), passage, why: 'It taught me to choose the problem first.', room: 'Craft' };
     assert.equal((await call('POST', '/api/museum/pieces', { ...hang, id: String(theirs._id) })).status, 404);
-    assert.equal((await call('POST', '/api/museum/pieces', { ...hang, why: ' ' })).status, 400);
+    assert.equal((await call('POST', '/api/museum/pieces', { ...hang, title: '', passage: '', why: ' ' })).status, 400);
 
     const hung = await call('POST', '/api/museum/pieces', hang);
     assert.equal(hung.status, 201);

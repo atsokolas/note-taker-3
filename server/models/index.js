@@ -7,6 +7,7 @@ module.exports = {
   ...require('./agents'),
   ...require('./editions'),
   ...require('./museum'),
+  ...require('./forum'),
   ...require('./imports'),
   ...require('./search'),
   ...require('./journal')

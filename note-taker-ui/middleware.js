@@ -39,7 +39,8 @@ export default async function middleware(request) {
   const shell = await shellResponse.text();
   // The shell carries the content security policy from vercel.json; keep it.
   const policy = shellResponse.headers.get('content-security-policy');
-  const headers = { 'content-type': 'text/html; charset=utf-8', ...(policy && { 'content-security-policy': policy }) };
+  // A public share can be withdrawn between two requests.
+  const headers = { ...(route.api && { 'cache-control': 'private, no-store' }), 'content-type': 'text/html; charset=utf-8', ...(policy && { 'content-security-policy': policy }) };
   const answer = (status, html, extra = {}) => new Response(html, { status, headers: { ...headers, ...extra } });
 
   if (payload === GONE) return answer(404, shell.replace('content="index,follow"', 'content="noindex"'));
@@ -56,7 +57,7 @@ export default async function middleware(request) {
     return passThrough();
   }
   if (!snapshot) return answer(404, shell.replace('content="index,follow"', 'content="noindex"'));
-  return answer(200, injectSnapshot(shell, snapshot), { 'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=60' });
+  return answer(200, injectSnapshot(shell, snapshot), route.api ? {} : { 'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=60' });
 }
 
 const GONE = Symbol('gone');
@@ -67,7 +68,7 @@ const AWAY = Symbol('away');
 async function readPayload(route, params) {
   if (!route.api) return null;
   try {
-    const response = await fetch(`${API_BASE}${route.api(...params)}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+    const response = await fetch(`${API_BASE}${route.api(...params)}`, { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
     if (response.status === 404) return GONE;
     return response.ok ? await response.json() : AWAY;
   } catch (error) {

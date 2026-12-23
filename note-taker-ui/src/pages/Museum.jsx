@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { readMuseum } from '../api/museum';
+import MuseumShelf from '../components/forum/MuseumShelf';
 import MuseumWall from '../components/museum/MuseumWall';
-import { museumPath, wallTitle } from '../components/museum/museumModel';
+import { museumPath } from '../components/museum/museumModel';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import PublicShareUnavailable from '../components/PublicShareUnavailable';
 
@@ -25,7 +26,7 @@ export default function Museum() {
 
   const piece = museum?.pieces.find(hung => hung.accession === accession);
   useSeoMetadata({
-    title: museum ? [piece?.title, wallTitle(museum.name), 'Noeis'].filter(Boolean).join(' · ') : 'Noeis',
+    title: museum ? [piece?.title, museum.name || handle, 'Noeis Museum'].filter(Boolean).join(' · ') : 'Noeis',
     description: piece?.why || museum?.intro || 'The pieces that shaped how someone thinks, and why each one is there.',
     canonicalPath: museumPath(handle, accession)
   });
@@ -43,9 +44,12 @@ export default function Museum() {
     <main className="museum-page">
       <MuseumWall
         museum={museum}
+        portrait
         open={accession}
         onOpen={next => navigate(museumPath(handle, next), { replace: Boolean(accession) })}
-      />
+      >
+        {!accession && <MuseumShelf handle={handle} />}
+      </MuseumWall>
     </main>
   );
 }

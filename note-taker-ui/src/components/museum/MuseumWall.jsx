@@ -28,8 +28,10 @@ const byline = (piece, name) => (piece.own ? name || 'You' : piece.author || 'Un
  * spread in place, the passage on the left page and the entry on the right,
  * so the tree still shows where it stands. Printing gives the catalogue.
  */
-export default function MuseumWall({ museum, open = '', onOpen, ownerActions = null, head = null, children = null }) {
+export default function MuseumWall({ museum, portrait = false, open = '', onOpen, ownerActions = null, head = null, children = null }) {
   const { name, intro, handle, pieces = [], retired = [] } = museum;
+  const [trace, setTrace] = useState(false);
+  const story = portrait && !trace && !open;
   const wall = useRef(null);
   const [layout, setLayout] = useState({ width: 0, height: 0, ys: {} });
   const [touched, setTouched] = useState('');
@@ -51,7 +53,7 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [pieces, open]);
+  }, [pieces, open, story]);
 
   useEffect(() => {
     setCopied('');
@@ -86,20 +88,26 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
   ].filter(([, value]) => (Array.isArray(value) ? value.length : value));
 
   return (
-    <div className="museum">
+    <div className={portrait ? 'museum museum-portrait' : 'museum'}>
+      {portrait && <nav className="portrait-nav" aria-label="Museum">
+        <a href="/forum"><img src="/public-site/mark.svg" alt="" width="26" height="26" />Noeis</a>
+        <span>Museum</span>
+        <a href="/forum">← Forum</a>
+      </nav>}
       <header className="museum__head">
-        <h1>{wallTitle(name)}</h1>
+        <h1>{portrait ? name || handle : wallTitle(name)}</h1>
         <div className="museum__about">
           {intro ? <p className="museum__intro">{intro}</p> : null}
+          {portrait && !open && pieces.length > 1 && <button type="button" className="museum__print" aria-pressed={trace} onClick={() => setTrace(!trace)}>{trace ? 'Read the collection' : 'View lineage'}</button>}
           {pieces.length ? <button type="button" className="museum__print" onClick={() => window.print()}>Print the catalogue</button> : null}
         </div>
         {head}
       </header>
       {retired.includes(open) ? <p className="museum__retired" role="status">This piece was taken down from the wall.</p> : null}
       {pieces.length ? (
-        <div className={`museum__wall${active ? ' is-tracing' : ''}`} ref={wall} onKeyDown={key} onPointerLeave={() => setTouched('')}>
+        <div className={`museum__wall${story ? ' museum-story' : ''}${active ? ' is-tracing' : ''}`} ref={wall} onKeyDown={key} onPointerLeave={() => setTouched('')}>
           <MuseumTree pieces={pieces} lanes={lanes} lineage={lineage} active={active} {...layout} />
-          <ol className="museum__plates" aria-label={wallTitle(name)}>
+          <ol className="museum__plates" aria-label={portrait ? 'Curated collection' : wallTitle(name)}>
             {pieces.map((piece, index) => {
               const here = piece.accession === open;
               const read = piece.own ? piece.url : atThePassage(piece.url, piece.passage);
@@ -115,7 +123,17 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
                 >
                   <span className="museum-plate__year">{arrivedIn(piece) !== arrivedIn(pieces[index - 1] || {}) ? arrivedIn(piece) : ''}</span>
                   <button type="button" className="museum-plate__open" aria-expanded={here} aria-controls={`plate-${piece.accession}`} onClick={() => go(here ? '' : piece.accession)}>
-                    {here ? <span className="museum-plate__close">Close plate {index + 1}</span> : (
+                    {story ? (
+                      <>
+                        <span className="story-number">{String(index + 1).padStart(2, '0')}</span>
+                        <span className="story-source">
+                          <span className="museum-plate__words">{piece.passage && !piece.own ? <q>{piece.passage}</q> : piece.passage || piece.title}</span>
+                          <span className="museum-plate__by">{[byline(piece, name), piece.passage && piece.title, piece.year].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        {piece.why && <span className="story-caption">{piece.why}</span>}
+                        <span className="story-open" aria-hidden="true">→</span>
+                      </>
+                    ) : here ? <span className="museum-plate__close">Close plate {index + 1}</span> : (
                       <>
                         <span className={`museum-plate__words${piece.passage ? '' : ' is-title'}`}>{piece.passage || piece.title}</span>
                         <span className="museum-plate__by">{[byline(piece, name), piece.passage && piece.title].filter(Boolean).join(', ')}{piece.pencil ? ` · in pencil, hung by ${piece.pencil.agent}` : ''}</span>
@@ -133,7 +151,7 @@ export default function MuseumWall({ museum, open = '', onOpen, ownerActions = n
                       <h2 id={`plate-${piece.accession}-title`} className="museum-entry__title">{piece.title}</h2>
                       <p className="museum-entry__medium">{[piece.medium, piece.year, piece.room && `${piece.room} room`].filter(Boolean).join('. ')}</p>
                       {piece.pencil ? <p className="museum-entry__pencil">In pencil. {piece.pencil.agent} hung this; visitors see it once you ink it.</p> : null}
-                      <p className="museum-entry__why">{piece.why}</p>
+                      {piece.why && <p className="museum-entry__why">{piece.why}</p>}
                       <dl className="museum-entry__receipts">
                         {receipts(piece).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                       </dl>
