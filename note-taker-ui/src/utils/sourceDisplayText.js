@@ -8,13 +8,14 @@ const decodeBasicEntities = (value = '') => String(value || '')
   .replace(/&quot;/gi, '"')
   .replace(/&#39;/gi, "'");
 
-export const cleanImportedText = (value = '') => decodeBasicEntities(value)
+const removeArtifacts = value => decodeBasicEntities(value)
   .replace(/\(\s*attr\(href\)\s*\)/gi, '')
   .replace(/\[\[([^\]]+)\]\]/g, '$1')
   .replace(/\|\s*Reading Time:\s*\d+\s*minutes?\.?/gi, '')
   .replace(/\bReading Time:\s*\d+\s*minutes?\.?/gi, '')
-  .replace(/\s+/g, ' ')
-  .trim();
+  .replace(/[ \t]{2,}/g, ' ');
+
+export const cleanImportedText = value => removeArtifacts(value).replace(/\s+/g, ' ').trim();
 
 export const cleanSourceTextForDisplay = (value = '') => {
   const withoutTemplateArtifacts = cleanImportedText(
@@ -36,24 +37,21 @@ export const cleanSourceTextForDisplay = (value = '') => {
 
 const IMPORT_SCAFFOLD_LINE = /^(?:URL:\s*https?:\/\/\S+|Reading Time:\s*\d+\s*minutes?\.?|Thought and Opinion|Read Caption)$/i;
 
-export const cleanImportedArticleDocument = (doc) => {
-  if (!doc?.body) return doc;
-
-  doc.body.querySelectorAll('p, div, li').forEach((node) => {
-    if (IMPORT_SCAFFOLD_LINE.test(clean(node.textContent))) node.remove();
-  });
-
-  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+export const cleanImportedArticleDocument = root => {
+  // Most pages have neither import labels nor double-escaped entities.
+  const text = root.textContent;
+  if (/URL:|Reading Time:|Thought and Opinion|Read Caption/i.test(text)) {
+    for (const node of root.querySelectorAll('p, div, li')) {
+      if (IMPORT_SCAFFOLD_LINE.test(clean(node.textContent))) node.remove();
+    }
+  }
+  const artifacts = /&|\[\[|attr\(href\)|Reading Time:|[ \t]{2}/i;
+  if (!artifacts.test(text)) return;
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node;
   while ((node = walker.nextNode())) {
-    node.nodeValue = decodeBasicEntities(node.nodeValue)
-      .replace(/\(\s*attr\(href\)\s*\)/gi, '')
-      .replace(/\[\[([^\]]+)\]\]/g, '$1')
-      .replace(/\|\s*Reading Time:\s*\d+\s*minutes?\.?/gi, '')
-      .replace(/\bReading Time:\s*\d+\s*minutes?\.?/gi, '')
-      .replace(/[ \t]{2,}/g, ' ');
+    if (artifacts.test(node.nodeValue)) node.nodeValue = removeArtifacts(node.nodeValue);
   }
-  return doc;
 };
 
 /**

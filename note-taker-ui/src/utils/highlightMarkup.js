@@ -1,3 +1,4 @@
+import { prepareMedia } from './readerMedia';
 import DOMPurify from 'dompurify';
 import { DEFAULT_HIGHLIGHT_COLOR } from '../constants/highlightColors';
 import { cleanImportedArticleDocument } from './sourceDisplayText';
@@ -174,11 +175,12 @@ const plainTextToHtml = (text, title = '') => {
 };
 
 // Markup closes its elements; prose that merely mentions <this> does not.
-const isPlainText = (content) => !/<\/[a-z][a-z0-9]*\s*>|<br\s*\/?>/i.test(content);
+const isPlainText = content => !/<\/[a-z][a-z0-9]*\s*>|<(?:br|img|source)\b/i.test(content);
 
 /* A saved page is someone else's HTML: keep its prose, pictures and embedded
    video, never its scripts, handlers or javascript: links. */
 const SAVED_PAGE = {
+  RETURN_DOM: true,
   ADD_TAGS: ['iframe'],
   ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder'],
   FORBID_TAGS: ['style', 'noscript', 'form'],
@@ -187,15 +189,15 @@ const SAVED_PAGE = {
 
 export const renderArticleContentWithHighlights = (article, highlights = [], focusedHighlightId = '') => {
   if (!article?.content) return '';
-  const parser = new DOMParser();
-  const markup = isPlainText(article.content)
-    ? plainTextToHtml(article.content, article.title)
-    : article.content;
-  const doc = parser.parseFromString(DOMPurify.sanitize(markup, SAVED_PAGE), 'text/html');
-  cleanImportedArticleDocument(doc);
+  const content = article.readerMedia?.article || article.content;
+  const root = isPlainText(content)
+    ? new DOMParser().parseFromString(plainTextToHtml(content, article.title), 'text/html').body
+    : DOMPurify.sanitize(content, SAVED_PAGE);
+  const doc = root.ownerDocument;
+  cleanImportedArticleDocument(root);
 
   // The reader header owns the page h1; demote imported article titles in the body.
-  doc.querySelectorAll('h1').forEach((heading) => {
+  root.querySelectorAll('h1').forEach((heading) => {
     const replacement = doc.createElement('h2');
     Array.from(heading.attributes).forEach((attr) => {
       replacement.setAttribute(attr.name, attr.value);
@@ -204,7 +206,7 @@ export const renderArticleContentWithHighlights = (article, highlights = [], foc
     heading.replaceWith(replacement);
   });
 
-  doc.querySelectorAll('[style]').forEach((node) => {
+  root.querySelectorAll('[style]').forEach((node) => {
     const raw = node.getAttribute('style');
     if (!raw) return;
     const cleaned = raw
@@ -220,30 +222,7 @@ export const renderArticleContentWithHighlights = (article, highlights = [], foc
     }
   });
 
-  const origin = article.url ? new URL(article.url).origin : '';
-  doc.querySelectorAll('img').forEach(img => {
-    const src = img.getAttribute('src');
-    if (src && src.startsWith('/') && origin) {
-      img.src = `${origin}${src}`;
-    }
-    img.setAttribute('loading', 'lazy');
-    img.setAttribute('decoding', 'async');
-    img.style.maxWidth = '100%';
-    img.style.height = 'auto';
-    img.style.display = 'block';
-  });
-
-  doc.querySelectorAll('video, iframe').forEach(media => {
-    if (media.tagName.toLowerCase() === 'iframe') {
-      media.setAttribute('loading', 'lazy');
-    }
-    media.style.maxWidth = '100%';
-    media.style.width = '100%';
-    media.style.height = media.style.height || 'auto';
-    media.style.display = 'block';
-  });
-
-  applyStoredHighlights(doc.body, highlights, focusedHighlightId);
-
-  return doc.body.innerHTML;
+  prepareMedia(root, article.url, article.readerMedia?.items);
+  applyStoredHighlights(root, highlights, focusedHighlightId);
+  return root.innerHTML;
 };

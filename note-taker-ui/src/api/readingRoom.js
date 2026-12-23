@@ -21,6 +21,8 @@ export const explainBack = async (articleId, text) =>
   (await api.post(explainPath(articleId), { text }, getAuthHeaders())).data;
 
 const reading = '/api/library/reading';
+export const restoreArticleMedia = async id =>
+  (await api.post(reading + '/' + encodeURIComponent(id) + '/media', {}, getAuthHeaders())).data;
 export const getReadingList = async () => (await api.get(reading, getAuthHeaders())).data;
 export const editUpNext = async (version, change) =>
   (await api.post(reading + '/up-next', { version, ...change }, getAuthHeaders())).data;
