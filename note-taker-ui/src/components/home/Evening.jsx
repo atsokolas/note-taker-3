@@ -18,6 +18,15 @@ const edgeScroll = { threshold: { x: 0, y: 0.05 } };
 
 const byline = ({ writer, by }) => writer ? `${writer.name}, No. ${writer.current.number} of ${writer.count}` : by;
 
+function RemoveFromQueue({ item, queue, label = false }) {
+  return <button type="button" className="evening__remove"
+    aria-label={'Remove ' + item.title + ' from Up next'}
+    title="Remove from Up next and keep in Library"
+    onClick={() => queue.remove(item)}>
+    {label ? 'Remove' : <span aria-hidden="true">×</span>}
+  </button>;
+}
+
 function Choice({ item, lane, rows, kept, refresh, drop, queue }) {
   const section = readingSections[lane];
   const started = item.ratio > 0 || item.book;
@@ -31,7 +40,10 @@ function Choice({ item, lane, rows, kept, refresh, drop, queue }) {
     <div className="evening__label">
       <Link to={'/library#' + section.id}>{section.label}</Link>
       {lane === 'next' && <QueuePin item={item} queue={queue} />}
-      <ReadingItemMove item={item} current={section} onMoved={refresh} />
+      <span className="evening__actions">
+        <ReadingItemMove item={item} current={section} onMoved={refresh} />
+        {lane === 'next' && <RemoveFromQueue item={item} queue={queue} />}
+      </span>
     </div>
     <h3><Link {...readingLink(item)}>{item.title}</Link></h3>
     <div className="reading-line">
@@ -61,8 +73,11 @@ function HomeRows({ lane, rows, first, next, arranging, drop, refresh, queue }) 
         <Title>{item.title}</Title>
         {details && <small>{details}</small>}
       </Link>
-      {arranging && lane === 'next' && <QueuePin item={item} queue={queue} />}
-      {arranging && <ReadingItemMove item={item} current={section} onMoved={refresh} />}
+      {arranging ? <span className="evening__actions">
+        {lane === 'next' && <QueuePin item={item} queue={queue} />}
+        <ReadingItemMove item={item} current={section} onMoved={refresh} />
+        {lane === 'next' && <RemoveFromQueue item={item} queue={queue} label />}
+      </span> : lane === 'next' && <RemoveFromQueue item={item} queue={queue} />}
     </ReadingRow>;
   };
   if (arranging) return <ReadingSection lane={lane} className="evening__open">
@@ -89,7 +104,7 @@ export default function Evening({ shortReads, kept, children }) {
     choose(0);
   });
   // A saved reading list takes priority even if Home still has an empty snapshot.
-  if (shortReads && !list?.reading.length && !list?.next.length && !list?.saw.length) {
+  if (shortReads && !queue.removed && !list?.reading.length && !list?.next.length && !list?.saw.length) {
     return <>{children}<FirstReading reads={shortReads} /></>;
   }
   const budget = time ?? (list?.hasOrder ? 'order' : 20);
@@ -131,7 +146,10 @@ export default function Evening({ shortReads, kept, children }) {
             {arranging ? 'Done' : 'Edit'}
           </button>
         </div>}
-        <QueueUndo queue={queue} />
+        {queue.removed ? <div className="queue-undo">
+          <span>“{queue.removed.item.title}” is still in Library.</span>
+          <button type="button" onClick={queue.addBack}>Add back</button>
+        </div> : <QueueUndo queue={queue} />}
         {arranging ? lanes.map(lane => (
           <HomeRows key={lane} lane={lane} rows={list[lane]} arranging {...actions} />
         )) : first && <>
