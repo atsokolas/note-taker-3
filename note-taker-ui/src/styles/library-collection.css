@@ -227,61 +227,10 @@
   font: 10px/1.6 var(--noeis-ui-font, sans-serif);
   color: var(--text-muted);
 }
-/* The nightstand: why a piece was saved, in the reader's own words; the
-   one line that says what fits tonight; and a month's wait, asked about. */
 .library-source-why {
   margin: 6px 0 0;
   font: italic 14px/1.5 var(--font-serif);
   color: var(--text-secondary);
-}
-.library-tonight {
-  margin: 18px 0 28px;
-  font: 17px/1.55 var(--font-serif);
-  color: var(--text-secondary);
-}
-.library-tonight .library-tonight__title {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: italic 17px/1.55 var(--font-serif);
-  color: var(--text-primary);
-  text-align: left;
-  cursor: pointer;
-  transition: color 140ms var(--noeis-ease-standard, ease-out);
-}
-.library-tonight .library-tonight__title:hover,
-.library-tonight .library-tonight__title:focus-visible {
-  color: var(--library-accent);
-}
-.library-waited-long {
-  margin: 36px 0 4px;
-  list-style: none;
-  font: .8rem/1.5 var(--font-sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.library-still {
-  margin: 8px 0 0;
-  font: 13px/1.6 var(--noeis-ui-font, sans-serif);
-  color: var(--text-muted);
-}
-.library-still button {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-.library-still button:hover,
-.library-still button:focus-visible {
-  color: var(--library-accent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .library-tonight .library-tonight__title { transition: none; }
 }
 .library-peek-trigger,
 .library-peek-actions button,
@@ -414,7 +363,7 @@
   opacity: 0.45;
 }
 /* Why it waited, in the reader's words, under the headline; and the one
-   step back after a finished piece leaves the nightstand. */
+   step back after a finished piece leaves Up next. */
 .article-reader-why {
   margin: 10px 0 0;
   font: italic 16px/1.5 var(--font-serif);

@@ -11,8 +11,8 @@ export async function moveReadingItem({ id, writer }, placement) {
   const articleId = writer && id === writer._id
     ? writer.current.articleId || await openPiece(id, writer.current.index)
     : id;
-  await setArticlePlacement(articleId, placement);
-  return articleId;
+  const saved = await setArticlePlacement(articleId, placement);
+  return { articleId, previousReason: saved?.previousReason };
 }
 
 export function ReadingItemMove({ item, current, onMoved }) {

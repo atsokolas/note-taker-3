@@ -29,14 +29,14 @@ const savedOn = value => {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 };
 
-export default function LibraryPasteLink({ folders = [], folderId = '', link = '', onSaved, onOpen, onShowNightstand, reading = false, children }) {
+export default function LibraryPasteLink({ folders = [], folderId = '', link = '', onSaved, onOpen, reading = false, children }) {
   const [value, setValue] = useState('');
-  const [where, setWhere] = useState('later');
+  const [where, setWhere] = useState('inbox');
   const [folder, setFolder] = useState(folderId);
   const [state, setState] = useState({ phase: 'idle' });
   const [why, setWhy] = useState(null);
 
-  const saveOne = url => importPastedUrl({ url, placement: reading ? undefined : where, folderId: folder });
+  const saveOne = url => importPastedUrl({ url, placement: where === 'inbox' ? undefined : where, folderId: folder });
 
   const save = async (raw) => {
     const links = linksFrom(raw);
@@ -127,15 +127,12 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
     </button>
   );
   const since = phase === 'existing' ? savedOn(article?.createdAt) : '';
-  const place = [savedPlacement(article), article?.folder?.name ? `in ${article.folder.name}` : '']
+  const destination = savedPlacement({ placement: where });
+  const inInbox = phase === 'saved' && where === 'inbox' && (!article.placement || article.placement === 'stream');
+  const place = [inInbox ? destination : savedPlacement(article), article?.folder?.name ? `in ${article.folder.name}` : '']
     .filter(Boolean).join(', ');
-  const destination = savedPlacement({ placement: where }) + (where === 'stream' ? ', already read' : '');
+  const choice = destination + (where === 'stream' ? ', already read' : '');
   const waiting = article?.placement === 'later';
-  const nightstand = waiting && onShowNightstand ? (
-    <> <button type="button" className="library-paste-link__more" onClick={onShowNightstand}>See the nightstand</button></>
-  ) : null;
-  /* Why it waits, in the reader's words: shown back on the nightstand, at the
-     top of the piece, and in the Morning Paper. */
   const reason = waiting ? (
     article.placementReason
       ? <> <span className="library-paste-link__why">{article.placementReason}</span></>
@@ -197,10 +194,10 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
         <button
           type="button"
           className="library-paste-link__choice"
-          aria-label={`Goes ${destination}. Change`}
-          onClick={() => setWhere(where === 'later' ? 'stream' : 'later')}
+          aria-label={`Goes ${choice}. Change`}
+          onClick={() => setWhere(where === 'inbox' ? 'stream' : 'inbox')}
         >
-          {destination}
+          {choice}
         </button>
         {sorted.length ? (
           <>
@@ -221,8 +218,8 @@ export default function LibraryPasteLink({ folders = [], folderId = '', link = '
         {phase === 'saving' ? 'Reading the page…' : null}
         {phase === 'starting' ? 'Finding the book…' : null}
         {phase === 'writer' && <>Added {state.writer.name} to Reading.</>}
-        {phase === 'saved' ? <>Saved {reading ? 'in Inbox' : place}: {titleOf(article)}{reason}{nightstand}</> : null}
-        {phase === 'existing' ? <>Already saved{since ? ` since ${since}` : ''}{!reading && ', ' + place}: {titleOf(article)}{reason}{nightstand}</> : null}
+        {phase === 'saved' ? <>Saved {place}: {titleOf(article)}{reason}</> : null}
+        {phase === 'existing' ? <>Already saved{since ? ` since ${since}` : ''}{', ' + place}: {titleOf(article)}{reason}</> : null}
         {many}
         {phase === 'problem' ? line : null}
       </p>

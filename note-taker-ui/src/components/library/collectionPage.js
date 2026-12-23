@@ -26,12 +26,14 @@ export const collectionRoute = searchParams => {
     ? searchParams.get('sourceView')
     : 'recent';
   const browse = articleQuery || showSuppressedItems || searchParams.has('sort') || sourceView !== 'recent';
-  const scope = requestedScope === 'passages' ? 'highlights'
+  const upNext = ['later', 'set-aside'].includes(requestedScope);
+  const scope = upNext ? 'reading'
+    : requestedScope === 'passages' ? 'highlights'
     : requestedScope || (browse ? 'all' : 'reading');
   const collectionView = scope !== 'highlights' && sourceView === 'recent';
   const collectionSort = ['oldest', 'title'].includes(searchParams.get('sort')) ? searchParams.get('sort') : 'recent';
   return {
-    scope, folderId, shelfFolderId, requestedArticleId, articleQuery, showSuppressedItems,
+    scope, upNext, folderId, shelfFolderId, requestedArticleId, articleQuery, showSuppressedItems,
     sourceView, collectionView, collectionSort
   };
 };

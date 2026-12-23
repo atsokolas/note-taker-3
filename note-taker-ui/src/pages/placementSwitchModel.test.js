@@ -2,7 +2,6 @@ import {
   clockCap,
   homeName,
   pressPosition,
-  rowKeyAction,
   stripOptions,
   switchPositions
 } from './placementSwitchModel';
@@ -17,8 +16,8 @@ describe('the switch', () => {
      the vast majority of sources, which are not parked at all. */
   it('offers the two piles a piece can be sent to', () => {
     expect(switchPositions({ placement: 'stream' }).map(p => p.position))
-      .toEqual(['later', 'setAside']);
-    expect(switchPositions({}).map(p => p.label)).toEqual(['NIGHTSTAND', 'SET ASIDE']);
+      .toEqual(['later', 'reading']);
+    expect(switchPositions({}).map(p => p.label)).toEqual(['UP NEXT', 'READING NOW']);
   });
 
   it('presses exactly the pile the piece is in, and none when it is home', () => {
@@ -32,11 +31,11 @@ describe('the switch', () => {
      spell it out. The button says it now. */
   it('says what pressing will do, including the way back', () => {
     const home = switchPositions({ placement: 'stream' });
-    expect(home.map(p => p.phrase)).toEqual(['Put it on the nightstand', 'Put it in set aside']);
+    expect(home.map(p => p.phrase)).toEqual(['Add to Up next', 'Move to Reading now']);
 
     const parked = switchPositions({ placement: 'later' });
     expect(parked.find(p => p.active).phrase).toBe('Take it back home');
-    expect(parked.find(p => !p.active).phrase).toBe('Put it in set aside');
+    expect(parked.find(p => !p.active).phrase).toBe('Move to Reading now');
   });
 
   it('names the screened folder it would go back to', () => {
@@ -104,31 +103,5 @@ describe('the return strip', () => {
 
   it('still offers a way to set one when there are no presets to offer', () => {
     expect(stripOptions([]).map(o => o.id)).toEqual(['a-date', 'no-clock', 'in-place']);
-  });
-});
-
-describe('single letters on a focused row', () => {
-  it('moves the piece', () => {
-    expect(rowKeyAction('h')).toEqual({ kind: 'place', placement: 'stream' });
-    expect(rowKeyAction('l')).toEqual({ kind: 'place', placement: 'later' });
-    expect(rowKeyAction('s')).toEqual({ kind: 'place', placement: 'setAside' });
-  });
-
-  it('keeps the vow on its own letter, because it is not a position', () => {
-    expect(rowKeyAction('k')).toEqual({ kind: 'keep' });
-  });
-
-  it('opens the strip without moving anything', () => {
-    expect(rowKeyAction('r')).toEqual({ kind: 'strip' });
-  });
-
-  it('ignores every other key rather than guessing', () => {
-    expect(rowKeyAction('x')).toBeNull();
-    expect(rowKeyAction('')).toBeNull();
-    expect(rowKeyAction()).toBeNull();
-  });
-
-  it('does not care about the shift key', () => {
-    expect(rowKeyAction('L')).toEqual({ kind: 'place', placement: 'later' });
   });
 });

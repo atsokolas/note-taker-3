@@ -26,7 +26,6 @@ import { getCached, setCached } from '../../utils/cache';
 import { getLibraryScope, getStoredAuthScope } from '../../system/authScopedSnapshotCache';
 import { beginArticleDrag } from '../../pages/dragGrammar';
 import { sourceTitle } from '../../utils/sourceDisplayText';
-import { hasWaitedLong, tonightFrom, waitingSince } from './nightstand';
 import Pencil from '../pencil/Pencil';
 import { inkPencil } from '../../api/pencil';
 
@@ -117,7 +116,6 @@ export default function LibraryCollection({
   });
   const [peekId, setPeekId] = useState(initial.place.peekId ?? null);
   const [returned, setReturned] = useState('');
-  const [released, setReleased] = useState(null);
   const [readingRoomOpen, setReadingRoomOpen] = useState(false);
   const placeRef = useRef(initial.place);
   const lastPage = useRef(null);
@@ -314,18 +312,10 @@ export default function LibraryCollection({
     } catch (_) {}
     onSelectArticle?.(row._id, destination);
   };
-  /* The nightstand reads by the evening, not the calendar: minutes on each
-     row, one line naming what fits tonight, and a month's wait asked about
-     at the bottom instead of left to pile up. Nothing leaves on its own. */
-  const nightstand = scope === 'later';
-  const now = Date.now();
   const current = state.identity === identity;
-  const items = current ? state.items : [];
+  const rows = current ? state.items : [];
   const loading = state.loading || !current;
   useFirstContent(!loading);
-  const rows = nightstand
-    ? [...items].sort((a, b) => hasWaitedLong(a, now) - hasWaitedLong(b, now))
-    : items;
   const peek = peekId === null ? rows[0] : rows.find(row => row._id === peekId);
   const togglePeek = (id) => {
     if (peek?._id === id) {
@@ -335,16 +325,6 @@ export default function LibraryCollection({
     setPeekId(id);
     requestAnimationFrame(() => document.getElementById(`peek-${id}`)?.focus());
   };
-  const firstLong = nightstand ? rows.find(row => hasWaitedLong(row, now)) : null;
-  const { tonight, weekend } = nightstand && !query ? tonightFrom(items) : {};
-  const pick = (label, row) => row ? (
-    <>
-      {label}:{' '}
-      <button type="button" className="library-tonight__title" onClick={() => open(row)}>{sourceTitle(row)}</button>
-      {` (${row.minutes} min).`}
-    </>
-  ) : null;
-  const keep = row => onPlace(row._id, 'later');
   /* Inked, it is yours: off the agents' shelf, and plain everywhere else. */
   const ink = async (row) => {
     await inkPencil({ kind: 'article', id: row._id });
@@ -354,10 +334,6 @@ export default function LibraryCollection({
         ? current.items.filter(item => item._id !== row._id)
         : current.items.map(item => (item._id === row._id ? { ...item, pencil: null } : item))
     }));
-  };
-  const letGoOf = async (row) => {
-    await onPlace(row._id, 'stream');
-    setReleased(row);
   };
   const pages =
     scope === 'kept'
@@ -441,11 +417,11 @@ export default function LibraryCollection({
               {state.error} <button onClick={state.retryFromStart ? () => fetchPage(0, state.retryFromStart) : loadMore}>Retry</button>
             </p>
           ) : null}
-          {!query && !items.length && loading ? (
+          {!query && !rows.length && loading ? (
             <p role="status">Opening your collection…</p>
           ) : null}
           {!loading &&
-          !items.length &&
+          !rows.length &&
           !pages.length &&
           !state.error &&
           (scope !== 'kept' || keptPages !== null) ? (
@@ -461,26 +437,13 @@ export default function LibraryCollection({
               </button>
             </p>
           ) : null}
-          {tonight || weekend ? (
-            <p className="library-tonight">
-              {pick('Tonight', tonight)}{tonight && weekend ? ' ' : ''}{pick('For the weekend', weekend)}
-            </p>
-          ) : null}
-          {nightstand && released ? (
-            <p className="library-placement-receipt" role="status">
-              Let go of {sourceTitle(released)}. It stays in your Library.{' '}
-              <button onClick={() => onPlace(released._id, 'later').then(() => setReleased(null))}>Undo</button>
-            </p>
-          ) : null}
           <div className="library-catalogue-results">
             <div>
               <ul className="library-source-collection">
                 {rows.map((row) => {
                   const trace = row.match || row.trace;
-                  const waitedLong = nightstand && hasWaitedLong(row, now);
                   return (
                     <React.Fragment key={row._id}>
-                      {row === firstLong ? <li className="library-waited-long">{waitingSince(row, now)}</li> : null}
                       <li
                         data-source-id={row._id}
                         className={`library-collection-row${returned === row._id ? ' is-returned' : ''}`}
@@ -503,8 +466,7 @@ export default function LibraryCollection({
                               {[
                                 sourceLabel(row),
                                 row.folder?.name,
-                                nightstand && row.minutes ? `${row.minutes} min` : '',
-                                !nightstand && row.createdAt
+                                row.createdAt
                                   ? new Date(row.createdAt).toLocaleDateString(
                                       undefined,
                                       { month: 'short', day: 'numeric', year: 'numeric' }
@@ -518,14 +480,6 @@ export default function LibraryCollection({
                               <p className="library-source-why">{row.placementReason}</p>
                             ) : null}
                             <Pencil pencil={row.pencil} did="Saved" onInk={() => ink(row)} />
-                            {waitedLong ? (
-                              <p className="library-still">
-                                Still want this?{' '}
-                                <button type="button" onClick={() => keep(row)}>Keep it</button>
-                                {' · '}
-                                <button type="button" onClick={() => letGoOf(row)}>Let it go</button>
-                              </p>
-                            ) : null}
                             {trace?.kind === 'title' ? (
                               <p className="library-row-label">Matched title</p>
                             ) : trace || !query ? (

@@ -98,7 +98,7 @@ describe('LibraryMain mixed-source failure boundary', () => {
     expect(screen.queryByTestId('article-list')).not.toBeInTheDocument();
   });
 
-  it('hides a parked article from the Imbox list and still shows the pile', async () => {
+  it('hides a parked article from the Imbox list without a second reading list', async () => {
     const relevanceState = {
       loading: false,
       loadingMore: false,
@@ -124,8 +124,8 @@ describe('LibraryMain mixed-source failure boundary', () => {
     );
 
     expect(await screen.findByTestId('source-list')).toHaveTextContent('1 sources');
-    expect(screen.getByTestId('library-piles')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Owed a move' })).toBeInTheDocument();
+    expect(screen.queryByTestId('library-piles')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Owed a move' })).toBeNull();
   });
 
   it('hides a feed-home article from the Imbox list', async () => {

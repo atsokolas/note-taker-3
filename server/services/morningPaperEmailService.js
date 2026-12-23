@@ -118,7 +118,7 @@ const renderAskedBackSection = ({ askedBack = [], appBaseUrl }) => {
   if (!items.length) return { html: '', text: '' };
   const cards = items.map((row) => {
     const href = absoluteHref(row.href || '/library', appBaseUrl);
-    const detail = [row.fromPlacement === 'later' ? 'from your nightstand' : row.fromPlacement === 'setAside' ? 'set aside' : '', row.reason].filter(Boolean).join(' · ');
+    const detail = [['later', 'setAside'].includes(row.fromPlacement) ? 'from Up next' : '', row.reason].filter(Boolean).join(' · ');
     return `<div style="margin-top:16px"><p style="font-size:17px;line-height:1.45;margin:6px 0 2px"><a href="${escapeHtml(href)}" style="color:#171714;text-decoration:none">${escapeHtml(row.title)}</a></p>${detail ? `<p style="font-size:14px;line-height:1.5;color:#5f5a50;margin:0">${escapeHtml(detail)}</p>` : ''}</div>`;
   }).join('');
   return {
@@ -174,8 +174,8 @@ const renderNightstandLine = ({ nightstand = null, appBaseUrl }) => {
   const href = absoluteHref(`/library?articleId=${encodeURIComponent(nightstand.articleId)}`, appBaseUrl);
   const why = clean(nightstand.reason, 200);
   return {
-    html: `<p style="margin-top:28px;padding-top:22px;border-top:1px solid #cdc6b8;font-size:16px;line-height:1.5">On your nightstand: <a href="${escapeHtml(href)}" style="color:#171714">${escapeHtml(nightstand.title)}</a>, ${nightstand.minutes} min.${why ? ` <span style="color:#5f5a50">${escapeHtml(why)}</span>` : ''}</p>`,
-    text: `On your nightstand: ${nightstand.title}, ${nightstand.minutes} min.${why ? ` ${why}` : ''} — ${href}`
+    html: `<p style="margin-top:28px;padding-top:22px;border-top:1px solid #cdc6b8;font-size:16px;line-height:1.5">Short read: <a href="${escapeHtml(href)}" style="color:#171714">${escapeHtml(nightstand.title)}</a>, ${nightstand.minutes} min.${why ? ` <span style="color:#5f5a50">${escapeHtml(why)}</span>` : ''}</p>`,
+    text: `Short read: ${nightstand.title}, ${nightstand.minutes} min.${why ? ` ${why}` : ''} — ${href}`
   };
 };
 

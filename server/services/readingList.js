@@ -3,6 +3,11 @@ const { BOOK_URL } = require('./import/exportFiles');
 const { readingMinutes, lengthProjection, TONIGHT_MINUTES } = require('./nightstand');
 const { FINISHED, readWriters, writerView, siteOf } = require('./writerArchive');
 
+const accountFields = {
+  library: 'readingOrder readingNowOrder declinedWriterSites upNext.version upNext.pins upNext.previous.agent',
+  desktop: 'readingOrder readingNowOrder',
+  queue: 'readingOrder upNext'
+};
 const SAW_DAYS = 30;
 const DAY = 86400000;
 const visible = { archived: { $ne: true }, hiddenFromHome: { $ne: true }, debugOnly: { $ne: true } };
@@ -21,8 +26,7 @@ const manualPlacement = (row, place) => {
 
 const fields = {
   title: 1, author: 1, siteName: 1, url: 1, createdAt: 1, placement: 1, placementAt: 1,
-  placementReason: 1, readingClosedAt: 1, finishedOn: 1, 'pencil.agent': 1, 'importMeta.provider': 1,
-  'importMeta.importSessionId': 1, length: lengthProjection, page: { $arrayElemAt: ['$highlights.page', -1] },
+  readingClosedAt: 1, length: lengthProjection, page: { $arrayElemAt: ['$highlights.page', -1] },
   lastMark: { $max: '$highlights.createdAt' }
 };
 const savedBy = row => row.pencil && 'Saved by ' + (row.pencil.agent || 'an agent');
@@ -33,7 +37,7 @@ const source = (row, place) => {
   return {
     id: id(row._id), title: row.title, book, page: row.page, ratio,
     minutes, left: minutes && ratio ? Math.max(1, Math.ceil(minutes * (1 - ratio))) : null,
-    by: row.author || savedBy(row) || row.siteName || siteOf(row.url), reason: row.placementReason
+    by: row.author || row.siteName || siteOf(row.url)
   };
 };
 
@@ -41,15 +45,16 @@ const byPlace = rows => new Map(rows.map(place => [id(place.articleId), place]))
 const placesFor = (ArticleReadingState, userId, filter = {}) =>
   ArticleReadingState.find({ userId, ...filter }).select('articleId ratio visitedAt').lean().exec();
 
-const readingList = async ({ Article, ArticleReadingState, Writer, User, Folder }, userId, now = Date.now(), queueOnly = false) => {
+const readingList = async ({ Article, ArticleReadingState, Writer, User, Folder }, userId, now = Date.now(), view = 'library') => {
+  const queueOnly = view === 'queue';
+  const library = view === 'library';
   const since = new Date(now - SAW_DAYS * DAY);
   const positions = placesFor(ArticleReadingState, userId, { ratio: { $gt: 0 } });
   const [places, volumes, account, feeds] = await Promise.all([
     positions,
-    readWriters({ Writer, Article, ArticleReadingState, userId, positions, saveProgress: !queueOnly }),
-    User.findById(userId).select(queueOnly ? 'readingOrder upNext'
-      : 'readingOrder readingNowOrder declinedWriterSites upNext.version upNext.pins upNext.previous.agent').lean(),
-    queueOnly ? [] : Folder.find({ userId, asFeed: true }).select('name').lean()
+    readWriters({ Writer, Article, ArticleReadingState, userId, positions, saveProgress: library }),
+    User.findById(userId).select(accountFields[view]).lean(),
+    library ? Folder.find({ userId, asFeed: true }).select('name').lean() : []
   ]);
   const ribbonIds = volumes.map(({ writer }) => writer.pieces[writer.ribbon]?.articleId).filter(Boolean);
   /** @type {object[]} */
@@ -59,14 +64,14 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User, Folder 
   ];
   if (!queueOnly) candidates.push(
     { placement: 'reading' },
-    { placement: 'inbox', placementAt: { $gte: since } },
-    { createdAt: { $gte: since } },
     { _id: { $in: places.filter(p => p.ratio > 0 && p.ratio < FINISHED).map(p => p.articleId) } },
     { url: BOOK_URL, 'highlights.page': { $exists: true } }
   );
+  if (view === 'desktop') candidates.push({ url: BOOK_URL, createdAt: { $gte: since } });
+  if (library) candidates.push({ placement: 'inbox', placementAt: { $gte: since } }, { createdAt: { $gte: since } });
   const rows = await Article.aggregate([
     { $match: { userId, ...visible, finishedOn: { $in: [null, ''] }, $or: candidates } },
-    { $project: queueOnly ? fields : { ...fields, folder: 1 } }
+    { $project: library ? { ...fields, folder: 1, 'pencil.agent': 1, 'importMeta.provider': 1, 'importMeta.importSessionId': 1 } : fields }
   ]).option({ maxTimeMS: 10000 });
   // Resolve each feed once, including when many articles share a folder.
   const feedNames = new Map(feeds.map(feed => [id(feed._id), feed.name]));
@@ -105,7 +110,7 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User, Folder 
       reading.push(item);
     } else if (queued || (writer && row.placement !== 'inbox')) {
       next.push({ ...item, id: writer ? id(writer._id) : key, at: row.placementAt || writer?.foundAt || row.createdAt });
-    } else {
+    } else if (library) {
       const inbox = row.placement === 'inbox';
       const at = inbox ? row.placementAt : row.createdAt;
       if (item.book || at < since || (!inbox && (row.lastMark || row.placementAt))) continue;
@@ -122,9 +127,24 @@ const readingList = async ({ Article, ArticleReadingState, Writer, User, Folder 
   const orderedNext = arrange(next, account?.readingOrder, 1);
   if (queueOnly) return { next, state: account?.upNext || {}, saved: account?.readingOrder || [] };
   const orderedReading = arrange(reading, account?.readingNowOrder, -1);
+  if (!library) return { reading, next };
   saw.sort((a, b) => date(b.at) - date(a.at));
   const invitation = secondSave(rows, saw[0], current, [...(account?.declinedWriterSites || []), ...volumes.map(v => v.writer.site)]);
   return { reading, next, upNext: queueStatus(account?.upNext), saw, finished, invitation, hasOrder: orderedReading || orderedNext, shortMinutes: TONIGHT_MINUTES, sawDays: SAW_DAYS };
+};
+
+// Desktop opens one piece at a time. Its place is fetched when opened.
+const DESKTOP_LANE_SIZE = 20;
+const desktopReading = (reading, next) => {
+  const lane = (rows, section) => rows.slice(0, DESKTOP_LANE_SIZE).map(item => ({
+    _id: item.id, section, title: item.title, author: item.writer?.name || item.by,
+    kind: item.book ? 'book' : item.writer && id(item.writer._id) === item.id ? 'writer' : 'article',
+    minutes: item.left || item.minutes, ratio: item.ratio
+  }));
+  return {
+    items: [...lane(reading, 'reading'), ...lane(next, 'next')],
+    total: reading.length + next.length, shortMinutes: TONIGHT_MINUTES
+  };
 };
 
 // Only deliberate saves count. Two posts from a feed or a batch of agent finds are not a request.
@@ -155,12 +175,12 @@ const questionSources = async ({ Article, Question, ArticleReadingState }, userI
   if (!articles.length && !marks.length) return {};
   const rows = await Article.aggregate([
     { $match: { userId, ...visible, $or: [{ _id: { $in: articles } }, { 'highlights._id': { $in: marks } }] } },
-    { $project: { ...fields, matches: { $setIntersection: [{ $ifNull: ['$highlights._id', []] }, marks] } } }
+    { $project: { ...fields, placementReason: 1, matches: { $setIntersection: [{ $ifNull: ['$highlights._id', []] }, marks] } } }
   ]).option({ maxTimeMS: 5000 });
   const places = byPlace(await placesFor(ArticleReadingState, userId, { articleId: { $in: rows.map(r => r._id) } }));
   return Object.fromEntries(refs.map(ref => [ref.id, rows
     .filter(row => ref.articles.includes(id(row._id)) || row.matches.some(mark => ref.marks.includes(id(mark))))
-    .map(row => source(row, places.get(id(row._id))))]));
+    .map(row => ({ ...source(row, places.get(id(row._id))), reason: row.placementReason }))]));
 };
 
-module.exports = { manualPlacement, readingList, questionSources };
+module.exports = { manualPlacement, readingList, desktopReading, questionSources };

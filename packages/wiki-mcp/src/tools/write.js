@@ -343,7 +343,7 @@ export const writeTools = [
   },
   {
     name: 'create_article',
-    description: 'THE way an article gets into the reader\'s Library, where they open and read it. Every "save this", "add this to my library", "keep this article" is this tool — ingest_source is the wiki and leaves the Library untouched. Pass the full article text as content: without it the Library holds a title and a link, and the reader shows a highlight-only edition instead of the piece. Read the page first and send what you read; the server only falls back to fetching the URL itself when content is missing, and a paywall or a script-rendered page defeats it. The result says which of the three happened. Save what you read for the reader as you go: it appears immediately in their Library and any folder or Kept shelf where it is filed, with agent attribution. placement later puts it on their nightstand to read themselves.',
+    description: 'THE way an article gets into the reader\'s Library, where they open and read it. Every "save this", "add this to my library", "keep this article" is this tool — ingest_source is the wiki and leaves the Library untouched. Pass the full article text as content: without it the Library holds a title and a link, and the reader shows a highlight-only edition instead of the piece. Read the page first and send what you read; the server only falls back to fetching the URL itself when content is missing, and a paywall or a script-rendered page defeats it. The result says which of the three happened. Save what you read for the reader as you go: it appears immediately in their Library and any folder or Kept shelf where it is filed, with agent attribution. placement later puts it on Up next to read themselves.',
     inputSchema: {
       title: z.string().min(1),
       url: z.string().min(1),
@@ -352,7 +352,7 @@ export const writeTools = [
       author: z.string().optional(),
       publicationDate: z.string().optional(),
       siteName: z.string().optional(),
-      placement: z.enum(['later']).optional().describe('later: the nightstand, for the reader to read themselves. Omit for the Library.')
+      placement: z.enum(['later']).optional().describe('later: Up next, for the reader to read themselves. Omit for the Library.')
     },
     handler: (client, args) => client.createArticle(args)
   },
@@ -395,10 +395,10 @@ export const writeTools = [
   },
   {
     name: 'place_article',
-    description: 'Put a saved article in one of the Library\'s piles. later is owed a move, setAside is at hand this week, stream is home. This is the reader\'s daily triage; keep_article (the Shelf) is separate and permanent.',
+    description: 'Move a saved article. Use later for Up next and stream to remove from Reading. Keep is independent.',
     inputSchema: {
       articleId: z.string().describe('Saved article id.'),
-      placement: z.enum(['stream', 'later', 'setAside']).describe('Where the article sits.'),
+      placement: z.enum(['stream', 'later', 'setAside']).describe('Use later for Up next. Older setAside records also appear in Up next.'),
       reason: z.string().optional().describe('A short note on why, kept with the placement. Ignored for stream, which clears it.')
     },
     handler: (client, args) => client.placeArticle(args)

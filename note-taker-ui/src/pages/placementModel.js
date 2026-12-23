@@ -25,8 +25,8 @@ export const placementOf = (article = {}) => {
 };
 
 export const savedPlacement = article => ({
-  [PLACEMENT_LATER]: 'on your nightstand',
-  [PLACEMENT_SET_ASIDE]: 'on your desk',
+  [PLACEMENT_LATER]: 'in Up next',
+  [PLACEMENT_SET_ASIDE]: 'in Up next',
   reading: 'in Reading now',
   inbox: 'in your Inbox',
   [PLACEMENT_STREAM]: 'in your Library'
@@ -45,52 +45,6 @@ export const isImboxArticle = (article = {}) => !isParked(article) && !folderAsF
 
 export const isLaterArticle = (article = {}) => placementOf(article) === PLACEMENT_LATER;
 export const isSetAsideArticle = (article = {}) => placementOf(article) === PLACEMENT_SET_ASIDE;
-
-const time = (value) => {
-  const at = value ? new Date(value).getTime() : NaN;
-  return Number.isNaN(at) ? 0 : at;
-};
-
-const parkedAt = (article = {}) => article.placementAt || article.updatedAt || article.createdAt || null;
-
-export const orderLaterOldestFirst = (articles = []) => (Array.isArray(articles) ? articles : [])
-  .filter(isLaterArticle)
-  .sort((left, right) => time(parkedAt(left)) - time(parkedAt(right)));
-
-export const orderSetAsideNewestFirst = (articles = []) => (Array.isArray(articles) ? articles : [])
-  .filter(isSetAsideArticle)
-  .sort((left, right) => time(parkedAt(right)) - time(parkedAt(left)));
-
-const MONTH = { month: 'long', year: 'numeric' };
-
-const oldestParked = (articles = []) => {
-  if (!articles.length) return null;
-  return [...articles].sort((left, right) => time(parkedAt(left)) - time(parkedAt(right)))[0];
-};
-
-const oldestSince = (article, now) => {
-  const since = time(parkedAt(article));
-  if (!since) return '';
-  const days = Math.floor((now - since) / (24 * 60 * 60 * 1000));
-  if (days < 14) return '';
-  return `oldest since ${new Date(since).toLocaleDateString(undefined, MONTH)}`;
-};
-
-export const laterPileLine = (articles = [], now = Date.now()) => {
-  const pile = orderLaterOldestFirst(articles);
-  if (!pile.length) return '';
-  const count = pile.length === 1 ? 'One thing' : `${pile.length} things`;
-  const since = oldestSince(pile[0], now);
-  return since ? `${count} on your nightstand. The ${since}.` : `${count} on your nightstand.`;
-};
-
-export const setAsidePileLine = (articles = [], now = Date.now()) => {
-  const pile = orderSetAsideNewestFirst(articles);
-  if (!pile.length) return '';
-  const count = pile.length === 1 ? 'One thing' : `${pile.length} things`;
-  const since = oldestSince(oldestParked(pile), now);
-  return since ? `${count} set aside · ${since}` : `${count} set aside.`;
-};
 
 export const articleIdOfSource = (source = {}) => {
   const type = String(source?.type || source?.source?.type || '');

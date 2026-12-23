@@ -9,8 +9,6 @@ import { createWikiPage, listWikiPages } from '../api/wiki';
 import { buildWikiCreatePayload } from '../utils/wikiCreate';
 import { wikiReadPath } from '../utils/wikiFeatureFlags';
 import { forgetLetGo, readLetGo, rememberLetGo } from './letGoReceipt';
-import { promiseLedger } from './kairosModel';
-import { listReturnQueue } from '../api/returnQueue';
 import useFolders from '../hooks/useFolders';
 import useLibraryArticles from '../hooks/useLibraryArticles';
 import useArticleDetail from '../hooks/useArticleDetail';
@@ -72,9 +70,12 @@ const Library = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
-    scope, folderId, shelfFolderId, requestedArticleId, articleQuery, showSuppressedItems,
+    scope, upNext, folderId, shelfFolderId, requestedArticleId, articleQuery, showSuppressedItems,
     sourceView, collectionView, collectionSort
   } = collectionRoute(searchParams);
+  useEffect(() => {
+    if (upNext && !requestedArticleId) navigate('/library#up-next', { replace: true });
+  }, [upNext, requestedArticleId, navigate]);
   const requestedHighlightId = searchParams.get('highlightId') || '';
   const shouldOpenReferencePullIn = searchParams.get('pull') === '1';
   const highlightQuery = searchParams.get('hq') || '';
@@ -910,24 +911,6 @@ const Library = () => {
     () => mergeArticles(allArticles, libraryRoom.piles?.later, libraryRoom.piles?.setAside),
     [allArticles, libraryRoom.piles]
   );
-  const showPiles = !collectionView && scope !== 'highlights' && !isReadingView;
-  const [promiseEntries, setPromiseEntries] = useState([]);
-  useEffect(() => {
-    if (!showPiles) return;
-    let cancelled = false;
-    listReturnQueue({ filter: 'all' })
-      .then(rows => { if (!cancelled) setPromiseEntries(Array.isArray(rows) ? rows : []); })
-      .catch(() => { if (!cancelled) setPromiseEntries([]); });
-    return () => { cancelled = true; };
-  }, [showPiles]);
-  const ledger = useMemo(() => {
-    const byId = new Map(
-      (Array.isArray(allArticles) ? allArticles : [])
-        .map((article) => [String(article?._id || ''), article])
-        .filter(([id]) => id)
-    );
-    return promiseLedger(promiseEntries, byId);
-  }, [promiseEntries, allArticles]);
   useDocumentTitle(selectedArticle?.title, 'Library');
   const columnEntering = useMemo(() => takeFirstPaint('library-shelf'), []);
 
@@ -1005,7 +988,6 @@ const Library = () => {
       sourceDetailError={sourceDetailState.error}
       relevanceState={roomProjectionEnabled ? libraryRoom : null}
       pileArticles={pileArticles}
-      ledger={ledger}
       reviewBacklogCount={reviewBacklogCount}
       reviewBacklogHref={reviewBacklogHref}
     />
@@ -1104,12 +1086,11 @@ const Library = () => {
           {catalogue && scope === 'reading' ? <Reading shelves={shelf} /> : catalogue ? <LibraryCollection
             shelves={shelf}
             readingRoom={scope === 'all' && !articleQuery ? <LibraryReadingRoom onOpen={handleSelectArticle} /> : null}
-            capture={['all', 'later', 'folder'].includes(scope) ? (
+            capture={['all', 'folder'].includes(scope) ? (
               <LibraryPasteLink
                 key={folderId || scope} folders={folders} folderId={scope === 'folder' ? folderId : ''}
                 onOpen={handleSelectArticle} onSaved={refreshCollection}
-                onShowNightstand={scope === 'later' ? null : () => handleSelectScope('later')}
-              >{scope === 'later' ? <Link className="library-paste-link__more" to="/library/save">Save from your phone too</Link> : null}</LibraryPasteLink>
+              ><Link className="library-paste-link__more" to="/library/save">Save from your phone too</Link></LibraryPasteLink>
             ) : null}
             scope={scope} folderId={shelfFolderId} folderName={selectedFolderName} revision={collectionRevision}
             query={articleQuery} sort={collectionSort} onQueryChange={handleArticleQueryChange}

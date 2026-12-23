@@ -79,7 +79,7 @@ export default function Reading({ shelves }) {
           {writer && <Link className="reading-cover" aria-label={writer.name + ' contents'} to={'/library/writers/' + writer._id}><WriterCover name={writer.name} /></Link>}
           <div className="reading-title">
             <Link {...readingLink(item)}>{item.title}</Link>
-            <small>{writer ? writer.name + ', No. ' + writer.current.number + ' of ' + writer.count : item.via || item.reason || item.by}
+            <small>{writer ? writer.name + ', No. ' + writer.current.number + ' of ' + writer.count : item.via || item.by}
               {aging && ' · ' + Math.floor(item.age * list.sawDays / 7) + ' weeks ago'}</small>
           </div>
           {lane === 'reading' && ratio > 0 && <progress aria-label="Reading progress" value={ratio} max="1" />}
@@ -95,7 +95,6 @@ export default function Reading({ shelves }) {
           </div>}
           {lane === 'next' && <span className="reading-when">
             <QueuePin item={item} queue={queue} />
-            {item.minutes ? (item.left || item.minutes) <= list.shortMinutes ? 'tonight' : 'this weekend' : ''}
             {menu}
           </span>}
           {lane === 'saw' && <div className="reading-actions">

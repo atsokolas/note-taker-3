@@ -77,7 +77,7 @@ export const rankFeedTopics = (folders = [], articles = []) => {
 
 export const feedEmptyLine = (folderName = '') => {
   const name = normalizeSpaces(folderName) || 'this shelf';
-  return `Nothing open in ${name} yet. Parked pieces wait on your nightstand or in Set aside.`;
+  return `Nothing open in ${name} yet. Find queued pieces in Up next.`;
 };
 
 export const screenWordLabel = (asFeed) => (asFeed ? 'Keep in Library' : 'Read as feed');

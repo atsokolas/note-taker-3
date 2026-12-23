@@ -118,6 +118,7 @@ const server = app.listen(0, '127.0.0.1', async () => {
     assert.strictEqual(home.body.placement, 'stream');
     assert.strictEqual(home.body.placementAt, null);
     assert.strictEqual(home.body.placementReason, '');
+    assert.strictEqual(home.body.previousReason, 'at hand this week');
 
     for (const placement of ['reading', 'inbox', 'later']) {
       const moved = await request(`/articles/${ARTICLE_ID}/placement`, { method: 'PATCH', body: { placement } });

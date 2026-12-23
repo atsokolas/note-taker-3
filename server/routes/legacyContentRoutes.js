@@ -893,6 +893,8 @@ const buildLegacyContentRouter = ({
       if (!article) {
         return res.status(404).json({ error: 'Article not found or you do not have permission to modify it.' });
       }
+      // Add back only needs this note when the reader removes the article.
+      const previousReason = placement === 'stream' && article.placementReason;
       article.placement = placement;
       article.readingClosedAt = placement === 'stream' ? new Date() : null;
       if (placement === 'stream') {
@@ -909,6 +911,7 @@ const buildLegacyContentRouter = ({
       return res.status(200).json({
         _id: String(article._id),
         placement: article.placement,
+        ...(previousReason ? { previousReason } : {}),
         placementAt: article.placementAt,
         placementReason: article.placementReason || '',
         evergreen: Boolean(article.evergreen),

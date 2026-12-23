@@ -311,9 +311,9 @@ const shot = async (page, name) => {
     await reader.reload();
     card = await popup();
     await card.waitForSelector('#folder option[value="f1"]', { state: 'attached' });
-    await card.getByRole('button', { name: 'Put it on the nightstand' }).click();
+    await card.getByRole('button', { name: 'Add to Up next' }).click();
     await card.click('#save');
-    await card.waitForSelector('#receipt:has-text("Saved on your nightstand")');
+    await card.waitForSelector('#receipt:has-text("Saved in Up next")');
     await card.close();
     await reader.waitForFunction(() => document.querySelector('noeis-margin'));
     const pushback = 'This piece argues against your view that Membership models are fragile';
@@ -333,7 +333,7 @@ const shot = async (page, name) => {
     card = await popup();
     await card.waitForSelector('#folder option[value="f1"]', { state: 'attached' });
     await card.selectOption('#folder', 'f1');
-    await card.getByRole('button', { name: 'Put it on the nightstand' }).click();
+    await card.getByRole('button', { name: 'Add to Up next' }).click();
     const saves = calls.filter(call => call === 'POST /save-article').length;
     await card.click('#save');
     await card.waitForSelector('body[data-view="signin"] #signInCapture:visible');
