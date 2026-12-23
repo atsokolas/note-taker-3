@@ -93,8 +93,8 @@ The window follows a theme change at once.
 
 - **Paste a link** and press Enter to save it to Inbox. A duplicate keeps
   its placement. Click the receipt to read it.
-- **Type words** and everything you keep answers as you type: the views you
-  hold first, then Wiki pages, then sources, passages and notes. Each kind
+- **Type words** and everything you keep answers as you type: up to three titles
+  on your reading list at once, then from Noeis the views you hold first, then Wiki pages, then sources, passages and notes. Each kind
   gets two rows before any kind gets more, so a search full of sources still
   shows the view it touches. Up and Down move; Enter reads the one you picked
   in the reading window, with the rest of what was found a keypress away. A

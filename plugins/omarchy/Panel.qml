@@ -54,6 +54,7 @@ Panel {
 
   function open() {
     controller.show()
+    remembered = Object.create(null)
     readClipboard()
     if (service) service.loadReading()
   }
@@ -81,6 +82,7 @@ Panel {
   readonly property int sessionSeq: service ? service.sessionSeq : 0
   onSessionSeqChanged: {
     connection = null
+    remembered = Object.create(null)
     busy = false
     searchSeq++
     results = []
@@ -152,9 +154,19 @@ Panel {
     onTriggered: root.search(root.words)
   }
 
+  // What this opening has already found, by its words.
+  property var remembered: Object.create(null)
+
   onWordsChanged: {
-    if (words.length >= 2 && signedIn) searchDelay.restart()
-    else {
+    cursor = 0
+    if (words.length >= 2 && signedIn) {
+      var known = remembered[words]
+      searchSeq++
+      results = known || Model.onHand(service.reading, words)
+      searched = known ? words : ""
+      if (known) searchDelay.stop()
+      else searchDelay.restart()
+    } else {
       searchDelay.stop()
       searchSeq++
       results = []
@@ -173,9 +185,10 @@ Panel {
       if (seq !== root.searchSeq) return
       answers[side] = { status: status, reply: reply }
       if (!answers.library || !answers.wiki) return
-      var rows = Model.searchResults(found(answers.library), found(answers.wiki), 8)
+      var rows = Model.answered(Model.onHand(service.reading, q), Model.searchResults(found(answers.library), found(answers.wiki), 8), 8)
       var failed = [answers.library, answers.wiki].filter(function(a) { return a.status !== 200 && a.status !== 401 })[0]
       if (failed && !rows.length) return say(Model.problem(failed.status, failed.reply, "search"), true)
+      if (!failed) root.remembered[q] = rows
       root.results = rows
       root.searched = q
     }
@@ -188,7 +201,7 @@ Panel {
     if (rows.length) cursor = (cursor + step + rows.length) % rows.length
   }
 
-  onRowsChanged: cursor = 0
+  onRowsChanged: cursor = Math.min(cursor, Math.max(0, rows.length - 1))
 
   function accept() {
     if (link) save(link)

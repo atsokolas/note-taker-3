@@ -285,7 +285,36 @@ Item {
   function inApp(ask, here) {
     if (!signedIn) return notify(Model.problem(401), connectAgain, true)
     if (!ask) return here()
-    appCheck.createObject(root, { ask: ask, here: here, seq: sessionSeq })
+    var line = Model.windowAsk(ask)
+    if (line) appWindow.createObject(root, { line: line, ask: ask, here: here })
+    else launch(ask, here)
+  }
+
+  function launch(ask, here) { appCheck.createObject(root, { ask: ask, here: here, seq: sessionSeq }) }
+
+  // The app's window, when it is up, is told directly: starting the app again
+  // only to pass a line on takes hundreds of times as long.
+  Component {
+    id: appWindow
+    Socket {
+      required property string line
+      required property var ask
+      required property var here
+      path: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/nightstand.sock"
+      connected: true
+      onConnectedChanged: {
+        if (!connected) return done()
+        write(line)
+        flush()
+        connected = false
+      }
+      onError: {
+        root.launch(ask, here)
+        done()
+      }
+      // It can answer before it has finished being made, too soon to destroy.
+      function done() { Qt.callLater(function() { destroy() }) }
+    }
   }
 
   Component {

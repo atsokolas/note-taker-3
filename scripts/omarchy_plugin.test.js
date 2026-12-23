@@ -70,6 +70,15 @@ assert.strictEqual(Model.searchResults({}, { error: 'x' }, 8).length, 0, 'a refu
 const crowded = Model.searchResults({ articles: Array(9).fill({ _id: 'a' }) }, [{ _id: 'j', judgment: { currentJudgment: 'A view.' } }], 8);
 assert.strictEqual(crowded.length, 8);
 assert.strictEqual(crowded[0].kind, 'View', 'a search full of sources still shows the view it touches');
+
+// The reading list answers before the server does, and keeps its rows when it has.
+const list = [{ id: 'r1', kind: 'Up next', title: 'On Slow Reading', detail: 'A. Writer' }, { id: 'r2', kind: 'Up next', title: 'Fast', detail: '' }];
+assert.deepStrictEqual(plain(Model.onHand(list, 'writer slow')).map(r => r.id), ['r1']);
+assert.deepStrictEqual(plain(Model.onHand(list, 'nothing')), []);
+assert.deepStrictEqual(plain(Model.answered([list[0]], [{ id: 'v', kind: 'View' }, { id: 'r1', kind: 'Source' }, { id: 'r1', kind: 'Passage' }], 8)).map(r => r.kind),
+  ['Up next', 'View', 'Passage'], 'a piece is listed once, its passages still are');
+assert.strictEqual(Model.windowAsk(['read', 'a1', 'h1']), 'piece:a1/h1\n');
+assert.strictEqual(Model.windowAsk(['open']), null, 'the app decides where it opens');
 assert.strictEqual(Model.trimmed('word '.repeat(40), 20), 'word word word word…');
 assert.strictEqual(Model.trimmed('Fish &amp; chips&#8217; &mdash; &#x2019;', 40), 'Fish & chips\u2019 \u2014 \u2019', 'entities read as text');
 

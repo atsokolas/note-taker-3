@@ -191,6 +191,12 @@ function appAsk(row) {
   return ["read", String(row.id)].concat(row.highlight ? [String(row.highlight)] : [])
 }
 
+// The same, in the words an open window hears on its own socket. Null for what
+// only the app itself decides, such as where it opens.
+function windowAsk(ask) {
+  return ask[0] === "read" ? "piece:" + ask.slice(1).join("/") + "\n" : null
+}
+
 // Preserve the server's reading order. A writer or book opens its own reader.
 function readingRows(reply) {
   return ((reply && reply.items) || []).map(function(a) {
@@ -208,6 +214,22 @@ function panelRows(rows) {
   var next = rows.filter(function(row) { return row.kind === "Up next" })
   var count = Math.max(limit / 2, limit - next.length)
   return rows.filter(function(row) { return row.kind === "Reading now" }).slice(0, count).concat(next).slice(0, limit)
+}
+
+// What is already here answers first: up to three pieces on the reading list whose
+// title or author holds every word. What the server finds follows them, so a
+// row never moves under the cursor.
+function onHand(rows, query) {
+  var words = query.toLowerCase().split(/\s+/)
+  return rows.filter(function(row) {
+    var text = (row.title + " " + row.detail).toLowerCase()
+    return words.every(function(word) { return text.indexOf(word) !== -1 })
+  }).slice(0, 3)
+}
+
+function answered(here, found, limit) {
+  var ids = here.map(function(row) { return row.id })
+  return here.concat(found.filter(function(row) { return row.kind !== "Source" || ids.indexOf(row.id) < 0 })).slice(0, limit)
 }
 
 function readingDetail(row) {
