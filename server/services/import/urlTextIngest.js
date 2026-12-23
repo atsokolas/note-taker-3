@@ -116,6 +116,9 @@ const normalizeIngestText = (value = '', maxLength = 120000) => (
   String(value || '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').trim().slice(0, maxLength)
 );
 
+// X answers a fetch with this notice, never the post. It is not the piece.
+const SCRIPT_WALL = /^\s*JavaScript is not available\./;
+
 /**
  * The URL is pasted by a person and fetched by the server, which is the shape
  * of every SSRF. It goes through the public-URL guard rather than a bare fetch:
@@ -150,10 +153,11 @@ const fetchUrlForIngest = async ({ url, fetchImpl, lookup, timeoutMs = 12000 } =
   const title = isHtml
     ? stripSiteSuffix(extractTitle(text, hostname), { siteName: extractSiteName(text), hostname })
     : hostname;
+  const readable = normalizeIngestText(isHtml ? extractReadableText(text) : text);
   return {
     url: finalUrl,
     title: title || hostname,
-    text: normalizeIngestText(isHtml ? extractReadableText(text) : normalizeIngestText(text))
+    text: SCRIPT_WALL.test(readable) ? '' : readable
   };
 };
 

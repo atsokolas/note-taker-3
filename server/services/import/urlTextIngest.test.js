@@ -90,6 +90,14 @@ const run = async () => {
     /public HTTP\(S\)/
   );
 
+  // X answers with a notice instead of the post: that is no text, not an article called "X".
+  const walled = await fetchUrlForIngest({
+    url: 'https://x.com/someone/status/1', lookup: publicLookup,
+    fetchImpl: async () => new Response('<title>X</title><body><h1>JavaScript is not available.</h1><p>Please enable JavaScript.</p></body>',
+      { headers: { 'content-type': 'text/html' } })
+  });
+  assert.strictEqual(walled.text, '');
+
   // A page titles itself for a browser tab. A library of "X - Wikipedia" reads as
   // a shelf of Wikipedia rather than a shelf of ideas, so the publication comes off
   // the end — but only when something actually claims that half is a publication.
