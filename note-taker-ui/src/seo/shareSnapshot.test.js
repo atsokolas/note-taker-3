@@ -162,8 +162,8 @@ describe('public share snapshots', () => {
       ]
     };
     const wall = renderMuseumSnapshot(museum, '/museum/athan', 'athan');
-    expect(wall.title).toBe('Athan’s wall · Noeis');
-    expect(wall.html).toContain('<h1>Athan’s wall</h1>');
+    expect(wall.title).toBe('Athan · Noeis Museum');
+    expect(wall.html).toContain('<h1>Athan</h1>');
     expect(wall.html).toContain('<a href="/museum/athan/2026.1">Poor Charlie’s Almanack</a>');
     expect(wall.html).toContain('<a href="/share/wiki/inversion">Read it</a>');
     expect(wall.html).toContain('Patience &lt;and&gt; scale.');

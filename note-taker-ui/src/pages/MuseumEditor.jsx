@@ -116,7 +116,7 @@ export default function MuseumEditor() {
         open={open}
         onOpen={next => setParams(next ? { piece: next } : {}, { replace: Boolean(open) })}
         ownerActions={ownerActions}
-        head={<WallSettings museum={museum} />}
+        head={<><WallSettings museum={museum} /><a href="/forum">Visit the Forum →</a></>}
       >
         {!museum.pieces.length ? <p className="museum-empty">Hang the first piece from anything you have highlighted, or from a page of your own.</p> : null}
         {kept.length ? (

@@ -10,21 +10,14 @@ const said = error => error?.response?.data?.error || 'That did not save.';
 // A new piece starts from the passage you kept, when it fits on the wall, or else the first you marked.
 const blank = (source, piece, kept) => {
   const first = source.passages.find(passage => passage.text === kept) || source.passages[0] || { text: '', note: '' };
-  const from = piece || { ...source, passage: first.text, why: first.note, room: '', ledTo: [] };
+  const from = piece || { ...source, passage: first.text, why: '', room: '', ledTo: [] };
   return {
     passage: from.passage, why: from.why, room: from.room, own: from.own, ledTo: from.ledTo,
     title: from.title, author: from.author, medium: from.medium, year: from.year
   };
 };
 
-/*
- * Hanging a piece, and everything you can say about it afterwards.
- *
- * One sheet for both, because adding detail later is the same act as hanging:
- * you are writing the label. The reason it is here comes first and is the one
- * thing it cannot hang without. When you marked the passage with a note, the
- * reason starts from that note, since you already said it once.
- */
+// A private note becomes part of a public label only at the owner's request.
 export default function PieceSheet({ kind, id, passage = '', onClose, onHung = () => {} }) {
   const own = useOwnMuseum();
   const [source, setSource] = useState(null);
@@ -54,8 +47,7 @@ export default function PieceSheet({ kind, id, passage = '', onClose, onHung = (
   const choose = (passage) => setForm(current => ({
     ...current,
     passage: passage.text,
-    // The reason follows the passage only while it is still the note that came with the last one.
-    why: !current.why || source.passages.some(other => other.note === current.why) ? passage.note : current.why
+    why: current.why === note ? '' : current.why
   }));
   const done = async (act) => {
     setBusy(true);
@@ -78,7 +70,7 @@ export default function PieceSheet({ kind, id, passage = '', onClose, onHung = (
     event.stopPropagation();
     if (event.key === 'Escape') { event.preventDefault(); onClose(); }
   };
-  const startedFromNote = form && source.passages.some(passage => passage.text === form.passage && passage.note && passage.note === form.why);
+  const note = form && source.passages.find(p => p.text === form.passage)?.note;
   const kept = source ? Math.max(0, source.passages.length - 1) : 0;
 
   return createPortal(
@@ -102,10 +94,10 @@ export default function PieceSheet({ kind, id, passage = '', onClose, onHung = (
             </label>
             <div className="museum-sheet__preview" aria-hidden="true"><Frame piece={form} /></div>
             <label className="museum-sheet__field">
-              <span>Why it is here</span>
-              <textarea ref={first} rows={3} maxLength={700} required value={form.why} onChange={event => set('why', event.target.value)} placeholder="What it changed in how you think" />
-              {startedFromNote ? <small>Started from the note you wrote beside this passage.</small> : null}
+              <span>Why it is here (optional)</span>
+              <textarea ref={first} rows={3} maxLength={700} value={form.why} onChange={event => set('why', event.target.value)} placeholder="What it changed in how you think" />
             </label>
+            {note && !form.why && <button type="button" onClick={() => set('why', note)}>Use my private note as the label</button>}
             <div className="museum-sheet__row">
               <label className="museum-sheet__field">
                 <span>Room</span>
@@ -148,7 +140,7 @@ export default function PieceSheet({ kind, id, passage = '', onClose, onHung = (
             </p>
             {error ? <p className="museum-sheet__error" role="alert">{error}</p> : null}
             <div className="museum-sheet__actions">
-              <button type="submit" className="museum-sheet__primary" disabled={busy || !form.why.trim()}>{piece ? 'Save' : 'Hang it'}</button>
+              <button type="submit" className="museum-sheet__primary" disabled={busy || !(form.title.trim() || form.passage.trim())}>{piece ? 'Save' : 'Hang it'}</button>
               <button type="button" onClick={onClose}>Not now</button>
               {piece ? <button type="button" className="museum-sheet__down" disabled={busy} onClick={() => done(() => takeDown(piece.accession))}>Take it down</button> : null}
             </div>

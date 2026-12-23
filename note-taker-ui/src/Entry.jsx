@@ -109,7 +109,8 @@ export default function Entry() {
   };
   return (
     <BrowserRouter>
-      <Analytics />
+      {/* A share address can name the private source of an unfinished draft. */}
+      <Analytics beforeSend={event => new URL(event.url, window.location.origin).pathname.startsWith('/forum') ? null : event} />
       <Suspense fallback={<RouteLoadingFallback />}>
         {signedIn ? <FirstPage>{app}</FirstPage> : (
           <Routes>

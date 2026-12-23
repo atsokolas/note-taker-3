@@ -81,6 +81,9 @@ test('treats shared routes as public even when auth is available', () => {
 });
 
 test('draws pages that read the same signed in or out from one tree', () => {
+  expect(isPublicPage('/forum')).toBe(true);
+  expect(isPublicPage('/forum/a-discussion')).toBe(true);
+  expect(isPublicPage('/forum-private')).toBe(false);
   expect(isPublicPage('/privacy')).toBe(true);
   expect(isPublicPage('/terms')).toBe(true);
   expect(isPublicPage('/support')).toBe(true);

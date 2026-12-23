@@ -104,4 +104,6 @@ const ownerMuseum = (museum, pages = new Map()) => ({
   open: museum.open
 });
 
-module.exports = { PASSAGE_MAX, PIECE_DETAIL, SOURCES, inked, nextAccession, ownerMuseum, publicMuseum, sourceOffer };
+const visible = museum => Boolean(museum?.open && museum.handle && museum.pieces.some(inked));
+
+module.exports = { visible, PASSAGE_MAX, PIECE_DETAIL, SOURCES, inked, nextAccession, ownerMuseum, publicMuseum, sourceOffer };

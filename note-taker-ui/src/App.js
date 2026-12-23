@@ -113,6 +113,7 @@ const SharedJudgments = lazy(() => import('./pages/SharedJudgments'));
 const SharedQuestion = lazy(() => import('./pages/SharedQuestion'));
 const SharedEdition = lazy(() => import('./pages/SharedEdition'));
 const LentBook = lazy(() => import('./pages/LentBook'));
+const Forum = lazy(() => import('./pages/Forum'));
 const Museum = lazy(() => import('./pages/Museum'));
 const RetiredShare = lazy(() => import('./pages/RetiredShare'));
 const QuestionSharePreview = lazy(() => import('./pages/QuestionSharePreview'));
@@ -214,8 +215,9 @@ export const isDesignPreviewPath = (pathname = '') => (
 const DESK_PAGES = Object.keys(deskContent);
 const PUBLIC_PAGES = new Set(['/guides', '/examples', '/proof', '/privacy', '/terms', '/support', ...DESK_PAGES.map((page) => `/${page}`), ...GUIDE_SLUGS.map((slug) => `/${slug}`)]);
 const THEME_SAVE_DELAY_MS = 400;
+const forumPath = path => path === '/forum' || path.startsWith('/forum/');
 export const isPublicPage = (pathname = '') => (
-  isPublicSharePath(pathname) || isDesignPreviewPath(pathname) || PUBLIC_PAGES.has(pathname)
+  forumPath(pathname) || isPublicSharePath(pathname) || isDesignPreviewPath(pathname) || PUBLIC_PAGES.has(pathname)
 );
 
 const PublicRoutes = () => {
@@ -233,6 +235,7 @@ const PublicRoutes = () => {
     location.pathname === '/privacy'
     || location.pathname === '/terms'
     || location.pathname === '/support'
+    || forumPath(location.pathname)
     || isShareRoute
     || isLongformRoute
   );
@@ -264,6 +267,8 @@ const PublicRoutes = () => {
           <Route path="/share/editions/:slug" element={<SharedEdition />} />
           <Route path="/share/books/:slug" element={<LentBook />} />
           {/* One route, so walking from the wall into a piece keeps the same wall. */}
+          <Route path="/forum/:id?" element={<Forum />} />
+          <Route path="/forum/share/:kind/:sourceId" element={<Forum />} />
           <Route path="/museum/:handle/:accession?" element={<Museum />} />
           <Route path="/share/notebooks/:slug" element={<RetiredShare kind="notebooks" />} />
           <Route path="/share/volumes/:slug" element={<RetiredShare kind="volumes" />} />

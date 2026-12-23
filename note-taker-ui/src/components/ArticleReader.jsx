@@ -657,6 +657,7 @@ const ArticleReader = ({
               <OpenSource article={article} />
               <AddToProject kind="article" id={article._id} title={article.title} />
               <HangInMuseum kind="article" id={article._id} />
+              <a href={`/forum/share/article/${article._id}`}>Share to Forum</a>
               {onTogglePlacement ? (
                 <PlacementSwitch reminderOnly
                   articleId={article?._id}

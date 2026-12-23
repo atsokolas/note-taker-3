@@ -16,6 +16,7 @@ const {
   profileKeysFor,
   projectPublicEdition,
   publicHands,
+  correctionOf,
   READER_STATUSES,
   readerLayerOf,
   readingsOf,
@@ -263,7 +264,7 @@ const noStore = (res) => {
   res.set('Pragma', 'no-cache');
 };
 
-const shareState = (share, { preview = null, currentHash = '' } = {}) => {
+const shareState = (share, { preview = null, currentHash = '', discussion = null } = {}) => {
   if (!share) {
     return {
       shared: false,
@@ -274,6 +275,7 @@ const shareState = (share, { preview = null, currentHash = '' } = {}) => {
   }
   return {
     shared: true,
+    ...(discussion && { discussion: String(discussion._id) }),
     slug: share.slug,
     ownerDisplayName: share.ownerDisplayName || preview?.ownerDisplayName || '',
     publishedAt: share.publishedAt || null,
@@ -321,6 +323,7 @@ const buildEditionRouter = ({
   Article,
   /* Optional: without it, editions simply cannot be shared. */
   SharedEdition = null,
+  ForumPost = null,
   User = null,
   /* Source reads and saves share the same guarded fetcher. */
   readArticle = fetchReadableArticle,
@@ -329,6 +332,11 @@ const buildEditionRouter = ({
   onArticleSaved = () => {}
 } = {}) => {
   const router = express.Router();
+
+  const discussionOf = async share => {
+    if (!share || !ForumPost) return null;
+    return ForumPost.findOne({ userId: share.userId, editionSlug: share.slug, published: true }).select('itemId').lean();
+  };
 
   /* The reader's own topics, shaped like the two Noeis ships with so that
      everything downstream — validation, sections, the empty-section sentence —
@@ -1268,7 +1276,8 @@ const buildEditionRouter = ({
       if (!edition) return res.status(404).json({ error: 'No such edition.' });
       const { preview, currentHash } = await livePreviewOf(edition, userId);
       const found = await SharedEdition.findOne({ userId, editionId: edition._id }).lean();
-      return res.status(200).json(shareState(found, { preview, currentHash }));
+      const discussion = await discussionOf(found);
+      return res.status(200).json(shareState(found, { preview, currentHash, discussion }));
     } catch (error) {
       return refuse(res, error, 'Failed to read that share.');
     }
@@ -1293,12 +1302,21 @@ const buildEditionRouter = ({
       const existing = await SharedEdition.findOne({ userId, editionId: edition._id }).lean();
       if (!existing) return res.status(404).json({ error: 'This paper is not shared.' });
 
+      const discussion = await discussionOf(existing);
+      const correction = String(req.body?.correction || '').trim();
+      if (correction.length > 300 || (discussion && !correction)) {
+        return res.status(400).json({ error: 'Add a public correction of up to 300 characters.' });
+      }
+      if (discussion && !preview.items.some(item => item.itemId === discussion.itemId && item.finding)) {
+        return res.status(409).json({ error: 'Keep the discussed finding or withdraw the shared issue first.' });
+      }
       const now = new Date();
       const updated = await SharedEdition.findOneAndUpdate(
         { userId, editionId: edition._id },
         {
           $set: {
             snapshot: preview,
+            correction,
             contentHash: currentHash,
             publishedAt: now,
             ownerDisplayName: ownerDisplayName || existing.ownerDisplayName || ''
@@ -1307,7 +1325,7 @@ const buildEditionRouter = ({
         { new: true }
       );
       const row = updated && typeof updated.toObject === 'function' ? updated.toObject() : updated;
-      return res.status(200).json(shareState(row, { preview, currentHash }));
+      return res.status(200).json(shareState(row, { preview, currentHash, discussion }));
     } catch (error) {
       return refuse(res, error, 'Failed to update that share.');
     }
@@ -1334,7 +1352,7 @@ const buildEditionRouter = ({
     try {
       const share = await SharedEdition.findOne({ slug: String(req.params.slug || '').trim() }).lean();
       if (!share?.snapshot) return res.status(404).json({ error: 'No such edition.' });
-      return res.status(200).json(publicHands(share.snapshot));
+      return res.status(200).json({ ...publicHands(share.snapshot), ...correctionOf(share) });
     } catch (error) {
       return refuse(res, error, 'Failed to open that edition.');
     }

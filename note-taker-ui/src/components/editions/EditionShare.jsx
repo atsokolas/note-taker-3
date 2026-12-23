@@ -31,6 +31,7 @@ const EditionShare = ({ editionId, edition = null, triggerIcon = null }) => {
   const rootRef = useRef(null);
   const urlRef = useRef(null);
   const [status, setStatus] = useState('loading');
+  const [correction, setCorrection] = useState('');
   const [share, setShare] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -112,6 +113,7 @@ const EditionShare = ({ editionId, edition = null, triggerIcon = null }) => {
   }));
 
   const update = () => run('update', () => updateEditionShare(editionId, {
+    ...(correction.trim() ? { correction: correction.trim() } : {}),
     previewHash: share?.currentHash
   }));
 
@@ -197,7 +199,15 @@ const EditionShare = ({ editionId, edition = null, triggerIcon = null }) => {
               value={href}
               onFocus={event => event.target.select()}
             />
+            {share.stale ? (
+              <label>Public correction {share.discussion ? '· required for the Forum discussion' : '(optional)'}
+                <input className="edition-share__url" value={correction} maxLength={300} onChange={e => setCorrection(e.target.value)} />
+              </label>
+            ) : null}
             <div className="edition-share__actions">
+              {share.discussion
+                ? <a className="edition-share__open" href={`/forum/${share.discussion}`}>Open Forum discussion</a>
+                : <a className="edition-share__open" href={`/forum/share/edition/${editionId}`}>Share published version to Forum</a>}
               <button
                 type="button"
                 className="edition__share-copy"
@@ -231,7 +241,7 @@ const EditionShare = ({ editionId, edition = null, triggerIcon = null }) => {
                   type="button"
                   className="edition__share-copy"
                   onClick={update}
-                  disabled={Boolean(busy)}
+                  disabled={Boolean(busy || (share.discussion && !correction.trim()))}
                   data-testid="edition-update-share"
                 >
                   {busy === 'update' ? 'Updating…' : 'Update shared version'}
