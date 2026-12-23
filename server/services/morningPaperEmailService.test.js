@@ -46,9 +46,9 @@ assert.strictEqual(briefingIsEmpty({
 }), false);
 // A short piece waiting is the paper's last line, with why it was saved.
 const tonight = renderMorningPaperEmail({ briefing, nightstand: { articleId: 'n1', title: 'The Shape of Attention', minutes: 8, reason: 'Sam sent this' }, unsubscribeUrl: 'u' });
-assert.match(tonight.html, /On your nightstand: <a href="https:\/\/www\.noeis\.io\/library\?articleId=n1"[^>]*>The Shape of Attention<\/a>, 8 min\./);
-assert.match(tonight.text, /On your nightstand: The Shape of Attention, 8 min\. Sam sent this/);
-assert.doesNotMatch(rendered.text, /nightstand:/, 'nothing short waiting is silence');
+assert.match(tonight.html, /Short read: <a href="https:\/\/www\.noeis\.io\/library\?articleId=n1"[^>]*>The Shape of Attention<\/a>, 8 min\./);
+assert.match(tonight.text, /Short read: The Shape of Attention, 8 min\. Sam sent this/);
+assert.doesNotMatch(rendered.text, /Short read:/, 'nothing short waiting is silence');
 // A book closed a year ago today comes back with its sentence.
 const finished = renderMorningPaperEmail({ briefing, closedBook: { articleId: 'b1', title: 'Middlemarch', line: 'Nobody is only what they do.', years: 1 }, unsubscribeUrl: 'u' });
 assert.match(finished.html, /A year ago today you finished <a href="https:\/\/www\.noeis\.io\/books\/b1"[^>]*>Middlemarch<\/a> and said you’d remember: “Nobody is only what they do\.” Do you\?/);

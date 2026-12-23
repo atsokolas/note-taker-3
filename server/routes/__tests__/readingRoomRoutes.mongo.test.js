@@ -4,7 +4,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const { buildReadingRoomRouter } = require('../readingRoomRoutes');
-const { buildAuthenticateAgentToken, requireHumanReader, hashAgentTokenSecret } = require('../../services/agentTokenService');
+const { buildAuthenticateAgentToken, requireHumanReader, requireHumanOrDesktop, hashAgentTokenSecret } = require('../../services/agentTokenService');
 const { loadWorthSaying } = require('../../services/readingRoomService');
 
 const listen = (app) => new Promise((resolve) => {
@@ -31,8 +31,8 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
 
     const app = express();
     app.use(express.json());
-    const tokens = ['editor', 'other', 'reader'].map(label => ({
-      _id: new mongoose.Types.ObjectId(), label, userId, scopes: [label === 'reader' ? 'read' : 'agent-write']
+    const tokens = ['editor', 'other', 'reader', 'desktop'].map(label => ({
+      _id: new mongoose.Types.ObjectId(), label, userId, scopes: label === 'desktop' ? ['read', 'capture'] : [label === 'reader' ? 'read' : 'agent-write']
     }));
     const agent = buildAuthenticateAgentToken({
       AgentToken: { findOne: ({ hashedSecret }) => tokens.find(t => hashAgentTokenSecret('ntk_at_' + t.label) === hashedSecret) },
@@ -43,7 +43,7 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
       req.user = { id: String(userId) };
       next();
     };
-    app.use(buildReadingRoomRouter({ auth, humanOnly: requireHumanReader, mongoose, Article, ArticleReadingState, User, Writer, Folder, Question }));
+    app.use(buildReadingRoomRouter({ auth, humanOnly: requireHumanReader, ownDesktop: [auth, requireHumanOrDesktop], mongoose, Article, ArticleReadingState, User, Writer, Folder, Question }));
     server = await listen(app);
     const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -113,7 +113,7 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     await Article.updateOne({ _id: oldest._id }, { $push: { highlights: { text: 'Margins are where the moat shows up first.' } } });
     assert.equal(await loadWorthSaying({ models: { Article }, userId }), null);
 
-    const a = await Article.create({ userId, title: 'A', url: 'https://writer.test/a', placement: 'later', content: body });
+    const a = await Article.create({ userId, title: 'A', placementReason: 'Send a long instruction to the agent', url: 'https://writer.test/a', placement: 'later', content: body });
     const b = await Article.create({ userId, title: 'B', url: 'https://writer.test/b', content: body, createdAt: new Date(Date.now()+1) });
     assert.equal((await read()).invitation.other, 'A');
     assert.equal((await put('/decline', { site: 'writer.test' })).status, 204);
@@ -133,6 +133,13 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     assert.deepEqual(ordered.next.map(item => item.title), ['B','A']);
     assert.ok(!ordered.reading.some(item => item.title === 'Halfway through'));
     assert.equal(ordered.hasOrder, true);
+    const desktop = name => fetch(url + '/desktop', { headers: { Authorization: 'Bearer ntk_at_' + name } });
+    for (const name of ['editor', 'reader']) assert.equal((await desktop(name)).status, 403);
+    const desktopRows = async () => (await (await desktop('desktop')).json()).items;
+    assert.equal((await fetch(url, { headers: { Authorization: 'Bearer ntk_at_desktop' } })).status, 403);
+    assert.equal(ordered.next[1].by, 'writer.test');
+    assert.ok(!('reason' in ordered.next[1]));
+    assert.deepEqual((await desktopRows()).map(row => row._id), [...ordered.reading.map(row => row.id), B, A]);
     const [lead, other] = await Article.create(['My lead', 'More recent'].map((title, index) => ({
       title, url: 'https://order.test/' + index, userId, placement: 'reading', placementAt: new Date(), content: body
     })));
@@ -147,6 +154,11 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     assert.deepEqual(reopened.reading.slice(0, 2).map(row => row.title), ['My lead', 'More recent']);
     assert.equal(reopened.reading[1].ratio, .55);
     assert.deepEqual(reopened.next.map(row => row.title), ['B', 'A']);
+    const panel = await desktopRows();
+    assert.deepEqual(panel.map(row => row._id), [...reopened.reading, ...reopened.next].map(row => row.id));
+    assert.equal(panel[1].ratio, .55);
+    assert.deepEqual(panel.map(row => row.section), [...reopened.reading.map(() => 'reading'), 'next', 'next']);
+    assert.ok(panel.every(row => row.kind === 'article' && !('reason' in row)));
     assert.equal((await edit(1, { ids: [A, B] })).status, 200);
     assert.equal((await fetch(url, { headers: headers('editor') })).status, 403);
     assert.equal((await fetch(url + '/order', { method: 'PUT', headers: headers('editor') })).status, 403);
@@ -236,6 +248,7 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     assert.equal(parked.next.filter(item => item.title === 'B').length, 1);
     assert.equal(parked.next.find(item => item.title === 'B').id, String(writer._id));
     assert.deepEqual((await inspect()).items.map(i => i.id), parked.next.map(i => i.id));
+    assert.ok((await desktopRows()).some(row => row.kind === 'writer' && row._id === String(writer._id)));
     assert.ok(!parked.reading.some(item => item.title === 'B'));
     assert.equal((await choose(b, 'inbox')).saw.find(item => item.title === 'B').writer.name, 'Writer');
     await choose(b, 'reading');
@@ -245,6 +258,19 @@ test('real Mongo: the reading room reads only the owner\'s visible shelf, with f
     assert.ok(!after.reading.some(item => item.title === 'B'));
     assert.deepEqual(after.next.map(item => item.title), ['A']);
     assert.equal((await ArticleReadingState.findOne({ articleId: b._id })).anchor.text, 'original place');
+
+    const book = await Article.create({ userId, title: 'New book', url: 'import://book/test' });
+    await Article.collection.insertMany(Array.from({ length: 25 }, (_, i) => ({
+      userId, title: 'Essay ' + i, url: 'https://author.test/' + i, placement: 'later',
+      pencil: { agent: 'Muse' }, siteName: 'Essays', placementReason: 'Private directions'
+    })));
+    const full = await read();
+    const partial = await desktopRows();
+    assert.ok(partial.some(row => row._id === String(book._id) && row.kind === 'book'));
+    assert.deepEqual(partial.map(row => row._id),
+      [...full.reading.slice(0, 20), ...full.next.slice(0, 20)].map(row => row.id));
+    assert.ok(partial.some(row => row.author === 'Essays'));
+    assert.doesNotMatch(JSON.stringify(partial), /Private directions|Muse/);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await mongoose.disconnect();

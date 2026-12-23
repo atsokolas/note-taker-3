@@ -40,7 +40,7 @@ export function useReadingActions(onOrdered) {
     remove: item => act(
       () => moveReadingItem(item, 'stream'),
       'Removed from Up next.',
-      articleId => applyRemoval(item, articleId)
+      ({ articleId, previousReason }) => applyRemoval({ ...item, reason: previousReason }, articleId)
     ),
     addBack: () => act(
       () => setArticlePlacement(removed.articleId, 'later', removed.item.reason),
@@ -70,7 +70,7 @@ export function useReadingActions(onOrdered) {
     }
     if (item.book) return;
     act(async () => {
-      const articleId = await moveReadingItem(item, placement);
+      const { articleId } = await moveReadingItem(item, placement);
       if (targetLane !== 'saw') {
         const id = targetLane === 'next' && item.writer ? item.writer._id : articleId;
         const ids = list[targetLane].map(row => row.id);

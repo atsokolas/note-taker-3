@@ -1,6 +1,6 @@
 const express = require('express');
 const { queueView, queueStatus, changeQueue } = require('../services/upNext');
-const { readingList, questionSources } = require('../services/readingList');
+const { readingList, desktopReading, questionSources } = require('../services/readingList');
 const {
   buildReadingRoom,
   buildReadingContinuation,
@@ -19,6 +19,7 @@ const offsetFrom = (value) => {
 const buildReadingRoomRouter = ({
   auth,
   humanOnly,
+  ownDesktop = [auth, humanOnly],
   mongoose,
   Article,
   ArticleReadingState,
@@ -30,15 +31,18 @@ const buildReadingRoomRouter = ({
   const models = { Article, ArticleReadingState, User, Writer, Folder, Question };
   const idsOnly = ids => Array.isArray(ids) && ids.every(key => typeof key === 'string' && mongoose.isObjectIdOrHexString(key));
 
-  router.get('/api/library/reading', auth, humanOnly, async (req, res) => {
+  const list = view => async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
-      res.json(await readingList(models, owner(req)));
+      const result = await readingList(models, owner(req), Date.now(), view);
+      res.json(view === 'desktop' ? desktopReading(result.reading, result.next) : result);
     } catch (error) {
       console.error('Reading list:', error.message);
       res.sendStatus(503);
     }
-  });
+  };
+  router.get('/api/library/reading', auth, humanOnly, list('library'));
+  router.get('/api/library/reading/desktop', ownDesktop, list('desktop'));
 
   router.get('/api/library/reading/questions', auth, humanOnly, async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -51,7 +55,7 @@ const buildReadingRoomRouter = ({
 
   const validOrder = ids => Array.isArray(ids) && ids.length <= 10000
     && idsOnly(ids) && new Set(ids.map(id => id.toLowerCase())).size === ids.length;
-  const queue = userId => readingList(models, userId, Date.now(), true);
+  const queue = userId => readingList(models, userId, Date.now(), 'queue');
   const path = '/api/library/reading/up-next';
   router.get(path, auth, async (req, res) => {
     res.set('Cache-Control', 'no-store');

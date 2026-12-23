@@ -333,13 +333,13 @@ const ArticleReader = ({
     setClosedOn(new Date());
   };
 
-  /* Reading to the end of a piece from the nightstand is what it waited
+  /* Reading to the end of a piece from Up next is what it waited
      for, so it moves into the Library. The end must come into view after the
      piece opened, not be there already, or opening one at its last screen
      would count. One step puts it back. */
   const [finished, setFinished] = useState(false);
   useEffect(() => { setFinished(false); }, [articleId]);
-  const waiting = placement === 'later';
+  const waiting = placement === 'later' || placement === 'setAside';
   useEffect(() => {
     const node = doneRef.current;
     if (!waiting || !node || typeof IntersectionObserver === 'undefined') return undefined;
@@ -495,7 +495,7 @@ const ArticleReader = ({
     : kept
     ? `Kept for good${closedDate(article.evergreenAt) ? ` on ${closedDate(article.evergreenAt)}` : ''}.`
     : placement === 'setAside'
-      ? `Set aside${closedDate(article.placementAt) ? ` on ${closedDate(article.placementAt)}` : ''}.`
+      ? `Added to Up next${closedDate(article.placementAt) ? ` on ${closedDate(article.placementAt)}` : ''}.`
       : '';
 
   const persistHighlight = async (afterSave, inkChoice) => {

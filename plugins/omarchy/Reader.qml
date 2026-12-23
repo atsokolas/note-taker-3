@@ -5,7 +5,7 @@ import "Model.js" as Model
 
 // The reading window: an ordinary app window, so Hyprland tiles it beside
 // whatever else is open. The list you opened it from on the left (your
-// nightstand, or what a search found), the piece on the right, in the
+// reading, or what a search found), the piece on the right, in the
 // theme's colours and the system font. The keyboard does the reading:
 // j and k walk the paragraphs, n and p turn the list, o opens the piece on
 // noeis.io, q closes, ? says so.
@@ -15,9 +15,9 @@ Scope {
   property var service: null
 
   // The list being read: what a search found, or with nothing given, the
-  // nightstand as it stands.
+  // reading as it stands.
   property var list: null
-  readonly property var rows: list || (service ? service.nightstand : [])
+  readonly property var rows: list || (service ? service.reading : [])
   property int index: 0
   readonly property var row: rows[index] || null
 
@@ -45,7 +45,7 @@ Scope {
   readonly property color accent: palette.accent
   readonly property real muted: 0.62
 
-  // Opens on `rows` at `at`; with no rows, on the nightstand, staying on the
+  // Opens on `rows` at `at`; with no rows, on the reading list, staying on the
   // piece already open if it is there.
   function open(rows, at) {
     list = rows
@@ -60,7 +60,7 @@ Scope {
     return -1
   }
 
-  // A piece named by a notification: on the nightstand if it waits there,
+  // A piece named by a notification: on the reading list if it waits there,
   // else on its own.
   function openArticle(id) {
     list = null
@@ -69,7 +69,7 @@ Scope {
     else open([{ kind: "Source", id: id, title: "", detail: "", path: Model.articlePath(id) }], 0)
   }
 
-  // A nightstand that reloads keeps the piece open where it now stands; one
+  // A reading that reloads keeps the piece open where it now stands; one
   // that arrives after the window opened fills it.
   onRowsChanged: {
     var at = shown ? find(shown.id) : -1
@@ -78,6 +78,7 @@ Scope {
   }
 
   function load() {
+    savePending()
     var asked = row
     var seq = ++loadSeq
     piece = null
@@ -85,21 +86,60 @@ Scope {
     help = false
     if (!service || !service.signedIn)
       return line = service && service.session.ended ? Model.problem(401) : "Connect this desktop from the Noeis mark on the bar, then read here."
-    if (!asked) return line = list ? "" : "Your nightstand is empty. A link saved from the panel waits here."
+    if (!asked) return line = list ? "" : "Your reading list is empty. Choose an article in your Inbox."
+    if (asked.web) {
+      line = "Opened in Noeis."
+      return service.visit(asked.path)
+    }
     line = "Opening…"
-    service.request("GET", Model.pieceSource(asked), null, function(status, reply) {
+    Model.loadPiece(asked, function(path, done) {
+      root.service.request("GET", path, null, done)
+    }, function(status, reply, place) {
       if (seq !== root.loadSeq) return
-      if (status !== 200) return root.line = Model.problem(status, reply, "read")
+      if (status !== 200 || !reply) return root.line = Model.problem(status, reply, "read")
       root.line = ""
-      root.piece = Model.pieceFrom(asked, reply)
+      root.piece = Model.pieceFrom(Object.assign({}, asked, { place: place }), reply)
       root.cursor = root.piece.cursor
       Qt.callLater(root.reveal)
     })
   }
 
+  // Only deliberate paragraph changes write a place. Coalesce held keys.
+  property var pending: null
+  property var writes: ({})
+  property Timer saveTimer: Timer { interval: 500; onTriggered: root.savePending() }
+  function savePending() {
+    saveTimer.stop()
+    var change = pending
+    pending = null
+    if (!change) return
+    var body = Model.readingPlace(change.blocks, change.index)
+    if (!body) return
+    var path = Model.placePath(change.row)
+    if (writes[path]) writes[path].next = body
+    else sendPlace(path, body)
+  }
+
+  function sendPlace(path, body) {
+    writes[path] = {}
+    service.request("PUT", path, body, function(status) {
+      var next = root.writes[path].next
+      delete root.writes[path]
+      if (next) root.sendPlace(path, next)
+      else if (status !== 200 && root.shown && Model.placePath(root.shown) === path)
+        root.line = "Could not save your place."
+    })
+  }
+
   function step(by) {
     if (!piece || !piece.blocks.length) return
-    cursor = Math.max(0, Math.min(piece.blocks.length - 1, cursor + by))
+    var next = Math.max(0, Math.min(piece.blocks.length - 1, cursor + by))
+    if (next === cursor) return
+    cursor = next
+    if (Model.appAsk(shown)) {
+      pending = { row: shown, blocks: piece.blocks, index: cursor }
+      saveTimer.restart()
+    }
     reveal()
   }
 
@@ -119,6 +159,8 @@ Scope {
   }
 
   function reset() {
+    writes = ({})
+    pending = null
     close()
     loadSeq++
     list = null
@@ -148,6 +190,7 @@ Scope {
 
   FloatingWindow {
     id: window
+    onVisibleChanged: if (!visible) root.savePending()
     title: "Noeis"
     visible: false
     color: root.bg
@@ -174,7 +217,7 @@ Scope {
         spacing: Style.space(4)
 
         Text {
-          text: root.list ? "FOUND" : "NIGHTSTAND"
+          text: root.list ? "FOUND" : "READING"
           textFormat: Text.PlainText
           color: root.fg
           opacity: root.muted
@@ -184,10 +227,13 @@ Scope {
           bottomPadding: Style.space(6)
         }
 
-        Repeater {
+        ListView {
+          width: parent.width
+          height: Math.max(0, page.height - y - 2 * page.gutter)
+          clip: true
+          currentIndex: root.index
           model: root.rows
-
-          Rectangle {
+          delegate: Rectangle {
             id: listRow
             required property var modelData
             required property int index
@@ -218,8 +264,7 @@ Scope {
               Text {
                 width: parent.width
                 visible: text !== ""
-                text: [listRow.modelData.kind === "Nightstand" ? "" : listRow.modelData.kind, listRow.modelData.detail,
-                  listRow.modelData.minutes ? listRow.modelData.minutes + " min" : ""].filter(function(part) { return part }).join("  ·  ")
+                text: Model.readingDetail(listRow.modelData)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: root.fg
@@ -277,7 +322,7 @@ Scope {
           // Without the list beside it, where you are in it.
           Text {
             visible: !page.wide && root.rows.length > 0
-            text: (root.list ? "Found" : "Nightstand") + "  ·  " + (root.index + 1) + " of " + root.rows.length + "  ·  n and p turn"
+            text: (root.list ? "Found" : "Reading") + "  ·  " + (root.index + 1) + " of " + root.rows.length + "  ·  n and p turn"
             textFormat: Text.PlainText
             color: root.fg
             opacity: root.muted
@@ -359,7 +404,7 @@ Scope {
                 wrapMode: Text.Wrap
                 lineHeight: block.modelData.kind === "heading" ? 1.1 : 1.45
                 color: root.fg
-                font.family: Style.font.family
+                font.family: "serif"
                 font.pixelSize: block.modelData.kind === "heading" ? Math.round(Style.font.heading * 1.25) : Style.font.heading
                 font.weight: block.modelData.kind === "heading" ? Font.DemiBold : Font.Normal
                 font.italic: block.quote
@@ -369,7 +414,7 @@ Scope {
               MouseArea {
                 anchors.fill: parent
                 onClicked: {
-                  root.cursor = block.index
+                  root.step(block.index - root.cursor)
                   page.forceActiveFocus()
                 }
               }

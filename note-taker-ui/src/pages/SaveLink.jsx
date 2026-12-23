@@ -40,7 +40,7 @@ const Bookmarklet = ({ origin }) => {
 /**
  * Save from anywhere: the page the iPhone share sheet, the installed app's
  * share target, and the bookmarklet all open. With a link, it saves it to
- * the nightstand at once and says so; without one, it says how to set those
+ * the Inbox at once and says so; without one, it says how to set those
  * up, once, so every link after is a tap away.
  */
 export default function SaveLink() {
@@ -58,13 +58,12 @@ export default function SaveLink() {
         eyebrow={<LibraryLinks />}
         titleId="save-link-title"
         title={link ? 'Saving a link' : 'Save from anywhere'}
-        lede={link ? null : 'Set this up once, and anything you find goes on your nightstand in one tap.'}
+        lede={link ? null : 'Set this up once, and anything you find goes to your Inbox in one tap.'}
       />
       <LibraryPasteLink
         link={link}
         folders={folders}
         onOpen={id => navigate(`/library?articleId=${encodeURIComponent(id)}`)}
-        onShowNightstand={() => navigate('/library?scope=later')}
       />
       {link ? null : <section className="save-link__ways" aria-label="Ways to save">
         <h2>From an iPhone or iPad</h2>

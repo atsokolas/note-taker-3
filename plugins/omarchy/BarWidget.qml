@@ -4,7 +4,7 @@ import qs.Ui
 
 // The Noeis mark in the bar, and the host for the panel under it. A click
 // opens the panel; `omarchy-shell shell toggle io.noeis` does the same from
-// the keyboard. Beside the mark, how much waits on the nightstand; the mark
+// the keyboard. Beside the mark, how much waits on the reading list; the mark
 // takes the theme's accent when something short fits tonight. The
 // widget hands the Service its settings, since only the bar holds them.
 BarWidget {
@@ -43,7 +43,7 @@ BarWidget {
   // Shape contract for shell.summon/hide/toggle routing: the bar finds a
   // widget's panel through open/close/opened on the widget root.
   readonly property bool opened: panelLoader.item ? panelLoader.item.opened === true : false
-  readonly property int waiting: service ? service.nightstandTotal : 0
+  readonly property int waiting: service ? service.readingTotal : 0
   readonly property bool popoutSwitchClosing: panelLoader.item ? panelLoader.item.popoutSwitchClosing === true : false
 
   function open() { if (panelLoader.item) panelLoader.item.open() }
@@ -75,7 +75,7 @@ BarWidget {
     bar: root.bar
     labelText: root.waiting ? String(root.waiting) : ""
     tooltipText: root.opened ? "" : root.service && root.service.tonight ? root.service.tonight.text
-      : root.waiting ? "Noeis · " + root.waiting + " on your nightstand" : "Noeis"
+      : root.waiting ? "Noeis · " + root.waiting + " on your reading list" : "Noeis"
     iconComponent: Component {
       Item {
         NoeisMark {

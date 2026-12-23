@@ -4,14 +4,14 @@ import Quickshell.Io
 import "Model.js" as Model
 
 // Noeis for the whole shell, once: the connection, the one door to the API,
-// the nightstand, saving, the reading window and the evening note. The bar's
+// the reading list, saving, the reading window and the evening note. The bar's
 // panel and the reading window both read this instance, and
 // `omarchy-shell noeis …` reaches it whether or not the mark is on the bar.
 //
 // Connecting is the same as the Noeis CLI: the panel asks for a connection,
 // you approve it at noeis.io in your browser, and the token is kept in
 // ~/.config/noeis/omarchy.json, a 0600 file in a 0700 directory. It can
-// bring links, files and text in, search, read, and see the nightstand,
+// bring links, files and text in, search, read, and see the reading list,
 // nothing more, and lasts until you sign out here or revoke it under
 // Connected agents. Requests use curl over HTTPS, with the token and request body on stdin.
 Item {
@@ -36,8 +36,8 @@ Item {
   readonly property bool signedIn: sessionKey !== ""
   property int sessionSeq: 0
 
-  property var nightstand: []
-  property int nightstandTotal: 0
+  property var reading: []
+  property int readingTotal: 0
   property string lastSaved: ""
 
   // ---- The one door to the API. Every answer comes back as (status, body);
@@ -160,29 +160,32 @@ Item {
     dayRow = null
     lastSaved = ""
     if (reader) reader.reset()
-    nightstand = []
-    nightstandTotal = 0
-    if (sessionKey) Qt.callLater(root.loadNightstand)
+    reading = []
+    readingTotal = 0
+    tonight = null
+    if (sessionKey) Qt.callLater(root.loadReading)
   }
 
-  // ---- The nightstand, newest first; its count rides on the bar's mark.
-  function loadNightstand(then) {
+  property int readingSeq: 0
+  property var tonight: null
+  function loadReading(then) {
     if (!signedIn) return
-    request("GET", "/api/library/collection?scope=later&limit=40", null, function(status, reply) {
-      if (status !== 200) return
-      root.nightstand = Model.nightstandRows(reply)
-      root.nightstandTotal = Number(reply.total || 0)
+    var seq = ++readingSeq
+    request("GET", "/api/library/reading/desktop", null, function(status, reply) {
+      if (seq !== root.readingSeq || status !== 200 || !reply) return
+      root.reading = Model.readingRows(reply)
+      root.readingTotal = Number(reply.total || 0)
+      root.tonight = Model.tonight(root.reading, reply.shortMinutes)
       if (then) then()
     })
   }
 
   // ---- Bringing things in. `done(saved, line, id)` hears the receipt.
   function save(url, done) {
-    request("POST", "/api/import/url", { url: url, placement: "later" }, function(status, reply) {
+    request("POST", "/api/import/url", { url: url }, function(status, reply) {
       var saved = (status === 200 || status === 201) && reply && reply.article
       if (saved) {
         root.lastSaved = url
-        root.loadNightstand()
       }
       done(saved, saved ? Model.saveReceipt(reply) : Model.problem(status, reply, "save"), saved ? reply.article._id : "")
     })
@@ -272,7 +275,8 @@ Item {
   // installing it needs no restart; in the window here otherwise, and for what
   // the app does not read.
   function read(rows, at) {
-    var row = (rows || nightstand)[at]
+    var row = (rows || reading)[at]
+    if (row && row.web) return visit(row.path)
     inApp(row ? Model.appAsk(row) : ["open"], function() { reader.open(rows, at) })
   }
 
@@ -310,14 +314,13 @@ Item {
   // ---- Once a day each, at the hour you chose: in the evening, what fits
   //      tonight, if anything short waits; and a passage you kept, if one
   //      stands on its own. Silence otherwise. A click opens the piece.
-  readonly property var tonight: Model.tonight(nightstand)
 
   function hourOf(name, fallback) { return Math.max(0, Math.min(23, Number(setting(name, fallback)) || 0)) }
 
   Daily {
     hour: root.hourOf("hour", 20)
     running: root.setting("evening", true) !== false && root.signedIn
-    onCame: root.loadNightstand(function() {
+    onCame: root.loadReading(function() {
       if (root.tonight) root.notify(root.tonight.text, root.readAt(root.tonight.id), false)
     })
   }

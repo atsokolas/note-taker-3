@@ -47,7 +47,7 @@ const HowToUse = () => {
       <p>
         <Link to="/connections#sources">Connections</Link> brings in Readwise, Kindle, Notion and files,
         and lets an agent such as Claude read what you keep. <Link to="/library/save">Save a link</Link> puts
-        one page on your Nightstand.
+        one page in Up next.
       </p>
 
       <h2>Your data</h2>

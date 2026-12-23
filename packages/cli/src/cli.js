@@ -67,7 +67,7 @@ Usage:
   noeis save <url|file|-> [--later] [--title title] [--json]
   noeis save --hook    (an agent hook: saves the URL it just fetched)
   noeis note "text"|- [--title title] [--json]
-  noeis tonight [--json]   (what fits tonight from your nightstand, set in type)
+  noeis tonight [--json]   (a short read from your Library)
   noeis fortune [--json]   (one passage of your own, drawn at random)
   noeis sync [folder] [--watch]   (your Noeis as Markdown, both ways; ~/Noeis by default)
   noeis hand "what to do" [--to noeis|any]   (hand work to Noeis's own agent, or to any agent)
@@ -413,7 +413,7 @@ const card = (kicker, lines) => {
 
 const printTonight = ({ tonight }, io) => io.stdout.write(tonight
   ? card('Tonight', [...wrap(tonight.title), '', `${tonight.minutes} min${tonight.reason ? ` · ${tonight.reason}` : ''}`])
-  : 'Nothing short is waiting on your nightstand. Read something long.\n');
+  : 'No short read tonight. Try something longer.\n');
 
 const printFortune = ({ fortune }, io) => io.stdout.write(fortune
   ? `${wrap(`“${fortune.text}”`).map(line => `  ${line}`).join('\n')}\n\n${' '.repeat(10)}— ${[fortune.title, fortune.author].filter(Boolean).join(', ')}${fortune.page ? `, p. ${fortune.page}` : ''}\n`
@@ -691,7 +691,7 @@ export const runCli = async (argv = [], context = {}) => {
       ? await client.saveLink({ url: positional[1], placement: hasFlag(args, '--later') ? 'later' : undefined, title })
       : await client.saveText({ ...readText(positional[1], context), ...(title ? { title } : {}) });
     if (json) printJson(saved, io);
-    else io.stdout.write(`${saved.existing ? 'Already in' : 'Saved to'} your ${saved.article?.placement === 'later' ? 'nightstand' : 'Library'}: ${saved.article?.title || 'Untitled'} (${saved.article?._id})\n`);
+    else io.stdout.write(`${saved.existing ? 'Already in' : 'Saved to'} ${saved.article?.placement === 'later' ? 'Up next' : 'your Library'}: ${saved.article?.title || 'Untitled'} (${saved.article?._id})\n`);
     return;
   } else if (command === 'note') {
     const content = positional[1] === '-' ? readText('-', context).text : positional.slice(1).join(' ');

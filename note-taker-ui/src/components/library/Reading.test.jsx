@@ -145,9 +145,10 @@ test('cancelling a drag never moves the article', async () => {
 });
 
 test('keyboard reordering persists the whole order, without changing length labels', async () => {
-  show({ next: [{ id: 'a', title: 'Short', minutes: 15 }, { id: 'b', title: 'Long', minutes: 16 }] });
-  expect(screen.getByText('Short').closest('li')).toHaveTextContent('tonight');
-  expect(screen.getByText('Long').closest('li')).toHaveTextContent('this weekend');
+  show({ next: [{ id: 'a', title: 'Short', by: 'Mary Oliver', reason: 'Private agent directions', minutes: 15 }, { id: 'b', title: 'Long', minutes: 16 }] });
+  expect(screen.getByText('Short').closest('li')).toHaveTextContent('Mary Oliver15 min');
+  expect(screen.getByText('Long').closest('li')).toHaveTextContent('16 min');
+  expect(screen.queryByText(/Private agent directions|tonight|this weekend/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Reorder Long' }));
   fireEvent.click(screen.getByRole('button', { name: 'Up' }));
   await waitFor(() => expect(orderReading).toHaveBeenCalledWith('next', ['b','a'], 0));

@@ -233,7 +233,7 @@ describe('Library agent rail', () => {
     expect(screen.getByRole('button', { name: 'Review filing' })).toBeInTheDocument();
   });
 
-  it('reads the return queue only for the view that shows its piles', async () => {
+  it('skips the return queue in both the catalogue and the active view', async () => {
     listReturnQueue.mockClear();
     const { unmount } = renderLibrary();
     await screen.findByRole('button', { name: 'Open article' });
@@ -241,7 +241,8 @@ describe('Library agent rail', () => {
     unmount();
     jest.spyOn(router, 'useSearchParams').mockReturnValue([new URLSearchParams('sourceView=active'), jest.fn()]);
     renderLibrary('/library?sourceView=active');
-    await waitFor(() => expect(listReturnQueue).toHaveBeenCalledTimes(1));
+    await screen.findByRole('navigation', { name: 'Shelves' });
+    expect(listReturnQueue).not.toHaveBeenCalled();
   });
 
   it('offers Reading and the retained shelves once in the quiet left navigation', () => {

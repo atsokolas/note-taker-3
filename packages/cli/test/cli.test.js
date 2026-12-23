@@ -161,12 +161,12 @@ const run = async () => {
   await queue(['undo', '--version', '3']);
   assert.deepStrictEqual(bodyOf('/api/library/reading/up-next'), { version: 3, undo: true });
 
-  /* save takes a link to the Library, or to the nightstand with --later,
+  /* save takes a link to the Library, or to Up next with --later,
      and a file or standard input as text. */
   const saveIo = makeIo();
   await runCli(['save', '--later', 'https://example.com/essay'], { env, fetchImpl, io: saveIo.io });
   assert.deepStrictEqual(bodyOf('/api/import/url'), { url: 'https://example.com/essay', placement: 'later' });
-  assert.strictEqual(saveIo.stdout, 'Saved to your nightstand: An essay (a1)\n');
+  assert.strictEqual(saveIo.stdout, 'Saved to Up next: An essay (a1)\n');
   await runCli(['save', 'https://example.com/essay'], { env, fetchImpl, io: makeIo().io });
   assert.deepStrictEqual(bodyOf('/api/import/url'), { url: 'https://example.com/essay' });
   await runCli(['save', '-', '--title', 'Transcript'], { env, fetchImpl, io: makeIo().io, readStdin: () => 'What the agent read.' });

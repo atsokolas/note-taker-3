@@ -3,16 +3,10 @@ import {
   isImboxArticle,
   isImboxSource,
   isParked,
-  laterPileLine,
   mergeArticles,
   normalizePlacement,
-  orderLaterOldestFirst,
-  orderSetAsideNewestFirst,
-  placementOf,
-  setAsidePileLine
+  placementOf
 } from './placementModel';
-
-const NOW = new Date('2026-08-31T12:00:00.000Z').getTime();
 
 describe('placement', () => {
   it('treats missing placement as the stream', () => {
@@ -45,39 +39,6 @@ describe('placement', () => {
       folder: { _id: 'work', name: 'Costco', asFeed: false }
     })).toBe(true);
     expect(isFeedArticle({ title: 'Unfiled' })).toBe(false);
-  });
-
-  it('orders Later oldest owed first, Set aside newest on top', () => {
-    const later = [
-      { _id: 'new', placement: 'later', placementAt: '2026-08-20T00:00:00.000Z' },
-      { _id: 'old', placement: 'later', placementAt: '2026-06-01T00:00:00.000Z' },
-      { _id: 'stream', placement: 'stream' }
-    ];
-    expect(orderLaterOldestFirst(later).map((item) => item._id)).toEqual(['old', 'new']);
-
-    const aside = [
-      { _id: 'old', placement: 'setAside', placementAt: '2026-06-01T00:00:00.000Z' },
-      { _id: 'new', placement: 'setAside', placementAt: '2026-08-20T00:00:00.000Z' }
-    ];
-    expect(orderSetAsideNewestFirst(aside).map((item) => item._id)).toEqual(['new', 'old']);
-  });
-
-  it('stays silent when a pile is empty', () => {
-    expect(laterPileLine([])).toBe('');
-    expect(setAsidePileLine([{ placement: 'stream' }])).toBe('');
-  });
-
-  it('names the weight of a pile without a zero', () => {
-    expect(laterPileLine([
-      { _id: 'a', placement: 'later', placementAt: '2026-08-20T00:00:00.000Z' }
-    ], NOW)).toBe('One thing on your nightstand.');
-    expect(setAsidePileLine([
-      { _id: 'a', placement: 'setAside', placementAt: '2026-01-04T00:00:00.000Z' },
-      { _id: 'b', placement: 'setAside', placementAt: '2026-08-20T00:00:00.000Z' }
-    ], NOW)).toBe('2 things set aside · oldest since January 2026');
-  });
-
-  it('keeps Later and Set aside as different words', () => {
   });
 
   it('hides parked articles from the Imbox source list, including their highlights', () => {

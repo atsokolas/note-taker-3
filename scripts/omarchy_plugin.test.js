@@ -77,9 +77,9 @@ assert.strictEqual(Model.trimmed('Fish &amp; chips&#8217; &mdash; &#x2019;', 40)
 assert.strictEqual(Model.saveReceipt({ existing: false, article: { title: 'On Slow Reading' } }),
   'Saved to your Library: On Slow Reading');
 assert.strictEqual(Model.saveReceipt({ existing: false, article: { title: 'On Slow Reading', placement: 'later' } }),
-  'On your nightstand: On Slow Reading');
+  'In Up next: On Slow Reading');
 assert.strictEqual(Model.saveReceipt({ existing: true, article: { title: 'On Slow Reading', createdAt: '2026-03-04T12:00:00Z', placement: 'setAside' } }),
-  'Already yours since March 4, on your desk: On Slow Reading');
+  'Already yours since March 4, in Up next: On Slow Reading');
 assert.strictEqual(Model.saveReceipt({ existing: true, article: {} }), 'Already yours: Untitled');
 
 // Failures read as sentences.
@@ -90,28 +90,25 @@ assert.match(Model.problem(422, { error: 'Could not extract readable text from t
 assert.strictEqual(Model.problem(500, { error: 'Failed to perform search.' }, 'search'), 'Failed to perform search.');
 assert.strictEqual(Model.problem(503, null, 'search'), 'That did not work just now. Try it again.');
 
-// The nightstand opens each piece where it waits, and says where it came from.
-const nightstand = Model.nightstandRows({ items: [
-  { _id: 'a1', title: 'The slow web', siteName: 'Stratechery', minutes: 40 },
-  { _id: 'a2', title: '', author: 'Robin Sloan', minutes: 6 },
-  { _id: 'a3', title: 'Notes on craft', minutes: 12 }
+assert.equal(Model.saveReceipt({ article: { title: 'New', placement: 'stream' } }), 'In your Inbox: New');
+const reading = Model.readingRows({ items: [
+  { _id: 'a1', title: 'The slow web', section: 'reading', author: 'Stratechery', minutes: 40, ratio: .25 },
+  { _id: 'a2', title: '', author: 'Robin Sloan', section: 'next', minutes: 6 },
+  { _id: 'a3', title: 'Notes on craft', section: 'next', minutes: 12 },
+  { _id: 'w', section: 'next', kind: 'writer' }, { _id: 'b', section: 'next', kind: 'book' }
 ] });
-assert.deepStrictEqual(plain(nightstand.slice(0, 2)), [
-  { kind: 'Nightstand', id: 'a1', title: 'The slow web', detail: 'Stratechery', minutes: 40, path: '/library?articleId=a1' },
-  { kind: 'Nightstand', id: 'a2', title: 'Untitled', detail: 'Robin Sloan', minutes: 6, path: '/library?articleId=a2' }
-]);
-assert.deepStrictEqual(plain(Model.nightstandRows(null)), [], 'an empty nightstand is no rows');
-
-// The evening counts what is short, offers the one that waited longest
-// (the list is newest first), and says nothing when nothing short waits.
-// (Read as text: the plugin's CI installs nothing the server needs.)
-const serverNightstand = fs.readFileSync(path.join(__dirname, '..', 'server', 'services', 'nightstand.js'), 'utf8');
-assert.strictEqual(String(Model.TONIGHT_MINUTES), /TONIGHT_MINUTES = (\d+)/.exec(serverNightstand)[1],
-  'short means what the server means');
-assert.deepStrictEqual(plain(Model.tonight(nightstand)),
-  { id: 'a3', text: 'Two short pieces fit tonight. Notes on craft has waited longest, 12 min.' });
-assert.strictEqual(Model.tonight(nightstand.slice(0, 2)).text, 'One short piece fits tonight. Untitled has waited longest, 6 min.');
-assert.strictEqual(Model.tonight(nightstand.slice(0, 1)), null, 'a long piece is not offered for tonight');
+assert.equal(Model.readingDetail(reading[0]), 'Reading now  ·  Stratechery  ·  40 min left');
+assert.equal(Model.readingDetail(reading[1]), 'Up next  ·  Robin Sloan  ·  6 min');
+assert.deepEqual(plain(Model.readingRows(null)), []);
+assert.equal(reading[3].path, '/library/writers/w?open=next');
+assert.equal(reading[4].path, '/books/b');
+assert.equal(Model.appAsk(reading[3]), null);
+assert.equal(Model.appAsk(reading[4]), null);
+assert.deepEqual(plain(Model.appAsk(reading[1])), ['read', 'a2']);
+assert.deepEqual(plain(Model.panelRows(Array(8).fill(reading[0]).concat(reading.slice(1))).map(row => row.id)),
+  ['a1','a1','a1','a2','a3','w']);
+assert.equal(Model.tonight(reading, 15).id, 'a2');
+assert.equal(Model.tonight(reading, 5), null);
 const evening = new Date(2026, 9, 19, 19, 30).getTime();
 assert.strictEqual(Model.untilHour(20, evening), 30 * 60000);
 assert.strictEqual(Model.untilHour(19, evening), 23.5 * 3600000, 'an hour gone comes round tomorrow');
@@ -137,13 +134,13 @@ assert.deepStrictEqual(plain(results.map(r => Model.pieceSource(r))), [
   '/api/wiki/pages/j1?reader=1', '/api/wiki/pages/j2?reader=1', '/api/wiki/pages/j3?reader=1', '/api/wiki/pages/w1?reader=1',
   '/articles/a1', '/articles/a2', '/api/notebook/n1'
 ]);
-const passage = Model.pieceFrom(results[5], { title: 'Who', siteName: 'Essays', content: '<p>Intro.</p><p>Then: Hire for slope. Always.</p>' });
+const passage = Model.pieceFrom(results[5], { title: 'Who', author: 'Essays', content: '<p>Intro.</p><p>Then: Hire for slope. Always.</p>' });
 assert.deepStrictEqual(plain(passage), { title: 'Who', byline: 'Essays', cursor: 1,
   blocks: [{ kind: 'paragraph', text: 'Intro.' }, { kind: 'paragraph', text: 'Then: Hire for slope. Always.' }] },
   'a passage opens at the paragraph that holds it');
 // The Noeis app is asked for a piece, at its passage when one is named, and
 // for nothing it does not read.
-assert.deepStrictEqual(plain(['Nightstand', 'Source', 'Note', 'Wiki', 'View'].map(kind => Model.appAsk({ kind, id: 7 }))),
+assert.deepStrictEqual(plain(['Reading now', 'Source', 'Note', 'Wiki', 'View'].map(kind => Model.appAsk({ kind, id: 7 }))),
   [['read', '7'], ['read', '7'], null, null, null]);
 assert.deepStrictEqual(plain(Model.appAsk(Model.passageRow({ _id: 'h1', articleId: 'a2', text: 'x' }))), ['read', 'a2', 'h1']);
 
@@ -158,12 +155,38 @@ assert.strictEqual(Model.dayPassage({ dailyRandomHighlights: [{ articleId: 'a', 
 assert.strictEqual(Model.dayPassage(null), null);
 assert.strictEqual(Model.dayPassage({ dailyRandomHighlights: [{ articleId: 'a1', text: day.text }] }), null);
 assert.strictEqual(Model.dayPassage({ dailyRandomHighlights: {} }), null);
-const [resume] = Model.nightstandRows({items: [{ _id: 'a1', readingState: { anchor: { text: 'Once more.' }, ratio: 0.75 } }]});
-assert.strictEqual(resume.detail, 'Resume at 75%');
+const resume = { ...reading[0], place: { text: 'Once more.', ratio: .75 } };
 const repeated = { content: '<p>Once more.</p><p>In between.</p><p>Once more.</p>' };
+const blocks = Model.pieceFrom(resume, repeated).blocks;
+const saved = Model.readingPlace(blocks, 2);
+assert.equal(saved.anchor.text, 'Once more.');
+assert.equal(Model.pieceFrom({ ...resume, place: { text: saved.anchor.text, ratio: saved.ratio } }, repeated).cursor, 2);
 assert.strictEqual(Model.pieceFrom(resume, repeated).cursor, 2);
 assert.strictEqual(Model.pieceFrom({ ...resume, passage: 'In between.' }, repeated).cursor, 1);
 assert.strictEqual(Model.pieceFrom({ ...resume, place: { text: 'gone', ratio: 0.5 } }, repeated).cursor, 1);
+// Both requests start immediately. Resume only once, in either response order.
+for (const order of ['body first', 'place first', 'place unavailable', 'passage']) {
+  const requests = new Map(), outcomes = [];
+  const row = order === 'passage' ? day.row : reading[0];
+  Model.loadPiece(row, (path, done) => requests.set(path, done), (...result) => outcomes.push(result));
+  const text = requests.get(Model.pieceSource(row));
+  const place = requests.get(Model.placePath(row));
+  if (order === 'passage') {
+    assert.equal(requests.size, 1);
+    text(200, repeated);
+  } else {
+    assert.equal(requests.size, 2);
+    if (order === 'body first') text(200, repeated);
+    else if (order === 'place unavailable') place(503);
+    else place(200, { readingState: saved });
+    assert.equal(outcomes.length, 0);
+    if (order === 'body first') place(200, { readingState: saved });
+    else text(200, repeated);
+  }
+  assert.equal(outcomes.length, 1);
+  assert.equal(outcomes[0][1], repeated);
+  assert.equal(outcomes[0][2]?.ratio, order.endsWith('first') ? saved.ratio : undefined);
+}
 const view = Model.pieceFrom(results[0], { title: 'Hiring bar', judgment: { currentJudgment: 'Slope beats intercept.' },
   body: { type: 'doc', content: [
     { type: 'heading', content: [{ type: 'text', text: 'Why' }] },
@@ -183,7 +206,7 @@ assert.strictEqual(Model.parseColors(''), Model.TOKYO_NIGHT);
 
 // What the server sends is shown as typed: control and direction-override
 // characters gone, titles and paragraphs clipped, markup read as text.
-const loud = Model.nightstandRows({ items: [{ _id: 'x', title: 'On\u202e Slow\u0007 Reading\n' + 'very '.repeat(200), siteName: 'Essays\u0000' }] })[0];
+const loud = Model.readingRows({ items: [{ _id: 'x', title: 'On\u202e Slow\u0007 Reading\n' + 'very '.repeat(200), author: 'Essays\u0000' }] })[0];
 assert.ok(loud.title.startsWith('On Slow Reading very'), 'controls become spaces');
 assert.ok(loud.title.length <= Model.TITLE_CHARS + 1 && loud.title.endsWith('…'), 'a long title is clipped');
 assert.strictEqual(loud.detail, 'Essays');
@@ -325,6 +348,9 @@ inThrowawayHome({
     assert.strictEqual(open(route, String(Model.roomNumber(route))), 'native room ' + Model.roomNumber(route));
   assert.strictEqual(open('/library?articleId=a1', '0'), 'web ' + Model.APP + '/library?articleId=a1');
   assert.strictEqual(open('/books', '10'), 'web ' + Model.APP + '/books');
+  write('.local/state/omarchy/current/theme/colors.toml', 'background = "#f4efe2"\n');
+  for (const section of ['inbox', 'up-next'])
+    assert.equal(open('/library#' + section, '0'), 'web ' + Model.APP + '/library#' + section);
 });
 
 // A file's name is its own, never curl's syntax: curl is asked (--libcurl)

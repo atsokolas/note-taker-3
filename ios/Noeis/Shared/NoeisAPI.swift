@@ -197,8 +197,9 @@ struct NoeisAPI {
         var message: String {
             if existing { return "Already saved" }
             switch placement {
-            case "later": return "Saved to your nightstand"
-            case "setAside": return "Saved on your desk"
+            case "later", "setAside": return "Saved to Up next"
+            case "reading": return "Saved to Reading now"
+            case "inbox": return "Saved to Inbox"
             default: return "Saved to your Library"
             }
         }

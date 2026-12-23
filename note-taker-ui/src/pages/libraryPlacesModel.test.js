@@ -1,9 +1,7 @@
-import { feedPlaceHref, feedPlaces, KEPT_HREF, LATER_HREF, SET_ASIDE_HREF } from './libraryPlacesModel';
+import { feedPlaceHref, feedPlaces, KEPT_HREF } from './libraryPlacesModel';
 
 describe('library places', () => {
-  it('keeps Later, Set aside, and Kept as stable Library doors', () => {
-    expect(LATER_HREF).toBe('/library?scope=later');
-    expect(SET_ASIDE_HREF).toBe('/library?scope=set-aside');
+  it('keeps Kept as a stable Library door', () => {
     expect(KEPT_HREF).toBe('/library?scope=kept');
   });
 

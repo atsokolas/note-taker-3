@@ -1,4 +1,4 @@
-import { buildPaletteDestinations, placementCommands } from './paletteDestinations';
+import { buildPaletteDestinations } from './paletteDestinations';
 
 const labels = (rows) => rows.map(row => row.label);
 const pathOf = (rows, label) => rows.find(row => row.label === label)?.path;
@@ -29,8 +29,10 @@ describe('the palette index', () => {
 
   it('reaches the three places on the desk and the shelf', () => {
     const rows = buildPaletteDestinations();
-    expect(pathOf(rows, 'Nightstand')).toBe('/library?scope=later');
-    expect(pathOf(rows, 'Set aside')).toBe('/library?scope=set-aside');
+    expect(pathOf(rows, 'Reading now')).toBe('/library#reading-now');
+    expect(pathOf(rows, 'Up next')).toBe('/library#up-next');
+    expect(pathOf(rows, 'Inbox')).toBe('/library#inbox');
+    expect(labels(rows)).not.toContain('Nightstand');
     expect(pathOf(rows, 'Kept')).toBe('/library?scope=kept');
   });
 
@@ -81,26 +83,5 @@ describe('the palette index', () => {
     const rows = buildPaletteDestinations();
     // Judgment was missing from the hand-written list this replaces.
     expect(pathOf(rows, 'Judgment')).toBe('/judgment');
-  });
-});
-
-describe('positions as commands', () => {
-  const subject = { _id: 'a1', title: 'the Costco 10-K' };
-
-  it('reads as a sentence, not as a verb list', () => {
-    const [later] = placementCommands({ subject });
-    expect(later.label).toBe('Nightstand: the Costco 10-K');
-    expect(later.hint).toBe('puts it on the nightstand, oldest first');
-  });
-
-  it('offers all three positions on the object in hand', () => {
-    expect(placementCommands({ subject }).map(row => row.placement))
-      .toEqual(['later', 'setAside', 'stream']);
-  });
-
-  it('offers nothing when there is nothing to place', () => {
-    expect(placementCommands({})).toEqual([]);
-    expect(placementCommands({ subject: { _id: 'a1' } })).toEqual([]);
-    expect(placementCommands({ subject: { title: 'Nameless' } })).toEqual([]);
   });
 });

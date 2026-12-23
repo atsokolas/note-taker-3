@@ -7,7 +7,7 @@ import ConnectionRecovery, { AGENT_CONNECTIONS, connectionExpired, connectionLoa
 
 const SCOPE_LABELS = {
   read: 'Read and search everything you have saved and written',
-  capture: 'Save links, files, text and passages to your Library, see your Nightstand, remember where you stopped reading, and ink or strike what a source added',
+  capture: 'Save links, files, text and passages to your Library, see Reading now and Up next, remember where you stopped reading, and ink or strike what a source added',
   'agent-write': 'Save notes, file research to Editions and draft wiki pages',
   work: 'Open Work: its notes, follow-ups, folders and projects'
 };

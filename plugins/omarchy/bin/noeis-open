@@ -1,13 +1,13 @@
 #!/bin/bash
 # Noeis as the desktop's reader. With nothing, it opens the reading window:
-# your nightstand, tiled beside whatever else is open. A link goes onto the
-# nightstand and a file (EPUB, PDF, Markdown) into your Library, each
+# your reading list, tiled beside whatever else is open. A link goes to
+# Inbox and a file (EPUB, PDF, Markdown) into your Library, each
 # answered by a notification that opens it there. --web opens all of
 # noeis.io as an app in its own tiled window, wearing the current Omarchy
 # theme; with no page named it comes to the window already open.
 #
 #   noeis-open                            the reading window
-#   noeis-open https://example.com/essay  save a link for later
+#   noeis-open https://example.com/essay  save a link to Inbox
 #   noeis-open ~/Books/Middlemarch.epub   bring a book in
 #   noeis-open --web [/think]             noeis.io, at a page if one is named
 set -euo pipefail
@@ -50,6 +50,7 @@ web() {
       exec "$native" room "$2"
     fi
   fi
+  [[ $page == *"#"* ]] && exec omarchy-launch-webapp "$APP$page"
   [[ -n $page ]] && exec omarchy-launch-webapp "$APP$page$(theme)"
   exec omarchy-launch-or-focus "${host%.*}" "omarchy-launch-webapp $(printf '%q' "$APP/$(theme)")"
 }

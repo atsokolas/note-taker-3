@@ -3,7 +3,6 @@ import { useFirstContent } from '../../navigation/firstContent';
 import ArticleReader from '../ArticleReader';
 import LibraryArticleList from './LibraryArticleList';
 import LibraryHighlights from './LibraryHighlights';
-import LibraryPiles from './LibraryPiles';
 import LibrarySourceList from './LibrarySourceList';
 import LibrarySourceTrace from './LibrarySourceTrace';
 import { articlesById, isImboxSource, mergeArticles } from '../../pages/placementModel';
@@ -59,7 +58,6 @@ const LibraryMain = ({
   sourceDetailError = '',
   relevanceState = null,
   pileArticles = [],
-  ledger = [],
   reviewBacklogCount,
   reviewBacklogHref = ''
 }) => {
@@ -99,21 +97,6 @@ const LibraryMain = ({
     if (searching) return sources;
     return sources.filter((row) => isImboxSource(row.source || row, knownById));
   }, [knownById, relevance.sources, searching]);
-  const handlePileDone = useCallback((articleId) => {
-    onTogglePlacement?.(articleId, 'stream');
-  }, [onTogglePlacement]);
-  const piles = (
-    <LibraryPiles
-      articles={knownArticles}
-      ledger={ledger}
-      onSelect={onSelectArticle}
-      onDone={handlePileDone}
-      /* The piles' switches, keys, and drops all read this one verb. Without
-         it they are a display of where things sit; with it they are where
-         things are put. */
-      onPlace={onTogglePlacement}
-    />
-  );
   const handleOpenSource = useCallback((source) => {
     if (onOpenSource) {
       onOpenSource(source);
@@ -327,7 +310,6 @@ const LibraryMain = ({
             />
           )}
         </div>
-        {piles}
       </div>
     );
   }
@@ -358,7 +340,6 @@ const LibraryMain = ({
         title="Articles"
         subtitle="Everything you’ve saved."
       />
-      {piles}
     </div>
   );
 };

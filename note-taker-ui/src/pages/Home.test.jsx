@@ -252,13 +252,14 @@ describe('Home', () => {
   it('removes a pinned preview without changing the order or reloading, then adds it back', async () => {
     const list = {
       reading: [{ id: 'a', title: 'Current' }], saw: [],
-      next: [{ id: 'b', title: 'Brief', reason: 'For the weekend' }, { id: 'c', title: 'Long' }],
+      next: [{ id: 'b', title: 'Brief' }, { id: 'c', title: 'Long' }],
       upNext: { version: 3, pins: ['b'], canUndo: true, agent: 'Muse' }
     };
     getReadingList.mockResolvedValue(list);
     renderHome();
     await screen.findByText('Muse arranged Up next');
     expect(screen.queryByRole('button', { name: 'Remove Current from Up next' })).toBeNull();
+    setArticlePlacement.mockResolvedValueOnce({ previousReason: 'For the weekend' });
     click('Remove Brief from Up next');
     await screen.findByText('Removed from Up next.');
     expect(screen.queryByText('Brief')).toBeNull();
