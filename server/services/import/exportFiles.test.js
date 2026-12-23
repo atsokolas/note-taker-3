@@ -211,6 +211,13 @@ test('a saved Markdown file is served as the page it describes', () => {
     '<ul><li>First</li>', '<li>Second</li>', '</ul>', ''
   ].join('\n'), 'the title is not said twice, and blocks stay a line apart');
   assert.match(articleHtml({ title: 'Other', content: '# Class 12\n\nWords.' }), /<h1>Class 12<\/h1>/);
+  const code = '```\n[example][id]\n[id]: https://e.com\n[![a](b)](c)\n```';
+  assert.equal(articleHtml({ title: 'A', content: `# A\n\n${code}\n\nSo \`[x][id]\` and [y][id].\n\n[id]: https://e.com/y` }), [
+    '<pre><code>[example][id]\n[id]: https://e.com\n[![a](b)](c)</code></pre>',
+    '<p>So <code>[x][id]</code> and <a href="https://e.com/y">y</a>.</p>', ''
+  ].join('\n'), 'code is shown as written');
+  assert.match(articleHtml({ title: 'A', content: '# A\n\n**[Python](https://e.com/__init__.py)** *now*' }),
+    /<strong><a href="https:\/\/e\.com\/__init__\.py">Python<\/a><\/strong> <em>now<\/em>/);
   // Pages, and prose that only happens to hold a mark, are served as they are.
   for (const kept of ['<p>**Kept**</p>', 'Five * three_four_five [1] is prose.', ''])
     assert.equal(articleHtml({ title: 'A', content: kept }), kept);

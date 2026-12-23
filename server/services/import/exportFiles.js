@@ -410,6 +410,10 @@ const emphasis = (value, strong, em) => value
   .replace(/\*(?=\S)([^*]+?)\*/g, em)
   .replace(/(^|[^\w])_(?=\S)([^_]+?)_(?=[^\w]|$)/g, (_, lead, inner) => `${lead}${em(null, inner)}`);
 
+// An address keeps its own * and _ while the words around it are marked.
+const hideMarks = href => href.replace(/[*_]/g, mark => `&#${mark.charCodeAt(0)};`);
+const showMarks = html => html.replace(/&#(42|95);/g, (_, code) => String.fromCharCode(code));
+
 const renderInline = (source = '') => {
   const text = source
     .replace(/!\[\[[^\]]*\]\]/g, '')
@@ -421,13 +425,13 @@ const renderInline = (source = '') => {
     (_, __, inner) => inner,
     (_, inner) => inner
   ).replace(/`([^`]+)`/g, '$1');
-  const html = emphasis(
+  const html = showMarks(emphasis(
     escapeHtml(text).replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, (_, label, href) => (
-      /^(https?:|mailto:)/i.test(href) ? `<a href="${href}">${label}</a>` : label
+      /^(https?:|mailto:)/i.test(href) ? `<a href="${hideMarks(href)}">${label}</a>` : label
     )),
     (_, __, inner) => `<strong>${inner}</strong>`,
     (_, inner) => `<em>${inner}</em>`
-  ).replace(/`([^`]+)`/g, '<code>$1</code>');
+  )).replace(/`([^`]+)`/g, '<code>$1</code>');
   return { plain, html };
 };
 
@@ -584,19 +588,22 @@ const parseMarkdownNote = ({ name = '', path = '', text = '', title: given = '' 
    served the page it describes; the copy kept is untouched. Only text that
    opens with a heading, or keeps a list of its link addresses, is Markdown. */
 const LINK_ADDRESS = /^ {0,3}\[([^\]]+)\]:\s*<?(https?:[^\s>]+)>?.*$/gm;
+const CODE = /(^[ \t]*(?:```|~~~)[\s\S]*?^[ \t]*(?:```|~~~)[ \t]*$|`[^`\n]+`)/m;
 const isMarkdown = text => !/<\/[a-z][a-z0-9]*\s*>|<br\s*\/?>/i.test(text)
   && (/^\s*#{1,6}\s/.test(text) || text.search(LINK_ADDRESS) >= 0);
 
 const articleHtml = ({ title = '', content = '' }) => {
   if (!content || !isMarkdown(content)) return content;
   const addresses = new Map();
-  const text = content
-    .replace(LINK_ADDRESS, (_, id, url) => { addresses.set(id, url); return ''; })
+  // Code is shown as written: only the prose between is made ready.
+  const prose = (text, change) => text.split(CODE).map((part, index) => (index % 2 ? part : change(part))).join('');
+  const listed = prose(content, part => part.replace(LINK_ADDRESS, (_, id, url) => { addresses.set(id, url); return ''; }));
+  const text = prose(listed, part => part
     .replace(/\]\[([^\]]+)\]/g, (mark, id) => (addresses.has(id) ? `](${addresses.get(id)})` : mark))
     // Converters leave the space inside the mark: "people _are _working".
     .replace(/(^|[\s—(])(_|\*\*)(\S[^_*\n]*?) \2(?=\S)/gm, '$1$2$3$2 ')
     // A picture inside a link goes with its link.
-    .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, '');
+    .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, ''));
   const page = parseMarkdownNote({ text, title: title || 'Untitled' });
   const [first] = page.blocks;
   const repeatsTitle = first.type === 'heading' && first.text === title;
