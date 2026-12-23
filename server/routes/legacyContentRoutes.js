@@ -504,6 +504,7 @@ const buildLegacyContentRouter = ({
         offset = 0
       } = req.query;
       let match = { userId };
+      const placementFilter = String(placement || '');
       const normalizedScope = String(scope || 'all').trim();
       if (normalizedScope === 'unfiled') {
         match.$or = [{ folder: null }, { folder: { $exists: false } }];
@@ -517,11 +518,11 @@ const buildLegacyContentRouter = ({
         match.evergreen = true;
       }
 
-      if (placement && !['stream', 'later', 'setAside'].includes(placement)) {
+      if (placementFilter && !['stream', 'later', 'setAside'].includes(placementFilter)) {
         return res.status(400).json({ error: 'Unknown article placement.' });
       }
-      if (placement === 'stream') match.placement = { $in: ['stream', null] };
-      else if (placement) match.placement = placement;
+      if (placementFilter === 'stream') match.placement = { $in: ['stream', null] };
+      else if (placementFilter) match.placement = placementFilter;
 
       const normalizedQuery = String(q || query || '').trim();
       if (normalizedQuery) {
@@ -589,7 +590,7 @@ const buildLegacyContentRouter = ({
             ...(preview ? { content: { $substrCP: [{ $ifNull: ['$content', ''] }, 0, 4000] } } : {})
           }
         },
-        ...(placement === 'later' || placement === 'setAside' ? [
+        ...(placementFilter === 'later' || placementFilter === 'setAside' ? [
           { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: '_queueUser' } },
           { $addFields: {
             _queueOrder: { $ifNull: [{ $arrayElemAt: ['$_queueUser.readingOrder', 0] }, []] },
@@ -599,8 +600,8 @@ const buildLegacyContentRouter = ({
           { $addFields: { _queueRank: { $cond: [{ $lt: ['$_queueRank', 0] }, { $size: '$_queueOrder' }, '$_queueRank'] } } },
           { $sort: { _queueRank: 1, _queueAt: 1, _id: 1 } },
           { $project: { _queueUser: 0, _queueOrder: 0, _queueAt: 0, _queueRank: 0 } }
-        ] : [{ $sort: placement === 'stream' ? { placementAt: -1, createdAt: -1, _id: -1 } : buildArticleSort(sort) }]),
-        { $skip: Math.max(0, Math.min(100000, parseInt(offset, 10) || 0)) },
+        ] : [{ $sort: placementFilter === 'stream' ? { placementAt: -1, createdAt: -1, _id: -1 } : buildArticleSort(sort) }]),
+        { $skip: Math.max(0, Math.min(100000, parseInt(String(offset), 10) || 0)) },
         { $limit: clampListLimit(limit) },
         {
           $lookup: {
