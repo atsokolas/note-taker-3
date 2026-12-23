@@ -1,3 +1,5 @@
+const { articleHtml, statusId } = require('../articleMedia');
+const { readStatus } = require('../xArticle');
 const { fetchPublicText } = require('../../lib/publicUrlFetch');
 const { readPdf, pdfParagraphs, PDF_TYPE, PDF_MAX_BYTES } = require('./pdfText');
 
@@ -125,6 +127,11 @@ const normalizeIngestText = (value = '', maxLength = 120000) => (
  * @param {{ url?: string, fetchImpl?: typeof fetch, lookup?: (host: string, options: { all: true, verbatim: true }) => Promise<{ address: string }[]>, timeoutMs?: number }} [options]
  */
 const fetchUrlForIngest = async ({ url, fetchImpl, lookup, timeoutMs = 12000 } = {}) => {
+  const fromPost = async href => {
+    const post = await readStatus({ url: href, fetchImpl, lookup });
+    return { ...post, text: stripHtml(post.html) };
+  };
+  if (statusId(url)) return fromPost(url);
   const { text: raw, url: finalUrl, contentType } = await fetchPublicText({
     url,
     subject: 'That URL',
@@ -136,6 +143,7 @@ const fetchUrlForIngest = async ({ url, fetchImpl, lookup, timeoutMs = 12000 } =
     ...(fetchImpl ? { fetchImpl } : {}),
     ...(lookup ? { lookup } : {})
   });
+  if (statusId(finalUrl)) return fromPost(finalUrl);
   const { hostname } = new URL(finalUrl);
   if (PDF_TYPE.test(contentType)) {
     const pdf = await readPdf(raw);
@@ -153,6 +161,7 @@ const fetchUrlForIngest = async ({ url, fetchImpl, lookup, timeoutMs = 12000 } =
   return {
     url: finalUrl,
     title: title || hostname,
+    html: isHtml ? articleHtml(text, finalUrl) : '',
     text: normalizeIngestText(isHtml ? extractReadableText(text) : normalizeIngestText(text))
   };
 };

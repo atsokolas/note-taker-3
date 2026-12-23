@@ -453,7 +453,7 @@ const buildEditionRouter = ({
     const key = { userId, url: item.url };
     const saved = await Article.findOne(key).lean();
     const source = saved?.content ? null : await readArticle({ url: item.url });
-    const content = source?.ok ? paragraphsToHtml(source.content) : '';
+    const content = source?.ok ? source.html || paragraphsToHtml(source.content) : '';
     let article = saved || await Article.findOneAndUpdate(
       key,
       {

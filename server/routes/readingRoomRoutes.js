@@ -1,4 +1,5 @@
 const express = require('express');
+const { restoreArticleMedia } = require('../services/restoreArticleMedia');
 const { queueView, queueStatus, changeQueue } = require('../services/upNext');
 const { readingList, desktopReading, questionSources } = require('../services/readingList');
 const {
@@ -41,6 +42,17 @@ const buildReadingRoomRouter = ({
       res.sendStatus(503);
     }
   };
+  router.post('/api/library/reading/:id/media', auth, humanOnly, async (req, res) => {
+    if (!idsOnly([req.params.id])) return res.sendStatus(400);
+    try {
+      const result = await restoreArticleMedia({ Article, ArticleReadingState, userId: owner(req), articleId: req.params.id });
+      if (result.error) return res.status(result.status).json({ error: result.error });
+      res.json(result);
+    } catch {
+      res.status(503).json({ error: 'Could not restore media. Try again.' });
+    }
+  });
+
   router.get('/api/library/reading', auth, humanOnly, list('library'));
   router.get('/api/library/reading/desktop', ownDesktop, list('desktop'));
 
