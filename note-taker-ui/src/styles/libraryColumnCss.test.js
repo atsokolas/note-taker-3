@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const libraryCss = fs.readFileSync(path.join(__dirname, 'library-column.css'), 'utf8');
+const readingCss = fs.readFileSync(path.join(__dirname, 'reading.css'), 'utf8');
 const themeCss = fs.readFileSync(path.join(__dirname, 'semantic-theme.css'), 'utf8');
 
 describe('the 1px meander', () => {
@@ -10,10 +11,9 @@ describe('the 1px meander', () => {
     expect(fs.existsSync(path.join(__dirname, 'library-delight.css'))).toBe(false);
   });
 
-  it('marks the set-aside pile and the feed scroll, not a 2px leaf edge', () => {
+  it('keeps a single edge on the feed', () => {
     expect(libraryCss).not.toMatch(/Full meander polish is a later pass/);
     expect(libraryCss).not.toMatch(/\.library-feed\s*\{[^}]*border-left:\s*1px solid/s);
-    expect(libraryCss).not.toMatch(/\.library-pile__leaf[\s\S]{0,240}border-left:\s*2px/);
   });
 });
 
@@ -24,23 +24,20 @@ describe('Library at 1440, ~1320, and ~430', () => {
     expect(libraryCss).toMatch(/@media \(min-width: 1440px\)/);
   });
 
-  it('folds to one column before a phone, and fans Set aside as a sheet at 430', () => {
+  it('folds to one column and lets reading controls wrap on phones', () => {
     expect(libraryCss).toMatch(
       /@media \(max-width: 900px\)[\s\S]*?\.library-page-shell\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s
     );
-    expect(libraryCss).toMatch(
-      /@media \(max-width: 430px\)[\s\S]*?\.library-pile__sheet\s*\{[^}]*position:\s*fixed/s
+    expect(readingCss).toMatch(
+      /@media \(max-width: 620px\)[\s\S]*?\.reading-row :is\(\.reading-when, \.reading-actions\)\s*\{[^}]*flex-wrap:\s*wrap/
     );
   });
 });
 
-describe('reduced motion on Library polish', () => {
-  it('kills pile stagger, sheet rise, and the warm edge', () => {
+describe('reduced motion in Library', () => {
+  it('disables shelf transitions and landing animations', () => {
     expect(libraryCss).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.library-pile[\s\S]*?animation:\s*none/s
-    );
-    expect(libraryCss).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.library-pile__sheet[\s\S]*?animation:\s*none/s
+      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.library-shelf__branch[^}]*transition:\s*none;\s*\}\s*\.library-shelf__branch\.is-landing[^}]*animation:\s*none/
     );
   });
 });
