@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { hashPublicEdition } = require('../services/editionShape');
-const { visible } = require('../services/museumShape');
+const { visible, PASSAGE_MAX } = require('../services/museumShape');
 const { dailySelection, resolvePosts, selections, sourceUrl } = require('../services/forum');
 const { findLibraryArticle } = require('../services/librarySource');
 
@@ -11,6 +11,29 @@ const invalid = (res, error) => res.status(400).json({ error });
 const text = (value, limit) => typeof value === 'string' && value.trim().length <= limit ? value.trim() : '';
 const safe = fn => (req, res, next) => fn(req, res).catch(next);
 const publicReply = ({ byline, body, url, at }) => ({ byline, body, url, at });
+
+// Only a published article passage can be a quotation in Library.
+// An Edition finding is commentary, even when it cites a web source.
+function passageVersion(post, userId) {
+  if (!userId || post.kind !== 'article' || !post.passage?.trim() || post.passage.length > PASSAGE_MAX
+      || !post.byline || !post.why || post.why.length > PASSAGE_MAX || !post.url || sourceUrl(post.url) !== post.url) return undefined;
+  const { id, url, title, author, passage, byline, why, createdAt } = post;
+  return hashPublicEdition({ userId, id, url, title, author, passage, byline, why, createdAt });
+}
+
+async function saveSource(Article, userId, shown) {
+  const url = shown.url;
+  const existing = await findLibraryArticle({ Article, userId, url, restore: true });
+  const copy = existing || await Article.findOneAndUpdate({ userId, url }, { $setOnInsert: {
+    title: shown.sourceTitle || shown.title, author: shown.author || '',
+    importMeta: { provider: 'forum', sourceUrl: url, sourceType: 'article' }
+  } }, { upsert: true, new: true }).select('archived hiddenFromHome debugOnly mergedInto pencil').lean();
+  if (copy.debugOnly || copy.mergedInto || copy.pencil) return null;
+  if (copy.archived || copy.hiddenFromHome) {
+    await Article.updateOne({ userId, _id: copy._id }, { $set: { archived: false, hiddenFromHome: false } });
+  }
+  return copy._id;
+}
 
 function buildForumRouter({ auth, humanOnly, models, editors = [] }) {
   const { ForumPost, ForumReader, Museum, Article, SharedEdition } = models;
@@ -59,7 +82,7 @@ function buildForumRouter({ auth, humanOnly, models, editors = [] }) {
         .some(part => part?.toLowerCase().includes(needle)));
     }
     const posts = live.slice(0, 40).map(({ post, shown }) => ({
-      ...shown,
+      ...shown, passageVersion: passageVersion(shown, userId),
       ...(id ? { replies: post.replies.map(publicReply) } : {}),
       ...(userId ? { mine: String(post.userId) === String(userId), following: following.has(String(post.userId)) } : {})
     }));
@@ -116,7 +139,7 @@ function buildForumRouter({ auth, humanOnly, models, editors = [] }) {
     if (!mongoose.isObjectIdOrHexString(id)) return unavailable(res);
     const userId = req.user.id;
     const filter = { _id: id, published: true };
-    const [entry] = await resolvePosts(models, await ForumPost.find(filter).lean());
+    const [entry] = await resolvePosts(models, await ForumPost.find(filter).select('-replies').lean());
     if (!entry) return unavailable(res);
     const { post, shown } = entry;
     if (action === 'follow') {
@@ -126,19 +149,38 @@ function buildForumRouter({ auth, humanOnly, models, editors = [] }) {
       const reply = { byline: text(req.body.byline, 80), body: text(req.body.body, 800), url: sourceUrl(req.body.url), at: new Date(), userId };
       if (!reply.byline || !reply.body || !reply.url) return invalid(res, 'Give a name, a response and a public source URL.');
       await ForumPost.updateOne(filter, { $push: { replies: reply } });
-    } else if (action === 'save') {
-      const url = shown.url;
-      if (!url) return invalid(res, 'There is no independent web source to save.');
-      const existing = await findLibraryArticle({ Article, userId, url });
-      if (!existing) {
-        const copy = await Article.findOneAndUpdate({ userId, url }, { $setOnInsert: {
-          title: shown.sourceTitle || shown.title, author: shown.author || '',
-          importMeta: { provider: 'forum', sourceUrl: url, sourceType: 'article' }
-        } }, { upsert: true, new: true }).select('archived hiddenFromHome debugOnly mergedInto').lean();
-        if (copy.debugOnly || copy.mergedInto) return invalid(res, 'This copy cannot be restored to Library.');
-        if (copy.archived || copy.hiddenFromHome) {
-          await Article.updateOne({ userId, _id: copy._id }, { $set: { archived: false, hiddenFromHome: false } });
+    } else if (action === 'save' || action === 'capture') {
+      if (!shown.url) return invalid(res, 'There is no independent web source to save.');
+      const { version, includeWhy, note } = req.body || {};
+      if (action === 'capture') {
+        if (!version || version !== passageVersion(shown, userId)) {
+          return res.status(409).json({ error: 'The passage changed. Reopen the discussion to review it again.' });
         }
+        if (typeof includeWhy !== 'boolean' || typeof note !== 'string' || note.length > 700 ||
+            Object.keys(req.body).some(key => !['version', 'includeWhy', 'note'].includes(key))) {
+          return invalid(res, 'Check the passage and your thought.');
+        }
+      }
+      const articleId = await saveSource(Article, userId, shown);
+      if (!articleId) return invalid(res, 'This copy cannot be restored to Library.');
+      if (action === 'capture') {
+        const mark = {
+          _id: new mongoose.Types.ObjectId(), text: shown.passage, note: note.trim(),
+          forum: { textHash: hashPublicEdition(shown.passage), author: shown.author, byline: shown.byline, publishedAt: shown.createdAt, framing: includeWhy ? shown.why : '' },
+          importMeta: { provider: 'forum', sourceType: 'highlight', sourceUrl: shown.url, sourceLabel: shown.title,
+            importedAt: new Date(), parentExternalId: id, externalId: version }
+        };
+        const owner = { _id: articleId, userId, pencil: null, mergedInto: null };
+        const key = 'highlights.importMeta.externalId';
+        const result = await Article.updateOne({ ...owner, [key]: { $ne: version } }, { $push: { highlights: mark } });
+        if (result.modifiedCount) return res.json({ articleId, highlightId: mark._id });
+        const prior = await Article.findOne({ ...owner, [key]: version }).select({ 'highlights.$': 1 }).lean();
+        const saved = prior?.highlights[0];
+        if (!saved) return unavailable(res);
+        if (saved.text !== mark.text || saved.note !== mark.note || saved.forum?.framing !== mark.forum.framing) {
+          return res.status(409).json({ error: 'This passage is already in Library. Your saved thought was left unchanged.' });
+        }
+        return res.json({ articleId, highlightId: saved._id });
       }
     } else if (action === 'pick') {
       if (!isEditor(req)) return res.sendStatus(403);

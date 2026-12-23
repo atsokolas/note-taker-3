@@ -155,3 +155,18 @@
   .forum-thread, .museum-portrait { animation: forum-reveal var(--noeis-motion-base) ease-out; }
   @keyframes forum-reveal { from { opacity: .6; transform: translateY(4px); } }
 }
+
+.forum .forum-keep {
+  width: min(540px, calc(100% - 28px)); max-height: 92dvh; overflow: auto;
+  color: var(--noeis-ink); background: var(--noeis-paper); padding: clamp(20px, 4vw, 32px);
+  text-align: left; margin: auto; border: var(--edge); border-top: 3px solid var(--noeis-thread);
+}
+.forum-keep::backdrop { background: color-mix(in srgb, var(--noeis-ink) 30%, transparent); }
+.forum .forum-keep h2 { display: block; margin: 14px 0 5px; font-size: 34px; }
+.forum .forum-keep p { margin: 6px 0; }
+.forum .forum-keep blockquote { margin: 18px 0; font-size: 23px; }
+.forum-keep .forum-framing { display: flex; align-items: baseline; gap: 8px; border-top: var(--edge); padding: 16px 0; }
+.forum-framing q { display: block; color: var(--small); margin-top: 4px; }
+.forum .forum-keep textarea { display: block; width: 100%; min-height: 72px; margin: 6px 0 16px; font-size: 16px; }
+.forum .forum-keep .forum-actions { margin-top: 20px; }
+.forum .forum-keep :disabled { opacity: .65; cursor: wait; }

@@ -32,7 +32,7 @@ async function fixture(build) {
   const uri = memory ? memory.getUri() : 'mongodb://127.0.0.1:' + Number(process.env.FORUM_MEMORY_PORT);
   await mongoose.connect(uri, { dbName: db, autoIndex: false });
   const { Article, Museum, WikiPage, Edition, NotebookEntry, ForumPost, ForumReader } = models;
-  await Promise.all([ForumPost.createIndexes(), ForumReader.createIndexes()]);
+  await Promise.all([Article.createIndexes(), ForumPost.createIndexes(), ForumReader.createIndexes()]);
   const actors = people.map(() => String(new mongoose.Types.ObjectId()));
   const key = randomBytes(32);
   const token = index => jwt.sign({ id: actors[index] }, key, { expiresIn: '30m' });
@@ -55,6 +55,16 @@ async function fixture(build) {
   });
   // The fixture serves single issues only. No newsstand or analytics service.
   if (build) {
+    // No external search or graph data in the synthetic reader.
+    app.get(['/api/connections', '/api/connections/search', '/api/wiki/pages', '/api/concepts', '/api/notebook'], auth, (_req, res) => res.json([]));
+    const library = {
+      ...models, mongoose, authenticateToken: auth,
+      ...require('../server/services/folderService').buildFolderService({ ...models, mongoose }),
+      normalizeItemType: require('../server/services/notebookBlocks').normalizeItemType
+    };
+    app.use(require('../server/routes/authoredExplorationRoutes').buildAuthoredExplorationRouter(library));
+    app.use(require('../server/routes/libraryRelevanceRoutes').buildLibraryRelevanceRouter(library));
+    app.use(require('../server/routes/legacyContentRoutes').buildLegacyContentRouter(library));
     app.get('/api/library/reading', auth, (_req, res) => res.json({ reading: [], next: [], saw: [], finished: [], pinned: [] }));
     app.get('/api/home', auth, (_req, res) => res.json({ kept: [], forNow: [], underneath: { marks: 0, works: 0 } }));
     app.get('/api/editions', (_req, res) => res.sendStatus(404));

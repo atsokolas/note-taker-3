@@ -36,6 +36,77 @@ test('Forum publication, discovery and withdrawal', async t => {
     await assertStatus(403, 0, 'forum/' + posts[0] + '/pick', 'POST', { priority: 1, reason: 'My pick' });
   });
 
+  await t.test('a private passage preserves attribution, prior thoughts and the reader boundary', async () => {
+    const post = (await feed(6))[0];
+    assert.equal((await feed(null))[0].passageVersion, undefined);
+    const path = 'forum/' + post.id + '/capture';
+    const capture = { version: post.passageVersion, note: 'Measure the level near each wall.', includeWhy: true };
+    await assertStatus(401, null, path, 'POST', capture);
+    await assertStatus(403, 6, path, 'POST', capture, true);
+    await assertStatus(409, 8, path, 'POST', capture);
+    await assertStatus(409, 6, 'forum/' + posts[9] + '/capture', 'POST', capture);
+    for (const forged of [{ author: 'Me' }, { passage: 'PRIVATE_BODY' }, { userId: actors[1] },
+      { note: 'x'.repeat(701) }, { includeWhy: 'yes' }, { pencil: null }]) {
+      await assertStatus(400, 6, path, 'POST', { ...capture, ...forged });
+    }
+    const userId = actors[6];
+    const url = post.url + '?utm_campaign=journal';
+    const earlier = await Article.create({ userId, url, archived: true, title: 'My original title',
+      highlights: [{ text: 'Earlier passage', note: 'Earlier thought' }] });
+    const saves = await Promise.all([1, 2, 3].map(() => call(6, path, 'POST', capture)));
+    assert.equal(new Set(saves.map(s => s.highlightId)).size, 1);
+    assert.equal(saves[0].articleId, earlier.id);
+    const article = await Article.findOne({ userId, _id: earlier.id }).lean();
+    assert.equal(article.archived, false);
+    assert.equal(article.highlights.length, 2);
+    assert.equal(article.highlights[0].note, 'Earlier thought');
+    const mark = article.highlights[1];
+    assert.equal(mark.text, post.passage);
+    assert.equal(mark.note, capture.note);
+    assert.equal(mark.forum.framing, post.why);
+    assert.equal(mark.forum.byline, post.byline);
+    assert.equal(mark.forum.author, post.author);
+    assert.equal(mark.forum.publishedAt.toISOString(), post.createdAt);
+    assert.equal(mark.importMeta.parentExternalId, post.id);
+    assert.equal(mark.importMeta.sourceUrl, post.url);
+    assert.equal(mark.importMeta.externalId, capture.version);
+    assert.doesNotMatch(JSON.stringify(mark), /PRIVATE_|recorder log|recordings/);
+    await assertStatus(409, 6, path, 'POST', { ...capture, note: 'Overwrite' });
+    await call(6, 'forum/' + post.id + '/save', 'POST', {});
+    assert.equal(await Article.countDocuments({ userId, url: /field0/ }), 1);
+    assert.doesNotMatch(JSON.stringify(await feed(null)), /Earlier thought|Measure the level/);
+  });
+
+  await t.test('the exact public version is required even after saving the independent source', async () => {
+    const post = (await feed(8))[2];
+    const path = 'forum/' + post.id;
+    const filter = { _id: post.id, userId: actors[2] };
+    const capture = { version: post.passageVersion, note: '', includeWhy: false };
+    await call(8, path + '/save', 'POST', {});
+    await ForumPost.updateOne(filter, { $set: { why: 'A later observation' } });
+    await assertStatus(409, 8, path + '/capture', 'POST', capture);
+    const newer = (await feed(8))[2];
+    await ForumPost.updateOne(filter, { $set: { published: false } });
+    await assertStatus(404, 8, path + '/capture', 'POST', { ...capture, version: newer.passageVersion });
+    const source = { userId: actors[8], url: post.url };
+    assert.equal((await Article.findOne(source)).highlights.length, 0);
+    await ForumPost.updateOne(filter, { $set: { published: true, why: post.why } });
+    await call(8, path + '/capture', 'POST', capture);
+    const [mark] = (await Article.findOne(source)).highlights;
+    assert.equal(mark.forum.framing, '');
+    assert.equal(mark.note, '');
+    assert.equal(mark.text, post.passage);
+    await Article.updateOne(source, { $set: { 'highlights.0.text': 'My local edit' } });
+    await assertStatus(409, 8, path + '/capture', 'POST', capture);
+    await Article.updateOne(source, { $set: { archived: true } });
+    const visible = await Article.create({ ...source, url: post.url + '?utm_source=reading', title: 'Visible' });
+    await call(8, path + '/save', 'POST', {});
+    assert.equal((await Article.findOne(source)).archived, true);
+    await Article.updateOne({ userId: source.userId, _id: visible.id }, { $set: { pencil: { agent: 'helper' } } });
+    await Article.updateOne(source, { $set: { debugOnly: true } });
+    await assertStatus(400, 8, path + '/capture', 'POST', capture);
+  });
+
   await t.test('only a human owner confirms the exact preview and can withdraw it', async () => {
     await assertStatus(404, 1, 'forum/preview', 'POST', specs[0]);
     await assertStatus(404, 1, 'forum/options/article/' + specs[0].sourceId);

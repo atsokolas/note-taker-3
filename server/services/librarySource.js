@@ -198,14 +198,16 @@ const resolveSourceRefs = async ({ Article, WikiSourceEvent, userId, refs = [], 
 /** The reader's Library article saved at this address, or null: the one saved
     at exactly this address first, else the first saved at another spelling of
     it. Archived, hidden and debug pieces are not in the Library to reuse. */
-const findLibraryArticle = async ({ Article, userId, url }) => {
+const findLibraryArticle = async ({ Article, userId, url, restore = false }) => {
   const pattern = urlPattern(url);
   if (!Article || !pattern) return null;
   const canonical = canonicalSourceUrl(url);
-  const articles = await Article.find({ userId, url: pattern, archived: { $ne: true }, hiddenFromHome: { $ne: true }, debugOnly: { $ne: true } }).sort({ _id: 1 }).select('_id url title content').lean();
-  return articles.find(article => article.url === String(url).trim())
-    || articles.find(article => canonicalSourceUrl(article.url) === canonical)
-    || null;
+  const visible = restore ? {} : { archived: { $ne: true }, hiddenFromHome: { $ne: true }, debugOnly: { $ne: true } };
+  const fields = restore ? '_id url archived hiddenFromHome debugOnly mergedInto pencil' : '_id url title content';
+  const articles = await Article.find({ userId, url: pattern, ...visible }).sort({ _id: 1 }).select(fields).lean();
+  const rank = article => article.debugOnly || article.mergedInto || article.pencil ? 2 : Number(Boolean(article.archived || article.hiddenFromHome));
+  const matches = articles.filter(article => canonicalSourceUrl(article.url) === canonical);
+  return matches.sort((a, b) => rank(a) - rank(b) || Number(b.url === url) - Number(a.url === url))[0] || null;
 };
 
 /** Resolve a page's sources and remember what was found, without touching

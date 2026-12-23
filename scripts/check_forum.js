@@ -95,6 +95,70 @@ async function check() {
     console.log('Saved, returned through Museum, Following, Topics and Edition, reduced motion, exact scroll', width, ledger[1]);
     return page;
   }
+  async function keepPassage(page) {
+    await go(page, '/forum', '.forum-row');
+    const requests = [];
+    page.on('request', r => {
+      if (r.url().includes('/api/forum')) requests.push(r.method());
+    });
+    await page.locator('.forum-row').first().press('Enter');
+    await capture(page, 'discover', true);
+    await page.getByRole('button', { name: 'Save source privately' }).click();
+    await page.locator('.forum-saved').waitFor();
+    assert.deepEqual(requests, ['POST']);
+    const open = page.getByRole('button', { name: 'Keep passage…' });
+    await open.press('Enter');
+    await page.keyboard.press('Escape');
+    await open.press('Enter');
+    const preview = page.getByRole('dialog');
+    await preview.getByRole('checkbox').check();
+    const thought = 'Could the change be in attention rather than volume?';
+    const field = preview.getByRole('textbox');
+    await field.fill(thought);
+    await capture(page, 'keep');
+    assert.doesNotMatch(await preview.innerText(), /PRIVATE_/);
+    const confirm = preview.getByRole('button', { name: 'Keep privately' });
+    await page.route('**/capture', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await confirm.press('Enter');
+    await preview.getByRole('alert').waitFor();
+    assert.equal(await field.inputValue(), thought);
+    let resume;
+    const gate = new Promise(resolve => { resume = resolve; });
+    await page.route('**/capture', async route => { await gate; await route.continue(); }, { times: 1 });
+    const response = page.waitForResponse(r => r.url().endsWith('/capture'));
+    await confirm.press('Enter');
+    const saving = preview.getByRole('button', { name: 'Saving…' });
+    await saving.waitFor();
+    assert.ok(await saving.isDisabled());
+    resume();
+    const data = await (await response).json();
+    assert.ok(data.highlightId);
+    assert.deepEqual(requests, ['POST', 'POST', 'POST']);
+    const next = page.getByRole('link', { name: /Open passage in Library/ });
+    await next.waitFor();
+    await capture(page, 'kept');
+    await next.click();
+    const credit = page.locator('.passage-credit').first();
+    await credit.waitFor();
+    await page.waitForLoadState('networkidle');
+    for (const path of ['articles/' + data.articleId, 'api/articles/' + data.articleId + '/highlights']) {
+      const denied = await page.request.get(f.url + '/' + path, { headers: { Authorization: 'Bearer ' + f.token(1) } });
+      assert.equal(denied.status(), 404);
+    }
+    assert.match(await credit.innerText(), /Mara Vale/);
+    assert.match(await credit.innerText(), /Eli Moss/);
+    assert.match(await credit.innerText(), /Did the wall change/);
+    assert.ok((await page.locator('body').innerText()).includes(thought));
+    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_/);
+    assert.doesNotMatch(await page.locator('body').innerText(), /Failed to|Couldn’t load/);
+    await page.locator('.article-passage-use summary').click();
+    await page.getByRole('button', { name: 'Quote in a note' }).waitFor();
+    await capture(page, 'library');
+    await page.reload();
+    await credit.waitFor();
+    console.log('Capture, save, provenance, permissions, keyboard, retry and reopen passed', page.viewportSize().width);
+    await page.close();
+  }
   async function assertStory(page, pieces) {
     await page.locator('.museum-story').waitFor();
     const displayed = await page.locator('.museum-plate').evaluateAll(rows => rows.map(row => ({
@@ -124,7 +188,7 @@ async function check() {
     const width = page.viewportSize().width;
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, name + ' overflow ' + overflow);
-    await page.screenshot({ path: path.join(output, name + '-' + width + '.png'), fullPage: true, animations: 'disabled' });
+    await page.screenshot({ path: path.join(output, name + '-' + width + '.png'), fullPage: !['keep', 'library'].includes(name), animations: 'disabled' });
     if (FORUM_AXE && audit) {
       await page.addScriptTag({ path: FORUM_AXE });
       const issues = await page.evaluate(async () => (await window.axe.run(document.querySelector('main'), {
@@ -184,6 +248,7 @@ async function check() {
       const other = await reader(width, 10);
       const owner = await reader(width, 9);
       screens.push({ visitor, owner, other, returning: await checkReturn(width) });
+      await keepPassage(await reader(width, width === 390 ? 10 : 11));
       await go(visitor, '/', '.garden__hero');
       await capture(visitor, 'landing');
       await visitor.locator('a[href="/forum"]').first().click();

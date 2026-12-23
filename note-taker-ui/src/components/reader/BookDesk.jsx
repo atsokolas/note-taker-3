@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import PassageCredit from './PassageCredit';
 import { Link } from 'react-router-dom';
 import { createHighlight, deleteHighlight, updateHighlight } from '../../api/highlights';
 import { argueLine, heardBefore, readBookPage } from '../../api/imports';
@@ -87,7 +88,8 @@ export function BookPages({ marks = [], since = 0, inked = '', here = null, door
               >
                 {mark.text ? <blockquote>{mark.text}</blockquote> : null}
                 <div className="book-desk__margin">
-                  {mark.note ? <p className="book-desk__own">{mark.note}</p> : null}
+                  <PassageCredit mark={mark} />
+                  {mark.note ? <p className="book-desk__own">{mark.forum && <strong>Your thought · </strong>}{mark.note}</p> : null}
                   {mark.tags?.length ? (
                     <p className="book-desk__tags">
                       {mark.tags.map(tag => <Link key={tag} to={buildConceptPath({ name: tag })}>#{tag}</Link>)}

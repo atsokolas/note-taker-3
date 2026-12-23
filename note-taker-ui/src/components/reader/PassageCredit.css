@@ -1,0 +1,21 @@
+.passage-credit {
+  font: 14px/1.55 var(--noeis-font-ui); color: var(--noeis-ink-muted);
+  border-left: 2px solid var(--noeis-thread); padding-left: 14px;
+  margin: 14px 0; text-align: left; overflow-wrap: anywhere;
+}
+.passage-credit strong { color: var(--noeis-ink); }
+.passage-credit p { margin: 4px 0; }
+.passage-credit q { display: block; margin: 8px 0; font: 20px/1.35 var(--noeis-font-reading); color: var(--noeis-ink); }
+.passage-credit a { color: var(--noeis-action); text-decoration: underline; }
+
+.article-reader .article-cited-passage[data-from-forum] {
+  background: transparent; border: 0; padding: 0; text-align: left;
+  box-shadow: none; width: 100%;
+}
+.article-cited-passage[data-from-forum] .passage-credit p { font: 14px/1.5 var(--noeis-font-ui); margin: 4px 0; }
+.article-cited-passage[data-from-forum] .open-sentence__held { font: 25px/1.4 var(--noeis-font-reading); }
+.article-reader:has(.passage-credit) .article-thought-reopen {
+  background: var(--noeis-canvas); color: var(--noeis-ink); text-align: left;
+  border: 0; border-left: 2px solid var(--noeis-action); padding: 14px 18px;
+  cursor: pointer; font: 19px/1.4 var(--noeis-font-reading);
+}

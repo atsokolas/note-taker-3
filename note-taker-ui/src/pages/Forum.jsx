@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import api, { hasUsableStoredToken } from '../api';
 import { getStoredAuthScope } from '../system/authScopedSnapshotCache';
 import useSeoMetadata from '../hooks/useSeoMetadata';
+import KeepPassage from '../components/forum/KeepPassage';
 import ForumShare from '../components/forum/ForumShare';
 import { kinds, dateOf, useForum } from '../components/forum/useForum';
 import '../styles/forum.css';
@@ -48,10 +49,14 @@ function Evidence({ post }) {
 function Save({ post, act }) {
   const [saved, setSaved] = useState(false);
   if (!post.url) return null;
-  if (saved) return <span className="forum-saved" role="status"><Icon name="lock" />Saved privately in Library</span>;
-  return <button onClick={async () => {
-    if (await act(post.id + '/save', {}, '')) setSaved(true);
-  }}><Icon name="save" /> Save source privately</button>;
+  return <span className="forum-actions">
+    {saved
+      ? <span className="forum-saved" role="status"><Icon name="lock" />Saved privately in Library</span>
+      : <button onClick={async () => {
+        if (await act(post.id + '/save', {}, '')) setSaved(true);
+      }}><Icon name="save" /> Save source privately</button>}
+    <KeepPassage post={post} onKept={() => setSaved(true)} />
+  </span>;
 }
 
 function Discussion({ post, signedIn, act, editor }) {
