@@ -86,7 +86,7 @@ const plate = (piece, pages, hung) => {
 
 const wallOf = (museum, pieces, pages, shape) => {
   const hung = new Set(pieces.map(piece => piece.accession));
-  return { name: museum.name, handle: museum.handle, intro: museum.intro, retired: museum.retired, pieces: pieces.map(piece => shape(piece, plate(piece, pages, hung))) };
+  return { name: museum.name, handle: museum.handle, intro: museum.intro, showRooms: museum.showRooms === true, retired: museum.retired, pieces: pieces.map(piece => shape(piece, plate(piece, pages, hung))) };
 };
 
 /* Everything a visitor may see, and nothing else: the wall is an allow-list,

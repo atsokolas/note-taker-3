@@ -188,7 +188,7 @@ async function check() {
     const width = page.viewportSize().width;
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, name + ' overflow ' + overflow);
-    await page.screenshot({ path: path.join(output, name + '-' + width + '.png'), fullPage: !['keep', 'library'].includes(name), animations: 'disabled' });
+    await page.screenshot({ path: path.join(output, name + '-' + width + '.png'), fullPage: !['keep', 'library', 'rooms-editor'].includes(name), animations: 'disabled' });
     if (FORUM_AXE && audit) {
       await page.addScriptTag({ path: FORUM_AXE });
       const issues = await page.evaluate(async () => (await window.axe.run(document.querySelector('main'), {
@@ -238,6 +238,7 @@ async function check() {
     await newcomer.getByRole('button', { name: 'Follow topic' }).click();
     await newcomer.getByRole('button', { name: 'Unfollow topic' }).waitFor();
     await newcomer.getByText('My topics').click();
+    await newcomer.locator('.forum-topics a[aria-current="page"]').filter({ hasText: 'My topics' }).waitFor();
     await newcomer.locator('.forum-row').first().waitFor();
     assert.equal(await newcomer.locator('.forum-row').count(), 2);
     await newcomer.close();
@@ -335,6 +336,52 @@ async function check() {
       assert.equal((await f.call(null, 'public/editions/' + retained.slug)).title, draft.title);
       assert.equal((await f.request(null, 'public/forum?id=' + retained.discussion)).status, 404);
       await f.call(9, 'editions/' + draft.id + '/share', 'DELETE');
+    }
+
+    const topics = ['How does a city remember?', 'What can we hear on foot?'];
+    for (const [i, piece] of f.story.entries()) {
+      await f.call(0, 'museum/pieces/' + piece.accession, 'PATCH', { room: topics[Number(i >= 3)] });
+    }
+    for (const { visitor } of screens) {
+      const width = visitor.viewportSize().width;
+      const owner = await reader(width, 0);
+      await go(owner, '/museum', '.museum-settings');
+      await owner.locator('.museum-settings summary').press('Enter');
+      const calls = [];
+      owner.on('request', req => { if (new URL(req.url()).pathname === '/api/museum') calls.push(req.method()); });
+      await owner.getByLabel('Show room headings').press('Space');
+      const list = owner.getByRole('list', { name: 'Room preview' });
+      assert.deepEqual(await list.locator('strong').allTextContents(), topics);
+      await list.scrollIntoViewIfNeeded();
+      await capture(owner, 'rooms-editor');
+      assert.deepEqual(calls, []);
+      await go(visitor, '/museum/mara', '.forum-shelf');
+      assert.equal(await visitor.locator('.museum-room').count(), 0);
+      await owner.locator('.museum-settings').getByRole('button', { name: 'Save', exact: true }).press('Enter');
+      await owner.getByText('Wall settings saved.').waitFor();
+      assert.deepEqual(calls, ['PUT', 'GET']);
+      await visitor.reload();
+      await visitor.locator('.forum-shelf').waitFor();
+      await assertStory(visitor, f.story);
+      assert.deepEqual(await visitor.locator('.museum-room').allTextContents(), topics);
+      await capture(visitor, 'rooms', true);
+      await visitor.emulateMedia({ media: 'print' });
+      assert.equal(await visitor.locator('.museum-room:visible').count(), 0);
+      assert.equal(await visitor.locator('.museum-spread:visible').count(), 5);
+      await visitor.emulateMedia({ media: 'screen' });
+      await visitor.getByRole('button', { name: 'View lineage' }).press('Enter');
+      await visitor.locator('.museum-tree').waitFor();
+      // A vertical branch has no bounding-box width, even when its stroke is visible.
+      const branches = visitor.locator('.museum-tree path');
+      await branches.first().waitFor({ state: 'attached' });
+      assert.equal(await branches.count(), 4);
+      assert.ok(await branches.evaluateAll(paths => paths.every(p => p.getTotalLength() > 0 && getComputedStyle(p).stroke !== 'none')));
+      await visitor.getByRole('button', { name: 'Read the collection' }).press('Enter');
+      await visitor.locator('.museum-plate__open').nth(3).press('Enter');
+      await visitor.waitForURL('**/museum/mara/' + f.story[3].accession);
+      await owner.close();
+      await f.call(0, 'museum', 'PUT', { showRooms: false });
+      console.log('Room preview, edit, order, print and keyboard passed', width, calls);
     }
 
     // A new Forum reading changes only the compact shelf.

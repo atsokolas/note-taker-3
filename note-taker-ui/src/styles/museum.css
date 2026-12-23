@@ -232,3 +232,24 @@
   .museum-story .museum-plate__by { font-size: 13px; }
 }
 @media print { .portrait-nav { display: none; } }
+
+.museum-settings__rooms { grid-column: 1 / -1; border-block: var(--museum-line); padding: 14px 0; }
+.museum-settings__rooms label { display: flex; align-items: center; gap: 10px; color: var(--noeis-ink); font-weight: 600; min-height: 44px; }
+.museum-settings__rooms input { width: 18px; height: 18px; accent-color: var(--noeis-action); }
+.museum-settings__rooms p { font-size: 14px; margin: 0; }
+.museum-settings__rooms ol { padding: 0; list-style: none; margin: 14px 0; }
+.museum-settings__rooms li { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.museum-settings__rooms strong { display: block; margin: 12px 0 3px; color: var(--noeis-action); font: 22px/1.2 var(--noeis-font-reading); }
+@media screen {
+  .museum-story .museum-room {
+    display: flex; align-items: center; gap: 18px; margin: 0; padding-top: 25px;
+    color: var(--noeis-action); font: 460 clamp(24px,2.1vw,33px)/1.12 var(--noeis-font-reading); letter-spacing: -.025em;
+  }
+  .museum-room::before { content: ''; flex: none; width: 52px; height: 2px; background: var(--noeis-thread); }
+  .museum-story .museum-plate .museum-room + span + .museum-plate__open { padding-top: 18px; }
+}
+@media screen and (max-width:800px) {
+  .museum-story .museum-room { gap: 10px; padding-top: 18px; }
+  .museum-room::before { width: 22px; }
+}
+@media print { .museum-room { display: none; } }

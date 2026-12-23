@@ -38,6 +38,12 @@ export const frameOf = (piece = {}) => {
 
 export const standsOn = (pieces = [], accession = '') => pieces.filter(piece => piece.ledTo?.includes(accession));
 
+// A heading starts a run of adjacent plates. Never sort the curator’s story.
+export const roomHeading = (pieces, index) => {
+  const room = pieces[index].room;
+  return room && room !== pieces[index - 1]?.room ? room : '';
+};
+
 export const roomsOf = (pieces = []) => [...new Set(pieces.map(piece => piece.room).filter(Boolean))];
 
 // The tree's columns: one per room, in the order rooms first hang, and an unnamed one for pieces in none.

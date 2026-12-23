@@ -6,7 +6,7 @@ import HangInMuseum from '../components/museum/HangInMuseum';
 import MuseumWall from '../components/museum/MuseumWall';
 import PieceSheet from '../components/museum/PieceSheet';
 import useOwnMuseum from '../components/museum/useOwnMuseum';
-import { museumPath } from '../components/museum/museumModel';
+import { museumPath, roomHeading } from '../components/museum/museumModel';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 
 const ADDRESS = `${window.location.host}${museumPath()}/`;
@@ -14,12 +14,13 @@ const said = error => error?.response?.data?.error || 'That did not save.';
 
 // The wall's name, address and opening line, and whether visitors may come in.
 function WallSettings({ museum }) {
-  const { name, handle, intro } = museum;
-  const [form, setForm] = useState({ name, handle, intro });
+  const { name, handle, intro, showRooms = false } = museum;
+  const ink = museum.pieces.filter(piece => !piece.pencil);
+  const [form, setForm] = useState({ name, handle, intro, showRooms });
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [initiallyOpen] = useState(!museum.open);
-  useEffect(() => setForm({ name, handle, intro }), [name, handle, intro]);
+  useEffect(() => setForm({ name, handle, intro, showRooms }), [name, handle, intro, showRooms]);
   const set = key => event => setForm(current => ({ ...current, [key]: event.target.value }));
   const save = async (open = museum.open) => {
     if (busy) return;
@@ -28,7 +29,7 @@ function WallSettings({ museum }) {
     try {
       const changingVisibility = open !== museum.open;
       // Closing uses the saved address and leaves unsubmitted form edits alone.
-      await saveMuseum(changingVisibility && !open ? { open } : { name: form.name, handle: form.handle, intro: form.intro, open });
+      await saveMuseum(changingVisibility ? (open ? { ...form, open } : { open }) : form);
       setNote(changingVisibility ? (open ? 'Wall opened to visitors.' : 'Wall closed. Its public links no longer open.') : 'Wall settings saved.');
     } catch (error) {
       setNote(said(error));
@@ -52,6 +53,22 @@ function WallSettings({ museum }) {
           <span>A line for visitors</span>
           <textarea rows={2} maxLength={280} value={form.intro} onChange={set('intro')} placeholder="What these pieces have in common" />
         </label>
+        {ink.length > 0 && <div className="museum-settings__rooms">
+          <label>
+            <input type="checkbox" checked={form.showRooms} onChange={event => setForm({ ...form, showRooms: event.target.checked })} />
+            Show room headings in the portrait
+          </label>
+          <p>Name a room when editing a label. Adjacent pieces in the same room share one heading. Your order stays intact.</p>
+          {form.showRooms && <ol aria-label="Room preview">
+            {ink.map((piece, i) => {
+              const heading = roomHeading(ink, i);
+              return <li key={piece.accession}>
+                {heading && <strong>{heading}</strong>}
+                <span>{String(i + 1).padStart(2, '0')} · {piece.title || piece.passage}</span>
+              </li>;
+            })}
+          </ol>}
+        </div>}
         <div className="museum-settings__sharing">
           {museum.open || museum.pieces.length ? (
             <p id="museum-sharing-audience">Anyone with the address can see the pieces on this wall and their labels. Closing the wall takes the wall and individual piece links offline.</p>
