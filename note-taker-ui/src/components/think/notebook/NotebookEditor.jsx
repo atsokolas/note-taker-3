@@ -1753,7 +1753,12 @@ const NotebookEditor = ({
               onDelete();
             }}>{stage === 'idea' ? 'Delete idea' : 'Delete note'}</Button>
           ) : null}
-          {isMongoObjectId(entry._id) ? <HangInMuseum kind="note" id={entry._id} className={buttonClass('quiet')} /> : null}
+          {isMongoObjectId(entry._id) ? (
+            <>
+              <HangInMuseum kind="note" id={entry._id} className={buttonClass('quiet')} />
+              <a href={`/forum/share/note/${entry._id}`}>Share to Forum</a>
+            </>
+          ) : null}
           <HandOff key={entry._id} context={{ kind: 'note', id: entry._id, title: entry.title || 'Untitled' }}
             readExcerpt={() => {
               const target = domNotebookTarget(editor) || selectionNotebookTarget(editor) || highlightedRef.current;

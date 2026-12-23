@@ -155,6 +155,13 @@ export const NOEIS_SURFACE_DEFINITIONS = Object.freeze([
     activePrefixes: ['/marketing-analytics', '/search-console-opportunities'],
     authenticatedPrefixes: ['/marketing-analytics', '/search-console-opportunities']
   }),
+  surface({
+    id: 'surface.forum',
+    name: 'Forum',
+    route: '/forum',
+    navigationGroup: 'secondary',
+    authenticatedPrefixes: []
+  }),
   // What the reader handed to agents before stepping away, and what agents left in pencil.
   surface({
     id: 'surface.away',

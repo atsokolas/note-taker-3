@@ -153,6 +153,7 @@ const {
   EditionProfile,
   MorningPaperRecord,
   SharedEdition,
+  ForumPost,
   SharedNotebook,
   ReadingLoopEdition,
   VectorItem,
@@ -209,6 +210,7 @@ const { buildSyncRouter } = require('./routes/syncRoutes');
 const { buildChangesRouter } = require('./routes/changesRoutes');
 const { buildHandoffRouter } = require('./routes/handoffRoutes');
 const { buildDisagreementRouter } = require('./routes/disagreementRoutes');
+const { buildForumRouter } = require('./routes/forumRoutes');
 const { buildMuseumRouter } = require('./routes/museumRoutes');
 const { checkDisagreements } = require('./services/disagreements');
 const { workHandoff, resumeHandoffs } = require('./services/handoffWorker');
@@ -1257,6 +1259,10 @@ const checkWhatItWrote = ({ handoff, wrote }) => checkDisagreements({ userId: ha
   .catch(error => console.error('[disagreements] check failed', error.message));
 app.use(buildHandoffRouter({ authenticateToken: authenticateUserOrAgentToken, humanOnly: requireHumanReader, Handoff, AgentToken, Article, NotebookEntry, Museum, onHandedToNoeis: workForNoeis, onFinished: checkWhatItWrote }));
 app.use(buildDisagreementRouter({ authenticateToken: authenticateUserOrAgentToken, humanOnly: requireHumanReader, Disagreement }));
+app.use(buildForumRouter({
+  auth: authenticateToken, humanOnly: requireHumanReader, models: require('./models'),
+  editors: (process.env.FORUM_EDITOR_IDS || '').split(',').map(id => id.trim()).filter(Boolean)
+}));
 app.use(buildMuseumRouter({ auth: authenticateUserOrAgentToken, humanOnly: requireHumanReader, Museum, Article, WikiPage, NotebookEntry, Thread }));
 
 app.use(buildSemanticSearchRouter({
@@ -1400,6 +1406,7 @@ app.use(buildEditionRouter({
   EditionProfile,
   Article,
   SharedEdition,
+  ForumPost,
   User,
   onArticleSaved: (article) => {
     const queued = enqueueArticleEmbedding(article);

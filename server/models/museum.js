@@ -13,7 +13,7 @@ const museumPieceSchema = new mongoose.Schema({
   targetId: { type: mongoose.Schema.Types.ObjectId, required: true },
   own: { type: Boolean, default: false },
   passage: { type: String, default: '', maxlength: 400 },
-  why: { type: String, required: true, maxlength: 700 },
+  why: { type: String, default: '', maxlength: 700 },
   title: { type: String, default: '', maxlength: 300 },
   author: { type: String, default: '', maxlength: 200 },
   medium: { type: String, default: '', maxlength: 200 },

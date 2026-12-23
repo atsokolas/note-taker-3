@@ -34,7 +34,7 @@ const {
 } = require('../services/investmentDossierMarketSourceService');
 const { buildWeekendReadingsRouter } = require('./weekendReadingsRoutes');
 const { buildResearchOperatingLedgerRouter } = require('./researchOperatingLedgerRoutes');
-const { HUMAN_ONLY_WIKI_LABEL_PATTERN, RESEARCH_LEDGER_LABEL_PATTERN, isHumanOnlyWikiArtifact } = require('../services/wikiProtectedArtifactService');
+const { HUMAN_ONLY_WIKI_LABEL_PATTERN, publicWiki, isHumanOnlyWikiArtifact } = require('../services/wikiProtectedArtifactService');
 const { isCompanyDossier, withTransientRetries } = require('../services/wikiDossierBuildReliabilityService');
 const { acquireRepoBuildLease } = require('../services/wikiRepoBuildLeaseService');
 const { REPO_WIKI_GENERATOR_VERSION } = require('../services/repoWikiGeneratorVersion');
@@ -624,14 +624,8 @@ const buildWikiRouter = ({
   const findOwnedPage = (req) => WikiPage.findOne({ _id: req.params.id, userId: req.user.id });
 
   const sharedWikiQuery = (idOrSlug) => {
-    const query = {
-      visibility: 'shared',
-      status: { $ne: 'archived' },
-      'createdFrom.label': { $not: RESEARCH_LEDGER_LABEL_PATTERN }
-    };
-    if (mongoose.Types.ObjectId.isValid(idOrSlug)) query._id = idOrSlug;
-    else query.slug = idOrSlug;
-    return query;
+    const key = mongoose.Types.ObjectId.isValid(idOrSlug) ? '_id' : 'slug';
+    return { ...publicWiki, [key]: idOrSlug };
   };
 
   const loadSharedWikiPage = async (idOrSlug) => {

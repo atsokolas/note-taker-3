@@ -326,6 +326,7 @@ const sharedEditionSchema = new mongoose.Schema({
   ownerDisplayName: { type: String, default: '' },
   snapshot: { type: mongoose.Schema.Types.Mixed, default: null },
   contentHash: { type: String, default: '' },
+  correction: { type: String, maxlength: 300 },
   publishedAt: { type: Date, default: null }
 }, { timestamps: true, addressedBy: ['slug'] });
 

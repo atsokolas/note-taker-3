@@ -733,6 +733,7 @@ const wikiExternalWatchesSchema = new mongoose.Schema({
 }, { _id: false });
 
 const wikiPageSchema = new mongoose.Schema({
+  forumGrant: { type: mongoose.Schema.Types.ObjectId, select: false },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   title: { type: String, required: true, trim: true, default: 'Untitled wiki page' },
   slug: { type: String, required: true, trim: true },
@@ -786,6 +787,21 @@ const wikiPageSchema = new mongoose.Schema({
   debugOnly: { type: Boolean, default: false },
   archived: { type: Boolean, default: false }
 }, { timestamps: true, addressedBy: [{ visibility: 'shared' }] });
+
+// Turning off a public page ends the permission behind any Forum post.
+// Rotate the grant in the same write, including bulk privacy changes.
+/** @param {{ visibility?: string, status?: string } | null | undefined} values */
+const endsGrant = values => values?.visibility === 'private' || values?.status === 'archived';
+wikiPageSchema.pre('save', function () {
+  if (!this.isNew && this.isModified('visibility status') && endsGrant(this)) {
+    this.forumGrant = new mongoose.Types.ObjectId();
+  }
+});
+wikiPageSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], function () {
+  const change = this.getUpdate();
+  if (Array.isArray(change)) return;
+  if (endsGrant({ visibility: change?.visibility, status: change?.status }) || endsGrant(change?.$set)) this.set('forumGrant', new mongoose.Types.ObjectId());
+});
 
 wikiPageSchema.index({ userId: 1, updatedAt: -1 });
 wikiPageSchema.index({ userId: 1, evergreen: 1, updatedAt: -1 });

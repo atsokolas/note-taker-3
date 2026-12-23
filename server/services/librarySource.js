@@ -228,6 +228,7 @@ const linkPageSources = async ({ Article, WikiSourceEvent, WikiPage, page }) => 
 };
 
 module.exports = {
+  TRACKING_PARAM,
   canonicalSourceUrl,
   findLibraryArticle,
   linkPageSources,

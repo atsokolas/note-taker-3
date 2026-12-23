@@ -3097,6 +3097,7 @@ const WikiPageReadView = ({
                 <button type="button" aria-expanded={shareOpen} onClick={() => setShareOpen(open => !open)}>Share</button>
                 <AddToProject kind="wiki" id={pageId} title={page?.title} />
                 <HangInMuseum kind="wiki" id={pageId} />
+                {page.visibility === 'shared' ? <a href={`/forum/share/wiki/${pageId}`}>Share to Forum</a> : null}
               </nav>
             )}
             {shareOpen ? shareCard : null}

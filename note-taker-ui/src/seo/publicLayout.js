@@ -80,7 +80,7 @@ ${renderCards({ ...block, variant: 'compare' })}
 
 const outward = '<span aria-hidden="true">↗</span>';
 const rightward = '<span aria-hidden="true">→</span>';
-const publicLinks = [['Evidence', '/proof'], ['Guides', '/guides'], ['Examples', '/examples']];
+const publicLinks = [['Forum', '/forum'], ['Evidence', '/proof'], ['Guides', '/guides'], ['Examples', '/examples']];
 const footerLinks = [...publicLinks, ['Connect an agent', '/skill.md'], ['What changed', '/changelog'], ['No unread counts', '/manifesto'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Support', '/support']];
 const link = (label, href, className = '', icon = '') => `<a class="${className}" href="${escapeHtml(href)}">${escapeHtml(label)}${icon}</a>`;
 const brand = '<a href="/" class="public-site__brand" aria-label="Noeis home"><img class="public-site__mark" src="/public-site/mark.svg" alt="">Noeis</a>';

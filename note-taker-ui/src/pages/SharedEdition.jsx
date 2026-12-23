@@ -59,6 +59,7 @@ const SharedEdition = () => {
 
   return (
     <main className="edition edition--public" data-testid="shared-edition">
+      {edition.correction ? <p>Correction · {new Date(edition.correction.at).toLocaleDateString()} · {edition.correction.text}</p> : null}
       <EditionPaper edition={edition} />
       <footer className="edition__colophon">
         <p>
