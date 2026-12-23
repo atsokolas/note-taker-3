@@ -2,6 +2,7 @@ const express = require('express');
 const { shaped, z } = require('../utils/requestShape');
 const { serializeHighlightWithArticle } = require('../utils/highlightUtils');
 const { deriveImportedTitle } = require('../services/importTitleService');
+const { articleHtml } = require('../services/import/exportFiles');
 const { pencilOf } = require('../services/agentTokenService');
 const { createWikiSourceEvent } = require('../services/wikiSourceEventService');
 const { processWikiSourceEvent } = require('../services/wikiMaintenanceOrchestrator');
@@ -686,7 +687,7 @@ const buildLegacyContentRouter = ({
         { $set: { lastOpenedAt: now, ...(visitBegins ? { visitStartedAt: now, previousVisitAt: lastVisitAt } : {}) } },
         { timestamps: false }
       ).catch(error => console.error('Failed to stamp article lastOpenedAt:', error.message));
-      res.status(200).json({ ...served, lastVisitAt });
+      res.status(200).json({ ...served, content: articleHtml(article), lastVisitAt });
     } catch (error) {
       console.error("❌ Error fetching single article by ID:", error);
       if (error.name === 'CastError') {

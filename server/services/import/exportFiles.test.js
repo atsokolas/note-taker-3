@@ -196,6 +196,27 @@ test('a note keeps its references, code and rules through its Markdown', () => {
   assert.deepEqual(back.blocks, blocks);
 });
 
+test('a saved Markdown file is served as the page it describes', () => {
+  const { articleHtml } = require('./exportFiles');
+  const content = [
+    '### [Class 12][7]', '', '   [7]: http://e.com/12', '',
+    '**Peter Thiel:**\u00a0 People _are _working on it.', '',
+    'See [the set][18].', '', '[![][25]][26]', '',
+    '  1. First', '  2. Second', '',
+    '   [18]:http://e.com/set_of_notes', '   [25]: http://e.com/a.png', '   [26]: http://e.com/b'
+  ].join('\n');
+  assert.equal(articleHtml({ title: 'Class 12', content }), [
+    '<p><strong>Peter Thiel:</strong>\u00a0 People <em>are</em> working on it.</p>',
+    '<p>See <a href="http://e.com/set_of_notes">the set</a>.</p>',
+    '<ul><li>First</li>', '<li>Second</li>', '</ul>', ''
+  ].join('\n'), 'the title is not said twice, and blocks stay a line apart');
+  assert.match(articleHtml({ title: 'Other', content: '# Class 12\n\nWords.' }), /<h1>Class 12<\/h1>/);
+  // Pages, and prose that only happens to hold a mark, are served as they are.
+  for (const kept of ['<p>**Kept**</p>', 'Five * three_four_five [1] is prose.', ''])
+    assert.equal(articleHtml({ title: 'A', content: kept }), kept);
+  assert.doesNotMatch(articleHtml({ content: '# A\n\n<img src=x onerror=alert(1)> [x](javascript:alert(1))' }), /<img|href/);
+});
+
 test('a zip bomb dressed as an EPUB is skipped, not inflated', async () => {
   const zlib = require('zlib');
   const entry = (name, data, local) => {

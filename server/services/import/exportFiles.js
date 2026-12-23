@@ -450,15 +450,16 @@ const referenceIn = (line) => {
   return null;
 };
 
-const parseMarkdownNote = ({ name = '', path = '', text = '' }) => {
+const parseMarkdownNote = ({ name = '', path = '', text = '', title: given = '' }) => {
   const relative = clean(path || name).replace(/\\/g, '/');
   const { body, tags, title: metaTitle } = readFrontMatter(String(text).replace(/^﻿/, ''));
   const lines = body.split(/\r?\n/);
   const firstHeading = lines.findIndex(line => /^#\s+\S/.test(line));
-  const title = metaTitle
+  const named = given || metaTitle;
+  const title = named
     || (firstHeading >= 0 ? renderInline(lines[firstHeading].replace(/^#\s+/, '')).plain : '')
     || withoutNotionId(stem(relative.split('/').pop())) || 'Untitled note';
-  if (!metaTitle && firstHeading >= 0) lines.splice(firstHeading, 1);
+  if (!named && firstHeading >= 0) lines.splice(firstHeading, 1);
 
   const blocks = [];
   const html = [];
@@ -577,6 +578,32 @@ const parseMarkdownNote = ({ name = '', path = '', text = '' }) => {
     blocks: blocks.length ? blocks : [{ type: 'paragraph', text: title }],
     content: html.join('') || `<p>${escapeHtml(title)}</p>`
   };
+};
+
+/* A link to a raw Markdown file is saved as it was written. The reader is
+   served the page it describes; the copy kept is untouched. Only text that
+   opens with a heading, or keeps a list of its link addresses, is Markdown. */
+const LINK_ADDRESS = /^ {0,3}\[([^\]]+)\]:\s*<?(https?:[^\s>]+)>?.*$/gm;
+const isMarkdown = text => !/<\/[a-z][a-z0-9]*\s*>|<br\s*\/?>/i.test(text)
+  && (/^\s*#{1,6}\s/.test(text) || text.search(LINK_ADDRESS) >= 0);
+
+const articleHtml = ({ title = '', content = '' }) => {
+  if (!content || !isMarkdown(content)) return content;
+  const addresses = new Map();
+  const text = content
+    .replace(LINK_ADDRESS, (_, id, url) => { addresses.set(id, url); return ''; })
+    .replace(/\]\[([^\]]+)\]/g, (mark, id) => (addresses.has(id) ? `](${addresses.get(id)})` : mark))
+    // Converters leave the space inside the mark: "people _are _working".
+    .replace(/(^|[\s—(])(_|\*\*)(\S[^_*\n]*?) \2(?=\S)/gm, '$1$2$3$2 ')
+    // A picture inside a link goes with its link.
+    .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, '');
+  const page = parseMarkdownNote({ text, title: title || 'Untitled' });
+  const [first] = page.blocks;
+  const repeatsTitle = first.type === 'heading' && first.text === title;
+  // Blocks stay a line apart, so a passage kept across two is still found.
+  return page.content
+    .replace(repeatsTitle ? /^<h\d>.*?<\/h\d>/ : '', '')
+    .replace(/<\/(?:p|h\d|li|ul|blockquote|pre)>|<hr>/g, '$&\n');
 };
 
 /* ---------- A saved email ---------- */
@@ -768,6 +795,7 @@ module.exports = {
   BOOK,
   BOOK_URL,
   FORMAT_LABELS,
+  articleHtml,
   bookSource,
   detectFormat,
   parseAppleBooksExcerpts,
