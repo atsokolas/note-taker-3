@@ -4,13 +4,14 @@ import { useCombinedRefs } from '@dnd-kit/utilities';
 import {
   DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors
 } from '@dnd-kit/core';
+import { setArticlePlacement } from '../../api/articles';
 import { editUpNext, orderReading } from '../../api/readingRoom';
 import { readingSections } from './LibraryLinks';
 import { moveReadingItem } from './ReadingMove';
 import { useReading } from './readingModel';
 
 export function useReadingActions(onOrdered) {
-  const { list, failed, refresh, applyOrder } = useReading();
+  const { list, failed, refresh, applyOrder, applyRemoval, removed } = useReading();
   const [message, say] = useState('');
   const [busy, setBusy] = useState(false);
   const act = async (change, receipt, onSaved = refresh) => {
@@ -35,7 +36,16 @@ export function useReadingActions(onOrdered) {
     onOrdered?.();
   };
   const queue = {
-    fixed, agent,
+    fixed, agent, removed,
+    remove: item => act(
+      () => moveReadingItem(item, 'stream'),
+      'Removed from Up next.',
+      articleId => applyRemoval(item, articleId)
+    ),
+    addBack: () => act(
+      () => setArticlePlacement(removed.articleId, 'later', removed.item.reason),
+      'Added back to Up next.'
+    ),
     pin: item => act(
       () => editUpNext(version, { pin: item.id }),
       fixed.has(item.id) ? 'Unpinned.' : 'Pinned. Your agent will keep this spot.',

@@ -249,6 +249,85 @@ describe('Home', () => {
     expect(orderReading).toHaveBeenCalledWith('next', ['a', 'b', 'c'], 0);
   });
 
+  it('removes a pinned preview without changing the order or reloading, then adds it back', async () => {
+    const list = {
+      reading: [{ id: 'a', title: 'Current' }], saw: [],
+      next: [{ id: 'b', title: 'Brief', reason: 'For the weekend' }, { id: 'c', title: 'Long' }],
+      upNext: { version: 3, pins: ['b'], canUndo: true, agent: 'Muse' }
+    };
+    getReadingList.mockResolvedValue(list);
+    renderHome();
+    await screen.findByText('Muse arranged Up next');
+    expect(screen.queryByRole('button', { name: 'Remove Current from Up next' })).toBeNull();
+    click('Remove Brief from Up next');
+    await screen.findByText('Removed from Up next.');
+    expect(screen.queryByText('Brief')).toBeNull();
+    expect(screen.getByText('Long')).toBeVisible();
+    expect(setArticlePlacement).toHaveBeenCalledWith('b', 'stream');
+    expect(getReadingList).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Undo')).toBeNull();
+    click('Add back');
+    await screen.findByText('Brief');
+    expect(setArticlePlacement).toHaveBeenLastCalledWith('b', 'later', 'For the weekend');
+    expect(editUpNext).not.toHaveBeenCalled();
+    expect(orderReading).not.toHaveBeenCalled();
+    expect(screen.getByText('Muse arranged Up next')).toBeVisible();
+  });
+
+  it('keeps Add back available when removing the only featured title', async () => {
+    readHome.mockResolvedValue({ kept: [], shortReads: [] });
+    getReadingList.mockResolvedValue({ reading: [], next: [{ id: 'a', title: 'Only' }], saw: [] });
+    renderHome();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Only from Up next' }));
+    expect(await screen.findByText('Add back')).toBeVisible();
+    expect(screen.queryByText('Only')).toBeNull();
+    click('Add back');
+    await screen.findByText('Only');
+  });
+
+  it('removes the current essay from Edit using its article ID and keeps the writer', async () => {
+    const writer = { _id: 'w', name: 'Writer', count: 3, current: { number: 1, articleId: 'essay' } };
+    getReadingList.mockResolvedValue({
+      reading: [], next: [{ id: 'w', writer, title: 'Essay' }, { id: 'b', title: 'Other' }], saw: []
+    });
+    renderHome();
+    await screen.findByText('Essay');
+    click('Edit');
+    click('Remove Essay from Up next');
+    await screen.findByText('Removed from Up next.');
+    expect(setArticlePlacement).toHaveBeenCalledWith('essay', 'stream');
+    expect(screen.queryByText('Essay')).toBeNull();
+    expect(screen.getByText('Done')).toBeVisible();
+    click('Add back');
+    await screen.findByText('Essay');
+    expect(setArticlePlacement).toHaveBeenLastCalledWith('essay', 'later', undefined);
+  });
+
+  it('ignores a focus refresh that started before a removal', async () => {
+    const initial = { reading: [], next: [{ id: 'a', title: 'Only' }], saw: [], upNext: { version: 2 } };
+    let finish;
+    getReadingList.mockResolvedValueOnce(initial).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    renderHome();
+    await screen.findByText('Only');
+    fireEvent.focus(window);
+    await waitFor(() => expect(getReadingList).toHaveBeenCalledTimes(2));
+    click('Remove Only from Up next');
+    await screen.findByText('Add back');
+    await act(async () => finish(initial));
+    expect(screen.queryByText('Only')).toBeNull();
+    expect(screen.getByText('Add back')).toBeVisible();
+  });
+
+  it('leaves the title available if removal fails', async () => {
+    getReadingList.mockResolvedValue({ reading: [], next: [{ id: 'a', title: 'Only' }], saw: [] });
+    setArticlePlacement.mockRejectedValueOnce(new Error('offline'));
+    renderHome();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Only from Up next' }));
+    await screen.findByText('That change didn’t save. Try again.');
+    expect(screen.getByText('Only')).toBeVisible();
+    expect(screen.queryByText('Add back')).toBeNull();
+  });
+
   it('pins an article without refetching and sends the new version on the next move', async () => {
     const next = ['One', 'Two'].map(title => ({ id: title, title }));
     getReadingList.mockResolvedValue({ reading: [], next, saw: [], upNext: { version: 3 } });
