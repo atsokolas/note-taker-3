@@ -3,6 +3,7 @@ const express = require('express');
 const buildUiTourRouter = ({
   mongoose,
   authenticateToken,
+  ownDesktop = authenticateToken,
   UiSettings,
   TourState,
   normalizeUiSettingsScope,
@@ -26,7 +27,7 @@ const buildUiTourRouter = ({
 }) => {
   const router = express.Router();
 
-  router.get('/api/ui-settings', authenticateToken, async (req, res) => {
+  router.get('/api/ui-settings', ownDesktop, async (req, res) => {
     try {
       const userId = req.user.id;
       const scope = normalizeUiSettingsScope(req.query.workspaceType, req.query.workspaceId);

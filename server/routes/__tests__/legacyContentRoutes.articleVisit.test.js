@@ -73,4 +73,9 @@ describe('opening an article stamps the visit', () => {
     const { body } = await openArticle({ lastOpenedAt: opened });
     expect(body.lastVisitAt).toBe(opened);
   });
+
+  test('a piece saved as raw Markdown is served as a page', async () => {
+    const { body } = await openArticle({ content: '### Essay\n\nIt **matters**.' });
+    expect(body.content).toBe('<p>It <strong>matters</strong>.</p>\n');
+  });
 });
