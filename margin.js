@@ -421,7 +421,45 @@
 
   /* Talking to the save card */
 
+  // The active X conversation is a virtual list. Keep the visible run of
+  // posts by this author around the selected permalink, stopping at replies,
+  // ads and gaps. Never sweep the sidebar or the recommended timeline.
+  const readConversation = () => {
+    const target = location.pathname.match(/^\/\w+\/status\/(\d+)/)?.[1];
+    if (!target) return null;
+    const thread = [...document.querySelectorAll('main [data-testid="primaryColumn"] article[data-testid="tweet"]')];
+    const path = row => row.querySelector('time')?.closest('a')?.pathname.match(/^\/(\w+)\/status\/(\d+)/);
+    const focus = thread.findIndex(row => path(row)?.[2] === target);
+    if (focus < 0 || thread[focus].querySelector('[data-testid="twitterArticleReadView"]')) return null;
+    const handle = path(thread[focus])[1];
+    const sameAuthor = row => row && row.closest('section') === thread[focus].closest('section')
+      && path(row)?.[1] === handle;
+    let start = focus;
+    while (sameAuthor(thread[start - 1])) start--;
+    const cards = [];
+    for (let i = start; sameAuthor(thread[i]); i++) {
+      const row = thread[i];
+      const text = row.querySelector('[data-testid="tweetText"]')?.innerText || '';
+      const photos = [...row.querySelectorAll('[data-testid="tweetPhoto"] img, video[poster]')]
+        .map(el => h('img', { src: el.poster || el.currentSrc || el.src, alt: el.alt || 'Video on X' }));
+      if (!text && !photos.length) {
+        if (i === focus) return null;
+        continue;
+      }
+      const author = row.querySelector('[data-testid="User-Name"]')?.innerText.split('\n')[0] || handle;
+      const avatar = row.querySelector('img[src*="/profile_images/"]');
+      cards.push(h('blockquote', { class: 'reader-post', cite: 'https://x.com' + path(row)[0] },
+        h('div', {}, avatar && h('img', { src: avatar.src, width: 40, height: 40 }), h('strong', {}, author), ' @' + handle),
+        h('p', {}, text), photos, h('time', {}, row.querySelector('time').innerText)).outerHTML);
+    }
+    return cards.length ? { title: document.title, author: '@' + handle, siteName: 'X', content: cards.join('\n') } : null;
+  };
+
   const readPage = () => {
+    if (/^(?:www\.|mobile\.)?(?:x|twitter)\.com$/i.test(location.hostname)) {
+      const conversation = readConversation();
+      if (conversation) return conversation;
+    }
     const parsed = new Readability(document.cloneNode(true)).parse();
     if (!parsed?.content) return null;
     const meta = selector => document.querySelector(selector)?.getAttribute('content') || '';

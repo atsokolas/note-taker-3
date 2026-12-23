@@ -357,6 +357,26 @@ const shot = async (page, name) => {
     assert.strictEqual(calls.filter(call => call === 'POST /save-article').length, saves + 1);
     await card.close();
 
+    // Run the packed content script on a local conversation fixture.
+    const thread = await context.newPage();
+    const tweet = (handle, number, message) => `<article data-testid="tweet">
+      <a href="/${handle}/status/${number}"><time>Today</time></a>
+      <div data-testid="tweetText">${message}</div></article>`;
+    await thread.route('https://x.com/**', route => route.fulfill({ contentType: 'text/html',
+      body: `<main><div data-testid="primaryColumn"><section>
+        ${tweet('ann', 1, 'First')}${tweet('ann', 2, 'Second &lt;example&gt;')}${tweet('ann', 3, 'Third')}
+        ${tweet('bob', 4, 'Reply')}${tweet('ann', 5, 'Other conversation')}
+      </section></div></main>` }));
+    await thread.goto('https://x.com/ann/status/2');
+    await thread.evaluate(() => {
+      window.chrome.runtime = { onMessage: { addListener: fn => { window.read = fn; } } };
+    });
+    await thread.addScriptTag({ path: path.join(dir, 'margin.js') });
+    const captured = await thread.evaluate(() => new Promise(resolve => window.read({ type: 'read' }, {}, resolve)));
+    assert.match(captured.content, /First[\s\S]*Second &lt;example&gt;[\s\S]*Third/);
+    assert.doesNotMatch(captured.content, /Reply|Other conversation/);
+    await thread.close();
+
     assert.deepStrictEqual(errors, [], 'no script errors in the popup or the worker');
     console.log(`Extension smoke passed (${calls.length} API calls).`);
   } catch (error) {
