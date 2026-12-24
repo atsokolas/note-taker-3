@@ -25,7 +25,7 @@ html[data-app-entry] #root > #public-site { display: none; }
   --section: clamp(56px, 8vw, 104px);
 }
 #public-site *, #public-site *::before, #public-site *::after { box-sizing: border-box; }
-#public-site { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.55 var(--sans); }
+#public-site { flex: 1; min-width: 0; margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.55 var(--sans); }
 #public-site h1, #public-site h2, #public-site h3, #public-site p, #public-site figure, #public-site dl, #public-site dd { margin: 0; }
 #public-site h1, #public-site h2, #public-site h3 { font-family: var(--serif); font-weight: 460; letter-spacing: -.032em; }
 #public-site h1 { font-size: clamp(3.65rem, 7.2vw, 7.2rem); line-height: .91; text-wrap: balance; }
