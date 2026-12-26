@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.noeis",
   "name": "Noeis",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": "atsokolas",
   "license": "ISC",
   "description": "Open Reading now and Up next in a tiled window, save links and highlighted text, and search your Library, Wiki and views",

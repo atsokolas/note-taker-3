@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Commons as Commons
 import "Model.js" as Model
 
 // Noeis for the whole shell, once: the connection, the one door to the API,
@@ -18,6 +19,15 @@ Item {
   id: root
 
   property var shell: null
+
+  // What the plugin says, in the language picked under Setup. A catalog's keys
+  // are the English, as in the Noeis app's, so English needs no catalog.
+  readonly property Commons.Translations strings: Commons.Translations { directory: Qt.resolvedUrl("i18n") }
+  function problem(status, reply, action) { return Model.problem(strings, status, reply, action) }
+  function receipt(reply) {
+    return Model.saveReceipt(reply, strings, function(day) { return new Date(day).toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat) })
+  }
+
   // The bar widget's settings, handed over by the widget.
   property var settings: ({})
 
@@ -173,9 +183,9 @@ Item {
     var seq = ++readingSeq
     request("GET", "/api/library/reading/desktop", null, function(status, reply) {
       if (seq !== root.readingSeq || status !== 200 || !reply) return
-      root.reading = Model.readingRows(reply)
+      root.reading = Model.readingRows(reply, root.strings)
       root.readingTotal = Number(reply.total || 0)
-      root.tonight = Model.tonight(root.reading, reply.shortMinutes)
+      root.tonight = Model.tonight(root.reading, reply.shortMinutes, root.strings)
       if (then) then()
     })
   }
@@ -187,18 +197,18 @@ Item {
       if (saved) {
         root.lastSaved = url
       }
-      done(saved, saved ? Model.saveReceipt(reply) : Model.problem(status, reply, "save"), saved ? reply.article._id : "")
+      done(saved, saved ? receipt(reply) : problem(status, reply, "save"), saved ? reply.article._id : "")
     })
   }
 
   // Text from anywhere lands in the Library as a source of its own, and the
   // notification opens it in the reading window.
   function bring(text, nothing) {
-    if (!signedIn) return notify(Model.problem(401), connectAgain, true)
+    if (!signedIn) return notify(problem(401), connectAgain, true)
     if (!text.trim()) return notify(nothing, null, true)
     request("POST", "/api/import/text", { text: text }, function(status, reply) {
       var saved = (status === 200 || status === 201) && reply && reply.article
-      root.told(saved, saved ? Model.saveReceipt(reply) : Model.problem(status, reply, "bring"), saved ? reply.article._id : "")
+      root.told(saved, saved ? receipt(reply) : problem(status, reply, "bring"), saved ? reply.article._id : "")
     })
   }
 
@@ -206,7 +216,7 @@ Item {
 
   // A link saved without opening anything, answered by a notification.
   function saveQuietly(text, nothing) {
-    if (!signedIn) return notify(Model.problem(401), connectAgain, true)
+    if (!signedIn) return notify(problem(401), connectAgain, true)
     var link = Model.linkFrom(text.slice(0, 2048))
     if (link) save(link, told)
     else notify(nothing, null, true)
@@ -238,7 +248,7 @@ Item {
       waitForEnd: true
       onStreamFinished: if (text) root.bring(text, "")
     }
-    onExited: function(code) { if (code !== 0) root.notify("No text could be read there.", null, true) }
+    onExited: function(code) { if (code !== 0) root.notify(root.strings.t("No text could be read there."), null, true) }
   }
 
   IpcHandler {
@@ -252,18 +262,18 @@ Item {
       if (root.signedIn && root.dayRow && root.dayRow.highlight === id) root.read([root.dayRow], 0)
     }
 
-    function save(url: string): void { root.saveQuietly(url, "That is not a link Noeis can save.") }
+    function save(url: string): void { root.saveQuietly(url, root.strings.t("That is not a link Noeis can save.")) }
 
     function saveClipboard(): void {
-      root.paste(false, function(text) { root.saveQuietly(text, "There is no link on your clipboard to save.") })
+      root.paste(false, function(text) { root.saveQuietly(text, root.strings.t("That is not a link Noeis can save.")) })
     }
 
     function saveSelection(): void {
-      root.paste(true, function(text) { root.bring(text, "Highlight some text first, then save it.") })
+      root.paste(true, function(text) { root.bring(text, root.strings.t("Highlight some text first, then save it.")) })
     }
 
     function saveScreenText(): void {
-      if (!root.signedIn) return root.notify(Model.problem(401), root.connectAgain, true)
+      if (!root.signedIn) return root.notify(problem(401), root.connectAgain, true)
       screenTextProc.running = true
     }
   }
@@ -283,7 +293,7 @@ Item {
   function readArticle(id) { inApp(["read", String(id)], function() { reader.openArticle(id) }) }
 
   function inApp(ask, here) {
-    if (!signedIn) return notify(Model.problem(401), connectAgain, true)
+    if (!signedIn) return notify(problem(401), connectAgain, true)
     if (!ask) return here()
     var line = Model.windowAsk(ask)
     if (line) appWindow.createObject(root, { line: line, ask: ask, here: here })
@@ -365,18 +375,5 @@ Item {
       root.dayRow = day.row
       root.notify(day.text, ["omarchy-shell", "noeis", "readKept", String(day.row.highlight)], false)
     })
-  }
-
-  // ---- The theme's palette, read from colors.toml and kept current: the
-  //      shell's Color singleton is not visible to plugins.
-  property var palette: Model.TOKYO_NIGHT
-
-  FileView {
-    path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/omarchy/current/theme/colors.toml"
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: root.palette = Model.parseColors(text())
-    onLoadFailed: root.palette = Model.TOKYO_NIGHT
   }
 }

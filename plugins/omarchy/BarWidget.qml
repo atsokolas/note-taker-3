@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // The Noeis mark in the bar, and the host for the panel under it. A click
@@ -73,15 +74,15 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    labelText: root.waiting ? String(root.waiting) : ""
+    labelText: root.waiting ? Commons.I18n.formatNumber(root.waiting) : ""
     tooltipText: root.opened ? "" : root.service && root.service.tonight ? root.service.tonight.text
-      : root.waiting ? "Noeis · " + root.waiting + " on your reading list" : "Noeis"
+      : root.waiting ? "Noeis  ·  " + root.service.strings.t("Reading") + "  ·  " + Commons.I18n.formatNumber(root.waiting) : "Noeis"
     iconComponent: Component {
       Item {
         NoeisMark {
           anchors.centerIn: parent
           size: Math.round(Style.bar.iconCanvas * 0.95)
-          color: root.service && root.service.tonight ? root.service.palette.accent : button.foreground
+          color: root.service && root.service.tonight ? Commons.Color.accent : button.foreground
         }
       }
     }

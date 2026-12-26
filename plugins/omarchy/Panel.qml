@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -35,6 +36,8 @@ Panel {
   readonly property string words: link ? "" : query.trim()
   property bool fromClipboard: false
 
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
   property var results: []
   readonly property var reading: service ? Model.panelRows(service.reading) : []
   // What the list shows: what a search found, or with nothing typed, the reading list.
@@ -48,8 +51,7 @@ Panel {
   property bool lineIsProblem: false
   property string lineId: ""
 
-  readonly property var palette: service ? service.palette : Model.TOKYO_NIGHT
-  readonly property color foreground: palette.foreground
+  readonly property color foreground: Commons.Color.popups.text
   readonly property real muted: 0.62
 
   function open() {
@@ -97,14 +99,14 @@ Panel {
   function connect() {
     if (busy || !service) return
     busy = true
-    say("Opening noeis.io to approve…")
+    say(strings.t("Opening…"))
     service.request("POST", "/api/agent-connect/sessions", { runtime: "omarchy", label: "Omarchy desktop",
       scopes: ["read", "capture"], appUrl: service.appUrl }, function(status, reply) {
       busy = false
       var approve = Model.httpsOr(reply && reply.authorizeUrl, "")
-      if (status !== 201 || !approve) return say(Model.problem(status, reply, "connect"), true)
+      if (status !== 201 || !approve) return say(service.problem(status, reply, "connect"), true)
       root.connection = { id: reply.session.sessionId, poll: reply.pollSecret, code: reply.session.deviceCode }
-      say("Approve Noeis for this desktop in your browser. Its code is " + reply.session.deviceCode + ".")
+      say(strings.t("Approve Noeis for this desktop in your browser. Its code is %1.").arg(reply.session.deviceCode))
       Qt.openUrlExternally(approve)
       waiting.interval = Math.max(1, Number(reply.pollIntervalSec || 2)) * 1000
       waiting.start()
@@ -129,7 +131,7 @@ Panel {
         } else if (status !== 200 || state === "expired" || state === "cancelled") {
           waiting.stop()
           root.connection = null
-          root.say(Model.problem(status === 200 ? 410 : status, reply, "connect"), true)
+          root.say(service.problem(status === 200 ? 410 : status, reply, "connect"), true)
         }
       })
     }
@@ -139,7 +141,7 @@ Panel {
   function save(url) {
     if (busy || !url) return
     busy = true
-    say("Reading the page…")
+    say(strings.t("Opening…"))
     service.save(url, function(saved, text, id) {
       busy = false
       if (saved) field.text = ""
@@ -185,9 +187,9 @@ Panel {
       if (seq !== root.searchSeq) return
       answers[side] = { status: status, reply: reply }
       if (!answers.library || !answers.wiki) return
-      var rows = Model.answered(Model.onHand(service.reading, q), Model.searchResults(found(answers.library), found(answers.wiki), 8), 8)
+      var rows = Model.answered(Model.onHand(service.reading, q), Model.searchResults(found(answers.library), found(answers.wiki), 8, strings), 8)
       var failed = [answers.library, answers.wiki].filter(function(a) { return a.status !== 200 && a.status !== 401 })[0]
-      if (failed && !rows.length) return say(Model.problem(failed.status, failed.reply, "search"), true)
+      if (failed && !rows.length) return say(service.problem(failed.status, failed.reply, "search"), true)
       if (!failed) root.remembered[q] = rows
       root.results = rows
       root.searched = q
@@ -251,7 +253,7 @@ Panel {
           id: field
           width: parent.width
           foreground: root.foreground
-          placeholderText: "Paste a link, or search what you keep"
+          placeholderText: strings.t("Paste a link, or search what you keep")
           enabled: !root.busy
           inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
           // A receipt answers the last thing typed, so the next one clears it.
@@ -271,9 +273,9 @@ Panel {
 
         Note {
           text: root.line !== "" ? root.line
-            : root.link ? (root.fromClipboard ? "From your clipboard. Enter saves it to Inbox." : "Enter saves it to Inbox.")
-            : root.searched !== "" && root.searched === root.words && root.results.length === 0 ? "Nothing you keep matches that."
-            : root.query === "" && root.service && root.service.readingTotal ? "Reading  ·  " + root.service.readingTotal
+            : root.link ? (root.fromClipboard ? strings.t("From your clipboard.") + " " : "") + strings.t("Enter saves it to your Inbox.")
+            : root.searched !== "" && root.searched === root.words && root.results.length === 0 ? strings.t("Nothing you keep says that.")
+            : root.query === "" && root.service && root.service.readingTotal ? strings.t("Reading") + "  ·  " + Commons.I18n.formatNumber(root.service.readingTotal)
             : ""
           problem: root.line !== "" && root.lineIsProblem
           articleId: root.line !== "" ? root.lineId : ""
@@ -290,7 +292,7 @@ Panel {
             width: body.width
             height: rowText.implicitHeight + Style.space(10)
             radius: Style.cornerRadius
-            color: Style.controlFill(false, hot, root.foreground, root.palette.accent)
+            color: Style.controlFill(false, hot, root.foreground, Commons.Color.accent)
 
             Column {
               id: rowText
@@ -311,7 +313,7 @@ Panel {
 
               Text {
                 width: parent.width
-                text: Model.readingDetail(row.modelData)
+                text: Model.readingDetail(row.modelData, strings)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: root.foreground
@@ -341,14 +343,14 @@ Panel {
 
         Note {
           text: root.line !== "" ? root.line
-            : root.service && root.service.session.ended ? Model.problem(401)
-            : "Connect this desktop to save links and search what you keep from here."
+            : root.service && root.service.session.ended ? service.problem(401)
+            : strings.t("Connect this desktop to save links and search what you keep from here.")
           problem: root.lineIsProblem
         }
 
         Button {
           id: connectButton
-          text: root.connection ? "Open the approval page again" : "Connect in your browser"
+          text: strings.t(root.connection ? "Open the approval page again" : "Connect in your browser")
           foreground: root.foreground
           bordered: true
           focusable: true
@@ -364,13 +366,14 @@ Panel {
 
         Flow {
           id: places
+          anchors.left: parent.left
           width: parent.width - (signOut.visible ? signOut.implicitWidth + Style.space(18) : 0)
           spacing: Style.space(12)
 
           Repeater {
             model: root.signedIn
-              ? Model.PLACES.concat([["Inbox", "/library#inbox"], ["Up next", "/library#up-next"]])
-              : [["Make an account at noeis.io", "/"]]
+              ? Model.PLACES.concat([["Inbox", "/library#inbox"], [strings.t("Up next"), "/library#up-next"]])
+              : [[strings.t("Make an account at noeis.io"), "/"]]
 
             Place {
               required property var modelData
@@ -384,7 +387,7 @@ Panel {
           id: signOut
           anchors.right: parent.right
           visible: root.signedIn
-          text: "Sign out"
+          text: strings.t("Sign out")
           onClicked: root.service.signOut()
         }
       }
@@ -400,7 +403,7 @@ Panel {
     visible: text !== ""
     wrapMode: Text.Wrap
     textFormat: Text.PlainText
-    color: problem ? root.palette.urgent : root.foreground
+    color: problem ? Commons.Color.urgent : root.foreground
     opacity: problem ? 1 : root.muted
     font.family: Style.font.family
     font.pixelSize: Style.font.bodySmall
@@ -419,7 +422,7 @@ Panel {
   component Place: Text {
     signal clicked()
     textFormat: Text.PlainText
-    color: placeMouse.containsMouse ? root.palette.accent : root.foreground
+    color: placeMouse.containsMouse ? Commons.Color.accent : root.foreground
     opacity: placeMouse.containsMouse ? 1 : root.muted
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
