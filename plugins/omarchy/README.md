@@ -87,7 +87,7 @@ as your notes, Wiki pages and views.
 | `q` `Esc` | Close |
 | `?` | These keys |
 
-The window follows a theme change at once.
+The window follows a change of theme or language at once.
 
 ## The panel
 
@@ -215,11 +215,12 @@ rm -f ~/.config/noeis/omarchy.json
 | File | What it is |
 |---|---|
 | `manifest.json` | The plugin's id (`io.noeis`), kinds (`service`, `bar-widget`), entry points and settings |
-| `Service.qml` | Noeis for the whole shell: the connection, the API, the reading list, saving, `omarchy-shell noeis …`, the evening note and the day's passage, the hand-off to the app, the theme |
+| `Service.qml` | Noeis for the whole shell: the connection, the API, the reading list, saving, `omarchy-shell noeis …`, the evening note and the day's passage, the hand-off to the app |
 | `Daily.qml` | A moment once a day, at an hour on the clock |
 | `Reader.qml` | The reading window |
 | `BarWidget.qml` | The mark in the bar; hosts the panel and hands the Service its settings |
 | `Panel.qml` | The panel: connecting, the field, search results, the reading list, receipts |
+| `i18n/` | What it says, in the 49 languages Omarchy speaks besides English; English is in the code |
 | `NoeisMark.qml` | The woven N, drawn natively at bar size |
 | `Model.js` | The decisions, tested in node by `scripts/omarchy_plugin.test.js` |
 | `bin/noeis-open` | The reading window, links into Inbox, files into your Library, and noeis.io itself with `--web` |

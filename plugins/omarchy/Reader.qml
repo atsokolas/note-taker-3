@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import "Model.js" as Model
 
 // The reading window: an ordinary app window, so Hyprland tiles it beside
@@ -13,6 +14,8 @@ Scope {
   id: root
 
   property var service: null
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  readonly property bool mirrored: Commons.I18n.rightToLeft
 
   // The list being read: what a search found, or with nothing given, the
   // reading as it stands.
@@ -29,20 +32,19 @@ Scope {
   property int loadSeq: 0
 
   readonly property var keys: [
-    ["j  k", "Next and previous paragraph"],
-    ["n  p", "Next and previous piece"],
-    ["o", "Open it on noeis.io"],
+    ["j  k", strings.t("Next and previous paragraph")],
+    ["n  p", strings.t("Next and previous piece")],
+    ["o", strings.t("Open it on noeis.io")],
     ["1–3", Model.PLACES.slice(0, 3).map(function(place) { return place[0] }).join(", ")],
     ["4–6", Model.PLACES.slice(3, 6).map(function(place) { return place[0] }).join(", ")],
     ["7–9", Model.PLACES.slice(6).map(function(place) { return place[0] }).join(", ")],
-    ["q  Esc", "Close"],
-    ["?", "These keys"]
+    ["q  Esc", strings.t("Quit")],
+    ["?", strings.t("These keys")]
   ]
 
-  readonly property var palette: service ? service.palette : Model.TOKYO_NIGHT
-  readonly property color bg: palette.background
-  readonly property color fg: palette.foreground
-  readonly property color accent: palette.accent
+  readonly property color bg: Commons.Color.background
+  readonly property color fg: Commons.Color.foreground
+  readonly property color accent: Commons.Color.accent
   readonly property real muted: 0.62
 
   // Opens on `rows` at `at`; with no rows, on the reading list, staying on the
@@ -85,20 +87,20 @@ Scope {
     shown = asked
     help = false
     if (!service || !service.signedIn)
-      return line = service && service.session.ended ? Model.problem(401) : "Connect this desktop from the Noeis mark on the bar, then read here."
-    if (!asked) return line = list ? "" : "Your reading list is empty. Choose an article in your Inbox."
+      return line = service && service.session.ended ? service.problem(401) : strings.t("Connect from the Noeis mark on the bar first.")
+    if (!asked) return line = list ? "" : strings.t("Your reading list is empty. Choose an article in your Inbox.")
     if (asked.web) {
-      line = "Opened in Noeis."
+      line = "o  ·  " + strings.t("Open it on noeis.io")
       return service.visit(asked.path)
     }
-    line = "Opening…"
+    line = strings.t("Opening…")
     Model.loadPiece(asked, function(path, done) {
       root.service.request("GET", path, null, done)
     }, function(status, reply, place) {
       if (seq !== root.loadSeq) return
-      if (status !== 200 || !reply) return root.line = Model.problem(status, reply, "read")
+      if (status !== 200 || !reply) return root.line = service.problem(status, reply, "read")
       root.line = ""
-      root.piece = Model.pieceFrom(Object.assign({}, asked, { place: place }), reply)
+      root.piece = Model.pieceFrom(Object.assign({}, asked, { place: place }), reply, strings)
       root.cursor = root.piece.cursor
       Qt.callLater(root.reveal)
     })
@@ -127,7 +129,7 @@ Scope {
       delete root.writes[path]
       if (next) root.sendPlace(path, next)
       else if (status !== 200 && root.shown && Model.placePath(root.shown) === path)
-        root.line = "Could not save your place."
+        root.line = service.problem(status)
     })
   }
 
@@ -203,6 +205,8 @@ Scope {
       anchors.fill: parent
       focus: true
       Keys.onPressed: function(event) { root.key(event) }
+      LayoutMirroring.enabled: root.mirrored
+      LayoutMirroring.childrenInherit: true
 
       readonly property bool wide: width >= 760
       readonly property real gutter: Style.space(24)
@@ -211,25 +215,27 @@ Scope {
       Column {
         id: listColumn
         visible: page.wide
-        x: page.gutter
+        x: root.mirrored ? page.width - width - page.gutter : page.gutter
         y: page.gutter
         width: page.wide ? Style.space(260) : 0
         spacing: Style.space(4)
 
         Text {
-          text: root.list ? "FOUND" : "READING"
+          width: parent.width
+          text: strings.t(root.list ? "Search" : "Reading")
           textFormat: Text.PlainText
           color: root.fg
           opacity: root.muted
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
           font.letterSpacing: 1.2
+          font.capitalization: Font.AllUppercase
           bottomPadding: Style.space(6)
         }
 
         ListView {
           width: parent.width
-          height: Math.max(0, page.height - y - 2 * page.gutter)
+          height: Math.max(0, page.height - y - 2 * page.gutter - hint.height)
           clip: true
           currentIndex: root.index
           model: root.rows
@@ -240,7 +246,7 @@ Scope {
             width: listColumn.width
             height: rowText.implicitHeight + Style.space(12)
             radius: Style.cornerRadius
-            color: root.index === index ? root.palette.selection : "transparent"
+            color: root.index === index ? Style.controlFill(false, true, root.fg, root.accent) : "transparent"
 
             Column {
               id: rowText
@@ -264,7 +270,7 @@ Scope {
               Text {
                 width: parent.width
                 visible: text !== ""
-                text: Model.readingDetail(listRow.modelData)
+                text: Model.readingDetail(listRow.modelData, strings)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: root.fg
@@ -287,7 +293,9 @@ Scope {
         }
 
         Text {
-          text: "? for keys"
+          id: hint
+          width: parent.width
+          text: strings.t("? for keys")
           textFormat: Text.PlainText
           color: root.fg
           opacity: root.muted * 0.8
@@ -300,15 +308,16 @@ Scope {
       // ---- The piece.
       Flickable {
         id: flick
-        x: page.wide ? listColumn.x + listColumn.width + page.gutter : 0
-        width: page.width - x
+        readonly property real beside: page.wide ? listColumn.width + 2 * page.gutter : 0
+        x: root.mirrored ? 0 : beside
+        width: page.width - beside
         height: page.height
         contentHeight: article.y + article.height + page.gutter * 2
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
         Behavior on contentY {
-          NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+          NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
         }
 
         Column {
@@ -322,7 +331,7 @@ Scope {
           // Without the list beside it, where you are in it.
           Text {
             visible: !page.wide && root.rows.length > 0
-            text: (root.list ? "Found" : "Reading") + "  ·  " + (root.index + 1) + " of " + root.rows.length + "  ·  n and p turn"
+            text: strings.t(root.list ? "Search" : "Reading") + "  ·  " + Commons.I18n.formatNumber(root.index + 1) + " / " + Commons.I18n.formatNumber(root.rows.length) + "  ·  n  p"
             textFormat: Text.PlainText
             color: root.fg
             opacity: root.muted
@@ -430,7 +439,7 @@ Scope {
         width: sheet.implicitWidth + Style.space(40)
         height: sheet.implicitHeight + Style.space(32)
         radius: Style.cornerRadius
-        color: root.palette.selection
+        color: root.bg
         border.color: root.accent
         border.width: 1
 

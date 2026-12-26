@@ -12,6 +12,10 @@ vm.runInNewContext(
   fs.readFileSync(path.join(plugin, 'Model.js'), 'utf8').replace('.pragma library', ''),
   Model
 );
+// English needs no catalog: a string is its own key.
+const strings = { t: key => key };
+const problem = (...args) => Model.problem(strings, ...args);
+const receipt = reply => Model.saveReceipt(reply, strings, day => day.slice(0, 10));
 // Values made in the plugin's own context compare as plain JSON.
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -55,7 +59,7 @@ const results = Model.searchResults({
   { _id: 'j1', title: 'Hiring bar', judgment: { currentJudgment: 'Slope beats intercept.', status: 'monitoring' } },
   { _id: 'j2', title: 'Slope beats intercept.', judgment: { currentJudgment: 'Slope beats intercept.' } },
   { _id: 'j3', title: 'Referrals', judgment: { currentJudgment: 'Referrals hire best.', status: 'parked' } }
-], 8);
+], 8, strings);
 assert.deepStrictEqual(plain(results.map(r => [r.kind, r.id, r.title, r.detail, r.path])), [
   ['View', 'j1', 'Slope beats intercept.', 'Hiring bar', '/judgment/j1'],
   ['View', 'j2', 'Slope beats intercept.', '', '/judgment/j2'],
@@ -63,11 +67,11 @@ assert.deepStrictEqual(plain(results.map(r => [r.kind, r.id, r.title, r.detail, 
   ['Wiki', 'w1', 'Hiring', 'What we learned hiring.', '/wiki/workspace?page=w1'],
   ['Source', 'a1', 'Hiring', 'Most hiring mistakes', '/library?articleId=a1'],
   ['Passage', 'a2', 'Hire for slope.', 'Who', '/library?articleId=a2&highlightId=h1'],
-  ['Note', 'n1', 'Untitled note', 'Slow down the yes.', '/think?tab=notebook&entryId=n1']
+  ['Note', 'n1', 'Untitled', 'Slow down the yes.', '/think?tab=notebook&entryId=n1']
 ]);
-assert.strictEqual(Model.searchResults({}, null, 8).length, 0, 'nothing found is nothing shown');
-assert.strictEqual(Model.searchResults({}, { error: 'x' }, 8).length, 0, 'a refused Wiki is nothing shown');
-const crowded = Model.searchResults({ articles: Array(9).fill({ _id: 'a' }) }, [{ _id: 'j', judgment: { currentJudgment: 'A view.' } }], 8);
+assert.strictEqual(Model.searchResults({}, null, 8, strings).length, 0, 'nothing found is nothing shown');
+assert.strictEqual(Model.searchResults({}, { error: 'x' }, 8, strings).length, 0, 'a refused Wiki is nothing shown');
+const crowded = Model.searchResults({ articles: Array(9).fill({ _id: 'a' }) }, [{ _id: 'j', judgment: { currentJudgment: 'A view.' } }], 8, strings);
 assert.strictEqual(crowded.length, 8);
 assert.strictEqual(crowded[0].kind, 'View', 'a search full of sources still shows the view it touches');
 
@@ -83,32 +87,32 @@ assert.strictEqual(Model.trimmed('word '.repeat(40), 20), 'word word word word�
 assert.strictEqual(Model.trimmed('Fish &amp; chips&#8217; &mdash; &#x2019;', 40), 'Fish & chips\u2019 \u2014 \u2019', 'entities read as text');
 
 // A receipt says where the server put the piece, nothing more.
-assert.strictEqual(Model.saveReceipt({ existing: false, article: { title: 'On Slow Reading' } }),
-  'Saved to your Library: On Slow Reading');
-assert.strictEqual(Model.saveReceipt({ existing: false, article: { title: 'On Slow Reading', placement: 'later' } }),
-  'In Up next: On Slow Reading');
-assert.strictEqual(Model.saveReceipt({ existing: true, article: { title: 'On Slow Reading', createdAt: '2026-03-04T12:00:00Z', placement: 'setAside' } }),
-  'Already yours since March 4, in Up next: On Slow Reading');
-assert.strictEqual(Model.saveReceipt({ existing: true, article: {} }), 'Already yours: Untitled');
+assert.strictEqual(receipt({ existing: false, article: { title: 'On Slow Reading' } }),
+  'Saved  ·  Library  ·  On Slow Reading');
+assert.strictEqual(receipt({ existing: false, article: { title: 'On Slow Reading', placement: 'later' } }),
+  'Saved  ·  Up next  ·  On Slow Reading');
+assert.strictEqual(receipt({ existing: true, article: { title: 'On Slow Reading', createdAt: '2026-03-04T12:00:00Z', placement: 'setAside' } }),
+  'Already yours  ·  2026-03-04  ·  Up next  ·  On Slow Reading');
+assert.strictEqual(receipt({ existing: true, article: {} }), 'Already yours  ·  Library  ·  Untitled');
 
 // Failures read as sentences.
-assert.match(Model.problem(0), /could not be reached/);
-assert.strictEqual(Model.problem(410, null, 'connect'), 'That approval ran out of time. Connect again.');
-assert.strictEqual(Model.problem(401, null, 'search'), 'Noeis no longer knows this desktop. Connect again.');
-assert.match(Model.problem(422, { error: 'Could not extract readable text from that URL.' }, 'save'), /could not read that page/);
-assert.strictEqual(Model.problem(500, { error: 'Failed to perform search.' }, 'search'), 'Failed to perform search.');
-assert.strictEqual(Model.problem(503, null, 'search'), 'That did not work just now. Try it again.');
+assert.match(problem(0), /could not be reached/);
+assert.strictEqual(problem(410, null, 'connect'), 'That approval ran out of time. Connect again.');
+assert.strictEqual(problem(401, null, 'search'), 'Noeis no longer knows this desktop. Connect from the Noeis mark on the bar.');
+assert.match(problem(422, { error: 'Could not extract readable text from that URL.' }, 'save'), /could not read that page/);
+assert.strictEqual(problem(500, { error: 'Failed to perform search.' }, 'search'), 'Failed to perform search.');
+assert.strictEqual(problem(503, null, 'search'), 'That did not work just now. Try it again.');
 
-assert.equal(Model.saveReceipt({ article: { title: 'New', placement: 'stream' } }), 'In your Inbox: New');
+assert.equal(receipt({ article: { title: 'New', placement: 'stream' } }), 'Saved  ·  Inbox  ·  New');
 const reading = Model.readingRows({ items: [
   { _id: 'a1', title: 'The slow web', section: 'reading', author: 'Stratechery', minutes: 40, ratio: .25 },
   { _id: 'a2', title: '', author: 'Robin Sloan', section: 'next', minutes: 6 },
   { _id: 'a3', title: 'Notes on craft', section: 'next', minutes: 12 },
   { _id: 'w', section: 'next', kind: 'writer' }, { _id: 'b', section: 'next', kind: 'book' }
-] });
-assert.equal(Model.readingDetail(reading[0]), 'Reading now  ·  Stratechery  ·  40 min left');
-assert.equal(Model.readingDetail(reading[1]), 'Up next  ·  Robin Sloan  ·  6 min');
-assert.deepEqual(plain(Model.readingRows(null)), []);
+] }, strings);
+assert.equal(Model.readingDetail(reading[0], strings), 'Reading now  ·  Stratechery  ·  40 min left');
+assert.equal(Model.readingDetail(reading[1], strings), 'Up next  ·  Robin Sloan  ·  6 min');
+assert.deepEqual(plain(Model.readingRows(null, strings)), []);
 assert.equal(reading[3].path, '/library/writers/w?open=next');
 assert.equal(reading[4].path, '/books/b');
 assert.equal(Model.appAsk(reading[3]), null);
@@ -116,8 +120,8 @@ assert.equal(Model.appAsk(reading[4]), null);
 assert.deepEqual(plain(Model.appAsk(reading[1])), ['read', 'a2']);
 assert.deepEqual(plain(Model.panelRows(Array(8).fill(reading[0]).concat(reading.slice(1))).map(row => row.id)),
   ['a1','a1','a1','a2','a3','w']);
-assert.equal(Model.tonight(reading, 15).id, 'a2');
-assert.equal(Model.tonight(reading, 5), null);
+assert.equal(Model.tonight(reading, 15, strings).id, 'a2');
+assert.equal(Model.tonight(reading, 5, strings), null);
 const evening = new Date(2026, 9, 19, 19, 30).getTime();
 assert.strictEqual(Model.untilHour(20, evening), 30 * 60000);
 assert.strictEqual(Model.untilHour(19, evening), 23.5 * 3600000, 'an hour gone comes round tomorrow');
@@ -143,7 +147,7 @@ assert.deepStrictEqual(plain(results.map(r => Model.pieceSource(r))), [
   '/api/wiki/pages/j1?reader=1', '/api/wiki/pages/j2?reader=1', '/api/wiki/pages/j3?reader=1', '/api/wiki/pages/w1?reader=1',
   '/articles/a1', '/articles/a2', '/api/notebook/n1'
 ]);
-const passage = Model.pieceFrom(results[5], { title: 'Who', author: 'Essays', content: '<p>Intro.</p><p>Then: Hire for slope. Always.</p>' });
+const passage = Model.pieceFrom(results[5], { title: 'Who', author: 'Essays', content: '<p>Intro.</p><p>Then: Hire for slope. Always.</p>' }, strings);
 assert.deepStrictEqual(plain(passage), { title: 'Who', byline: 'Essays', cursor: 1,
   blocks: [{ kind: 'paragraph', text: 'Intro.' }, { kind: 'paragraph', text: 'Then: Hire for slope. Always.' }] },
   'a passage opens at the paragraph that holds it');
@@ -166,13 +170,13 @@ assert.strictEqual(Model.dayPassage({ dailyRandomHighlights: [{ articleId: 'a1',
 assert.strictEqual(Model.dayPassage({ dailyRandomHighlights: {} }), null);
 const resume = { ...reading[0], place: { text: 'Once more.', ratio: .75 } };
 const repeated = { content: '<p>Once more.</p><p>In between.</p><p>Once more.</p>' };
-const blocks = Model.pieceFrom(resume, repeated).blocks;
+const blocks = Model.pieceFrom(resume, repeated, strings).blocks;
 const saved = Model.readingPlace(blocks, 2);
 assert.equal(saved.anchor.text, 'Once more.');
-assert.equal(Model.pieceFrom({ ...resume, place: { text: saved.anchor.text, ratio: saved.ratio } }, repeated).cursor, 2);
-assert.strictEqual(Model.pieceFrom(resume, repeated).cursor, 2);
-assert.strictEqual(Model.pieceFrom({ ...resume, passage: 'In between.' }, repeated).cursor, 1);
-assert.strictEqual(Model.pieceFrom({ ...resume, place: { text: 'gone', ratio: 0.5 } }, repeated).cursor, 1);
+assert.equal(Model.pieceFrom({ ...resume, place: { text: saved.anchor.text, ratio: saved.ratio } }, repeated, strings).cursor, 2);
+assert.strictEqual(Model.pieceFrom(resume, repeated, strings).cursor, 2);
+assert.strictEqual(Model.pieceFrom({ ...resume, passage: 'In between.' }, repeated, strings).cursor, 1);
+assert.strictEqual(Model.pieceFrom({ ...resume, place: { text: 'gone', ratio: 0.5 } }, repeated, strings).cursor, 1);
 // Both requests start immediately. Resume only once, in either response order.
 for (const order of ['body first', 'place first', 'place unavailable', 'passage']) {
   const requests = new Map(), outcomes = [];
@@ -200,31 +204,26 @@ const view = Model.pieceFrom(results[0], { title: 'Hiring bar', judgment: { curr
   body: { type: 'doc', content: [
     { type: 'heading', content: [{ type: 'text', text: 'Why' }] },
     { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Growth ' }, { type: 'text', text: 'compounds' }] }] }] }
-  ] } });
+  ] } }, strings);
 assert.deepStrictEqual(plain(view.blocks), [
   { kind: 'quote', text: 'Slope beats intercept.' }, { kind: 'heading', text: 'Why' }, { kind: 'item', text: 'Growth compounds' }
 ], 'a view leads with what you hold');
 assert.deepStrictEqual(plain(Model.pieceFrom(results[6], { title: 'Hiring', blocks: [
   { type: 'heading', text: 'Yes' }, { type: 'highlight_embed', text: 'Hire for slope.' }, { type: 'paragraph', text: '' }
-] }).blocks), [{ kind: 'heading', text: 'Yes' }, { kind: 'quote', text: 'Hire for slope.' }]);
-
-// The theme, or Tokyo Night until there is one.
-assert.deepStrictEqual(plain(Model.parseColors('accent = "#7AA2F7"\nbackground = "#1a1b26"\nforeground = "#a9b1d6"\nred = "#f7768e"')),
-  { background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', selection: '#1a1b26', urgent: '#f7768e' });
-assert.strictEqual(Model.parseColors(''), Model.TOKYO_NIGHT);
+] }, strings).blocks), [{ kind: 'heading', text: 'Yes' }, { kind: 'quote', text: 'Hire for slope.' }]);
 
 // What the server sends is shown as typed: control and direction-override
 // characters gone, titles and paragraphs clipped, markup read as text.
-const loud = Model.readingRows({ items: [{ _id: 'x', title: 'On\u202e Slow\u0007 Reading\n' + 'very '.repeat(200), author: 'Essays\u0000' }] })[0];
+const loud = Model.readingRows({ items: [{ _id: 'x', title: 'On\u202e Slow\u0007 Reading\n' + 'very '.repeat(200), author: 'Essays\u0000' }] }, strings)[0];
 assert.ok(loud.title.startsWith('On Slow Reading very'), 'controls become spaces');
 assert.ok(loud.title.length <= Model.TITLE_CHARS + 1 && loud.title.endsWith('…'), 'a long title is clipped');
 assert.strictEqual(loud.detail, 'Essays');
 assert.deepStrictEqual(plain(Model.blocksOf('<p>Look<img src="https://example.com/x.png">here</p><p>&lt;img src=x&gt;</p>')).map(b => b.text),
   ['Look here', '<img src=x>'], 'an image is dropped, and markup written as text stays text');
-const long = Model.pieceFrom({ kind: 'Source', id: 'a' }, { title: 'A', content: '<p>' + 'word '.repeat(10000) + '</p>' + '<p>x</p>'.repeat(Model.MAX_BLOCKS + 5) });
+const long = Model.pieceFrom({ kind: 'Source', id: 'a' }, { title: 'A', content: '<p>' + 'word '.repeat(10000) + '</p>' + '<p>x</p>'.repeat(Model.MAX_BLOCKS + 5) }, strings);
 assert.ok(long.blocks[0].text.length <= Model.BLOCK_CHARS + 1, 'a paragraph is clipped');
 assert.strictEqual(long.blocks.length, Model.MAX_BLOCKS, 'a piece is clipped');
-assert.strictEqual(Model.problem(500, { error: '<b>x</b>\u0007'.repeat(100) }).length <= Model.TITLE_CHARS + 1, true, 'a server error is clipped');
+assert.strictEqual(problem(500, { error: '<b>x</b>\u0007'.repeat(100) }).length <= Model.TITLE_CHARS + 1, true, 'a server error is clipped');
 assert.strictEqual(Model.escaped('Fish & <b>chips</b>'), 'Fish &amp; &lt;b&gt;chips&lt;/b&gt;', 'a notification body reads as typed');
 
 // Only https leaves the machine.
@@ -239,14 +238,29 @@ assert.strictEqual(manifest.barWidget.defaults.passage, false, 'desktop passage 
 for (const entry of Object.values(manifest.entryPoints)) assert.ok(fs.existsSync(path.join(plugin, entry)), `${entry} exists`);
 for (const field of manifest.barWidget.schema) assert.strictEqual(manifest.barWidget.defaults[field.key], field.defaultValue, `${field.key} has one default`);
 
-// House rules for the QML: the shell's Color singleton is undefined in
-// plugins (colours come from the Service's palette), and a property an Item
-// already has cannot be declared again.
+// House rules for the QML: Omarchy's colours are read as Commons.Color, since
+// QtQuick has a Color of its own, and a property an Item already has cannot
+// be declared again.
 const read = file => fs.readFileSync(path.join(plugin, file), 'utf8');
 const qml = fs.readdirSync(plugin).filter(file => file.endsWith('.qml'));
 for (const file of qml) {
-  assert.doesNotMatch(read(file), /\bColor\./, `${file} takes its colours from the palette`);
+  assert.doesNotMatch(read(file), /(?<!Commons\.)\bColor\./, `${file} names whose colours it takes`);
   assert.doesNotMatch(read(file), /property \w+ (data|top|state|enabled|visible|width|height|children)\b/, `${file} redeclares no Item property`);
+}
+
+// Whatever the plugin says is in every catalog, and nothing else is.
+{
+  const said = new Set(['Reading now', 'Up next', 'View', 'Source', 'Passage', 'Note']);
+  for (const file of [...qml, 'Model.js'])
+    for (const [, call] of read(file).matchAll(/strings\.t\(((?:"[^"]*"|[^()"])*)\)/g))
+      for (const [, key] of call.matchAll(/"([^"]*)"/g)) said.add(key);
+  const catalogs = fs.readdirSync(path.join(plugin, 'i18n'));
+  assert.strictEqual(catalogs.length, 49);
+  for (const file of catalogs) {
+    const catalog = JSON.parse(read('i18n/' + file));
+    assert.deepStrictEqual(Object.keys(catalog).sort(), [...said].sort(), file);
+    for (const [key, value] of Object.entries(catalog)) assert.strictEqual(value.includes('%1'), key.includes('%1'), `${file}: ${key}`);
+  }
 }
 
 // The plain-text contract: every Text sets PlainText, so nothing the server
@@ -300,10 +314,10 @@ assert.match(read('Service.qml'), /umask 077 [^\n]*chmod 700 [^\n]*mktemp [^\n]*
 {
   const handoff = read('Service.qml').match(/function inApp\(ask, here\) \{[\s\S]*?\n  \}/)[0];
   const actions = [];
-  const context = { signedIn: false, Model, connectAgain: ['connect'], notify: (...args) => actions.push(args) };
+  const context = { signedIn: false, problem, connectAgain: ['connect'], notify: (...args) => actions.push(args) };
   const open = vm.runInNewContext('(' + handoff + ')', context);
   for (const ask of [['open'], ['read', 'a1'], null]) open(ask, () => assert.fail('signed-out fallback'));
-  assert.deepStrictEqual(actions, Array(3).fill([Model.problem(401), ['connect'], true]));
+  assert.deepStrictEqual(actions, Array(3).fill([problem(401), ['connect'], true]));
 }
 
 // noeis-open hands the app to omarchy-launch-or-focus, which evals it: the app
