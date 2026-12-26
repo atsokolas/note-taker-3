@@ -1,0 +1,99 @@
+/* The sealed guess: a slip tied with one thread at the foot of the piece.
+   Guesses are pencil (soft italic), your marks stay ink. */
+.sealed-guess {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  margin: 32px 0 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--noeis-rule);
+  color: var(--text-secondary);
+  font: 0.9rem/1.5 var(--font-sans);
+}
+
+.sealed-guess p { margin: 0; }
+
+.sealed-guess strong {
+  display: block;
+  color: var(--text-primary);
+  font: 400 1.08rem/1.4 var(--font-serif);
+}
+
+.sealed-guess__knot {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* The slip, and the thread crossed over it. */
+.sealed-guess__knot span {
+  position: absolute;
+  inset: 8px 6px;
+  border: 1px solid var(--noeis-rule-strong);
+  transition: transform var(--noeis-motion-deliberate) var(--noeis-ease-standard);
+}
+
+.sealed-guess__knot::before,
+.sealed-guess__knot::after {
+  content: '';
+  position: absolute;
+  background: var(--noeis-danger);
+  transition: transform var(--noeis-motion-deliberate) var(--noeis-ease-standard), opacity var(--noeis-motion-deliberate);
+}
+
+.sealed-guess__knot::before { left: -4px; right: -4px; top: 27px; height: 2px; }
+.sealed-guess__knot::after { left: 46px; top: -2px; bottom: -2px; width: 2px; }
+.sealed-guess.is-open .sealed-guess__knot span { transform: rotate(-3deg); }
+.sealed-guess.is-open .sealed-guess__knot::before { transform: rotate(-18deg) translateX(-10px); opacity: 0.3; }
+.sealed-guess.is-open .sealed-guess__knot::after { transform: translateY(-14px) rotate(10deg); opacity: 0; }
+.sealed-guess__knot:focus-visible { outline: 2px solid var(--noeis-focus); outline-offset: 3px; }
+
+.sealed-guess__break {
+  flex: none;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.sealed-guess ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font: italic 0.95rem/1.5 var(--font-serif);
+}
+
+.sealed-guess li span {
+  display: block;
+  font: normal 0.78rem var(--font-sans);
+}
+
+.sealed-guess li.is-hit span { color: var(--noeis-success); }
+.sealed-guess li.is-surprise { color: var(--text-primary); }
+.sealed-guess li.is-surprise span { color: var(--noeis-danger); }
+.sealed-guess__year { margin-top: 12px; font-size: 0.82rem; }
+
+::highlight(noeis-sealed-guess) {
+  text-decoration: underline dotted var(--noeis-ink-subtle);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sealed-guess__knot span,
+  .sealed-guess__knot::before,
+  .sealed-guess__knot::after { transition: none; }
+}

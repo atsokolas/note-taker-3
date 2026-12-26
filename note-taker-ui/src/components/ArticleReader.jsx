@@ -27,6 +27,7 @@ import ExplainItBack, { useModelReads } from './reader/ExplainItBack';
 import PassageDoor from './reader/PassageDoorView';
 import { ArticleMargins, paragraphAt } from './margins/LibraryMargins';
 import WhatItAdded from './added/WhatItAdded';
+import SealedGuess from './reader/SealedGuess';
 import { useMarginAsk } from './margins/MarginAnswer';
 import useSourceWhereabouts from './reader/useSourceWhereabouts';
 import OpenedLibraryPassage, { LibraryOriginReturn } from './wiki/open-sentence/OpenedLibraryPassage';
@@ -746,6 +747,7 @@ const ArticleReader = ({
       {thought ? <PassageThought key={thought._id} articleId={articleId} highlight={thought} contentRef={contentRef}
         contentHtml={contentMarkup.__html} onSaved={onHighlightReplace} onClose={() => setThought(null)} /> : null}
       {focusedHighlight?.note && !thought ? <button className="article-thought-reopen" onClick={() => setThought(focusedHighlight)}>Your thought: {focusedHighlight.note}</button> : null}
+      <SealedGuess articleId={articleId} contentRef={contentRef} layoutKey={contentMarkup.__html} hidden={Boolean(reading.readFresh)} />
       {onToggleEvergreen && onTogglePlacement ? (
         /* Done reading: what this piece is now, in one line. No modal. */
         <p ref={doneRef} className={`article-done${kept || placement === 'setAside' ? ' is-settled' : ''}`} data-reader-control>

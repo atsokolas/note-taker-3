@@ -6,7 +6,7 @@ import { getHandoff, readingAgents, requestReading, reviewReading } from '../api
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import * as Router from 'react-router-dom';
 import { writeReturnTicket } from './wiki/open-sentence/openSentenceJourney';
-import { checkOriginalSource, getArticleReadingState, markPassageOpened, saveArticleReadingState } from '../api/articleReadingState';
+import { checkOriginalSource, getArticleReadingState, markPassageOpened, saveArticleReadingState, sealArticle } from '../api/articleReadingState';
 import { createHighlight, deleteHighlight } from '../api/highlights';
 import { libraryExplorations } from '../api/authoredExplorations';
 import { getConcepts } from '../api/concepts';
@@ -30,7 +30,7 @@ jest.mock('../api/authoredExplorations', () => ({
   libraryExplorations: { load: jest.fn(), save: jest.fn(), keep: jest.fn(), discard: jest.fn() }
 }));
 jest.mock('../api/handoffs');
-jest.mock('../api/articleReadingState', () => ({ getArticleReadingState: jest.fn(async () => null), saveArticleReadingState: jest.fn(async () => {}), markPassageOpened: jest.fn(async () => {}), checkOriginalSource: jest.fn(async () => null) }));
+jest.mock('../api/articleReadingState', () => ({ getArticleReadingState: jest.fn(async () => null), saveArticleReadingState: jest.fn(async () => {}), markPassageOpened: jest.fn(async () => {}), checkOriginalSource: jest.fn(async () => null), sealArticle: jest.fn(async () => null), breakSeal: jest.fn(async () => null) }));
 jest.mock('../api/highlights', () => ({
   createHighlight: jest.fn(),
   deleteHighlight: jest.fn(),
@@ -97,6 +97,7 @@ beforeEach(() => {
   saveArticleReadingState.mockResolvedValue();
   markPassageOpened.mockResolvedValue();
   checkOriginalSource.mockResolvedValue(null);
+  sealArticle.mockResolvedValue(null);
   libraryExplorations.load.mockResolvedValue({ userId: 'owner-1', explorations: [] });
 });
 
