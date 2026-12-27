@@ -54,7 +54,8 @@ describe('sharing an edition', () => {
     expect(await screen.findByText(/Anyone with the link can read the version you share/)).toBeInTheDocument();
     expect(await screen.findByText('Kept by Athan')).toBeInTheDocument();
     expect(screen.getByText('Editorial aside.')).toBeInTheDocument();
-    expect(screen.getByText('You follow scaling.')).toBeInTheDocument();
+    expect(screen.queryByText('You follow scaling.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Why this pick/)).toBeInTheDocument();
     expect(screen.getByTestId('edition-publish')).toHaveTextContent('Create share link');
   });
 

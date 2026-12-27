@@ -123,6 +123,32 @@ test('Forum publication, discovery and withdrawal', async t => {
     assert.equal((await feed(null)).filter(p => p.counterclaim).length, 1);
   });
 
+  await t.test('an older discussion keeps the public introduction without the reader’s private context', async () => {
+    const { hashPublicEdition } = require('../services/editionShape');
+    const privateId = '1234567890abcdef12345678';
+    const fields = {
+      itemId: privateId,
+      why: 'PRIVATE_Reading notes',
+      boundary: 'Codex saved this for you. You have not read it yourself yet.'
+    };
+    const { snapshot } = await models.SharedEdition.findOne({ slug }).lean();
+    Object.assign(snapshot.items[0], fields);
+    await models.SharedEdition.updateOne({ slug }, { $set: { snapshot, contentHash: hashPublicEdition(snapshot) } });
+    await ForumPost.updateOne({ _id: posts[9] }, { $set: { itemId: privateId } });
+    await Edition.updateOne({ userId: actors[9] }, { $set: {
+      'items.0.itemId': privateId, 'items.0.boundary': fields.boundary, 'items.0.why': 'PRIVATE_Updated reason'
+    } });
+
+    const state = await call(9, route);
+    const [post] = (await call(null, 'public/' + discussion)).posts;
+    assert.equal(post.why, specs[9].why);
+    assert.equal(state.stale, false);
+    const paper = await call(null, issue);
+    assert.deepEqual(paper.items, state.preview.items);
+    assert.equal(post.boundary, paper.items[0].boundary);
+    assert.doesNotMatch(JSON.stringify([state, paper, post]), /PRIVATE_|1234567890abcdef12345678|saved this for you|not read it/);
+  });
+
   await t.test('one live discussion, independent source save and dated correction', async () => {
     await call(10, 'forum/' + posts[9] + '/reply', 'POST', { byline: 'Ari Moss', body: 'Check the order column.', url: 'https://quay.example/key' });
     await call(10, 'forum/' + posts[9] + '/save', 'POST', { url: 'https://ignored.example' });

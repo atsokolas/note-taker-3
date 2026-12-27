@@ -474,9 +474,8 @@ const publicText = (value = '', limit = 2000) => String(value == null ? '' : val
   .trim()
   .slice(0, limit);
 
-/* The reader's layer of a finding, each part present only when an agent
-   wrote it, so a share published before it existed keeps its hash. A passage
-   goes out only once it was found in the source. */
+/* Only the editorial parts of a finding travel. The agent's reason can name
+   private Library titles and questions, so it belongs only in readerLayerOf. */
 const plainLayerOf = (item = {}) => {
   const figures = (item.figures || []).map(figure => ({
     label: publicText(figure.label, 60),
@@ -484,7 +483,6 @@ const plainLayerOf = (item = {}) => {
   }));
   return Object.fromEntries(Object.entries({
     plain: publicText(item.plain, 280),
-    why: publicText(item.why, 280),
     passage: item.passageCheck === 'found' ? publicText(item.passage, 1200) : '',
     sourceKind: publicText(item.sourceKind, 40),
     confidence: publicText(item.confidence, 40),
@@ -560,7 +558,7 @@ const projectPublicEdition = (
       by: silence.by.map(by => ({ label: by.label, runtime: publicText(by.runtime, 40) }))
     }));
 
-  return publicHands({
+  return publicEditionSnapshot({
     title: publicText(edition.title, 300) || publicText(profile?.titleLabel, 300),
     issueLabel: publicText(profile?.issueLabel || edition.issueLabel, 80) || 'Issue',
     number: Number.isFinite(Number(edition.number)) && Number(edition.number) > 0
@@ -594,9 +592,10 @@ const projectPublicEdition = (
 /* A public page names each hand by what the agent is; the label someone typed
    for their token is not a stranger's business. Shares published before this
    rule still hold those labels, so every public read passes through here too. */
-const publicHands = (snapshot) => snapshot && ({
+const publicEditionSnapshot = snapshot => snapshot && ({
   ...snapshot,
   writtenBy: publicAgentName({ label: snapshot.writtenBy, runtime: snapshot.writtenByRuntime }),
+  ...(snapshot.items && { items: snapshot.items.map(publicSnapshotItem) }),
   ...(snapshot.silences ? {
     silences: snapshot.silences.map(silence => ({
       ...silence,
@@ -604,6 +603,25 @@ const publicHands = (snapshot) => snapshot && ({
     }))
   } : {})
 });
+
+// "What your agents read" uses a Library ObjectId as its stable item key.
+// Preserve the key across corrections without publishing the database id.
+const publicEditionItemId = id => /^[a-f\d]{24}$/i.test(id)
+  ? 'item-' + crypto.createHash('sha256').update(String(id)).digest('hex')
+  : id;
+
+// Older copies included the personal recommendation. Redact the frozen copy
+// itself, since rebuilding it from today's issue could publish private edits.
+const publicSnapshotItem = (item) => {
+  const itemId = publicEditionItemId(item.itemId);
+  const readingStatus = item.boundary?.includes(' saved this ') &&
+    item.boundary.endsWith(' You have not read it yourself yet.');
+  if (itemId === item.itemId && !readingStatus && !('why' in item) && !('references' in item)) return item;
+  const { why, references, ...shown } = item;
+  shown.itemId = itemId;
+  if (readingStatus) shown.boundary = 'An agent selected this excerpt. Check the original source for context.';
+  return shown;
+};
 
 const hashPublicEdition = (snapshot) => crypto
   .createHash('sha256')
@@ -783,7 +801,8 @@ module.exports = {
   normalizeFollowUps,
   normalizeItem,
   projectPublicEdition,
-  publicHands,
+  publicEditionItemId,
+  publicEditionSnapshot,
   publicHttpUrl,
   READER_STATUSES,
   ARRIVAL_TEXT,
