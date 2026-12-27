@@ -16,9 +16,9 @@ const newProfileKey = () => {
 
 const briefFor = paper => [
   `Research “${paper.title}” for the current issue of my ${paper.cadence} paper in Noeis.`,
-  `Use list_edition_profiles and list_editions to check the sections and current dates for profile ${paper.key}. Answer any open watch questions from the previous issue with followUps. Only include material changes.`,
-  'If the current issue already exists, append with file_edition_items. Never replace an existing issue. For a new issue with findings, use create_edition with a headline and one concrete question in watchNext if available. If unsure, use file_edition_items.',
-  'For every link, write why in one or two sentences: name something I already saved or wrote, by its title, and say what this adds to it or cuts against. Never restate the finding. Link the original source, quote the exact passage, explain why it matters and say what it cannot establish. Look for evidence against the leading view. Skip repeats and report checked sections using file_edition_items if nothing qualifies. Keep the issue private.'
+  `Use list_edition_profiles and list_editions to check the sections and current dates for profile ${paper.key}. In followUps, repeat the previous watch question exactly and explain what changed. Only include material changes.`,
+  'If the current issue already exists, append with file_edition_items. Never replace an existing issue. For a new issue with findings, use create_edition with a headline, a short standfirst tying the selections together and one concrete closing question in watchNext. If unsure, use file_edition_items.',
+  'For every link, give a one-sentence summary in plain. In why, name something I already saved or wrote by its exact title in quotation marks, and say what this adds to it or cuts against. Never restate the finding. Link the original source, quote the exact passage, explain why it matters and say what it cannot establish. Look for evidence against the leading view. Skip repeats and report checked sections using file_edition_items if nothing qualifies. Keep the issue private.'
 ].join('\n\n');
 
 function Brief({ paper, onClose }) {

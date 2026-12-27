@@ -33,6 +33,18 @@ jest.mock('../components/editions/editionReadingState', () => ({
   useEdition: jest.fn()
 }));
 const readingState = require('../components/editions/editionReadingState');
+const articleFor = title => screen.getAllByRole('article')
+  .find(story => within(story).queryByRole('heading', { name: title }));
+
+const openingRange = (prose, excerpt) => {
+  const text = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT).nextNode();
+  const range = document.createRange();
+  range.setStart(text, 0);
+  range.setEnd(text, excerpt.length);
+  return range;
+};
+
+const findingProse = { selector: '[data-finding-text] p' };
 const item = { itemId: 'one', title: 'A useful distinction', finding: 'Being informed is different from being able to use information.', boundary: 'One study cannot establish a universal rule.', sourceLabel: 'Research', url: 'https://example.com/source', section: 'ideas', filedBy: 'Jarvis' };
 const edition = { _id: 'e1', profile: 'weekend', profileLabel: 'Weekend Readings', title: 'Weekend Readings', number: 2, windowStart: '2026-09-01', windowEnd: '2099-09-07', sections: [{ key: 'ideas', label: 'Ideas' }, { key: 'limits', label: 'Counterevidence' }], items: [item] };
 beforeEach(() => {
@@ -89,7 +101,7 @@ it('powers through a source two agents read, showing each reading', async () => 
 });
 it('opens the finding and its boundary, and preserves empty sections', async () => {
   render(<Editions />);
-  expect(await screen.findByText(item.finding)).toBeVisible();
+  expect(await screen.findByText(item.finding, findingProse)).toBeVisible();
   expect(screen.getByText(item.boundary)).toBeVisible();
   expect(screen.getByText('Nothing filed under Counterevidence in this issue.')).toBeVisible();
   expect(api.getEditionInbox).not.toHaveBeenCalled();
@@ -105,7 +117,7 @@ it('says which silence an empty section is', async () => {
     ]
   });
   render(<Editions />);
-  await screen.findByText(item.finding);
+  await screen.findByText(item.finding, findingProse);
   const looked = screen.getByText(/looked; nothing met the bar\./);
   /* The marks' initials are aria-hidden; the names read as a sentence. */
   expect(looked).toHaveTextContent(/OpenClaw and Cx ?Codex looked; nothing met the bar\./);
@@ -225,7 +237,7 @@ it('sets every paper as one front page, led by the finding with the most you can
   expect(screen.getAllByText('Updated Tue, Oct 6', { exact: false })[0]).toBeVisible();
   expect(screen.getByText('recovered 46.7%').tagName).toBe('BLOCKQUOTE');
   expect(screen.getByRole('link', { name: 'A useful distinction' })).toHaveAttribute('href', '/editions/e1?item=one&source=1');
-  const column = screen.getByRole('link', { name: 'A useful distinction' }).closest('article');
+  const column = articleFor(item.title);
   expect(within(column).getByText(item.finding)).toBeVisible();
   expect(screen.getByText('Something new in Weekend Readings')).toBeVisible();
   expect(screen.getByRole('link', { name: /Back to where you stopped/ })).toHaveAttribute('href', '/editions/e1?item=one');
@@ -242,7 +254,8 @@ it('prints the front page from the stand alone when each newest issue comes open
   expect(api.getEdition).not.toHaveBeenCalled();
 });
 it('turns the stand into a newsstand of covers, and back', async () => {
-  twoPapers();
+  const ai = twoPapers();
+  api.listEditions.mockResolvedValue([{ ...edition, newCount: 2 }, ai]);
   render(<Editions />);
   await screen.findByRole('heading', { name: 'The Noeis Edition' });
   fireEvent.click(screen.getByRole('button', { name: 'Newsstand' }));
@@ -250,28 +263,33 @@ it('turns the stand into a newsstand of covers, and back', async () => {
   expect(cover).toHaveAttribute('href', '/editions?open=ai');
   expect(within(cover).getByText('Competence is not recovery')).toBeVisible();
   /* New is said by name, ahead of the date, and nothing ever covers the date. */
-  const weekend = screen.getByRole('link', { name: /Weekend Readings/ });
-  expect(within(weekend).getByText('New ·')).toBeVisible();
-  expect(weekend.querySelector('.stand__issue')).toHaveTextContent(/^New · Edition 2/);
+  const weekend = screen.getByRole('link', { name: /New.*Weekend Readings/ });
+  expect(weekend).toHaveAccessibleName(/^New · Edition 2.*Weekend Readings/);
   expect(screen.getByRole('button', { name: 'Newsstand' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Front page' }));
   expect(screen.getByRole('heading', { name: 'The Noeis Edition' })).toBeVisible();
 });
-it('opens a magazine: the cover on the left, what is in it and its feature on the right', async () => {
+it('features each section once and expands its other readings in place', async () => {
   const ai = twoPapers();
   const unexplained = { ...item, itemId: 'y', finding: 'Being informed is different. It is not the same as using it.', filedAt: '2026-10-07T09:00:00Z' };
   api.getEdition.mockImplementation(async id => (id === 'ai' ? { ...ai, items: [...ai.items, unexplained] } : edition));
   mockSearch = 'open=ai';
   render(<Editions />);
   const spread = await screen.findByRole('region', { name: 'This Week in AI, opened' });
-  expect(await within(spread).findByRole('heading', { name: /In this issue.*Updated Wed, Oct 7/ })).toBeVisible();
+  expect(await within(spread).findByRole('heading', { name: 'In this issue' })).toBeVisible();
+  fireEvent.click(within(spread).getByText('Issue details'));
+  expect(within(spread).getByText(/Updated Wed, Oct 7/)).toBeVisible();
   /* Every entry carries a blurb: the agent's why when it gave one, else the finding's first sentence. */
   const contents = within(spread).getByRole('list');
   expect(within(contents).getByText('It tests the view you hold on agents.')).toBeVisible();
+  expect(within(contents).queryByText('Being informed is different.')).toBeNull();
+  const toggle = within(contents).getByRole('button', { name: /Ideas.*2 readings/ });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(within(contents).getByText('Being informed is different.')).toBeVisible();
   expect(within(contents).getByRole('link', { name: 'A useful distinction' })).toHaveAttribute('href', '/editions/ai?item=y&source=1');
   expect(within(contents).getByRole('link', { name: 'Agents finish the task' })).toHaveAttribute('href', '/editions/ai?item=x&source=1');
-  expect(await within(spread).findByRole('heading', { name: 'Few recover when a step fails.' })).toBeVisible();
+  expect(within(contents).getByText('Few recover when a step fails.')).toBeVisible();
   expect(within(spread).getByRole('link', { name: 'Read the whole issue →' })).toHaveAttribute('href', '/editions/ai');
   expect(within(spread).getByRole('link', { name: 'Every issue of This Week in AI →' })).toHaveAttribute('href', '/editions?paper=ai');
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -279,7 +297,7 @@ it('opens a magazine: the cover on the left, what is in it and its feature on th
 });
 it('zooms from an issue to a finding and its source, and steps back out', async () => {
   render(<Editions />);
-  await screen.findByText(item.finding);
+  await screen.findByText(item.finding, findingProse);
   fireEvent.keyDown(document, { key: 'j' });
   expect(mockNavigate).toHaveBeenLastCalledWith('/editions/e1?item=one', { replace: false });
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -290,7 +308,7 @@ it('counts a finding read only once the reader stays on it', async () => {
   Element.prototype.scrollIntoView = jest.fn();
   jest.useFakeTimers();
   render(<Editions />);
-  await screen.findByText(item.finding);
+  await screen.findByText(item.finding, findingProse);
   act(() => { jest.advanceTimersByTime(1000); });
   expect(api.setEditionItemState).not.toHaveBeenCalled();
   act(() => { jest.advanceTimersByTime(3000); });
@@ -303,7 +321,7 @@ it('counts no time while the tab is hidden', async () => {
   jest.useFakeTimers();
   const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
   render(<Editions />);
-  await screen.findByText(item.finding);
+  await screen.findByText(item.finding, findingProse);
   act(() => { jest.advanceTimersByTime(10000); });
   expect(api.setEditionItemState).not.toHaveBeenCalled();
   hidden.mockReturnValue(false);
@@ -318,17 +336,31 @@ it('does not turn a Later finding back into read', async () => {
   api.getEdition.mockResolvedValue({ ...edition, items: [{ ...item, readerStatus: 'later' }] });
   jest.useFakeTimers();
   render(<Editions />);
-  await screen.findByText(item.finding);
+  await screen.findByText(item.finding, findingProse);
   act(() => { jest.advanceTimersByTime(5000); });
   expect(api.setEditionItemState).not.toHaveBeenCalled();
   jest.useRealTimers();
+});
+it('counts time reading a queued source while leaving the story in Up next', async () => {
+  mockSearch = 'item=one&source=1';
+  const queued = { ...item, readerStatus: 'later', savedArticleId: 'saved' };
+  api.getEdition.mockResolvedValue({ ...edition, items: [queued] });
+  jest.useFakeTimers();
+  try {
+    render(<Editions />);
+    await screen.findByRole('dialog');
+    act(() => { jest.advanceTimersByTime(4100); });
+    expect(api.setEditionItemState).toHaveBeenCalledWith('e1', 'one', 'opened');
+  } finally {
+    jest.useRealTimers();
+  }
 });
 it('gives a finding the page to itself, the issue a step back and the next a step on', async () => {
   mockSearch = 'item=one&by=jarvis';
   const two = { ...item, itemId: 'two', plain: 'A second plain line.', finding: 'A second finding.', title: 'Second' };
   api.getEdition.mockResolvedValue({ ...edition, items: [item, two] });
   render(<Editions />);
-  await screen.findByText(item.finding);
+  await screen.findByText(item.finding, findingProse);
   expect(screen.getByText('Finding 1 of 2')).toBeVisible();
   expect(screen.queryByText(two.finding)).toBeNull();
   expect(screen.getByRole('link', { name: 'Edition 2 · Weekend Readings' })).toHaveAttribute('href', '/editions/e1?by=jarvis#edition-item-one');
@@ -344,8 +376,8 @@ it('opens a bookmarked issue at the exact finding, even within the same column',
   const two = { ...item, itemId: 'two', title: 'A second finding' };
   api.getEdition.mockResolvedValue({ ...edition, items: [item, two] });
   render(<Editions />);
-  const heading = await screen.findByRole('heading', { name: two.title });
-  await waitFor(() => expect(heading.closest('article')).toHaveFocus());
+  await screen.findByRole('heading', { name: two.title });
+  await waitFor(() => expect(articleFor(two.title)).toHaveFocus());
 });
 it('copies the finding with its limit and exact issue link', async () => {
   mockSearch = 'item=one&by=jarvis';
@@ -398,10 +430,8 @@ it('clips only selected finding text and leaves the whole-finding copy available
   const selection = window.getSelection();
   try {
     render(<Editions />);
-    const prose = await screen.findByText(item.finding);
-    const range = document.createRange();
-    range.setStart(prose.firstChild, 0);
-    range.setEnd(prose.firstChild, excerpt.length);
+    const prose = await screen.findByText(item.finding, findingProse);
+    const range = openingRange(prose, excerpt);
     selection.removeAllRanges();
     selection.addRange(range);
     fireEvent(document, new Event('selectionchange'));
@@ -416,7 +446,7 @@ it('clips only selected finding text and leaves the whole-finding copy available
 
     fireEvent.keyDown(copy, { key: 'Escape' });
     expect(tools).not.toBeInTheDocument();
-    expect(prose.closest('article')).toHaveFocus();
+    expect(articleFor(item.title)).toHaveFocus();
     expect(mockNavigate).not.toHaveBeenCalled();
   } finally {
     selection.removeAllRanges();
@@ -427,12 +457,10 @@ it('clips only selected finding text and leaves the whole-finding copy available
 it('keeps the selected words in a Notebook quote with the exact finding link', async () => {
   createNotebookEntry.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ _id: 'clipped-note' });
   render(<Editions />);
-  const prose = await screen.findByText(item.finding);
+  const prose = await screen.findByText(item.finding, findingProse);
   const selection = window.getSelection();
-  const range = document.createRange();
   const excerpt = 'Being informed';
-  range.setStart(prose.firstChild, 0);
-  range.setEnd(prose.firstChild, excerpt.length);
+  const range = openingRange(prose, excerpt);
   selection.removeAllRanges();
   try {
     selection.addRange(range);
@@ -456,11 +484,9 @@ it('keeps the selected words in a Notebook quote with the exact finding link', a
 it('keeps the selected words for good, on the finding\'s source', async () => {
   keepFrom.mockResolvedValue({ articleId: 'a', highlightId: 'h' });
   render(<Editions />);
-  const prose = await screen.findByText(item.finding);
+  const prose = await screen.findByText(item.finding, findingProse);
   const selection = window.getSelection();
-  const range = document.createRange();
-  range.setStart(prose.firstChild, 0);
-  range.setEnd(prose.firstChild, 'Being informed'.length);
+  const range = openingRange(prose, 'Being informed');
   selection.removeAllRanges();
   try {
     selection.addRange(range);
@@ -475,34 +501,36 @@ it('keeps the selected words for good, on the finding\'s source', async () => {
 it('sets a finding aside with Not for me, and Undo brings it back', async () => {
   api.setEditionItemState.mockImplementation(async (_id, itemId, status) => ({ itemId, readerStatus: status, edition: { ...edition, items: [{ ...item, readerStatus: status }] } }));
   render(<Editions />);
-  await screen.findByText(item.finding);
+  await screen.findByText(item.finding, findingProse);
   fireEvent.click(screen.getByRole('button', { name: 'Not for me' }));
   expect(await screen.findByText(`Set aside: ${item.title}`, { exact: false })).toBeVisible();
-  expect(screen.queryByText(item.finding)).toBeNull();
+  expect(screen.queryByText(item.finding, findingProse)).toBeNull();
   expect(api.setEditionItemState).toHaveBeenCalledWith('e1', 'one', 'dismissed');
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-  expect(await screen.findByText(item.finding)).toBeVisible();
+  expect(await screen.findByText(item.finding, findingProse)).toBeVisible();
   expect(api.setEditionItemState).toHaveBeenLastCalledWith('e1', 'one', 'new');
 });
 it('ends with what you kept and what comes next', async () => {
   const closed = { ...edition, windowStart: '2026-09-01', windowEnd: '2026-09-07', items: [item, { ...item, itemId: 'two', title: 'Second', finding: 'Another finding.' }] };
   api.getEdition.mockResolvedValue(closed); api.listEditions.mockResolvedValue([closed]);
-  render(<Editions />); await screen.findByText(item.finding);
+  render(<Editions />); await screen.findByText(item.finding, findingProse);
   expect(screen.getByText('That’s the whole issue.')).toBeVisible();
   expect(screen.getByText('Edition 3 covers Sep 8 – 14')).toBeVisible();
   api.saveEditionItem.mockResolvedValue({ edition: { ...closed, items: [{ ...item, savedArticleId: 'article' }, closed.items[1]] }, readable: true });
-  fireEvent.click(within(document.getElementById('edition-item-one')).getByRole('button', { name: 'Keep' }));
+  fireEvent.click(within(articleFor(item.title)).getByRole('button', { name: 'Keep' }));
   expect(await screen.findByText('You kept 1 of 2. That’s the whole issue.')).toBeVisible();
 });
 it('does not insert new filings until Show, even when Keep returns the newer issue', async () => {
   jest.useFakeTimers();
-  render(<Editions />); await act(async () => {});
+  render(<Editions />);
+  await screen.findByText(item.finding, findingProse);
   const newer = { ...edition, items: [{ ...item, itemId: 'two', title: 'An arrival' }, item] };
   api.getEdition.mockResolvedValue(newer);
   await act(async () => { jest.advanceTimersByTime(60000); });
   expect(screen.queryByRole('heading', { name: 'An arrival' })).toBeNull();
   api.saveEditionItem.mockResolvedValue({ edition: { ...newer, items: newer.items.map(i => i.itemId === 'one' ? { ...i, savedArticleId: 'article' } : i) }, readable: false });
-  fireEvent.click(screen.getByRole('button', { name: 'Keep' })); await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+  await screen.findByRole('link', { name: '✓ Kept in your Library' });
   expect(screen.getByRole('link', { name: '✓ Kept in your Library' })).toHaveAttribute('href', '/library?articleId=article');
   expect(screen.getByText(/Saved the link/)).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'An arrival' })).toBeNull();
@@ -511,7 +539,7 @@ it('does not insert new filings until Show, even when Keep returns the newer iss
   jest.useRealTimers();
 });
 it('Source opens as its own power, with a URL', async () => {
-  render(<Editions />); await screen.findByText(item.finding);
+  render(<Editions />); await screen.findByText(item.finding, findingProse);
   fireEvent.click(screen.getByRole('button', { name: 'Read the source' }));
   expect(mockNavigate).toHaveBeenLastCalledWith('/editions/e1?item=one&source=1', undefined);
 });
@@ -525,33 +553,39 @@ it('opens the source beside a finding when the URL says so', async () => {
   fireEvent.keyDown(screen.getByRole('button', { name: 'Back to finding' }), { key: 'Escape' });
   expect(mockNavigate).toHaveBeenLastCalledWith('/editions/e1?item=one', { replace: true });
 });
-it.each([false, true])('only marks a uniquely located checked passage in the saved source (repeated=%s)', async (repeated) => {
+const passage = 'Measured under the original conditions.';
+const openPassage = async repeated => {
   mockSearch = 'item=one&source=1';
-  const passage = 'Measured under the original conditions.';
   api.getEdition.mockResolvedValue({ ...edition, items: [{ ...item, passage, passageCheck: 'found', savedArticleId: 'saved' }] });
   api.readEditionItem.mockResolvedValue({ savedArticleId: 'saved', passageCheck: 'found', content: `<p>Lead. ${passage} Remaining text.</p>${repeated ? `<p>${passage}</p>` : ''}` });
   render(<Editions />);
   const dialog = await screen.findByRole('dialog');
   await within(dialog).findByRole('heading', { name: 'Saved article' });
-  const mark = dialog.querySelector('mark');
-  if (repeated) {
-    expect(mark).toBeNull();
-    expect(within(dialog).getByText(/could not be located exactly/)).toBeVisible();
-    expect(within(dialog).getByRole('link', { name: /Open saved article in Library/ })).toHaveAttribute('href', '/library?articleId=saved');
-  } else {
-    expect(mark).toHaveTextContent(passage);
-    expect(mark.parentElement).toHaveTextContent(`Lead. ${passage} Remaining text.`);
-    const href = within(dialog).getByRole('link', { name: /Open saved passage in Library/ }).getAttribute('href');
-    expect(JSON.parse(decodeURIComponent(href.split('#passage=')[1]))).toMatchObject({ articleId: 'saved', text: passage });
-  }
+  return within(dialog);
+};
+
+it('links to the article without marking a passage repeated in the saved copy', async () => {
+  const reader = await openPassage(true);
+  expect(reader.queryByText(/.+/, { selector: 'mark' })).toBeNull();
+  expect(reader.getByText(/could not be located exactly/)).toBeVisible();
+  expect(reader.getByRole('link', { name: /Open saved article in Library/ })).toHaveAttribute('href', '/library?articleId=saved');
+});
+
+it('marks the unique checked passage in its original sentence and links to it', async () => {
+  const reader = await openPassage(false);
+  const mark = reader.getByText(passage, { selector: 'mark' });
+  const surrounding = reader.getByText((_, node) => node.textContent === `Lead. ${passage} Remaining text.`, { selector: 'p' });
+  expect(surrounding).toContainElement(mark);
+  const href = reader.getByRole('link', { name: /Open saved passage in Library/ }).getAttribute('href');
+  expect(JSON.parse(decodeURIComponent(href.split('#passage=')[1]))).toMatchObject({ articleId: 'saved', text: passage });
 });
 it('Later calls the real API and a partial failure remains actionable', async () => {
   api.saveEditionItemLater.mockResolvedValue({ placed: false, edition: { ...edition, items: [{ ...item, savedArticleId: 'article' }] } });
-  render(<Editions />); await screen.findByText(item.finding);
-  fireEvent.click(within(document.getElementById('edition-item-one')).getByRole('button', { name: '+ Up next' }));
+  render(<Editions />); await screen.findByText(item.finding, findingProse);
+  fireEvent.click(within(articleFor(item.title)).getByRole('button', { name: '+ Up next' }));
   expect(await screen.findByText(/could not add it to Up next/)).toBeVisible();
   expect(api.saveEditionItemLater).toHaveBeenCalledWith('e1', 'one');
-  expect(screen.getByText(item.finding)).toBeVisible();
+  expect(screen.getByText(item.finding, findingProse)).toBeVisible();
 });
 it('resolves a direct issue older than the stand limit', async () => {
   mockId = 'old'; api.getEdition.mockResolvedValue({ ...edition, _id: 'old', profile: 'older', title: 'Older paper', profileLabel: 'Older paper' });
@@ -561,12 +595,14 @@ it('resolves a direct issue older than the stand limit', async () => {
 });
 it('does not let a poll started before Keep restore an older Library state', async () => {
   jest.useFakeTimers();
-  render(<Editions />); await act(async () => {});
+  render(<Editions />);
+  await screen.findByText(item.finding, findingProse);
   let finishPoll;
   api.getEdition.mockReturnValue(new Promise(resolve => { finishPoll = resolve; }));
   await act(async () => { jest.advanceTimersByTime(60000); });
   api.saveEditionItem.mockResolvedValue({ edition: { ...edition, items: [{ ...item, savedArticleId: 'article' }] }, readable: true });
-  fireEvent.click(screen.getByRole('button', { name: 'Keep' })); await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+  await screen.findByRole('link', { name: '✓ Kept in your Library' });
   await act(async () => finishPoll({ ...edition, throughLine: 'A new editorial line.' }));
   fireEvent.click(screen.getByRole('button', { name: 'Something new came in · Show' }));
   expect(screen.getByRole('link', { name: '✓ Kept in your Library' })).toBeVisible();
@@ -587,7 +623,7 @@ it('prints the reader’s layer: the plain line, the figures, a checked passage,
   render(<Editions />);
   expect(await screen.findByRole('heading', { level: 2, name: 'Debate gets better when each agent picks how closely to look.' })).toBeVisible();
   expect(screen.getByRole('heading', { level: 1, name: 'Debate gains; recovery lags.' })).toBeVisible();
-  const margin = within(document.getElementById('edition-item-one')).getByRole('complementary', { name: 'About this finding' });
+  const margin = within(articleFor(layered.plain)).getByRole('complementary', { name: 'About this finding' });
   expect(within(margin).getByRole('link', { name: item.title })).toHaveAttribute('href', '/editions/e1?item=one&source=1');
   expect(within(margin).getByText('Research preprint. Not yet peer reviewed.')).toBeVisible();
   expect(within(margin).getByText('A real signal, not a settled fact.')).toBeVisible();
@@ -642,12 +678,12 @@ it('prints your last word on the previous issue as a letter, its year in the ear
   const closed = { ...edition, windowEnd: '2026-09-07', items: [{ ...item, filedAt: '2026-09-03T10:00:00Z' }, late] };
   api.listEditions.mockResolvedValue([last, closed]); api.getEdition.mockResolvedValue(closed);
   api.getEditionThoughts.mockImplementation(id => Promise.resolve(id === 'e0' ? [{ itemId: '', content: 'Recovery is the real skill.' }] : []));
-  render(<Editions />); await screen.findByText(item.finding);
+  render(<Editions />); await screen.findByText(item.finding, findingProse);
   const letter = await screen.findByRole('complementary', { name: 'Letters' });
   expect(letter).toHaveTextContent('Recovery is the real skill.You, after Edition 1');
   expect(screen.getByText('Vol. I · Est. August 2026')).toBeVisible();
-  expect(within(document.getElementById('edition-item-late')).getByText('Late edition')).toBeVisible();
-  expect(within(document.getElementById('edition-item-one')).queryByText('Late edition')).toBeNull();
+  expect(within(articleFor(late.title)).getByText('Late edition')).toBeVisible();
+  expect(within(articleFor(item.title)).queryByText('Late edition')).toBeNull();
 });
 
 it('keeps an issue made from your own marks on the stand, even with no paper, and its back issues', async () => {
@@ -808,10 +844,10 @@ it('compares a warm issue without stand summaries and waits for Show before inse
   jest.useFakeTimers();
   try {
     const { rerender } = render(<Editions />);
-    await act(async () => {});
+    await screen.findByRole('heading', { name: 'Weekend Readings' });
     mockId = 'e1';
     rerender(<Editions />);
-    expect(screen.getByText(item.finding)).toBeVisible();
+    expect(screen.getByText(item.finding, findingProse)).toBeVisible();
     expect(api.getEdition).not.toHaveBeenCalled();
     await act(async () => { jest.advanceTimersByTime(60000); });
     expect(api.getEdition).toHaveBeenCalledTimes(1);
@@ -937,17 +973,17 @@ it('takes a direct issue request once, without preparing a publisher read or ano
   prepareEditions('e1');
   expect(api.getEdition).toHaveBeenCalledWith('e1');
   expect(api.readEditionItem).not.toHaveBeenCalled();
-  const first = render(<Editions />);
-  expect(await screen.findByText(item.finding)).toBeVisible();
+  const { unmount } = render(<Editions />);
+  expect(await screen.findByText(item.finding, findingProse)).toBeVisible();
   expect(api.getEdition).toHaveBeenCalledTimes(1);
-  first.unmount();
+  unmount();
 
   prepareEditions('e1');
   endSession();
   api.getEdition.mockResolvedValue({ ...edition, items: [{ ...item, finding: 'A different account.' }] });
   render(<Editions />);
-  expect(await screen.findByText('A different account.')).toBeVisible();
-  expect(screen.queryByText(item.finding)).toBeNull();
+  expect(await screen.findByText('A different account.', findingProse)).toBeVisible();
+  expect(screen.queryByText(item.finding, findingProse)).toBeNull();
   expect(api.getEdition).toHaveBeenCalledTimes(3);
 });
 
@@ -956,18 +992,18 @@ it('reopens the last stand while it refreshes, without sharing it across session
   const heading = { name: 'Weekend Readings' };
   prepareEditions();
   expect(api.listEditions).toHaveBeenCalledTimes(1);
-  const first = render(<Editions />);
+  const { unmount } = render(<Editions />);
   expect(await screen.findByRole('heading', heading)).toBeVisible();
   expect(api.listEditions).toHaveBeenCalledTimes(1);
-  first.unmount();
+  unmount();
 
   let finish;
   api.listEditions.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
-  const second = render(<Editions />);
+  const { unmount: closeAgain } = render(<Editions />);
   expect(screen.getByRole('heading', heading)).toBeVisible();
   await act(async () => finish([{ ...edition, headline: 'A new filing' }]));
   expect(screen.getByRole('heading', { name: 'A new filing' })).toBeVisible();
-  second.unmount();
+  closeAgain();
 
   endSession();
   api.listEditions.mockReturnValueOnce(new Promise(() => {}));
@@ -984,7 +1020,7 @@ it('discards a direct issue that finishes after the reader signs out', async () 
   await waitFor(() => expect(screen.getByTestId('editions-stand')).toBeVisible());
   endSession();
   await act(async () => finish(edition));
-  expect(screen.queryByText(item.finding)).toBeNull();
+  expect(screen.queryByText(item.finding, findingProse)).toBeNull();
   expect(api.getEdition).toHaveBeenCalledTimes(1);
 });
 
@@ -993,12 +1029,12 @@ it('refreshes a stand overtaken by a reader action and never reopens it after an
   const mark = () => recordLibraryWrite({ method: 'post', url: '/api/editions/e1/items/one/state' });
   let finish;
   api.listEditions.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
-  const first = render(<Editions />);
+  const { unmount } = render(<Editions />);
   mark();
   await act(async () => finish([{ ...edition, headline: 'Stale paper' }]));
   expect(await screen.findByRole('heading', { name: 'Weekend Readings' })).toBeVisible();
   expect(api.listEditions).toHaveBeenCalledTimes(2);
-  first.unmount();
+  unmount();
 
   mark();
   api.listEditions.mockReturnValueOnce(new Promise(() => {}));
@@ -1026,7 +1062,7 @@ it('rechecks the stand immediately when leaving Power through after marking an i
   expect(api.listEditions).toHaveBeenCalledTimes(2);
 });
 
-it('hangs covers with the latest figures without opening issues or publishers', async () => {
+it('loads only the featured issue and no publisher as papers change', async () => {
   const ai = twoPapers();
   const original = jest.requireActual('../components/editions/editionReadingState');
   readingState.useEdition.mockImplementation((id, kind) => id === 'stand' ? ['stand', jest.fn()] : original.useEdition(id, kind));
@@ -1035,13 +1071,15 @@ it('hangs covers with the latest figures without opening issues or publishers', 
   const view = render(<Editions />);
   expect(await screen.findByRole('link', { name: /This Week in AI.*46.7%/ })).toHaveAttribute('href', '/editions?open=ai');
   expect(api.listEditions).toHaveBeenCalledWith({ limit: 500, open: 'covers', backIssues: 30 });
-  expect(api.getEdition).not.toHaveBeenCalled();
+  expect(api.getEdition).toHaveBeenCalledTimes(1);
+  expect(api.getEdition).toHaveBeenCalledWith('e1', expect.any(AbortSignal));
   expect(api.readEditionItem).not.toHaveBeenCalled();
   mockSearch = 'open=ai';
   view.rerender(<Editions />);
   expect(await screen.findByRole('heading', { name: /In this issue/ })).toBeVisible();
-  expect(api.getEdition).toHaveBeenCalledTimes(1);
-  expect(api.getEdition).toHaveBeenCalledWith('ai');
+  expect(api.getEdition).toHaveBeenCalledTimes(2);
+  expect(api.getEdition).toHaveBeenCalledWith('ai', expect.any(AbortSignal));
+  expect(api.getEdition.mock.calls[0][1].aborted).toBe(true);
   expect(api.listEditions).toHaveBeenCalledTimes(1);
   expect(screen.getAllByText(/It tests the view you hold/)[0]).toBeVisible();
 });
@@ -1101,9 +1139,10 @@ describe('the last closed Newsstand in this tab', () => {
     localStorage.clear();
   });
   const returnToRack = async () => {
-    const first = mount();
+    const { unmount } = mount();
     await screen.findByRole('link', cover);
-    first.unmount();
+    unmount();
+    api.getEdition.mockClear();
     clearCached(); // A hard reload drops the in-memory stand.
     api.listEditions.mockClear();
   };
@@ -1120,6 +1159,7 @@ describe('the last closed Newsstand in this tab', () => {
     mount();
     expect(screen.getByRole('link', cover)).toHaveTextContent(/Updated Thu, Oct 8/);
     expect(screen.getByRole('link', { name: /New.*Weekend Readings/ })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back issues' }));
     expect(screen.getByRole('link', { name: /Last year/ })).toHaveAttribute('href', '/editions/older');
     expect(api.listEditions).toHaveBeenCalledTimes(1);
     expect(api.listEditions).toHaveBeenCalledWith({ limit: 500, open: 'covers', backIssues: 30 });
@@ -1165,6 +1205,7 @@ describe('the last closed Newsstand in this tab', () => {
     const saved = sessionStorage.getItem(COVER_SNAPSHOT);
     expect(saved).toContain('46.7%');
     expect(saved).toContain('Past paper 29');
+    expect(JSON.parse(saved).rows).toHaveLength(32);
     expect(saved).not.toContain('Past paper 30');
     expect(saved).not.toContain(item.finding);
     expect(saved).not.toContain(item.url);
@@ -1176,13 +1217,13 @@ describe('the last closed Newsstand in this tab', () => {
     api.listEditions.mockResolvedValueOnce([rows[0], { ...rows[1], headline: 'Current issue' }])
       .mockResolvedValueOnce([edition])
       .mockReturnValueOnce(new Promise(() => {}));
-    const page = mount();
+    const { rerender } = mount();
     await screen.findByText('Current issue');
     mockSearch = 'paper=weekend';
-    page.rerender(<Editions View={EditionsView} />);
+    rerender(<Editions View={EditionsView} />);
     await screen.findByRole('heading', { name: 'Weekend Readings' });
     mockSearch = '';
-    page.rerender(<Editions View={EditionsView} />);
+    rerender(<Editions View={EditionsView} />);
     expect(screen.queryByText('Competence is not recovery')).toBeNull();
     expect(screen.getByText('Opening your papers…')).toBeVisible();
   });
@@ -1222,4 +1263,73 @@ describe('the last closed Newsstand in this tab', () => {
     expect(screen.getByText('Opening your papers…')).toBeVisible();
     expect(api.getEdition).not.toHaveBeenCalled();
   });
+});
+
+it('shows progress and a saved reference, with technical credit only in the details', async () => {
+  const ai = twoPapers();
+  const picked = { ...item, filedBy: 'Noeis CLI on Mac', sourceLabel: 'NoeisCLI on Mac',
+    why: 'You saved “A City Remembered”. Compare its maps.', readerStatus: 'opened',
+    references: [{ title: 'A City Remembered', articleId: 'book' }] };
+  const latest = { ...edition, standfirst: 'Two ways of looking at maps.', items: [
+    picked,
+    { ...item, itemId: 'two', title: 'Another view', readerStatus: 'later', savedArticleId: 'kept' },
+    { ...item, itemId: 'three', title: 'An alternative', readerStatus: 'dismissed' }
+  ] };
+  mockSearch = 'open=weekend';
+  api.listEditions.mockResolvedValue([latest, ai]);
+  render(<Editions />);
+  const spread = within(await screen.findByRole('region', { name: 'Weekend Readings, opened' }));
+  expect(spread.getByText(latest.standfirst)).toBeVisible();
+  expect(spread.getByText('1 of 3 read · 1 saved to Library')).toBeVisible();
+  expect(spread.getByRole('link', { name: 'Continue reading →' })).toHaveAttribute('href', '/editions/e1?item=one');
+  const story = spread.getByRole('article');
+  expect(story).toHaveClass('is-read');
+  expect(story).toHaveTextContent('example.com');
+  expect(story).not.toHaveTextContent(/noeis\s*cli/i);
+  expect(story).toHaveTextContent(picked.finding);
+  expect(story).toHaveTextContent(picked.why);
+  expect(within(story).getByRole('link', { name: 'A City Remembered' })).toHaveAttribute('href', '/library?articleId=book');
+  api.saveEditionItemLater.mockResolvedValueOnce({ placed: true, articleId: 'newly-kept' });
+  fireEvent.click(within(story).getByRole('button', { name: /Add .* to Up next/ }));
+  expect(await spread.findByText('1 of 3 read · 2 saved to Library')).toBeVisible();
+  expect(api.saveEditionItemLater).toHaveBeenCalledWith('e1', 'one');
+  fireEvent.click(spread.getByText('Issue details'));
+  expect(spread.getByText(/Filed by Noeis CLI on Mac/)).toBeVisible();
+  expect(api.readEditionItem).not.toHaveBeenCalled();
+});
+
+it('carries the selected issue into the source without fetching it again', async () => {
+  const ai = twoPapers();
+  mockSearch = 'open=ai';
+  api.listEditions.mockResolvedValue([edition, { ...ai, items: undefined, cover: [] }]);
+  const view = render(<Editions />);
+  const story = await screen.findByRole('link', { name: 'Agents finish the task' });
+  expect(api.getEdition).toHaveBeenCalledTimes(1);
+  mockSearch = new URL(story.href).search;
+  mockId = 'ai';
+  view.rerender(<Editions />);
+  expect(await screen.findByRole('dialog')).toBeVisible();
+  expect(api.getEdition).toHaveBeenCalledTimes(1);
+  expect(api.readEditionItem).toHaveBeenCalledTimes(1);
+});
+
+it('ignores unrelated keys and finds the last visible story with bounded measurements', async () => {
+  const items = Array.from({ length: 40 }, (_, index) => ({
+    ...item, itemId: `row-${index}`, title: `Story ${index}`, url: `https://example.org/${index}`
+  }));
+  api.getEdition.mockResolvedValue({ ...edition, items });
+  api.listEditions.mockResolvedValue([]);
+  render(<Editions />);
+  await screen.findByRole('heading', { name: 'Story 39' });
+  const rows = within(screen.getByTestId('edition-read')).getAllByRole('article');
+  expect(rows).toHaveLength(40);
+  const measured = jest.fn();
+  rows.forEach((row, index) => {
+    row.getBoundingClientRect = () => { measured(); return { bottom: 160 + (index - 38) * 50 }; };
+  });
+  fireEvent.keyDown(document, { key: 'Shift' });
+  expect(measured).not.toHaveBeenCalled();
+  fireEvent.keyDown(document, { key: 'o' });
+  expect(mockNavigate).toHaveBeenCalledWith('/editions/e1?item=row-39&source=1', undefined);
+  expect(measured.mock.calls.length).toBeLessThanOrEqual(6);
 });

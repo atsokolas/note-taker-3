@@ -61,7 +61,7 @@ const editionIndex = (Edition, query, limit, open, depth) => {
     // Drop story text and notes before sorting by paper or by date.
     { $project: {
       profile: 1, title: 1, number: 1, windowStart: 1, windowEnd: 1, createdAt: 1, updatedAt: 1,
-      arrivals, ...(covers && { headline, cover })
+      watchNext: 1, arrivals, ...(covers && { headline, cover })
     } }
   ];
   if (covers) {

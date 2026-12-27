@@ -111,6 +111,8 @@ const editionItemSchema = new mongoose.Schema({
      keeps this by URL; the agent cannot set it. */
   readerState: {
     status: { type: String, enum: ['opened', 'later', 'dismissed'], default: undefined },
+    // Placement in Up next and a previous reading can both be true.
+    wasOpened: { type: Boolean, default: undefined },
     at: { type: Date, default: null }
   }
 }, { _id: false });

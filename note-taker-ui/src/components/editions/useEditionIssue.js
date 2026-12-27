@@ -81,6 +81,7 @@ export default function useEditionIssue(id, listed, itemId) {
         if (changed) {
           const patch = {
             savedArticleId: changed.savedArticleId,
+            wasOpened: changed.wasOpened,
             readerStatus: changed.readerStatus
           };
           readerPatches.current.set(itemId, patch);

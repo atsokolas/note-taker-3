@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getEditionHeld } from '../../api/editions';
-import { buildPassagePath } from '../../utils/sourceRoutes';
-import { barsOf, dekOf, sourceNote, sourcePath, whyOf } from '../../pages/editionModel';
+import { buildCanonicalArticlePath, buildPassagePath } from '../../utils/sourceRoutes';
+import { barsOf, dekOf, sourceNote, sourcePath, summaryOf, whyOf } from '../../pages/editionModel';
 import AgentMark from './AgentMark';
 import { agentOf } from './editionAgent';
 
@@ -11,6 +11,35 @@ import { agentOf } from './editionAgent';
  * the source it rests on, and what you already hold that it touches. All are
  * optional, and a finding without them reads exactly as it always did.
  */
+
+// Match the filed spelling. A missing or ambiguous Library title stays prose.
+function Reason({ text, references }) {
+  if (!references?.length) return text;
+  const parts = [];
+  let start = 0;
+  for (const { title, articleId } of references) {
+    const at = text.indexOf(title, start);
+    if (at < 0 || !articleId || !title) continue;
+    parts.push(text.slice(start, at), <Link key={at} to={buildCanonicalArticlePath(articleId)}>{title}</Link>);
+    start = at + title.length;
+  }
+  return <>{parts}{text.slice(start)}</>;
+}
+
+export function ReadingBlurb({ item, headline = item.title }) {
+  const summary = summaryOf(item, headline);
+  const reason = whyOf(item);
+  return (
+    <>
+      {summary && summary !== headline && summary !== reason ? <p className="reading-summary">{summary}</p> : null}
+      {reason ? (
+        <p className="reading-pick"><span>Why this pick</span>{' '}
+          <Reason text={reason} references={item.references} />
+        </p>
+      ) : null}
+    </>
+  );
+}
 
 /* Why the agent picked it for this reader, signed by the agent. Set brief,
    a line of the finding stands in when there is no reason, unsigned. */
@@ -21,7 +50,7 @@ export function Why({ item, brief = false }) {
   const agent = why && agentOf({ runtime: item.filedByRuntime, label: item.filedBy });
   return (
     <p className={why ? 'reading-why' : 'reading-why reading-why--finding'}>
-      {text}
+      <Reason text={text} references={item.references} />
       {agent ? <cite>{agent.name}</cite> : null}
     </p>
   );

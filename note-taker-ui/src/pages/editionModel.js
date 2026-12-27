@@ -75,7 +75,7 @@ const timestampOf = (value) => {
   return Number.isFinite(time) ? time : 0;
 };
 
-const newestFilingAt = (edition = {}) => Math.max(
+export const newestFilingAt = (edition = {}) => Math.max(
   0,
   ...filingsOf(edition).flatMap(item => [item, ...(item.readings || [])]).map(row => timestampOf(row?.filedAt))
 );
@@ -156,12 +156,10 @@ export const earLine = (run = [], issue = {}) => {
 export const bySection = ({ sections = [], items = [] } = {}) => {
   const named = (sections || []).filter(section => section?.key || section?.label);
   if (!named.length) return [];
-  const known = new Set(named.map(section => section.key));
-  const ordered = named.map(section => ({
-    ...section,
-    items: (items || []).filter(item => item.section === section.key)
-  }));
-  const orphans = (items || []).filter(item => !known.has(item.section));
+  const groups = new Map(named.map(section => [section.key, []]));
+  const orphans = [];
+  for (const item of items || []) (groups.get(item.section) || orphans).push(item);
+  const ordered = named.map(section => ({ ...section, items: groups.get(section.key) }));
   return orphans.length
     ? [...ordered, { key: '', label: 'Elsewhere', items: orphans }]
     : ordered;
@@ -253,9 +251,16 @@ export const passageHref = (item = {}) => {
 
 const KINDS = { preprint: 'preprint', peer_reviewed: 'peer-reviewed', company: 'company source', news: 'news', other: '' };
 
+// Agent Reading used the connection label as the publisher.
+export const publicationOf = item => {
+  if (!/^noeis\s*cli\b/i.test(item.sourceLabel || '')) return item.sourceLabel;
+  const href = publicSourceHref(item.url);
+  return href ? new URL(href).hostname.replace(/^www\./, '') : '';
+};
+
 /** Where a finding comes from and how sure its agent is, in one line. */
 export const sourceLine = (item = {}) => [
-  item.sourceLabel,
+  publicationOf(item),
   item.sourceDate,
   KINDS[item.sourceKind],
   item.confidence ? `${item.confidence} confidence` : ''
@@ -287,7 +292,7 @@ export const costLine = (items = []) => {
    Oct 4. Not yet peer reviewed." */
 export const sourceNote = (item = {}) => {
   const date = day(item.sourceDate);
-  const where = [item.sourceLabel, KINDS[item.sourceKind]].filter(Boolean).join(' ');
+  const where = [publicationOf(item), KINDS[item.sourceKind]].filter(Boolean).join(' ');
   const line = [where, date ? shortDay(date) : ''].filter(Boolean).join(', ');
   return `${line ? `${line}.` : ''}${item.sourceKind === 'preprint' ? ' Not yet peer reviewed.' : ''}`.trim();
 };
@@ -473,18 +478,23 @@ const freshSentences = (item, text) => {
 
 export const whyOf = (item = {}) => freshSentences(item, item.why).join(' ');
 
-export const dekOf = (item = {}) => {
-  const why = whyOf(item);
-  if (why) return why;
+export const summaryOf = (item = {}, headline = item.title) => {
+  if (item.plain && comparable(item.plain) !== comparable(headline)) return item.plain;
+  return findingLine(item);
+};
+
+const findingLine = item => {
   for (const field of [item.finding, item.note, item.boundary]) {
     const [line] = freshSentences(item, field);
     if (!line) continue;
     if (line.length <= 185) return line;
     return line.slice(0, 182).replace(/\s+\S*$/, '').trimEnd() + '…';
   }
-  // Older issues sometimes contain the same words in every field.
-  return String(item.finding || item.why || '').trim().slice(0, 185);
+  return '';
 };
+
+export const dekOf = (item = {}) => whyOf(item) || findingLine(item)
+  || String(item.finding || item.why || '').trim().slice(0, 185);
 
 export const sourcePath = (editionId, itemId) =>
   `/editions/${encodeURIComponent(editionId)}?item=${encodeURIComponent(itemId)}&source=1`;
@@ -539,12 +549,15 @@ export const coverFigure = (issue = null) => (issue?.items || issue?.cover || []
   .map(({ item }) => item.figures?.[0])
   .find(Boolean) || null;
 
-// Retain only the printed figure and date, even when a cover has many filings.
+export const readingCount = issue => issue.itemCount ?? issue.items?.length ?? issue.cover?.length;
+
+// Retain only printed fields, even when a cover has many filings.
 export const coverPreview = (issue, visibleBackIssue) => {
   const { _id, profile, issueLabel, number, windowStart, windowEnd, createdAt, updatedAt, newCount } = issue;
   const row = {
     _id, profile, issueLabel, number, windowStart, windowEnd, createdAt, updatedAt, newCount,
-    profileLabel: issue.profileLabel || issue.title
+    profileLabel: issue.profileLabel || issue.title,
+    itemCount: readingCount(issue)
   };
   if (visibleBackIssue || issue.cover || issue.items) row.headline = issue.headline || issue.standfirst;
   if (issue.cover || issue.items) {

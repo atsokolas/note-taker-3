@@ -240,7 +240,9 @@ const buildNotebookRouter = ({
     }
   });
 
-  router.post('/api/notebook', authenticateToken, async (req, res) => {
+  const answerOwner = (req, res, next) => req.body?.source === 'edition-answer'
+    ? humanOnly(req, res, next) : next();
+  router.post('/api/notebook', authenticateToken, answerOwner, async (req, res) => {
     try {
       const userId = req.user.id;
       const { title, content, blocks, asidePieces, folder, tags, linkedArticleId, type, claimId, source, importMeta } = fromMarkdown(req.body);
@@ -248,14 +250,23 @@ const buildNotebookRouter = ({
         ? blocks
         : (stripHtml(content || '') ? [{ id: createBlockId(), type: 'paragraph', text: stripHtml(content || '') }] : []));
       let clippingId;
-      if (source === 'edition-selection') {
-        const [quote] = nextBlocks;
-        if (nextBlocks.length !== 1 || quote?.type !== 'quote' || typeof quote.text !== 'string' || !quote.text.trim()
-          || !/^\/editions\/[^/?#\s]+#edition-item-[^/?#\s]+$/.test(quote.sourcePath || '')) {
+      const answering = source === 'edition-answer';
+      if (source === 'edition-selection' || answering) {
+        const [quote, answer] = nextBlocks;
+        const cited = quote?.type === 'quote' && typeof quote.text === 'string' && quote.text.trim()
+          && typeof quote.sourcePath === 'string';
+        if (answering) {
+          if (!cited || !/^\/editions\/[\w-]+$/.test(quote.sourcePath) || nextBlocks.length !== 2
+            || answer?.type !== 'paragraph' || typeof answer.text !== 'string' || !answer.text.trim() || answer.text.length > 6000) {
+            return res.status(400).json({ error: 'An answer needs a question, its issue link and your text.' });
+          }
+        } else if (!cited || nextBlocks.length !== 1 || !/^\/editions\/[^/?#\s]+#edition-item-[^/?#\s]+$/.test(quote.sourcePath)) {
           return res.status(400).json({ error: 'A clipping needs selected words and their finding link.' });
         }
-        // The same passage and citation in this account are one kept clipping, even if the first response was lost.
-        clippingId = createHash('sha256').update(JSON.stringify([String(userId), quote.sourcePath, quote.text])).digest('hex').slice(0, 24);
+        // Retrying a lost response must never duplicate or overwrite a note edited in Think.
+        const identity = [String(userId), quote.sourcePath, quote.text];
+        if (answering) identity.push(answer.text);
+        clippingId = createHash('sha256').update(JSON.stringify(identity)).digest('hex').slice(0, 24);
       }
       const nextType = normalizeItemType(type, 'note');
       const nextClaimId = nextType === 'evidence' ? parseClaimId(claimId) : null;
@@ -288,8 +299,12 @@ const buildNotebookRouter = ({
         await newEntry.save();
       } catch (error) {
         if (!clippingId || error.code !== 11000) throw error;
-        const saved = await NotebookEntry.findOne({ _id: clippingId, userId, workItem: { $exists: false } });
+        const owner = { _id: clippingId, userId, workItem: { $exists: false } };
+        const saved = await NotebookEntry.findOne(owner);
         if (saved) return res.status(200).json(saved);
+        if (answering && await inNotebookTrash(NotebookEntry.exists(owner))) {
+          return res.status(409).json({ error: 'This answer is in Trash.' });
+        }
         throw error;
       }
       if (Array.isArray(nextBlocks)) {

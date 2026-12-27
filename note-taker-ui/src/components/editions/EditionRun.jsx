@@ -1,4 +1,4 @@
-import EditionPrint from './EditionPrint';
+import EditionCover from './EditionCover';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -68,7 +68,7 @@ export default function EditionRun({ paper, resume }) {
             {latest.items?.length ? <span>{costLine(latest.items)}</span> : null}
           </div>
         </div>
-        <EditionPrint profile={paper.title} number={latest.number} />
+        <EditionCover paper={paper} issue={latest} />
       </header>
       <Watching paper={paper} />
       <h2 className="edition-run__archive">{plural(paper.issues.length, paper.issueLabel.toLowerCase())}</h2>

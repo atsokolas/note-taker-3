@@ -1,4 +1,4 @@
-import EditionPrint from './EditionPrint';
+import EditionCover from './EditionCover';
 import React, { useEffect, useCallback, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import useEvidenceReturnFocus from '../../hooks/useEvidenceReturnFocus';
@@ -9,24 +9,25 @@ import {
   aheadLine,
   byHand,
   costLine,
-  dekOf,
   earLine,
   handsOf,
   issueLine,
   lateFiling,
   passageHref,
-  WATCH_STATUS,
   standLayout,
   stateOf,
   updatedLine,
   windowLine
 } from '../../pages/editionModel';
 import EditionShare from './EditionShare';
+import { ReadingBlurb } from './EditionLayer';
 import EditionFinding from './EditionFinding';
 import CopyClip from '../CopyClip';
 import SectionSilence from './SectionSilence';
 import SourcePeek from './SourcePeek';
 import ThoughtComposer, { useEditionThoughts, useLetter } from './ThoughtComposer';
+import { ClosingQuestion, closingQuestion } from './ClosingQuestion';
+import { Revisit } from './Revisit';
 import { editionClip, editionFindingPath, editionIssuePath, findingAnchor, findingHash, findingSourceAnchor, readingPosition, keepEdition } from './editionReadingState';
 
 const READ_AFTER_MS = 4000;
@@ -114,12 +115,14 @@ export default function EditionReading({
     });
     /* Stepping past a finding is not reading it: it counts as read once the
        reader has had it on screen a moment, so new counts hold while J skims
-       or the tab sits in the background. Only a new finding becomes read; a
-       Later or a Keep made meanwhile stands. */
+       or the tab sits in the background. Reading a queued source leaves it in Up next. */
     let read;
     const markRead = () => {
-      const status = latest.current?.items.find(row => row.itemId === focusItem)?.readerStatus || 'new';
-      if (status === 'new') Promise.resolve(setEditionItemState(issue._id, focusItem, 'opened')).catch(() => {});
+      const item = latest.current?.items.find(row => row.itemId === focusItem);
+      if (!item || item.wasOpened) return;
+      if (!item.readerStatus || item.readerStatus === 'new' || (source && item.readerStatus === 'later')) {
+        Promise.resolve(setEditionItemState(issue._id, focusItem, 'opened')).catch(() => {});
+      }
     };
     const dwell = () => {
       clearTimeout(read);
@@ -132,7 +135,7 @@ export default function EditionReading({
       clearTimeout(read);
       document.removeEventListener('visibilitychange', dwell);
     };
-  }, [loaded, focusItem, issue._id]);
+  }, [loaded, focusItem, issue._id, source]);
   useEvidenceReturnFocus(loaded);
   /* A finding bookmark takes precedence over the first finding in a column. */
   useEffect(() => {
@@ -148,21 +151,28 @@ export default function EditionReading({
     };
   }, [destination, focusItem, location.key, jump]);
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || peek) return;
     let frame;
+    let last;
+    const record = el => {
+      if (!el || el === last) return;
+      last = el;
+      keepEdition('last', 'place', {
+        profile: edition.profile,
+        issueId: issue._id,
+        itemId: el.dataset.readingItem,
+        title: el.querySelector('h2')?.textContent
+      });
+    };
+    if (focusItem) {
+      record(document.getElementById(findingAnchor(focusItem)));
+      return;
+    }
     const remember = () => {
-      cancelAnimationFrame(frame);
+      if (frame != null) return;
       frame = requestAnimationFrame(() => {
-        if (peek) return;
-        const el = readingPosition(root.current);
-        if (el) {
-          keepEdition('last', 'place', {
-            profile: edition.profile,
-            issueId: issue._id,
-            itemId: el.dataset.readingItem,
-            title: el.querySelector('h2')?.textContent
-          });
-        }
+        frame = null;
+        record(readingPosition(root.current));
       });
     };
     window.addEventListener('scroll', remember, { passive: true });
@@ -170,7 +180,7 @@ export default function EditionReading({
       window.removeEventListener('scroll', remember);
       cancelAnimationFrame(frame);
     };
-  }, [loaded, edition?.profile, issue._id, peek]);
+  }, [loaded, edition?.profile, issue._id, peek, focusItem]);
   useEffect(() => {
     const escape = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented || peek || source || !selection) return;
@@ -182,12 +192,6 @@ export default function EditionReading({
     document.addEventListener('keydown', escape, true);
     return () => document.removeEventListener('keydown', escape, true);
   }, [peek, selection, source]);
-  /* The finding the reader is on: the one in focus, else the one in view. */
-  const current = useCallback(
-    () => items.find(item => item.itemId === focusItem)
-      || items.find(item => item.itemId === readingPosition(root.current)?.dataset.readingItem),
-    [items, focusItem]
-  );
   /* J and K step through findings at any scale; O opens the source here, and
      with Shift the original in a new tab. */
   useEffect(() => {
@@ -195,8 +199,11 @@ export default function EditionReading({
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || peek || source) return;
       if (event.target?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
       const key = event.key.toLowerCase();
-      const here = current();
-      if (!here || !['j', 'k', 'o'].includes(key)) return;
+      if (key !== 'j' && key !== 'k' && key !== 'o') return;
+      const id = focusItem || readingPosition(root.current)?.dataset.readingItem;
+      const index = items.findIndex(item => item.itemId === id);
+      const here = items[index];
+      if (!here) return;
       event.preventDefault();
       if (key === 'o') {
         const href = passageHref(here);
@@ -205,13 +212,12 @@ export default function EditionReading({
         } else onItem(here.itemId, { source: '1' });
         return;
       }
-      const index = items.indexOf(here);
       const next = !focusItem && key === 'j' ? here : items[index + (key === 'j' ? 1 : -1)];
       if (next) onItem(next.itemId, {}, { replace: Boolean(focusItem) });
     };
     document.addEventListener('keydown', step);
     return () => document.removeEventListener('keydown', step);
-  }, [current, focusItem, items, onItem, peek, source]);
+  }, [focusItem, items, onItem, peek, source]);
   /* The source is a scale of its own, so it has a URL; a thought is a note in
      the margin, so it does not. */
   const openPeek = (item, view, origin, quote = '') => {
@@ -276,6 +282,9 @@ export default function EditionReading({
   } : null;
   const focused = focusItem ? shown.findIndex(({ item }) => item.itemId === focusItem) : -1;
   const letter = useLetter(edition && focused < 0 ? before?._id : null);
+  const question = edition && focused < 0 ? closingQuestion(edition) : '';
+  const take = edition?.throughLine !== question && edition?.throughLine;
+  const watching = (edition?.watchNext || []).filter(line => line !== question);
 
   const finding = ({ item, section }, index) => (
     <EditionFinding
@@ -343,7 +352,7 @@ export default function EditionReading({
       {edition && focused < 0 ? (
         <>
           <header className="edition-issue__head">
-            <EditionPrint profile={paper?.title} number={row.number} />
+            <EditionCover paper={paper || { profile: row.profile, title: paperTitle, issueLabel: row.issueLabel }} issue={row} />
             <div className="edition-issue__title">
               <p className="edition-issue__ear">{earLine(run, row)}</p>
               <p className="edition-issue__dateline">
@@ -385,7 +394,7 @@ export default function EditionReading({
                         <span className="edition-short__number">{String(index + 1).padStart(2, '0')}</span>
                         {item.plain || item.title}
                       </a>
-                      <p className="edition-short__note">{item.filedBy ? `${item.filedBy} · ` : ''}{dekOf(item)}</p>
+                      <div className="edition-short__note"><ReadingBlurb item={item} headline={item.plain || item.title} /></div>
                     </li>
                   ))}
                   {quiet.map(section => (
@@ -403,22 +412,7 @@ export default function EditionReading({
                   {!items.length && !quiet.length ? <li className="edition-short__quiet">No findings filed in this issue yet.</li> : null}
                 </ol>
               </div>
-              {edition.followUps?.length ? (
-                <aside className="edition-since" aria-labelledby="edition-since-title">
-                  <h2 id="edition-since-title">
-                    Since {issueLine({ issueLabel, number: Number(row.number) - 1 }) || 'last issue'}
-                  </h2>
-                  <ul>
-                    {edition.followUps.map(({ watch, status, note }) => (
-                      <li key={watch}>
-                        <span className={`reading-status reading-status--${status}`}>{WATCH_STATUS[status]}</span>
-                        {watch}
-                        {note ? <small>{note}</small> : null}
-                      </li>
-                    ))}
-                  </ul>
-                </aside>
-              ) : null}
+              <Revisit issue={edition} paper={paper} />
             </section>
           ) : null}
           {letter ? (
@@ -435,24 +429,25 @@ export default function EditionReading({
             </p>
           ) : null}
           {shown.map(finding)}
-          {edition.throughLine || edition.watchNext?.length ? (
+          {take || watching.length ? (
             <section className="edition-take" aria-label="The take">
-              {edition.throughLine ? (
+              {take ? (
                 <div>
                   <h2>What it adds up to</h2>
-                  <p className="edition-take__line">{edition.throughLine}</p>
+                  <p className="edition-take__line">{take}</p>
                 </div>
               ) : null}
-              {edition.watchNext?.length ? (
+              {watching.length ? (
                 <div>
                   <h2>Watching for next time</h2>
                   <ul>
-                    {edition.watchNext.map(line => <li key={line}>{line}</li>)}
+                    {watching.map(line => <li key={line}>{line}</li>)}
                   </ul>
                 </div>
               ) : null}
             </section>
           ) : null}
+          <ClosingQuestion issue={edition} paper={paper} question={question} />
           <footer className="edition-receipt">
             <p className="edition-receipt__line">
               {kept ? `You kept ${kept} of ${all.length}. ` : ''}
@@ -464,7 +459,10 @@ export default function EditionReading({
                 ? <Link to={editionIssuePath(after._id)}>{issueLine({ ...after, issueLabel }) || windowLine(after)} →</Link>
                 : <span className="edition-receipt__ahead">{aheadLine(row, issueLabel)}</span>}
             </nav>
-            <ThoughtComposer {...thoughts} itemId="" label="What stayed with you?" />
+            <details key={issue._id}>
+              <summary>Leave a private thought for the next issue</summary>
+              <ThoughtComposer {...thoughts} itemId="" label="What stayed with you?" />
+            </details>
           </footer>
         </>
       ) : null}

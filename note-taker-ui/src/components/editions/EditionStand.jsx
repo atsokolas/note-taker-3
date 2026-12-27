@@ -57,27 +57,29 @@ const newsLine = (papers) => {
 };
 
 // A closed cover needs no story text. Fetch only the magazine the reader picked.
-const useNewest = (papers, magazine) => {
+const useNewest = (papers, selected, front, feature, rememberIssue) => {
   const [fetched, setFetched] = useState(null);
   useEffect(() => {
-    const closed = papers.map(latestOf).filter(issue =>
-      !issue.items && (!issue.cover || issue.profile === magazine)
-    );
+    const candidates = front ? papers : selected ? [selected] : [];
+    const closed = candidates.map(latestOf).filter(issue => !issue.items && feature?._id !== issue._id);
     if (!closed.length) {
       setFetched(null);
       return undefined;
     }
-    let active = true;
-    Promise.all(closed.map(async ({ _id }) => [_id, await getEdition(_id).catch(() => null)]))
+    const controller = new AbortController();
+    Promise.all(closed.map(async ({ _id }) => [_id, await getEdition(_id, controller.signal).catch(() => null)]))
       .then(rows => {
-        if (active) setFetched({ papers, magazine, issues: Object.fromEntries(rows) });
+        if (controller.signal.aborted) return;
+        if (selected && rows[0][1]) rememberIssue(closed[0], rows[0][1]);
+        else setFetched({ papers, selected, front, issues: Object.fromEntries(rows) });
       });
-    return () => { active = false; };
-  }, [papers, magazine]);
+    return () => controller.abort();
+  }, [papers, selected, front, feature, rememberIssue]);
   return useMemo(() => ({
-    ...(fetched?.papers === papers && fetched.magazine === magazine && fetched.issues),
+    ...(fetched?.papers === papers && fetched.selected === selected && fetched.front === front && fetched.issues),
+    ...(feature && { [feature._id]: feature }),
     ...Object.fromEntries(papers.map(latestOf).filter(issue => issue.items).map(issue => [issue._id, issue]))
-  }), [papers, fetched, magazine]);
+  }), [papers, fetched, selected, front, feature]);
 };
 
 /**
@@ -85,12 +87,14 @@ const useNewest = (papers, magazine) => {
  * of them, or a newsstand with each paper as a cover. The choice is yours and
  * is remembered on this device.
  */
-export default function EditionStand({ papers, resume = null, view: chosen, setView }) {
+export default function EditionStand({ tools, papers, preview, feature, rememberIssue, resume = null, view: chosen, setView }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   /* A magazine opened by link opens on the newsstand, whichever view is set. */
   const view = params.get('open') ? 'stand' : chosen || 'front';
-  const opened = useNewest(papers, params.get('open'));
+  const selected = papers.find(paper => paper.profile === params.get('open'))
+    || papers.find(paper => paper.profile !== 'agents_reading') || papers[0];
+  const opened = useNewest(papers, view === 'stand' && !preview ? selected : null, view === 'front', feature, rememberIssue);
   const choose = (next) => {
     setView(next);
     if (params.get('open')) navigate('/editions');
@@ -98,7 +102,7 @@ export default function EditionStand({ papers, resume = null, view: chosen, setV
   const place = resume?.issueId && papers.some(paper => paper.issues.some(issue => issue._id === resume.issueId))
     ? `/editions/${encodeURIComponent(resume.issueId)}${resume.itemId ? `?item=${encodeURIComponent(resume.itemId)}` : ''}`
     : '';
-  const news = newsLine(papers);
+  const continuing = view === 'stand' && resume?.issueId === latestOf(selected)._id;
   return (
     <div className={`edition-stand edition-stand--${view}`}>
       <div className="edition-stand__bar">
@@ -107,15 +111,16 @@ export default function EditionStand({ papers, resume = null, view: chosen, setV
             <button key={key} type="button" aria-pressed={view === key} onClick={() => choose(key)}>{label}</button>
           ))}
         </div>
-        {place ? (
-          <Link className="edition-stand__resume" to={place}>
-            Back to where you stopped{resume.title ? <i>{resume.title}</i> : null}
-          </Link>
-        ) : null}
+        {tools}
       </div>
+      {place && !continuing ? (
+        <Link className="edition-stand__resume" to={place}>
+          Back to where you stopped{resume.title ? <i>{resume.title}</i> : null}
+        </Link>
+      ) : null}
       {view === 'follow' ? <FollowUps papers={papers} /> : view === 'stand'
-        ? <EditionNewsstand papers={papers} opened={opened} />
-        : <EditionFrontPage papers={papers} opened={opened} news={news} />}
+        ? <EditionNewsstand papers={papers} paper={selected} opened={opened} resume={resume} />
+        : <EditionFrontPage papers={papers} opened={opened} news={newsLine(papers)} />}
     </div>
   );
 }

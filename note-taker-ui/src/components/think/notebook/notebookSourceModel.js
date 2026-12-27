@@ -10,12 +10,13 @@ const formatDate = (value) => {
 
 export const resolveNotebookSource = (entry) => {
   const clipping = (entry?.blocks || []).find(block => block?.type === 'quote'
-    && /^\/editions\/[^/?#\s]+#edition-item-[^/?#\s]+$/.test(block.sourcePath || ''));
+    && typeof block.sourcePath === 'string' && /^\/editions\/[\w-]+(?:#edition-item-[^/?#\s]+)?$/.test(block.sourcePath));
+  const finding = clipping?.sourcePath.includes('#');
   if (clipping) return {
     kind: 'edition',
-    label: clean(clipping.articleTitle) || 'Open finding',
+    label: clean(clipping.articleTitle) || (finding ? 'Open finding' : 'Open issue'),
     href: clipping.sourcePath,
-    eyebrow: 'Clipped from Editions'
+    eyebrow: finding ? 'Clipped from Editions' : 'Question from Editions'
   };
 
   const highlightBlocks = (entry?.blocks || []).filter((block) => (
