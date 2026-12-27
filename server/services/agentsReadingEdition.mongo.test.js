@@ -4,7 +4,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const { buildAuthenticateAgentToken } = require('./agentTokenService');
-const { normalizeEdition } = require('./editionShape');
+const { normalizeEdition, projectPublicEdition } = require('./editionShape');
 const { fileAgentsReadingEditions } = require('./agentsReadingEdition');
 
 /* Last week's reading by the reader's agents becomes one issue, filed by
@@ -58,6 +58,14 @@ test('real Mongo: what agents read last week is filed as one Edition, by Noeis',
       'Claude Code saved this and highlighted the passage for you. You have not read it yourself yet.');
     assert.equal(normalized.items.find(item => item.title === 'Panels').boundary,
       'Codex saved this for you. You have not read it yourself yet.');
+    const paper = projectPublicEdition(normalized);
+    const published = JSON.stringify(paper);
+    assert.equal(paper.items.length, 3);
+    assert.doesNotMatch(published, /saved this|for you|not read it yourself/);
+    for (const item of normalized.items) {
+      assert.ok(!published.includes(item.itemId));
+      assert.equal(paper.items.find(row => row.title === item.title).finding, item.finding);
+    }
     assert.equal(await AgentToken.countDocuments({}), 0);
 
     // Filed once a week.

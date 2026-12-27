@@ -1,5 +1,6 @@
 const express = require('express');
 const { buildEditionRouter } = require('../editionRoutes');
+const { hashPublicEdition } = require('../../services/editionShape');
 
 /**
  * The paper an agent maintains, and the one door that runs the other way.
@@ -731,6 +732,43 @@ describe('the newsstand', () => {
       /* The agent is named by what it is, not by the label typed for its token. */
       expect(seen.body.writtenBy).toBe('OpenClaw');
       expect(JSON.stringify(seen.body)).not.toMatch(/Jarvis/);
+    });
+
+    it('keeps personal recommendations out of new, updated and already published copies', async () => {
+      const why = 'You saved “Private scaling notes”.';
+      const draft = week({ items: week().items.map(row => ({ ...row, why })) });
+      asAgent = true;
+      const { body: { _id } } = await send('/api/editions', 'POST', draft);
+      asAgent = false;
+      const own = await send(`/api/editions/${_id}`);
+      expect(own.body.items[0].why).toBe(why);
+      const { body: preview } = await share(_id, 'GET');
+      expect(preview.preview.items).toHaveLength(2);
+      expect(preview.preview.items.every(row => !('why' in row))).toBe(true);
+      const { body: { slug } } = await share(_id, 'POST', { previewHash: preview.currentHash });
+      expect(shares[0].snapshot).toEqual(preview.preview);
+
+      // An old frozen copy must be safe without rebuilding it from the private issue.
+      const legacy = shares[0].snapshot;
+      legacy.items[1].why = why;
+      legacy.items[1].references = [{ title: 'Private scaling notes', articleId: 'private-id' }];
+      shares[0].contentHash = hashPublicEdition(legacy);
+      const { body: status } = await share(_id, 'GET');
+      expect(status.snapshot).toEqual(preview.preview);
+      expect(status.contentHash).toBe(preview.currentHash);
+      expect(status.stale).toBe(false);
+      expect(legacy.items[1].why).toBe(why);
+
+      asAgent = true;
+      await send('/api/editions', 'POST', { ...draft, standfirst: 'A later edit.' });
+      asAgent = false;
+      expect((await send(`/api/public/editions/${slug}`)).body).toEqual(preview.preview);
+      const { body: changed } = await share(_id, 'GET');
+      expect(changed.stale).toBe(true);
+      const updated = await share(_id, 'PUT', { previewHash: changed.currentHash });
+      expect(updated.body.slug).toBe(slug);
+      expect(shares[0].snapshot.standfirst).toBe('A later edit.');
+      expect(JSON.stringify(shares[0].snapshot)).not.toContain('Private scaling notes');
     });
 
     it('says nothing about a slug that was never minted', async () => {

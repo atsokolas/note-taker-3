@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import SharedEdition from './SharedEdition';
 import { getPublicEdition } from '../api/editions';
 
@@ -44,7 +44,15 @@ describe('a paper someone published', () => {
     expect(screen.getByText('Sep 1 – 7 · Issue 14')).toBeInTheDocument();
   });
 
-  /* The reason a stranger should open this rather than any other weekly. */
+  it('ignores personal recommendations even in a legacy response', async () => {
+    const legacy = paper();
+    legacy.items[0].why = 'You saved “My private reading”.';
+    getPublicEdition.mockResolvedValue(legacy);
+    render(<SharedEdition />);
+    expect(await screen.findByText('Loss keeps falling.')).toBeInTheDocument();
+    expect(screen.queryByText(/My private reading/)).not.toBeInTheDocument();
+  });
+
   it('shows what would limit every item', async () => {
     getPublicEdition.mockResolvedValue(paper());
     render(<SharedEdition />);
@@ -64,7 +72,7 @@ describe('a paper someone published', () => {
     }));
     render(<SharedEdition />);
     const looked = await screen.findByText(/looked; nothing met the bar\./);
-    expect(looked.querySelector('[title]')).toBeNull();
+    expect(within(looked).queryAllByTitle(/.*/)).toHaveLength(0);
     expect(screen.getByText('Not reported this issue.')).toBeInTheDocument();
     expect(screen.queryByText('Nothing this week.')).toBeNull();
   });
@@ -122,13 +130,13 @@ describe('a paper someone published', () => {
   it('carries the standard in its own words, for someone who has never heard of Noeis', async () => {
     getPublicEdition.mockResolvedValue(paper());
     render(<SharedEdition />);
-    await waitFor(() => expect(screen.getByText(/between this and a list of links/)).toBeInTheDocument());
+    expect(await screen.findByText(/between this and a list of links/)).toBeInTheDocument();
   });
 
   it('asks indexes not to list an unlisted share', async () => {
     getPublicEdition.mockResolvedValue(paper());
     render(<SharedEdition />);
     await screen.findByText('This Week in AI');
-    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow');
+    expect(document.head).toContainHTML('<meta name="robots" content="noindex,nofollow">');
   });
 });

@@ -1,5 +1,5 @@
 const { canonicalSourceUrl, TRACKING_PARAM } = require('./librarySource');
-const { publicHttpUrl, correctionOf } = require('./editionShape');
+const { publicHttpUrl, publicEditionItemId, publicEditionSnapshot, correctionOf } = require('./editionShape');
 const { librarySearchArticleMatch } = require('../utils/articleVisibility');
 const { SOURCES, sourceOffer, visible } = require('./museumShape');
 const { publicWiki } = require('./wikiProtectedArtifactService');
@@ -21,8 +21,7 @@ const sourceUrl = value => {
 // without an explicit grant must never become visible on a later share.
 const wikiGrantOf = page => page.forumGrant || page._id;
 
-const finding = (share, itemId) => {
-  const item = share?.snapshot?.items?.find(row => row.itemId === itemId);
+const finding = (share, item) => {
   if (!item?.finding) return null;
   return {
     title: share.snapshot.headline || share.snapshot.title,
@@ -38,8 +37,8 @@ async function selections(models, userId, kind, sourceId) {
   if (kind === 'edition') {
     const share = await models.SharedEdition.findOne({ userId, editionId: sourceId }).lean();
     if (!share?.snapshot) return [];
-    return share.snapshot.items.map(item => ({
-      record: { editionSlug: share.slug, itemId: item.itemId }, shown: finding(share, item.itemId)
+    return publicEditionSnapshot(share.snapshot).items.map(item => ({
+      record: { editionSlug: share.slug, itemId: item.itemId }, shown: finding(share, item)
     })).filter(choice => choice.shown);
   }
   if (!['article', 'note', 'wiki'].includes(kind)) return [];
@@ -86,7 +85,9 @@ async function resolvePosts(models, rows) {
     let source = { title, author, url, passage };
     if (kind === 'edition') {
       const share = editions.get(userId + '/' + post.editionSlug);
-      source = finding(share, post.itemId);
+      const itemId = publicEditionItemId(post.itemId);
+      const item = publicEditionSnapshot(share?.snapshot)?.items?.find(row => row.itemId === itemId);
+      source = finding(share, item);
       if (!source) return [];
     }
     if (kind === 'wiki') {

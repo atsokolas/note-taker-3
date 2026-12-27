@@ -16,7 +16,8 @@ const {
   normalizeItem,
   profileKeysFor,
   projectPublicEdition,
-  publicHands,
+  publicEditionItemId,
+  publicEditionSnapshot,
   correctionOf,
   READER_STATUSES,
   readerLayerOf,
@@ -280,17 +281,22 @@ const shareState = (share, { preview = null, currentHash = '', discussion = null
       currentHash
     };
   }
+  const snapshot = publicEditionSnapshot(share.snapshot);
+  // A historical hash may include a private reason. Only a change to the
+  // visible paper should prompt the owner to publish a correction.
+  const contentHash = snapshot && share.contentHash !== currentHash
+    ? hashPublicEdition(snapshot) : share.contentHash || '';
   return {
     shared: true,
     ...(discussion && { discussion: String(discussion._id) }),
     slug: share.slug,
     ownerDisplayName: share.ownerDisplayName || preview?.ownerDisplayName || '',
     publishedAt: share.publishedAt || null,
-    contentHash: share.contentHash || '',
+    contentHash,
     currentHash,
-    stale: Boolean(share.contentHash && currentHash && share.contentHash !== currentHash),
+    stale: Boolean(contentHash && currentHash && contentHash !== currentHash),
     preview,
-    snapshot: publicHands(share.snapshot) || null
+    snapshot: snapshot || null
   };
 };
 
@@ -1325,7 +1331,8 @@ const buildEditionRouter = ({
       if (correction.length > 300 || (discussion && !correction)) {
         return res.status(400).json({ error: 'Add a public correction of up to 300 characters.' });
       }
-      if (discussion && !preview.items.some(item => item.itemId === discussion.itemId && item.finding)) {
+      const discussedId = discussion && publicEditionItemId(discussion.itemId);
+      if (discussion && !preview.items.some(item => item.itemId === discussedId && item.finding)) {
         return res.status(409).json({ error: 'Keep the discussed finding or withdraw the shared issue first.' });
       }
       const now = new Date();
@@ -1370,7 +1377,7 @@ const buildEditionRouter = ({
     try {
       const share = await SharedEdition.findOne({ slug: String(req.params.slug || '').trim() }).lean();
       if (!share?.snapshot) return res.status(404).json({ error: 'No such edition.' });
-      return res.status(200).json({ ...publicHands(share.snapshot), ...correctionOf(share) });
+      return res.status(200).json({ ...publicEditionSnapshot(share.snapshot), ...correctionOf(share) });
     } catch (error) {
       return refuse(res, error, 'Failed to open that edition.');
     }

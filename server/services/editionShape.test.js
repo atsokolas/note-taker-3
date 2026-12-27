@@ -158,7 +158,7 @@ describe('profiles', () => {
 });
 
 describe('the public paper', () => {
-  const { hashPublicEdition, projectPublicEdition, publicHttpUrl } = require('./editionShape');
+  const { hashPublicEdition, projectPublicEdition, publicEditionSnapshot, publicHttpUrl } = require('./editionShape');
 
   it('keeps the editorial paper and drops the private house', () => {
     const seen = projectPublicEdition({
@@ -268,19 +268,18 @@ describe('the public paper', () => {
   /* A share published before hands were named by what they are still holds
      the label typed for a token; a public read never lets it out. */
   it('names every public hand by the agent, even on a share published earlier', () => {
-    const { publicHands } = require('./editionShape');
     const old = {
       title: 'This Week in AI',
       writtenBy: 'Codex Wiki account grounding audit',
       silences: [{ key: 'm', label: 'Models', state: 'checked', by: [{ label: 'Jarvis', runtime: '' }, { label: 'My OpenClaw box', runtime: '' }] }]
     };
-    expect(publicHands(old)).toEqual({
+    expect(publicEditionSnapshot(old)).toEqual({
       title: 'This Week in AI',
       writtenBy: 'Codex',
       silences: [{ key: 'm', label: 'Models', state: 'checked', by: [{ label: 'OpenClaw', runtime: '' }] }]
     });
-    expect(publicHands({ writtenBy: 'Jarvis' }).writtenBy).toBe('');
-    expect(publicHands(publicHands(old))).toEqual(publicHands(old));
+    expect(publicEditionSnapshot({ writtenBy: 'Jarvis' }).writtenBy).toBe('');
+    expect(publicEditionSnapshot(publicEditionSnapshot(old))).toEqual(publicEditionSnapshot(old));
   });
 
   /* Which silence an empty section is belongs to the paper, so it travels;
@@ -579,7 +578,12 @@ describe('the reader’s layer of a finding', () => {
     const [rich] = normalizeEdition(edition({ items: two(layered()) })).items;
     expect(projectPublicEdition(issue([rich]), 'Athan').items[0]).not.toHaveProperty('passage');
     expect(projectPublicEdition(issue([{ ...rich, passageCheck: 'found' }]), 'Athan').items[0].passage).toMatch(/83.54%/);
-    expect(projectPublicEdition(issue([rich]), 'Athan').items[0]).toMatchObject({ plain: rich.plain, why: rich.why, sourceKind: 'peer_reviewed' });
+    const shared = projectPublicEdition(issue([rich]), 'Athan');
+    expect(shared.items[0]).toMatchObject({ plain: rich.plain, sourceKind: 'peer_reviewed' });
+    expect(shared.items[0]).not.toHaveProperty('why');
+    expect(hashPublicEdition(shared)).toBe(hashPublicEdition(
+      projectPublicEdition(issue([{ ...rich, why: 'Your private reading list changed.' }]), 'Athan')
+    ));
     const { plain: _p, why: _w, passage: _q, sourceKind: _s, confidence: _c, figures: _f, ...before } = plain;
     expect(hashPublicEdition(projectPublicEdition(issue([plain]), 'Athan')))
       .toBe(hashPublicEdition(projectPublicEdition(issue([before]), 'Athan')));
