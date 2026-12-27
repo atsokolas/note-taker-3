@@ -52,7 +52,7 @@ const at = (path, params = {}) => {
  * ?by= narrows an issue to one agent's hand; ?power=1 reads what is new, one
  * finding at a time. With one paper, the stand is that paper's run.
  */
-export default function EditionsView({ id, editions: live, revision, expiresAt, error, view, setView }) {
+export default function EditionsView({ id, editions: live, feature, rememberIssue, revision, expiresAt, error, view, setView }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [last] = useEdition('last', 'place');
@@ -66,7 +66,7 @@ export default function EditionsView({ id, editions: live, revision, expiresAt, 
   const rack = index && view === 'stand';
   const [preview, setPreview] = useState(() => rack && !live ? previousCovers() : null);
   const editions = live || (index && preview && preview.scope === revision ? preview.rows : null);
-  const listed = id && editions?.find(row => row._id === id);
+  const listed = id && (feature?._id === id ? feature : editions?.find(row => row._id === id));
   const reader = useEditionIssue(powering ? null : id, listed, item);
   useFirstContent(id && !powering ? reader.edition || reader.error : editions || error);
   // A direct issue can arrive before the stand, or be older than its limit.
@@ -79,10 +79,13 @@ export default function EditionsView({ id, editions: live, revision, expiresAt, 
     if (!rack || Date.now() >= expiresAt || papers.length < 2 || revision !== getEditionScope()) return;
     try {
       if (!hasUsableStoredToken()) return;
-      const labels = new Set(backIssuesOf(papers).map(({ issue }) => issue));
+      const back = backIssuesOf(papers);
       const snapshot = {
         owner: getTokenFingerprint(), expiresAt,
-        rows: live.map(issue => coverPreview(issue, labels.has(issue)))
+        rows: [
+          ...papers.map(paper => ({ ...coverPreview(latestOf(paper)), newCount: Number(hasNew(paper.issues)) })),
+          ...back.map(({ issue }) => coverPreview(issue, true))
+        ]
       };
       sessionStorage.setItem(COVER_SNAPSHOT, JSON.stringify(snapshot));
     } catch (_) { forgetCovers(); }
@@ -149,15 +152,24 @@ export default function EditionsView({ id, editions: live, revision, expiresAt, 
     );
   }
 
-  return (
-    <div className={`edition-reading${level >= 3 ? ' edition-reading--index' : ''}`} data-testid="editions-stand">
-      {/* With no paper there is nothing to zoom through, so no ladder. */}
+  const onStand = level === 4 && papers.length > 0;
+  const tools = (
+    <>
       {level === 4 && editions?.length === 0 ? null : <EditionZoom rungs={rungs} at={4 - level} power={powerPath} {...zoom} />}
       {level >= 3 && editions && <EditionPress papers={papers} />}
+    </>
+  );
+
+  return (
+    <div className={`edition-reading${level >= 3 ? ' edition-reading--index' : ''}`} data-testid="editions-stand">
+      {!onStand && tools}
       <div className="edition-reading__page">
         {!id && error ? <p role="alert">{rack && editions ? 'These covers may be out of date. Your papers couldn’t refresh.' : error}</p> : null}
         {!id && !editions && !error ? <p role="status">Opening your papers…</p> : null}
-        {level === 4 && papers.length ? <EditionStand papers={papers} resume={resume} view={live ? view : 'stand'} setView={setView} /> : null}
+        {onStand && (
+          <EditionStand tools={tools} preview={!live} papers={papers} resume={resume} view={live ? view : 'stand'}
+            setView={setView} feature={feature} rememberIssue={rememberIssue} />
+        )}
         {level === 3 ? <EditionRun paper={paper} resume={resume} /> : null}
         {level >= 3 && editions ? <UnderneathIssues /> : null}
         {issue ? (

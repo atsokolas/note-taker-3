@@ -7,6 +7,7 @@
  * initials, never colour: colour already means section.
  */
 const AGENTS = {
+  noeis: { name: 'Noeis', initials: 'No', shape: 'circle' },
   'claude-code': { name: 'Claude', initials: 'Cl', shape: 'circle' },
   codex: { name: 'Codex', initials: 'Cx', shape: 'square' },
   openclaw: { name: 'OpenClaw', initials: 'OC', shape: 'diamond' },
@@ -20,7 +21,8 @@ const LABEL_MATCHES = [
   [/openclaw/i, 'openclaw'],
   [/codex/i, 'codex'],
   [/claude/i, 'claude-code'],
-  [/hermes/i, 'hermes']
+  [/hermes/i, 'hermes'],
+  [/^noeis\s*cli\b/i, 'noeis']
 ];
 
 const initialsOf = (label) => {

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useEdition } from '../components/editions/editionReadingState';
 import { readEditions, standPage } from '../components/editions/editionPages';
@@ -27,6 +27,11 @@ const useStand = (reading, page) => {
   const usable = stand?.scope === scope && (reading || onRack || stand.open === open);
   const editions = usable ? stand.rows
     : reading && stand?.account === account ? stand.rows.map(row => ({ ...row, items: undefined })) : null;
+  // Carry one opened cover into its reader. The row identity ties the
+  // response to this refresh. A new list or a reader write retires it.
+  const rememberIssue = useCallback((row, issue) => {
+    setStand(current => current?.rows.includes(row) ? { ...current, feature: issue } : current);
+  }, []);
   const [failed, setFailed] = useState('');
   const loadOnEntry = !reading || !stand;
 
@@ -66,7 +71,10 @@ const useStand = (reading, page) => {
 
   const error = failed === open && (!usable || stand.open !== open || page === 'covers')
     ? 'Your papers did not open. Please try again.' : '';
-  return { editions, error, onRack, revision: scope, expiresAt: usable ? stand.expiresAt : 0 };
+  return {
+    editions, error, onRack, revision: scope, expiresAt: usable ? stand.expiresAt : 0,
+    feature: usable ? stand.feature : null, rememberIssue
+  };
 };
 
 // Start the index alongside the layout download. An issue never waits on the index.

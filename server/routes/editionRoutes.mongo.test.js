@@ -44,7 +44,11 @@ test('the stand batches each reader’s first receipts across papers, and a read
     ]);
     const app = express();
     app.use(buildEditionRouter({
-      auth: (req, _res, next) => { req.user = { id: String(userId) }; next(); },
+      auth: (req, _res, next) => {
+        req.user = { id: String(userId) };
+        if (req.query.agent) req.authInfo = { tokenSource: 'agent-token' };
+        next();
+      },
       Edition, EditionProfile, Article,
       readArticle: async () => { throw new Error('No publisher should be contacted'); }
     }));
@@ -125,6 +129,33 @@ test('the stand batches each reader’s first receipts across papers, and a read
     assert.equal((await get(`/${foreign._id}/items/first/read`)).status, 404);
     assert.equal((await Article.findById(saved._id)).lastOpenedAt, null);
     assert.equal(await Article.countDocuments({ userId }), 1);
+
+    const [book] = await Article.create([
+      { userId, title: 'A City Remembered', url: 'https://example.org/book', content: 'Private' },
+      { userId, title: 'Duplicate', url: 'https://example.org/one' },
+      { userId, title: 'Duplicate', url: 'https://example.org/two' }
+    ]);
+    await Edition.updateOne({ _id: current._id }, { $set: {
+      'items.0.why': 'You saved A City Remembered and asked about “Foreign”.',
+      'items.1.why': 'Compare “Duplicate” with “Second”.',
+      watchNext: ['What happens next?']
+    } });
+    reads.length = 0;
+    client.on('commandStarted', record);
+    const own = await (await get(`/${current._id}`)).json();
+    client.off('commandStarted', record);
+    assert.deepEqual(own.items[0].references, [{ title: book.title, articleId: String(book._id) }]);
+    assert.deepEqual(own.items[1].references, [{ title: saved.title, articleId: String(saved._id) }]);
+    assert.equal(reads.filter(command => command === 'aggregate').length, 1);
+    const agent = await (await get(`/${current._id}?agent=1`)).json();
+    assert.ok(agent.items.every(item => !item.references));
+    const daily = rows => rows.find(row => row._id === String(current._id));
+    assert.deepEqual(daily(await list('front')).items[0].references, own.items[0].references);
+    for (const mode of ['covers', 'directory']) {
+      const index = await list(mode);
+      assert.deepEqual(daily(index).watchNext, ['What happens next?']);
+      assert.ok(!JSON.stringify(index).includes('A City Remembered'));
+    }
 
     // Equal starts, overlapping windows, tied dates across papers and a
     // narrower limit must all agree with the full run. Use raw inserts to

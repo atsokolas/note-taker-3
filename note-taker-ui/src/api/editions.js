@@ -30,8 +30,8 @@ export const listEditions = async ({ profile = '', limit, open = '', backIssues 
   return Array.isArray(res.data?.editions) ? res.data.editions : [];
 };
 
-export const getEdition = async (id) => {
-  const res = await api.get(`/api/editions/${encodeURIComponent(id)}`, getAuthHeaders());
+export const getEdition = async (id, signal) => {
+  const res = await api.get(`/api/editions/${encodeURIComponent(id)}`, { ...getAuthHeaders(), signal });
   return res.data || null;
 };
 

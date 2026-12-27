@@ -23,13 +23,12 @@ export default function EditionZoom({ rungs = [], at = 0, out = null, into = nul
   useEffect(() => {
     const onKey = (event) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
-      if (document.querySelector('dialog[open]')) return;
       const key = event.key.toLowerCase();
       const target = key === '[' || key === '-' || key === 'escape' ? out
         : key === ']' || key === '=' || key === '+' ? into
           : key === 'p' ? power
             : null;
-      if (!target) return;
+      if (!target || document.querySelector('dialog[open]')) return;
       event.preventDefault();
       go(navigate, target);
     };

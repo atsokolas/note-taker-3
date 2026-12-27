@@ -1,3 +1,4 @@
+const { editionReferences } = require('../services/editionReferences');
 const express = require('express');
 const crypto = require('crypto');
 const { fetchReadableArticle, fillEmptyArticleBody, paragraphsToHtml, stripTags } = require('../services/readableArticle');
@@ -171,6 +172,7 @@ const serializeItem = (item) => {
     filedAt: row.filedAt || null,
     readings: readingsOf(row),
     savedArticleId: row.savedArticleId ? String(row.savedArticleId) : null,
+    ...(row.readerState?.wasOpened && { wasOpened: true }),
     readerStatus: row.readerState?.status || 'new'
   };
 };
@@ -192,10 +194,15 @@ const issueIndex = (edition, profile) => ({
 });
 
 const serializeEdition = (edition = {}, {
-  withItems = true, withFilings = !withItems, savedLinks = null, profiles = null, receiptsSince = null, now = new Date()
+  withItems = true, withFilings = !withItems, references = null, savedLinks = null, profiles = null, receiptsSince = null, now = new Date()
 } = {}) => {
   const profile = resolveEditionProfile(edition.profile, { profiles });
   const items = (Array.isArray(edition.items) ? edition.items : []).map(serializeItem);
+  if (withItems && references?.size) {
+    edition.items.forEach((item, i) => {
+      if (references.has(item)) items[i].references = references.get(item);
+    });
+  }
   if (withItems && savedLinks?.size) {
     for (const item of items) if (savedLinks.has(item.savedArticleId)) item.savedLinkOnly = true;
   }
@@ -970,7 +977,8 @@ const buildEditionRouter = ({
       const indexOfIssue = row => issueIndex(row, resolveEditionProfile(row.profile, { profiles }));
       if (indexOnly) {
         return res.json({ editions: found.map(row => ({
-          ...indexOfIssue(row), headline: row.headline, cover: row.cover
+          ...indexOfIssue(row), headline: row.headline, cover: row.cover,
+          ...(row.watchNext?.length && { watchNext: row.watchNext })
         })) });
       }
 
@@ -988,9 +996,10 @@ const buildEditionRouter = ({
         }
       }
       const opened = new Set(newest.values());
-      const [receipts, savedLinks] = await Promise.all([
+      const [receipts, savedLinks, references] = await Promise.all([
         found.length < fetchLimit ? firstChecks(found) : earlierChecks(req.user.id, editions),
-        savedLinksFor(req, [...opened])
+        savedLinksFor(req, [...opened]),
+        editionReferences(Article, req, opened)
       ]);
       return res.status(200).json({
         editions: matched.map(({ edition, matches }) => {
@@ -1007,6 +1016,7 @@ const buildEditionRouter = ({
             withItems: opened.has(edition),
             withFilings: open !== 'front' || !opened.has(edition),
             savedLinks,
+            references,
             profiles,
             receiptsSince: receipts.get(edition.profile)
           });
@@ -1045,12 +1055,13 @@ const buildEditionRouter = ({
     try {
       const edition = await Edition.findOne({ _id: req.params.id, userId: req.user.id }).lean();
       if (!edition) return res.status(404).json({ error: 'No such edition.' });
-      const [profiles, receiptsSince, savedLinks] = await Promise.all([
+      const [profiles, receiptsSince, savedLinks, references] = await Promise.all([
         loadProfiles(req.user.id),
         receiptsSinceFor(req.user.id, edition.profile),
-        savedLinksFor(req, [edition])
+        savedLinksFor(req, [edition]),
+        editionReferences(Article, req, [edition])
       ]);
-      return res.status(200).json(serializeEdition(edition, { profiles, receiptsSince, savedLinks }));
+      return res.status(200).json(serializeEdition(edition, { profiles, receiptsSince, savedLinks, references }));
     } catch (error) {
       return refuse(res, error, 'Failed to open the edition.');
     }
@@ -1177,7 +1188,10 @@ const buildEditionRouter = ({
         placed = false;
       }
 
-      if (placed) item.readerState = { status: 'later', at: new Date() };
+      if (placed) {
+        const wasOpened = item.readerState?.status === 'opened' || item.readerState?.wasOpened;
+        item.readerState = { status: 'later', at: new Date(), ...(wasOpened && { wasOpened: true }) };
+      }
       await edition.save();
 
       return res.status(200).json({
@@ -1206,7 +1220,11 @@ const buildEditionRouter = ({
       const found = await ownedItem(req, res);
       if (!found) return undefined;
       const { edition, item } = found;
-      item.readerState = status === 'new' ? undefined : { status, at: new Date() };
+      if (status === 'opened' && item.readerState?.status === 'later') {
+        item.readerState.wasOpened = true;
+      } else {
+        item.readerState = status === 'new' ? undefined : { status, at: new Date() };
+      }
       await edition.save();
       const profiles = await loadProfiles(req.user.id);
       return res.status(200).json({

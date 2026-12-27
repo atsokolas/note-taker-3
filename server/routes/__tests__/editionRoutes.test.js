@@ -872,6 +872,24 @@ describe('the newsstand', () => {
       expect((await send('/api/editions/inbox')).body.items.map(row => row.itemId)).toEqual(['item-2']);
     });
 
+    it('keeps reading progress and Up next independent through either order and a rewrite', async () => {
+      asAgent = true;
+      const made = await send('/api/editions', 'POST', week());
+      const path = `/api/editions/${made.body._id}/items/item-1`;
+      asAgent = false;
+      await send(`${path}/state`, 'POST', { status: 'opened' });
+      const saved = await send(`${path}/later`, 'POST');
+      expect(saved.body.edition.items[0]).toMatchObject({ readerStatus: 'later', wasOpened: true });
+      await send(`${path}/state`, 'POST', { status: 'new' });
+      const queued = await send(`${path}/later`, 'POST');
+      expect(queued.body.edition.items[0].wasOpened).toBeUndefined();
+      const read = await send(`${path}/state`, 'POST', { status: 'opened' });
+      expect(read.body.edition.items[0]).toMatchObject({ readerStatus: 'later', wasOpened: true });
+      asAgent = true;
+      const rewritten = await send('/api/editions', 'POST', week());
+      expect(rewritten.body.items[0]).toMatchObject({ readerStatus: 'later', wasOpened: true });
+    });
+
     it('keeps the item’s id and the reader’s choice when the week is rewritten', async () => {
       asAgent = true;
       const made = await send('/api/editions', 'POST', week());

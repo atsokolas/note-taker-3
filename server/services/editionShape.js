@@ -615,7 +615,7 @@ const READER_STATUSES = Object.freeze(['opened', 'later', 'dismissed']);
 const readerStateOf = (item) => {
   const status = String(item?.readerState?.status || '').trim();
   if (!READER_STATUSES.includes(status)) return undefined;
-  return { status, at: item.readerState.at || null };
+  return { status, at: item.readerState.at || null, ...(item.readerState.wasOpened && { wasOpened: true }) };
 };
 
 const itemIsNew = (item = {}) => !READER_STATUSES.includes(item?.readerState?.status);

@@ -12,7 +12,7 @@ export const backIssuesOf = papers => papers
 
 export const standPage = (params, view) => {
   if (params.get('power') === '1' || params.get('paper')) return 'newest';
-  return view === 'stand' ? 'covers' : 'front';
+  return params.get('open') || view === 'stand' ? 'covers' : 'front';
 };
 
 const pageKey = (id, open) => `editions:first-page:${getEditionScope()}:${id || ''}:${open || ''}`;

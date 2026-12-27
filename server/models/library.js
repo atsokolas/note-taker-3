@@ -129,6 +129,7 @@ const articleSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 articleSchema.index({ url: 1, userId: 1 }, { unique: true });
+articleSchema.index({ userId: 1, title: 1 });
 articleSchema.index({ lentAs: 1 }, { unique: true, partialFilterExpression: { lentAs: { $gt: '' } } });
 articleSchema.index({ userId: 1, evergreen: 1, updatedAt: -1 });
 articleSchema.index({ userId: 1, placement: 1, placementAt: -1 });

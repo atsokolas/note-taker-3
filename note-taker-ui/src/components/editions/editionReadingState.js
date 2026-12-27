@@ -19,7 +19,17 @@ export const editionClip = (item, issueId, credit, excerpt) => {
   return [item.plain || item.title, text, limit && `${FINDING_LIMIT}\n${limit}`, [credit, href].filter(Boolean).join('\n')]
     .filter(Boolean).join('\n\n');
 };
-export const readingPosition = (root) => {
-  const items = [...(root?.querySelectorAll('[data-reading-item]') || [])];
-  return items.find((el) => el.getBoundingClientRect().bottom > 160) || items[items.length - 1];
+// Findings are stacked in document order. Locate the first one still
+// crossing the reading line, clamping to the last one below the article.
+export const readingPosition = root => {
+  const rows = root?.querySelectorAll('[data-reading-item]');
+  if (!rows?.length) return undefined;
+  let first = 0;
+  let last = rows.length - 1;
+  while (first < last) {
+    const middle = Math.floor((first + last) / 2);
+    if (rows[middle].getBoundingClientRect().bottom > 160) last = middle;
+    else first = middle + 1;
+  }
+  return rows[first];
 };
