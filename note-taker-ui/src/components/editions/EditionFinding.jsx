@@ -24,7 +24,7 @@ const HANDS = ['', 'one', 'two', 'three', 'four'];
  * margin says where it comes from and how sure to be. The choices are the
  * reader's: keep it, read the source, add it to Up next, or set it aside.
  */
-export default function EditionFinding({ editionId, item, number, section = '', late = false, zoomed, busy, receipt, onAct, onPeek, selectionTools, clippingCredit }) {
+export default function EditionFinding({ editionId, issueIndex, item, number, section = '', late = false, zoomed, busy, receipt, onAct, onPeek, selectionTools, clippingCredit }) {
   const href = publicSourceHref(item.url);
   const heading = item.plain || item.title;
   if (item.readerStatus === 'dismissed') {
@@ -97,6 +97,11 @@ export default function EditionFinding({ editionId, item, number, section = '', 
           )}
           {item.savedArticleId ? null : (
             <button disabled={Boolean(busy)} onClick={() => onAct(item.itemId, 'dismissed')}>Not for me</button>
+          )}
+          {href && item.title && item.finding && item.boundary && issueIndex >= 0 && (
+            <Link to={`/forum/share/finding/${editionId}?selection=${issueIndex}`} state={{ itemId: item.itemId }}>
+              Discuss in Forum
+            </Link>
           )}
           <button onClick={(event) => onPeek(item, 'thought', event.currentTarget)}>Your thought</button>
         </div>

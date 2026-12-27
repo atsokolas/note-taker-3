@@ -666,7 +666,7 @@ const ArticleReader = ({
               <RestoreMedia article={article} onRestored={setRestored} />
               <AddToProject kind="article" id={article._id} title={article.title} />
               <HangInMuseum kind="article" id={article._id} />
-              <a href={`/forum/share/article/${article._id}`}>Share to Forum</a>
+              {/^https?:\/\//i.test(article.url) && <Link to={`/forum/share/article/${article._id}`}>Discuss in Forum</Link>}
               {onTogglePlacement ? (
                 <PlacementSwitch reminderOnly
                   articleId={article?._id}
