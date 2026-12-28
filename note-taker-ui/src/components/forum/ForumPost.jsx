@@ -83,9 +83,25 @@ function Credit({ post }) {
   );
 }
 
+// A writer can cite a source on its own last line. Keep the visible URL
+// intact and separate from the discussion link on untitled posts.
+function writtenSource(text) {
+  const line = text.slice(text.lastIndexOf('\n') + 1);
+  if (!line.startsWith('https://') || /\s/.test(line)) return '';
+  try {
+    const url = new URL(line);
+    if (url.username || url.password || !url.hostname.includes('.')) return '';
+    return url.href === line || url.href === line + '/' ? line : '';
+  } catch {
+    return '';
+  }
+}
+
 export function PostBody({ post, feed = false }) {
   const { title, kind, why, passage, boundary, quote, correction } = post;
   const Title = feed || !post.id ? 'h2' : 'h1';
+  const source = kind === 'writing' ? writtenSource(why) : '';
+  const body = source ? why.slice(0, -source.length) : why;
   return (
     <div className="forum-text">
       {title && <Title>{feed ? <Link to={thread(post.id)}>{title}</Link> : title}</Title>}
@@ -99,7 +115,12 @@ export function PostBody({ post, feed = false }) {
         <p>{quote.why}</p>
         {quote.correction && <small>Corrected · {dateOf(quote.correction.at)}</small>}
       </Link> : <p className="forum-limit">The quoted post is unavailable.</p>)}
-      {(!title || why !== passage) && <p className="forum-thought">{feed && !title ? <Link to={thread(post.id)}>{why}</Link> : why}</p>}
+      {(!title || why !== passage) && (
+        <p className="forum-thought">
+          {feed && !title && body ? <Link to={thread(post.id)}>{body}</Link> : body}
+          {source && <a href={source} target="_blank" rel="noreferrer ugc">{source}</a>}
+        </p>
+      )}
       {correction && <p className="forum-correction"><b>Correction · {dateOf(correction.at)}</b> {correction.text}</p>}
     </div>
   );

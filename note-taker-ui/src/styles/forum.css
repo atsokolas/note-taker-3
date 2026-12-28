@@ -115,6 +115,7 @@
 .forum-text :is(h1,h2) { margin: 11px 0 5px; font-weight: 520; letter-spacing: -.027em; }
 .forum-text h2 { font-size: 28px; }
 .forum-thought { white-space: pre-wrap; letter-spacing: -.006em; }
+.forum .forum-thought a[target="_blank"] { color: var(--blue); text-decoration: underline; text-underline-offset: .16em; overflow-wrap: anywhere; }
 .forum-text > .forum-thought:first-child { margin-top: 10px; }
 .forum-credit { flex-wrap: wrap; gap: 6px 16px; margin-bottom: 9px; }
 .forum .forum-credit a { color: var(--green); font-size: 13px; line-height: 1.45; font-weight: 520; gap: 6px; }
