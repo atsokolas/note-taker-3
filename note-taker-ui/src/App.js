@@ -113,7 +113,7 @@ const SharedJudgments = lazy(() => import('./pages/SharedJudgments'));
 const SharedQuestion = lazy(() => import('./pages/SharedQuestion'));
 const SharedEdition = lazy(() => import('./pages/SharedEdition'));
 const LentBook = lazy(() => import('./pages/LentBook'));
-const Forum = lazy(() => import('./pages/Forum'));
+const Forum = lazy(roomModules['/forum']);
 const Museum = lazy(() => import('./pages/Museum'));
 const RetiredShare = lazy(() => import('./pages/RetiredShare'));
 const QuestionSharePreview = lazy(() => import('./pages/QuestionSharePreview'));
@@ -217,7 +217,15 @@ const PUBLIC_PAGES = new Set(['/guides', '/examples', '/proof', '/privacy', '/te
 const THEME_SAVE_DELAY_MS = 400;
 const forumPath = path => path === '/forum' || path.startsWith('/forum/');
 export const isPublicPage = (pathname = '') => (
-  forumPath(pathname) || isPublicSharePath(pathname) || isDesignPreviewPath(pathname) || PUBLIC_PAGES.has(pathname)
+  isPublicSharePath(pathname) || isDesignPreviewPath(pathname) || PUBLIC_PAGES.has(pathname)
+);
+
+// Visitors can read discussions. Members keep the workspace around the same routes.
+const forumRoutes = (
+  <>
+    <Route path="/forum/:id?" element={<Forum />} />
+    <Route path="/forum/share/:kind/:sourceId" element={<Forum />} />
+  </>
 );
 
 const PublicRoutes = () => {
@@ -266,9 +274,8 @@ const PublicRoutes = () => {
           <Route path="/share/questions/:slug" element={<SharedQuestion />} />
           <Route path="/share/editions/:slug" element={<SharedEdition />} />
           <Route path="/share/books/:slug" element={<LentBook />} />
+          {forumRoutes}
           {/* One route, so walking from the wall into a piece keeps the same wall. */}
-          <Route path="/forum/:id?" element={<Forum />} />
-          <Route path="/forum/share/:kind/:sourceId" element={<Forum />} />
           <Route path="/museum/:handle/:accession?" element={<Museum />} />
           <Route path="/share/notebooks/:slug" element={<RetiredShare kind="notebooks" />} />
           <Route path="/share/volumes/:slug" element={<RetiredShare kind="volumes" />} />
@@ -749,6 +756,7 @@ function App({ isAuthenticated, onLogout, Library = LazyLibrary, EditionsView })
                 four rooms are what you did, and an edition is something that
                 arrived. The Paper carries the door to it. */}
             <Route path={EDITIONS_ROUTE} element={<Editions View={EditionsView} />} />
+            {forumRoutes}
             <Route path="/editions/underneath/:month" element={<Underneath />} />
             {/* Think opens the note you were last in. The legacy postures stay
                 addressable: a URL that names a concept, question, thread or

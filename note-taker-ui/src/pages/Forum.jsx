@@ -25,7 +25,7 @@ const address = (view, topic = '', q = '', cursor = '') => {
   return '/forum' + (params.size ? '?' + params : '');
 };
 
-function Header({ signedIn, editor, query, view, topic }) {
+function Header({ signedIn, editor, query, view, topic, back }) {
   const navigate = useNavigate();
   const [term, setTerm] = useState(query);
   const menu = useRef(null);
@@ -42,11 +42,13 @@ function Header({ signedIn, editor, query, view, topic }) {
     };
   }, []);
   return (
-    <header className="forum-head">
+    <header className={signedIn ? 'forum-tools' : 'forum-head'}>
       <div className="forum-wrap">
-        <Link className="forum-logo" to="/forum">
-          <img width="34" height="34" src="/public-site/mark.svg" alt="" />Noeis<span>Forum</span>
-        </Link>
+        {signedIn ? back || <span className="forum-title">Forum</span> : (
+          <Link className="forum-logo" to="/forum">
+            <img width="34" height="34" src="/public-site/mark.svg" alt="" />Noeis<span>Forum</span>
+          </Link>
+        )}
         <form className={'forum-search' + (term ? ' has-term' : '')} role="search" onSubmit={e => {
           e.preventDefault();
           navigate(address(searchView, topic, term.trim()));
@@ -65,9 +67,9 @@ function Header({ signedIn, editor, query, view, topic }) {
             <Icon name="save" /><span>Saved</span>
           </Link>
           <details className="forum-account" ref={menu}>
-            <summary aria-label="Forum menu"><Icon name="user" /></summary>
+            <summary aria-label="Forum menu"><Icon name="menu" /></summary>
             <div>
-              <a href="/">My workspace</a>
+              <Link to="/">My workspace</Link>
               {['mine', 'topics', 'today', 'hidden', ...(editor ? ['reports'] : [])].map(key => <Link key={key} to={address(key)}>{views[key]}</Link>)}
             </div>
           </details>
@@ -178,19 +180,20 @@ function ForumPage({ id, legacy, view, path, topic, query, start }) {
   const discussion = id && data?.posts?.[0];
   const onRemoved = () => { if (id) navigate('/forum', { replace: true }); };
   const back = <Link className="forum-back" to="/forum"><Icon name="back" />Forum</Link>;
+  const toolbarBack = signedIn && (id || legacy || view === 'hidden' || view === 'reports') ? back : null;
 
   return (
     <main className="forum">
-      <Header {...{ signedIn, view, query, topic }} editor={data?.editor} />
+      <Header {...{ signedIn, view, query, topic }} editor={data?.editor} back={toolbarBack} />
       <div className="forum-wrap">
         {notice && !selection && <div role="status" className="forum-notice">{notice}<button aria-label="Dismiss" onClick={() => setNotice('')}><Icon name="close" /></button></div>}
         {!path ? <p className="forum-empty"><a href="/login">Sign in to continue →</a></p>
-          : error ? <div className="forum-empty" role="alert">{error} {back}</div>
+          : error ? <div className="forum-empty" role="alert">{error} {!toolbarBack && back}</div>
           : !data ? <p className="forum-empty" role="status">Opening Forum…</p>
           : legacy ? <ForumShare {...legacy} options={data} />
-          : ['reports', 'hidden'].includes(view) ? <>{back}<ManageList {...{ view, data, act }} /></>
+          : ['reports', 'hidden'].includes(view) ? <ManageList {...{ view, data, act }} />
           : id ? <div className="forum-single">
-            {back}
+            {!signedIn && back}
             {discussion ? <>
               <ForumPost discussion post={discussion} {...actions} />
               <Discussion post={discussion} {...{ act, control }} editor={data.editor} />

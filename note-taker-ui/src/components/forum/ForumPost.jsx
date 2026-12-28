@@ -7,7 +7,6 @@ const symbols = {
   book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
   edition: 'M4 5h16v16H4zM7 9h10M7 13h4v4H7zM14 13h3M14 17h3M7 2h10',
   save: 'M5 3H19V21L12 16 5 21Z',
-  user: 'M7 8a5 5 0 1 1 10 0A5 5 0 1 1 7 8M3 21a9 7 0 0 1 18 0',
   search: 'M10 2a8 8 0 1 0 .01 0M16 16l6 6',
   close: 'm5 5 14 14M5 19 19 5',
   plus: 'M4 12H20M12 4V20',

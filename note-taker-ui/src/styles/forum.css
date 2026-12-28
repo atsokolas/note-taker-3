@@ -32,11 +32,16 @@
 .forum :is(.forum-logo,.forum-saved,.forum-topic,.forum-example,.forum-account a,.forum-person a,.forum-byline a,.forum-text :is(h1,h2) a,.forum-thought a,.forum-actions a,.forum-quote) { color: inherit; }
 .forum :is(.forum-sidebar,.forum-text,.forum-byline,.forum-actions,.forum-tabs,.forum-head) a:hover { color: var(--rust); }
 .forum-head { border-bottom: var(--edge); }
-.forum-head .forum-wrap, .forum-logo, .forum-search, .forum-line, .forum-tabs, .forum-start, .forum-start > div,
+:is(.forum-head,.forum-tools) .forum-wrap, .forum-logo, .forum-search, .forum-line, .forum-tabs, .forum-start, .forum-start > div,
 .forum-byline, .forum-byline strong, .forum-person, .forum-topic, .forum-actions, .forum-credit, .forum-credit a, .forum-filter, .forum-feed footer {
   display: flex; align-items: center;
 }
 .forum-head .forum-wrap { height: 76px; gap: 24px; position: relative; }
+.app-shell-new .forum { min-height: 0; background: transparent; }
+.app-shell-new .forum-wrap { width: min(1110px, 100%); }
+.forum-tools .forum-wrap { position: relative; gap: 18px; padding: 10px 0 0; }
+.forum-title { font: 520 34px/1.1 var(--serif); letter-spacing: -.04em; }
+.forum-tools + .forum-wrap .forum-layout { padding-top: 18px; }
 .forum-logo { gap: 7px; font: 550 34px/1 var(--serif); letter-spacing: -.05em; }
 .forum-logo img, .portrait-nav img { filter: brightness(0) saturate(100%) invert(39%) sepia(78%) saturate(2301%) hue-rotate(344deg) brightness(99%); }
 .forum-logo img { transform: translateY(-3px); }
@@ -48,9 +53,9 @@
 .forum-search:not(.has-term) button { display: none; }
 .forum-saved, .forum-signin { font-size: 14px; font-weight: 570; }
 .forum-account { position: relative; }
-.forum-account summary { display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--noeis-paper); width: 36px; height: 36px; list-style: none; }
+.forum-account summary { display: grid; place-items: center; border-radius: 50%; width: 40px; height: 40px; list-style: none; }
 .forum-account summary::-webkit-details-marker { display: none; }
-.forum-account summary:hover { color: var(--noeis-paper); background: var(--blue); }
+.forum-account summary:hover, .forum-account[open] summary { background: var(--tint); color: var(--blue); }
 .forum-account div { position: absolute; right: 0; top: 44px; z-index: 3; padding: 8px; border: var(--edge); border-radius: 10px; background: var(--noeis-paper); box-shadow: 0 10px 28px #122b441a; min-width: 185px; }
 .forum-account a { display: block; font-size: 14px; padding: 10px; }
 .forum-account a:hover { background: var(--tint); }
@@ -134,8 +139,10 @@
 .forum-actions button[aria-pressed=true] svg { fill: var(--noeis-action-soft); }
 .forum .forum-more { margin-left: auto; width: 32px; }
 .forum .forum-follow:hover { color: var(--rust); }
-.forum-single, .forum-manage { max-width: 760px; margin: auto; }
-.forum .forum-back { color: var(--blue); margin-top: 20px; font-size: 14px; }
+.forum-single, .forum-manage, .forum-tools .forum-wrap:has(.forum-back) { max-width: 760px; margin: auto; }
+.forum .forum-back { color: var(--blue); font-size: 14px; }
+.forum-single .forum-back { margin-top: 20px; }
+.forum-tools .forum-back { min-height: 44px; flex-shrink: 0; }
 .forum .forum-empty { padding: 50px 0; text-align: center; }
 .forum-empty h2 { font-size: 28px; margin-bottom: 14px; }
 .forum-empty a, .forum-discussion > a, .forum-manage a { display: inline-block; color: var(--blue); margin-top: 10px; }
@@ -207,13 +214,18 @@
   .forum-logo { font-size: 26px; gap: 4px; }
   .forum-logo img { width: 27px; height: 27px; }
   .forum-logo span { font-size: 23px; padding-left: 10px; margin-left: 6px; }
-  .forum-account summary { width: 32px; height: 32px; }
-  .forum-search { width: auto; padding: 0; position: relative; background: transparent; }
-  .forum .forum-search input { cursor: pointer; width: 28px; opacity: 0; padding: 8px 0; }
-  .forum-search > svg { pointer-events: none; position: absolute; left: 5px; color: var(--ink); width: 19px; height: 19px; }
-  .forum-search:is(:focus-within,.has-term) { position: absolute; width: 100%; z-index: 4; background: var(--noeis-paper); border-radius: 6px; }
-  .forum-search:is(:focus-within,.has-term) input { width: 100%; padding: 10px 12px 10px 32px; cursor: text; opacity: 1; font-size: 16px; }
-  .forum-search:is(:focus-within,.has-term) button { display: flex; width: 40px; height: 40px; }
+  .forum-tools .forum-wrap { gap: 6px; padding-top: 4px; }
+  .forum-title { display: none; }
+  .forum-tools .forum-search { margin: 0 auto 0 0; flex: 1; min-width: 0; }
+  .forum-tools .forum-search input { font-size: 16px; }
+  .forum-tools .forum-saved, .forum-account summary { width: 44px; height: 44px; }
+  .forum-tools .forum-wrap:has(.forum-back) .forum-search { padding-inline: 8px; gap: 4px; }
+  .forum-head .forum-search { width: auto; padding: 0; position: relative; background: transparent; }
+  .forum-head .forum-search input { cursor: pointer; width: 28px; opacity: 0; padding: 8px 0; }
+  .forum-head .forum-search > svg { pointer-events: none; position: absolute; left: 5px; color: var(--ink); width: 19px; height: 19px; }
+  .forum-head .forum-search:is(:focus-within,.has-term) { position: absolute; width: 100%; z-index: 4; background: var(--noeis-paper); border-radius: 6px; }
+  .forum-head .forum-search:is(:focus-within,.has-term) input { width: 100%; padding: 10px 12px 10px 32px; cursor: text; opacity: 1; font-size: 16px; }
+  .forum-head .forum-search:is(:focus-within,.has-term) button { display: flex; width: 40px; height: 40px; }
   .forum-saved span { display: none; }
   .forum-layout { padding-top: 17px; }
   .forum-start { display: block; padding: 15px 16px 8px; }
@@ -245,6 +257,8 @@
 @media (max-width: 365px) {
   .forum-tabs { gap: 12px; }
   .forum-head .forum-wrap { gap: 8px; }
+  .forum-tools .forum-back + .forum-search > svg { display: none; }
+  .forum-tools .forum-back + .forum-search input::placeholder { font-size: 14px; }
   .forum-actions { gap: 0 10px; }
   .forum-start { padding-inline: 11px; }
   .forum-start > div button { font-size: 12px; gap: 4px; }

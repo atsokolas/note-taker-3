@@ -44,6 +44,24 @@ async function check() {
     }
   };
   const button = (root, name) => root.getByRole('button', { name, exact: true });
+  const rooms = page => page.getByRole('navigation', { name: 'Primary navigation' });
+  const openRooms = async (page, currentRoom) => {
+    const nav = rooms(page);
+    if (page.viewportSize().width <= 1040) await button(nav, currentRoom).click();
+    await nav.getByRole('link', { name: 'Editions', exact: true }).waitFor();
+    return nav;
+  };
+  const checkForumHeader = async (page, signedIn) => {
+    assert.equal(await page.locator('main').count(), 1);
+    if (signedIn) {
+      await rooms(page).locator('a[href="/forum"][aria-current="page"]').waitFor({ state: 'attached' });
+      assert.equal(await page.locator('.forum-logo').count(), 0);
+    } else {
+      assert.equal(await rooms(page).count(), 0);
+      await page.locator('.forum-logo').waitFor();
+      await page.getByRole('link', { name: 'Sign in', exact: true }).waitFor();
+    }
+  };
   const publish = async (page, name, message, topic, capture) => {
     const panel = page.getByRole('dialog');
     await panel.getByLabel('Public name').fill(name);
@@ -98,6 +116,7 @@ async function check() {
     await editor.getByLabel('Title (optional)').fill('What do you remember a month after reading?');
     const writing = await publish(editor, 'Ada Chen', 'I stopped highlighting for a month. Instead, I wrote down one thing I could explain to a friend the next morning. What works for you?', 'Learning');
     await go(reader, '/forum/' + writing, '.forum-discussion');
+    await checkForumHeader(reader, true);
     await reader.locator('button.forum-vote').click();
     await reader.locator('.forum-vote[aria-pressed=true]').waitFor();
     await button(reader, 'Save').click();
@@ -137,16 +156,15 @@ async function check() {
     for (const [width, i, theme] of [[1440, 2], [390, 2], [320, null], [768, 2, 'dark']]) {
       const page = await member(width, i, theme);
       if (i != null) {
-        await go(page, '/', '.topbar__rooms');
-        const rooms = page.getByRole('navigation', { name: 'Primary navigation' });
-        const switcher = rooms.locator('.topbar__switch');
-        if (await switcher.isVisible()) await switcher.click();
-        const forumLink = rooms.locator('a[href="/editions"] + a[href="/forum"]');
+        await go(page, '/', '.home');
+        const nav = await openRooms(page, 'Home');
+        const forumLink = nav.locator('a[href="/editions"] + a[href="/forum"]');
         await forumLink.waitFor();
         await shot(page, 'primary-nav');
         await forumLink.click();
         await page.locator('.forum-feed').waitFor();
       } else await go(page);
+      await checkForumHeader(page, i != null);
       await shot(page, 'community', true);
       assert.doesNotMatch(await page.locator('.forum-feed').innerText(), /PRIVATE_/);
       const search = page.getByLabel('Search Forum');
@@ -154,8 +172,16 @@ async function check() {
       await search.press('Enter');
       await page.locator('.forum-filter').waitFor();
       assert.equal(await page.locator('.forum-row').count(), 1);
+      if (i != null) {
+        const nav = await openRooms(page, 'Forum');
+        await shot(page, 'forum-return');
+        await nav.getByRole('link', { name: 'Home', exact: true }).click();
+        await page.waitForURL(f.url + '/');
+        await page.locator('.home').waitFor();
+      }
       await page.close();
     }
+    console.log('Home → Forum → Home passed on desktop, tablet and phone. Guest Forum kept its sign-in link.');
     await go(reader, '/forum/' + finding, '.forum-discussion');
     await button(reader, 'Post options').click();
     await button(reader, 'Mute').click();
@@ -186,6 +212,7 @@ async function check() {
     await button(editor, 'Confirm withdrawal').click();
     await editor.waitForURL(f.url + '/forum');
     await go(visitor, '/forum/' + quoted, '.forum-discussion');
+    await checkForumHeader(visitor, false);
     assert.doesNotMatch(await visitor.locator('main').innerText(), /remember a month after reading/);
     await visitor.getByText('The quoted post is unavailable.').waitFor();
     console.log('Signed-in menu, search, mute, report review, finding correction and quote withdrawal passed.');
