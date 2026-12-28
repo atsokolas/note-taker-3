@@ -387,6 +387,42 @@ describe('ArticleReader', () => {
     expect(screen.getByRole('link', { name: 'Discuss in Forum' })).toHaveAttribute('href', '/forum/share/article/article-1');
   });
 
+  it('shows the original once for a Forum link, even when article actions are open', async () => {
+    const article = { _id: 'article-1', title: 'Hours', url: 'https://example.org/hours', importMeta: { provider: 'forum' } };
+    await render(<ArticleReader article={article} highlights={[]} />);
+    const source = screen.getByRole('link', { name: 'Open source' });
+    expect(source).toBeVisible();
+    expect(source).toHaveAttribute('href', article.url);
+    expect(screen.queryByRole('button', { name: 'Read fresh' })).toBeNull();
+    await openArticleActions();
+    expect(screen.getByRole('link', { name: 'Open source' })).toBe(source);
+  });
+
+  it('opens a saved discussion in this app and never follows a foreign discussion path', async () => {
+    const path = '/forum/1234567890abcdef12345678';
+    const url = 'https://www.noeis.io' + path;
+    const page = sourcePath => <ArticleReader article={{
+      _id: 'article-1', title: 'Hours', url, importMeta: { provider: 'forum', sourceType: 'discussion', sourcePath }
+    }} highlights={[]} />;
+    const view = await render(page(path));
+    const discussion = screen.getByRole('link', { name: 'Open discussion' });
+    expect(discussion).toHaveAttribute('href', path);
+    expect(discussion).not.toHaveAttribute('target');
+    await openArticleActions();
+    expect(screen.queryByRole('link', { name: 'Open source' })).toBeNull();
+    await view.rerender(page('//elsewhere.org' + path));
+    expect(screen.queryByRole('link', { name: 'Open discussion' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', url);
+  });
+
+  it.each([['forum', 'Saved text.'], ['other', '']])('keeps the source in actions for %s with content "%s"', async (provider, content) => {
+    const article = { _id: 'article-1', title: 'Hours', url: 'https://example.org/hours', content, importMeta: { provider } };
+    await render(<ArticleReader article={article} highlights={[]} />);
+    expect(screen.queryByRole('link', { name: 'Open source' })).toBeNull();
+    await openArticleActions();
+    expect(screen.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', article.url);
+  });
+
   it('opens a footnote in place, dresses a filing, and says when the original is gone', async () => {
     const article = {
       _id: 'article-1',

@@ -496,6 +496,9 @@ const ArticleReader = ({
       await park(next);
     }} />
   );
+  const forumLink = article.importMeta?.provider === 'forum' && !hasReadableContent(readingContent);
+  const discussion = forumLink && article.importMeta.sourceType === 'discussion'
+    && /^\/forum\/[a-f\d]{24}$/i.test(article.importMeta.sourcePath);
   const published = formatCalendarDate(article.publicationDate);
   const closedDate = (at) => formatCalendarDate(closedOn || at);
   const closingLine = finished && placement === 'stream'
@@ -658,11 +661,14 @@ const ArticleReader = ({
           {folioLine ? <ArticleFolioLine line={folioLine} articleId={article._id} /> : null}
         </div>
         <div className="article-reader-decisions">
+          {forumLink && (discussion
+            ? <Link to={article.importMeta.sourcePath}>Open discussion</Link>
+            : <OpenSource key={articleId} article={article} />)}
           {moveReading}
-          <ReadFresh {...reading} />
+          {!forumLink && <ReadFresh {...reading} />}
           <ReaderDetails key={articleId} summary="Article actions" className="article-source-actions" data-reader-control>
             <div className="article-source-actions__items">
-              <OpenSource article={article} />
+              {!forumLink && <OpenSource article={article} />}
               <RestoreMedia article={article} onRestored={setRestored} />
               <AddToProject kind="article" id={article._id} title={article.title} />
               <HangInMuseum kind="article" id={article._id} />

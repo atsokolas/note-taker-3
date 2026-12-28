@@ -81,6 +81,8 @@ export const libraryReturnLink = (state, articleId) => {
   if (state?.fromWikiReading) {
     return { to: '/wiki', label: 'Back to Wiki', state: { readingArticleId: articleId } };
   }
+  const forum = safeInternalPath(state?.fromForum, '/forum') || safeInternalPath(state?.fromForum, '/forum/');
+  if (forum) return { to: forum, label: 'Back to Forum' };
   const origin = state?.evidenceOrigin;
   const to = safeInternalPath(origin?.to, '/judgment/') || safeInternalPath(origin?.to, '/editions/');
   if (!to) return null;

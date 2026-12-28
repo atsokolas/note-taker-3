@@ -119,8 +119,16 @@ async function check() {
     await checkForumHeader(reader, true);
     await reader.locator('button.forum-vote').click();
     await reader.locator('.forum-vote[aria-pressed=true]').waitFor();
-    await button(reader, 'Save').click();
-    await button(reader, 'Saved').waitFor();
+    await button(reader, 'Bookmark').click();
+    await button(reader, 'Bookmarked').waitFor();
+    await button(reader, 'Add to Library').click();
+    await reader.getByRole('link', { name: 'In Library' }).click();
+    await reader.getByRole('link', { name: 'Open discussion' }).waitFor();
+    await shot(reader, 'library-discussion');
+    await reader.getByRole('link', { name: 'Open discussion' }).click();
+    await reader.locator('.forum-discussion').waitFor();
+    await button(reader, 'Bookmarked').waitFor();
+    await reader.getByRole('link', { name: 'In Library' }).waitFor();
     await button(reader, 'Follow').click();
     await button(reader, 'Following').waitFor();
     const reply = async (page, root, name, body) => {
@@ -153,7 +161,7 @@ async function check() {
     assert.equal(await reader.locator('.forum-row').first().getAttribute('data-post'), quoted);
     console.log('Three starts, private previews, publication, threaded replies, quotes, saves, votes, following and chronological order passed.');
 
-    for (const [width, i, theme] of [[1440, 2], [390, 2], [320, null], [768, 2, 'dark']]) {
+    for (const [width, i, theme] of [[1440, 2], [390, 2], [320, 2], [320, null], [768, 2, 'dark']]) {
       const page = await member(width, i, theme);
       if (i != null) {
         await go(page, '/', '.home');
@@ -166,13 +174,33 @@ async function check() {
       } else await go(page);
       await checkForumHeader(page, i != null);
       await shot(page, 'community', true);
+      if (i != null) {
+        const actions = page.locator('.forum-row .forum-actions').first();
+        assert.ok(await actions.evaluate(row => row.offsetHeight <= 44), 'keep reader actions in one row');
+      }
       assert.doesNotMatch(await page.locator('.forum-feed').innerText(), /PRIVATE_/);
       const search = page.getByLabel('Search Forum');
       await search.fill('Sidewalk');
       await search.press('Enter');
       await page.locator('.forum-filter').waitFor();
       assert.equal(await page.locator('.forum-row').count(), 1);
-      if (i != null) {
+      if (i == null) {
+        assert.equal(await page.locator('.forum-library').count(), 0);
+      } else {
+        const row = page.locator('[data-post="' + linked + '"]');
+        if (width === 1440) await button(row, 'Add to Library').click();
+        const link = row.getByRole('link', { name: 'In Library' });
+        await link.waitFor();
+        const copy = await f.models.Article.findOne({ userId: f.actors[i], url: 'https://fieldwork.example/sidewalk' });
+        assert.equal(await link.getAttribute('href'), '/library?articleId=' + copy.id);
+        await link.click();
+        const source = page.getByRole('link', { name: 'Open source' });
+        await source.waitFor();
+        assert.equal(await source.getAttribute('href'), copy.url);
+        await shot(page, 'library-reading');
+        assert.doesNotMatch(await page.locator('body').innerText(), /could not be loaded|couldn’t load where/i);
+        await page.getByRole('link', { name: 'Back to Forum', exact: true }).click();
+        await link.waitFor();
         const nav = await openRooms(page, 'Forum');
         await shot(page, 'forum-return');
         await nav.getByRole('link', { name: 'Home', exact: true }).click();

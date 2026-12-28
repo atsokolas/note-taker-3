@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api, { hasUsableStoredToken } from '../api';
+import { clearLibraryLists } from '../api/folders';
 import { getStoredAuthScope } from '../system/authScopedSnapshotCache';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import ForumShare from '../components/forum/ForumShare';
@@ -140,7 +141,7 @@ function FeedTabs({ data, view, topic, query, act, control }) {
 function Empty({ view, filtered, signedIn }) {
   const messages = {
     following: 'Follow someone on a post to see their next idea here.',
-    saved: 'Save any post to return to it privately.',
+    saved: 'Bookmark a post to return to it privately in Forum.',
     today: 'There are no editor’s picks for this day.',
     mine: 'Your public writing, articles and findings will appear here.',
     topics: 'Choose a topic and follow it to build your own reading list.'
@@ -154,7 +155,7 @@ function Empty({ view, filtered, signedIn }) {
 }
 
 function ForumPage({ id, legacy, view, path, topic, query, start }) {
-  const { data, error, signedIn, reload } = useForum(path);
+  const { data, error, signedIn, reload, markInLibrary } = useForum(path);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [draft, compose] = useState(start);
@@ -166,10 +167,14 @@ function ForumPage({ id, legacy, view, path, topic, query, start }) {
     const scope = getStoredAuthScope();
     setBusy(true);
     try {
-      await api({ url: '/api/forum/' + action, method, data: body });
+      const { data: receipt } = await api({ url: '/api/forum/' + action, method, data: body });
       if (scope !== getStoredAuthScope()) return false;
       setNotice(success);
-      if (method !== 'delete' || !id) reload();
+      if (action.endsWith('/save')) {
+        clearLibraryLists();
+        if (receipt?.articleId) markInLibrary(action.split('/')[0], receipt.articleId);
+        else reload();
+      } else if (method !== 'delete' || !id) reload();
       return true;
     } catch (e) {
       setNotice(e.response?.data?.error || 'Please try again.');

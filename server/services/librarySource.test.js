@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
-const { canonicalSourceUrl, findLibraryArticle, linkPageSources } = require('./librarySource');
+const { canonicalSourceUrl, findLibraryArticle, findLibraryArticles, linkPageSources } = require('./librarySource');
 const { attachSourceEventEvidence } = require('./wikiMaintenanceOrchestrator');
 const backfill = require('../../scripts/link_wiki_sources_to_library');
 
@@ -103,6 +103,16 @@ async function run() {
     assert.equal(String((await findLibraryArticle({ Article, userId, url: 'https://example.com/twins?utm_source=mail' }))._id), String(tracked._id));
     assert.equal(String((await findLibraryArticle({ Article, userId, url: 'https://www.example.com/twins/' }))._id), String(tracked._id), 'else the first saved');
     await Article.create({ userId, url: 'https://example.com/report?source=annual', title: 'Annual' });
+    const urls = [
+      'https://www.example.com/twins/', 'https://example.com/twins', 'https://example.com/twins-longer',
+      'https://example.com/journals?page=2', 'https://example.com/journals', 'https://example.com/elsewhere'
+    ];
+    const matches = await findLibraryArticles({ Article, userId, urls });
+    assert.equal(matches.size, 3);
+    assert.equal(String(matches.get(urls[0])._id), String(tracked._id));
+    assert.equal(String(matches.get(urls[1])._id), String(plain._id));
+    assert.equal(String(matches.get(urls[4])._id), String(journal._id));
+    assert.deepEqual(Object.keys(matches.get(urls[0])).sort(), ['_id', 'url']);
     assert.equal(await findLibraryArticle({ Article, userId, url: 'https://example.com/report?source=quarterly' }), null, 'a key that picks the page is part of the address');
     await Article.create({ userId, url: 'https://example.com/put-away', title: 'Archived', archived: true });
     await Article.create({ userId, url: 'https://example.com/fixture', title: 'Debug', debugOnly: true });

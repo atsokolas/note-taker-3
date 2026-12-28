@@ -1,7 +1,7 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { PostBody } from './ForumPost';
+import ForumPost, { PostBody } from './ForumPost';
 
 const url = 'https://example.org/an-essay';
 const why = 'Which tool would you miss?\n\n' + url;
@@ -29,3 +29,24 @@ it.each(['Read ' + url, 'https://', 'https://user@example.org/', 'data:text/plai
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   }
 );
+
+const post = { ...writing, id: 'tools', byline: 'Tess', createdAt: '2026-03-07', topic: 'Building' };
+
+it.each([true, false])('separates Library and Forum actions (discussion %s)', discussion => {
+  const act = jest.fn();
+  const row = props => <MemoryRouter><ForumPost post={{ ...post, ...props }} act={act} discussion={discussion} /></MemoryRouter>;
+  const view = render(row({ saved: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add to Library' }));
+  expect(act).toHaveBeenCalledWith('tools/save', {}, expect.stringContaining('Library'));
+  expect(screen.getByRole('button', { name: 'Bookmarked' })).toHaveAttribute('aria-pressed', 'true');
+  view.rerender(row({ saved: false, libraryArticleId: 'abc' }));
+  expect(screen.getByRole('link', { name: 'In Library' })).toHaveAttribute('href', '/library?articleId=abc');
+  expect(screen.queryByRole('button', { name: 'Add to Library' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Bookmark' }));
+  expect(act).toHaveBeenCalledWith('tools/bookmark', { save: true }, expect.any(String));
+});
+
+it('keeps Library actions out of the public Forum', () => {
+  render(<MemoryRouter><ForumPost post={post} /></MemoryRouter>);
+  expect(screen.queryByText(/Library/)).not.toBeInTheDocument();
+});
