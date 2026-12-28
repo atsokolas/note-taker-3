@@ -444,7 +444,7 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
   .think-notes__toggles { position: static; grid-column: 3; grid-row: 1; margin-bottom: 16px; justify-self: start; }
   .think-notes__alternatives { position: fixed; inset: 42dvh 0 0; z-index: 40; padding: 18px 24px; max-height: 58dvh; background: var(--vellum-paper, #fbf8f1); border-top: 1px solid var(--vellum-line); border-right: 0; }
   .think-notes__alternatives header { margin-bottom: 12px; }
-  .think-notes__partner:not([hidden]) { position: fixed; inset: 88px 0 0; z-index: 41; width: 100vw; padding: 20px 24px 48px; background: var(--vellum-paper, #fbf8f1); border-left: 0; }
+  .think-notes__partner:not([hidden]) { position: fixed; inset: 88px 0 0; z-index: 41; width: 100vw; max-height: none; padding: 20px 24px 48px; background: var(--noeis-canvas); border-left: 0; }
   .think-notes .ProseMirror > * { scroll-margin-top: 120px; }
 }
 @media (prefers-reduced-motion: reduce) { .think-notes__return { animation: none; } .think-notes__note { transition: none; } }
@@ -463,13 +463,11 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
    `display: flex` on these same class names at that specificity, and a bare
    `.think-notes .x` loses to it. */
 body.noeis-editorial .think-notes .think-notebook-title-kicker,
-body.noeis-editorial .think-notes .notebook-organize-panel,
 body.noeis-editorial .think-notes .think-editor-slash-hint,
 body.noeis-editorial .think-notes .think-editor-block-controls,
 body.noeis-editorial .think-notes .notebook-insert-group,
 body.noeis-editorial .think-notes .think-draft-block-tray,
 .think-notes .think-notebook-title-kicker,
-.think-notes .notebook-organize-panel,
 .think-notes .think-editor-slash-hint,
 .think-notes .think-editor-block-controls,
 .think-notes .notebook-insert-group,
@@ -548,46 +546,145 @@ body.noeis-editorial .think-notes .think-notebook-editor-header {
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-.think-notes .think-notebook-utility .ui-quiet-button,
-.think-notebook-utility__more > summary {
-  min-height: 32px;
-  padding: 4px 2px;
-  border: 0;
-  background: transparent;
-  font-size: 0.72rem;
+/* The summary is the only part of More in the writing grid. */
+.think-notebook-utility > [role="status"] { text-align: end; }
+.think-notebook-utility__actions {
+  --action-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 .875rem var(--font-sans);
 }
 .think-notebook-utility__more { position: relative; }
-.think-notebook-utility__more > summary { cursor: pointer; list-style: none; text-align: center; }
-.think-notebook-utility > [role="status"] { text-align: end; }
-@media (pointer: coarse) { .think-notes .think-notebook-utility__more > summary { min-inline-size: 44px; min-block-size: 44px; align-content: center; } }
 .think-notebook-utility__more > summary::-webkit-details-marker { display: none; }
-.think-notebook-utility__more > div {
+.think-notebook-utility__more > summary {
   display: grid;
+  place-items: center;
+  width: var(--action-height);
+  height: var(--action-height);
+  list-style: none;
+  cursor: pointer;
+  border-radius: 6px;
+  color: var(--noeis-ink);
+}
+.think-notebook-utility__more > summary::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  mask: url('../assets/work-icons/more-horizontal.svg') center / contain no-repeat;
+}
+.think-notebook-utility__more[open] > summary {
+  color: var(--noeis-action);
+  background: var(--noeis-paper-muted);
+}
+.think-notebook-utility__more > div {
+  position: absolute;
+  z-index: 42;
+  inset-inline-end: 0;
+  top: calc(100% + 7px);
   width: max-content;
-  max-inline-size: min(24rem, calc(100vw - 48px));
-  max-block-size: min(65dvh, 32rem);
+  max-width: calc(100vw - 32px);
+  max-height: min(70dvh, 100dvh - 190px);
   overflow: auto;
   overscroll-behavior: contain;
-  margin-top: 8px;
   padding: 8px;
-  border: 1px solid var(--vellum-line);
-  border-radius: 10px;
+  border: 1px solid var(--noeis-rule);
+  border-radius: 14px;
   background: var(--noeis-paper);
-  box-shadow: 0 14px 34px rgba(43, 37, 28, 0.12);
+  box-shadow: var(--noeis-shadow-float);
+  color: var(--noeis-ink);
+  line-height: 1.4;
 }
-.think-notebook-utility__more > div:has(.handoff-form) {
-  position: absolute;
-  z-index: 12;
-  inset-inline-end: 0;
-}
+.think-notebook-utility__more > div:has(.notebook-actions__pair) { width: 25rem; }
 .think-notebook-utility__more > div:has(.handoff-form) > :not(.handoff-form) { display: none; }
-.think-notebook-utility__more button { text-align: start; }
-.think-notebook-utility__more .handoff-form { inline-size: min(20rem, calc(100vw - 66px)); margin: 0; }
-.think-notebook-utility__more .handoff-line { max-inline-size: 18rem; }
-@media (pointer: coarse) {
-  .think-notes .think-notebook-utility__more :is(button, select, input) { min-block-size: 44px; }
+.think-notebook-utility__more .handoff-form { width: min(100%, 21rem); padding: 8px; margin: 0; border: none; }
+.think-notebook-utility__more .handoff-line { margin: 0; padding: 9px; overflow-wrap: anywhere; }
+.think-notebook-utility__more .handoff-preview blockquote { max-height: 20dvh; overflow: auto; }
+.think-notebook-utility__actions :is(button, a, input, select) { min-height: var(--action-height); }
+body.noeis-editorial .think-notebook-utility__actions :is(button, a):not(form *, .handoff-line *, .add-to-project-status *) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: none;
+  text-align: start;
+  text-decoration: none;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-
+.think-notebook-utility__actions :is(button, summary, a):focus-visible {
+  outline: 2px solid var(--noeis-action);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  body.noeis-editorial .think-notebook-utility__actions :is(button:enabled, a, summary):hover {
+    background: var(--noeis-active);
+  }
+}
+body.noeis-editorial .think-notebook-utility__more button:disabled { opacity: .6; cursor: default; }
+.notebook-actions__pair,
+.notebook-actions__context, .notebook-actions__sharing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  padding-block: 6px;
+}
+.notebook-actions__pair { padding-top: 0; }
+.notebook-actions__pair, .notebook-actions__context { border-bottom: 1px solid var(--noeis-rule); }
+.notebook-actions__pair > :last-child { padding-inline-start: 8px; border-inline-start: 1px solid var(--noeis-rule); }
+.notebook-actions__group > [aria-hidden] {
+  display: block;
+  grid-column: 1 / -1;
+  margin: 6px 9px 4px;
+  color: var(--noeis-ink-subtle);
+  font: 500 .8125rem/1.3 var(--font-sans);
+}
+.notebook-actions__context:has([data-context-trigger="outline"]) { grid-template-columns: repeat(3, 1fr); }
+.notebook-actions__group .add-to-project { display: block; min-width: 0; }
+.notebook-actions__group svg,
+.think-notebook-utility__more .handoff-open::before {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--noeis-ink-subtle);
+}
+.think-notebook-utility__more .handoff-open::before { content: ""; background: currentColor; mask: url('../assets/work-icons/arrow-right.svg') center / contain no-repeat; }
+.think-notebook-utility__more .handoff-open::after { content: "⌘⇧↵" / ""; margin-inline-start: auto; color: var(--noeis-ink-subtle); }
+.notebook-actions__sharing, .notebook-actions__trash { border-top: 1px solid var(--noeis-rule); }
+.notebook-actions__trash { padding-top: 6px; color: color-mix(in srgb, var(--noeis-danger) 80%, var(--noeis-ink)); }
+@media (any-pointer: coarse) {
+  .think-notebook-utility__actions { --action-height: 44px; }
+}
+@container noeis-column (max-width: 760px) {
+  /* The arrival animation leaves a transform that would pin the sheet to the full draft. */
+  .think-notes__note > .wfp-anim { animation: none; transform: none; opacity: 1; }
+  .think-notebook-utility__more > div {
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-width: 100%;
+    max-height: 76dvh;
+    padding: 12px 14px max(20px, env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+  }
+  .think-notebook-utility__more > div:has(.notebook-actions__pair) { width: auto; }
+  .think-notebook-utility__actions { --action-height: 44px; }
+  body.noeis-editorial .think-notebook-utility__actions :is(button, a):not(form *) { padding-inline: 5px; gap: 7px; }
+}
+@media (max-width: 370px) {
+  .notebook-actions__pair, .notebook-actions__context, .notebook-actions__sharing { display: block; }
+  .notebook-actions__pair > :last-child { padding-inline-start: 0; border: 0; }
+}
 
 /* You hold the opposite: one line beside the note, a faint rule under the
    sentence. In the margin where there is one; above the draft where not. */
@@ -1058,6 +1155,7 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
 .notebook-outline .is-written .notebook-outline__mark { color: var(--text-primary); }
 body.noeis-editorial .notebook-outline__points textarea,
 .notebook-outline__points textarea {
+  field-sizing: content;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1092,6 +1190,26 @@ body.noeis-editorial .notebook-outline__points .is-folded textarea { border-bott
   cursor: pointer;
 }
 .notebook-outline__end { padding: 10px 0 0 22px; }
+.notebook-outline__hint {
+  margin: 8px 0 0;
+  color: var(--noeis-ink-muted);
+  font: 400 .8125rem/1.55 var(--font-sans);
+  text-wrap: pretty;
+}
+.notebook-outline__hint kbd { font: 500 1em var(--font-sans); color: var(--noeis-ink); white-space: nowrap; }
+@media (any-pointer: coarse) {
+  .notebook-outline__points > li { flex-wrap: wrap; row-gap: 0; }
+  body.noeis-editorial .notebook-outline__points textarea { font-size: 16px; }
+  .notebook-outline__actions { display: none; position: static; padding: 0; }
+  .notebook-outline__points > li:focus-within .notebook-outline__actions {
+    display: flex;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+  .notebook-outline__actions button,
+  .notebook-outline__end button { min-width: 44px; min-height: 44px; font-size: .875rem; color: var(--noeis-action); }
+}
 .notebook-outline__actions button:hover,
 .notebook-outline__end button:hover { color: var(--text-primary); }
 

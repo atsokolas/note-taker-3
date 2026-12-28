@@ -8,8 +8,7 @@ import { Button, buttonClass } from '../../ui';
 import InsertHighlightModal from './InsertHighlightModal';
 import InsertReferenceModal from './InsertReferenceModal';
 import { EntryBar, HighlightRefNode, passageContent } from '../editor/writingParts';
-import HandOff from '../../handoff/HandOff';
-import HangInMuseum from '../../museum/HangInMuseum';
+import NotebookActions from './NotebookActions';
 import EntryHistory from '../editor/EntryHistory';
 import { passageSlashItems } from '../editor/slashCommands';
 import { begunLine, countWords } from '../../../pages/thinkNotesModel';
@@ -268,6 +267,7 @@ const NotebookEditor = ({
   sourceEvergreen = null,
   onSourceCorrectionSettled = null,
   activeContext = null,
+  compactContext = false,
   onOpenContext = null,
   contextPortal = null,
   alternativesPortal = null,
@@ -278,6 +278,7 @@ const NotebookEditor = ({
 }) => {
   const liveSourceEvergreen = useNotebookSourceEvergreen(entry);
   const resolvedSourceEvergreen = sourceEvergreen || liveSourceEvergreen;
+  const more = useRef(null);
   const slashSurfaceRef = useRef(null);
   const slashKeyDownRef = useRef(() => false);
   const referenceTriggerRef = useRef(null);
@@ -296,8 +297,8 @@ const NotebookEditor = ({
   const [wikiPages, setWikiPages] = useState([]);
   const [wikiPagesLoading, setWikiPagesLoading] = useState(false);
   const [savedDistinctions, setSavedDistinctions] = useState([]);
-  const [organizeOpen, setOrganizeOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [panel, setPanel] = useState(null);
+  const organizeOpen = panel === 'structure';
   const settlement = useSettleIntoWiki('notebook', entry?._id, entry?.settledIn);
   const restoredFromRef = useRef('');
   const partnerRevisionRef = useRef(false);
@@ -584,17 +585,27 @@ const NotebookEditor = ({
     [editor, docTick, workbench.state.dimmed] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  const readExcerpt = useCallback(() => {
+    const target = domNotebookTarget(editor) || selectionNotebookTarget(editor) || highlightedRef.current;
+    return target && resolveEditorTarget(editor, target, { requireSameText: true }).status === 'ready'
+      ? notebookTargetText(target) : targetFromEditor(editor)?.baseText || '';
+  }, [editor]);
+
+  const hasWrittenPoints = activeContext === 'outline' && workbench.state.outline.some(point => point.blockId);
   const blockIdsInDraft = useMemo(() => {
+    if (!hasWrittenPoints) return undefined;
     const ids = new Set();
     editor?.state?.doc?.descendants?.(node => { if (node.attrs?.blockId) ids.add(node.attrs.blockId); });
     return ids;
-  }, [editor, docTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editor, docTick, hasWrittenPoints]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const writeOutlineOut = (nodes) => {
+  const changeOutline = useCallback(outline => updateWorkbench(current => ({ ...current, outline })), [updateWorkbench]);
+  const goToPoint = useCallback(blockId => focusEditorTarget(editor, { blockId }), [editor]);
+  const writeOutlineOut = useCallback((nodes) => {
     const written = writeIntoDraft(editor, nodes);
     if (written) setEditingBody(true);
     return written;
-  };
+  }, [editor]);
 
   /* Pull a passage in from anywhere (⌘K): the passage picker opens on the note. */
   useEffect(() => {
@@ -618,7 +629,7 @@ const NotebookEditor = ({
     setOrganizeError('');
     setClaimEvidenceOpen(false);
     setClaimEvidenceItems([]);
-    setHistoryOpen(false);
+    setPanel(null);
     writeAsidePieces(hydrateAsidePieces(entry.asidePieces));
     setArrangementReceipt(null);
     if (editor) {
@@ -735,11 +746,13 @@ const NotebookEditor = ({
       return;
     }
     setEntryTags(prev => [...prev, nextTag]);
+    scheduleSave();
     setTagInput('');
   };
 
   const removeTag = (tagValue) => {
     setEntryTags(prev => prev.filter(tag => tag !== tagValue));
+    scheduleSave();
   };
 
   const buildSavePayload = useCallback(() => {
@@ -905,8 +918,8 @@ const NotebookEditor = ({
     dirtyRef.current = true;
     setSaveState('dirty');
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(commitDraft, AUTOSAVE_DELAY_MS);
-  }, [commitDraft]);
+    saveTimerRef.current = window.setTimeout(() => commitRef.current(), AUTOSAVE_DELAY_MS);
+  }, []);
 
   useEffect(() => {
     if (!editor || !editingBody) return undefined;
@@ -1699,15 +1712,18 @@ const NotebookEditor = ({
     return commitDraft();
   };
 
-  const handleSettle = (event) => {
-    event.currentTarget.closest('details')?.removeAttribute('open');
-    settlement.settle(commitDraft);
+  const openHistory = async () => {
+    if (await commitDraft()) setPanel('history');
   };
 
-  const openHistory = async (event) => {
-    event.currentTarget.closest('details')?.removeAttribute('open');
-    if (await commitDraft()) setHistoryOpen(true);
+  const closePanel = () => {
+    setPanel(null);
+    more.current?.focus({ preventScroll: true });
   };
+
+  const outlineTrigger = (
+    <button type="button" data-context-trigger="outline" onClick={() => { holdCurrentPlace(); onOpenContext?.('outline'); }}>Outline</button>
+  );
 
   if (!entry) {
     return (
@@ -1734,38 +1750,29 @@ const NotebookEditor = ({
             : saveState === 'error' || workbench.saveState === 'error' ? 'error' : 'saved'}
           savedAt={savedAt || entry.updatedAt}
           onSave={commitDraft}
+          triggerRef={more}
+          shortcut={compactContext && onOpenContext && outlineTrigger}
         >
-          <Button variant="quiet"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => (selectionNotebookTarget(editor) || (!editor?.isFocused && highlightedRef.current) ? startTrialFromSelection() : startTrial())}
-          >Try wording</Button>
-          <Button variant="quiet" data-context-trigger="scratchpad" onClick={() => { holdCurrentPlace(); onOpenContext?.('scratchpad'); }}>Scratchpad</Button>
-          <Button variant="quiet" data-context-trigger="material" onClick={() => openMaterial()}>Highlights</Button>
-          <Button variant="quiet" data-context-trigger="outline" onClick={() => { holdCurrentPlace(); onOpenContext?.('outline'); }}>Outline</Button>
-          <Button variant="quiet" onClick={handleExport}>Export draft</Button>
-          <Button variant="quiet" onClick={handleRecoveryExport}>Download a copy</Button>
-          <Button variant="quiet" onClick={handleSettle} disabled={settlement.settling}>{settlement.action}</Button>
-          <Button variant="quiet" onClick={() => setOrganizeOpen(previous => !previous)}>Structure</Button>
-          <Button variant="quiet" onClick={openHistory}>History</Button>
-          {onDelete ? (
-            <Button variant="quiet" onClick={event => {
-              event.currentTarget.closest('details')?.removeAttribute('open');
-              onDelete();
-            }}>{stage === 'idea' ? 'Delete idea' : 'Delete note'}</Button>
-          ) : null}
-          {isMongoObjectId(entry._id) ? (
-            <>
-              <HangInMuseum kind="note" id={entry._id} className={buttonClass('quiet')} />
-              <a href={`/forum/share/note/${entry._id}`}>Share to Forum</a>
-            </>
-          ) : null}
-          <HandOff key={entry._id} context={{ kind: 'note', id: entry._id, title: entry.title || 'Untitled' }}
-            readExcerpt={() => {
-              const target = domNotebookTarget(editor) || selectionNotebookTarget(editor) || highlightedRef.current;
-              return target && resolveEditorTarget(editor, target, { requireSameText: true }).status === 'ready'
-                ? notebookTargetText(target) : targetFromEditor(editor)?.baseText || '';
-            }}
-          />
+          <NotebookActions
+            entry={entry}
+            onWording={() => (selectionNotebookTarget(editor) || (!editor?.isFocused && highlightedRef.current) ? startTrialFromSelection() : startTrial())}
+            onStructure={() => setPanel('structure')}
+            onHistory={openHistory}
+            settlement={settlement}
+            onSettle={() => settlement.settle(commitDraft)}
+            onExport={handleExport}
+            onDownload={handleRecoveryExport}
+            onDelete={onDelete}
+            readExcerpt={readExcerpt}
+          >
+            {!activeContext && onOpenContext && (
+              <>
+                <button type="button" data-context-trigger="scratchpad" onClick={() => { holdCurrentPlace(); onOpenContext('scratchpad'); }}>Scratchpad</button>
+                <button type="button" data-context-trigger="material" onClick={() => openMaterial()}>Material</button>
+                {!compactContext && outlineTrigger}
+              </>
+            )}
+          </NotebookActions>
         </EntryBar>
         <div className="think-notebook-title-block">
           <h1 className="sr-only" id={titleId}>{titleDraft || entry?.title || 'Untitled notebook page'}</h1>
@@ -1805,8 +1812,8 @@ const NotebookEditor = ({
         </div>
         {returnContext ? <ArgumentReturn line={nextLine} context={returnContext} sourceAction={sameReturnSource && keepSource}
           onResume={() => resumeWriting(nextLine.target)} /> : null}
-        {historyOpen ? (
-          <EntryHistory kind="note" entryId={String(entry._id)} onRestore={restoreRevision} onClose={() => setHistoryOpen(false)} />
+        {panel === 'history' ? (
+          <EntryHistory kind="note" entryId={String(entry._id)} onRestore={restoreRevision} onClose={closePanel} />
         ) : null}
         {notebookSourceMeta && !sameReturnSource && (
           <div className={`think-notebook-editor-provenance think-notebook-editor-provenance--${notebookSourceMeta.kind}`}>
@@ -1871,10 +1878,17 @@ const NotebookEditor = ({
         </p>
       ) : null}
       {organizeOpen && (
-        <div className="notebook-organize-panel">
+        <section className="notebook-organize-panel" aria-label="Structure" onKeyDown={event => {
+          if (event.key === 'Escape') { event.stopPropagation(); closePanel(); }
+        }}>
+          <div className="notebook-organize-inline">
+            <span>Structure</span>
+            <Button variant="quiet" onClick={closePanel}>Done</Button>
+          </div>
           <div className="notebook-organize-row">
             <label htmlFor="notebook-type-select" className="notebook-organize-label">Type</label>
             <select
+              autoFocus
               id="notebook-type-select"
               className="notebook-organize-select"
               value={entryType}
@@ -1883,6 +1897,7 @@ const NotebookEditor = ({
                 setEntryType(next);
                 if (next !== 'evidence') setClaimId('');
                 setOrganizeError('');
+                scheduleSave();
               }}
             >
               {ITEM_TYPES.map(option => (
@@ -1935,7 +1950,7 @@ const NotebookEditor = ({
               <select
                 className="notebook-organize-select"
                 value={claimId}
-                onChange={(event) => setClaimId(event.target.value)}
+                onChange={(event) => { setClaimId(event.target.value); scheduleSave(); }}
               >
                 <option value="">Select claim</option>
                 {claimOptions.map(option => (
@@ -1977,7 +1992,7 @@ const NotebookEditor = ({
           )}
 
           {organizeError && <p className="status-message error-message">{organizeError}</p>}
-        </div>
+        </section>
       )}
       {/* Clicking the note is the other way in, because that is what a reader
           reaches for. Reading it does nothing at all. */}
@@ -2076,9 +2091,9 @@ const NotebookEditor = ({
           points={workbench.state.outline}
           written={blockIdsInDraft}
           createId={createId}
-          onChange={(outline) => workbench.update(current => ({ ...current, outline }))}
+          onChange={changeOutline}
           onWriteOut={writeOutlineOut}
-          onGoTo={(blockId) => focusEditorTarget(editor, { blockId })}
+          onGoTo={goToPoint}
         />,
         contextPortal
       ) : contextPortal ? createPortal(

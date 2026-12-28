@@ -25,16 +25,22 @@ export const visiblePoints = (points) => {
 const shifted = (branch, delta) => branch.map(point => ({ ...point, depth: point.depth + delta }));
 
 /** Tab and Shift-Tab: a point can go one deeper than the point above it, never deeper. */
-export const shiftBranch = (points, index, delta) => {
+export const branchShift = (points, index, delta) => {
   const point = points[index];
-  if (!point) return points;
+  if (!point) return null;
   const ceiling = index === 0 ? 0 : Math.min(MAX_DEPTH, points[index - 1].depth + 1);
   const depth = Math.max(0, Math.min(ceiling, point.depth + delta));
+  if (depth === point.depth) return null;
   const end = branchEnd(points, index);
-  const branch = points.slice(index, end);
-  if (depth === point.depth || branch.some(item => item.depth + depth - point.depth > MAX_DEPTH)) return points;
-  return [...points.slice(0, index), ...shifted(branch, depth - point.depth), ...points.slice(end)];
+  const by = depth - point.depth;
+  for (let at = index; at < end; at += 1) {
+    if (points[at].depth + by > MAX_DEPTH) return null;
+  }
+  // Touch controls check availability on render. Only copy the branch on activation.
+  return () => [...points.slice(0, index), ...shifted(points.slice(index, end), by), ...points.slice(end)];
 };
+
+export const shiftBranch = (points, index, delta) => branchShift(points, index, delta)?.() || points;
 
 const previousSibling = (points, index) => {
   const { depth } = points[index];

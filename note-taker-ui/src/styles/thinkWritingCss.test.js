@@ -22,11 +22,16 @@ describe('Think writing focus mode', () => {
     expect(css).not.toContain('content: attr(data-writing-rail-label)');
   });
 
-  it('lets the Think More menu grow the header instead of overlaying the title', () => {
+  it('anchors More outside the writing grid and bounds it on narrow screens', () => {
     const notes = fs.readFileSync(path.join(__dirname, 'think-notes.css'), 'utf8');
     const moreMenu = notes.match(/\.think-notebook-utility__more > div \{[^}]+\}/);
     expect(moreMenu?.[0]).toBeTruthy();
-    expect(moreMenu?.[0]).not.toMatch(/position:\s*absolute/);
+    expect(moreMenu?.[0]).toMatch(/position:\s*absolute/);
+    expect(moreMenu[0]).toContain('overflow: auto');
+    const sheet = notes.split('@container noeis-column (max-width: 760px) {')
+      .slice(1).find(block => block.includes('.think-notes__note > .wfp-anim'));
+    expect(sheet).toMatch(/\.wfp-anim \{[^}]*transform: none/);
+    expect(sheet).toMatch(/\.think-notebook-utility__more > div \{\s*position: fixed/);
     expect(notes).toMatch(/\.think-notebook-utility__more > summary::-webkit-details-marker/);
     expect(notes).not.toMatch(/@media \(max-width: 760px\)[\s\S]*\.think-notes \.think-notebook-utility \{[^}]*overflow-x:\s*auto;/);
   });

@@ -218,7 +218,7 @@ describe('NotebookEditor', () => {
     expect(setOppositeAside).toHaveBeenCalledWith('note-1', 'k1');
   });
 
-  it('opens More below the note utilities instead of covering the title', () => {
+  it('keeps More before the title in keyboard order and closes after moving to Trash', () => {
     const onDelete = jest.fn();
     render(
       <NotebookEditor
@@ -236,9 +236,44 @@ describe('NotebookEditor', () => {
     expect(exportDraft).toBeVisible();
     expect(title.compareDocumentPosition(exportDraft) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(0);
     expect(exportDraft.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete idea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('More').closest('details')).not.toHaveAttribute('open');
+  });
+
+  it('offers the margin once, and only offers public actions for saved notes', () => {
+    const onOpenContext = jest.fn();
+    const note = { _id: 'local', title: 'The lake', type: 'note', blocks: [], tags: [] };
+    const editor = props => <NotebookEditor entry={note} onOpenContext={onOpenContext} {...props} />;
+    const { rerender } = render(editor());
+    fireEvent.click(screen.getByLabelText('More'));
+    expect(screen.queryByRole('group', { name: 'Public sharing' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Move to Trash')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Outline'));
+    expect(onOpenContext).toHaveBeenCalledWith('outline');
+    rerender(editor({ activeContext: 'outline' }));
+    fireEvent.click(screen.getByLabelText('More'));
+    expect(screen.queryByText('Beside the draft')).not.toBeInTheDocument();
+    rerender(editor({ compactContext: true }));
+    expect(screen.getAllByText('Outline')).toHaveLength(1);
+    expect(screen.getByText('Outline').closest('details')).toBeNull();
+  });
+
+  it('saves the latest Structure edits together and returns focus to More', async () => {
+    const onSave = jest.fn();
+    render(<NotebookEditor entry={{ _id: 'note-1', title: 'The lake', type: 'note', blocks: [], tags: [] }} onSave={onSave} />);
+    const more = screen.getByLabelText('More');
+    fireEvent.click(more);
+    fireEvent.click(screen.getByText('Structure'));
+    const type = screen.getByLabelText('Type');
+    expect(type).toHaveFocus();
+    fireEvent.change(type, { target: { value: 'claim' } });
+    fireEvent.change(screen.getByPlaceholderText('Add tag'), { target: { value: 'lake' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(more).toHaveFocus();
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ type: 'claim', tags: ['lake'] })), { timeout: 2000 });
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 
   describe('settling into Wiki', () => {

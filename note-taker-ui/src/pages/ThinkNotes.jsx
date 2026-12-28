@@ -171,12 +171,17 @@ const ThinkNotes = () => {
   currentPage.current = openKey || view;
   const activeContext = contextByNote[openKey] || null;
   const { ask, adoptThread } = useAgentRail();
+  const contextOrigin = useRef(null);
   const openContext = useCallback((mode) => {
     if (mode === 'partner') {
       window.dispatchEvent(new Event('noeis:open-agent'));
       return;
     }
     if (!openKey) return;
+    if (!drawer.current?.contains(document.activeElement)) {
+      contextOrigin.current = noteSurface.current?.querySelector('.think-notebook-utility__actions > [data-context-trigger="' + mode + '"]')
+        || noteSurface.current?.querySelector('.think-notebook-utility__more > summary');
+    }
     if (room.current?.getBoundingClientRect().width <= 1040) setNotesCollapsed(true);
     setContextByNote(current => ({ ...current, [openKey]: mode }));
   }, [openKey]);
@@ -209,10 +214,14 @@ const ThinkNotes = () => {
     closeContext();
     if (room.current?.getBoundingClientRect().width <= 1040) setNotesCollapsed(true);
   }, [closeContext]);
+  const dismissContext = useCallback(() => {
+    closeContext();
+    window.requestAnimationFrame(() => contextOrigin.current?.focus({ preventScroll: true }));
+  }, [closeContext]);
   const contextTakesFocus = Boolean(activeContext && compactContext);
   useEffect(() => {
     if (!activeContext) return undefined;
-    const frame = contextTakesFocus ? window.requestAnimationFrame(() => drawer.current?.querySelector('[aria-selected="true"]')?.focus()) : null;
+    const frame = window.requestAnimationFrame(() => drawer.current?.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true }));
     const onKeyDown = (event) => {
       if (contextTakesFocus && event.key === 'Tab') {
         const buttons = [...(drawer.current?.querySelectorAll('button, input, textarea, a[href], [tabindex="0"]') || [])].filter(item => !item.disabled && item.getClientRects().length);
@@ -222,13 +231,11 @@ const ThinkNotes = () => {
       }
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
       event.preventDefault();
-      const closedMode = activeContext;
-      closeContext();
-      window.requestAnimationFrame?.(() => noteSurface.current?.querySelector(`[data-context-trigger="${closedMode}"]`)?.focus?.());
+      dismissContext();
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => { document.removeEventListener('keydown', onKeyDown); if (frame != null) window.cancelAnimationFrame(frame); };
-  }, [activeContext, closeContext, contextTakesFocus]);
+    return () => { document.removeEventListener('keydown', onKeyDown); window.cancelAnimationFrame(frame); };
+  }, [activeContext, dismissContext, contextTakesFocus]);
 
   useEffect(() => {
     let cancelled = false;
@@ -740,6 +747,7 @@ const ThinkNotes = () => {
               agentContextId={openId}
               agentContextTitle={entry.title || 'Note'}
               activeContext={activeContext}
+              compactContext={compactContext}
               onOpenContext={openContext}
               contextPortal={contextPortal}
               alternativesPortal={alternativesPortal}
@@ -813,7 +821,7 @@ const ThinkNotes = () => {
             <button type="button" role="tab" aria-selected={activeContext === 'material'} onClick={() => openContext('material')}>Material</button>
             <button type="button" role="tab" aria-selected={activeContext === 'outline'} onClick={() => openContext('outline')}>Outline</button>
           </div>
-          <button type="button" className="think-notes__context-close" onClick={closeContext} aria-label="Close note context">Close</button>
+          <button type="button" className="think-notes__context-close" onClick={dismissContext} aria-label="Close note context">Close</button>
         </div>
         <div ref={setContextPortal} hidden={!['material', 'scratchpad', 'outline'].includes(activeContext)} />
       </aside>

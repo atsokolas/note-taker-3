@@ -170,11 +170,58 @@ export const passageContent = (highlight = {}, attrs = {}) => {
   return [{ ...node, attrs: { ...node.attrs, ...attrs } }, { type: 'paragraph' }];
 };
 
-export const EntryBar = ({ kind = 'note', saveState = 'idle', savedAt = null, onSave, children }) => {
+const dismiss = (menu) => {
+  menu.open = false;
+  menu.querySelector('summary').focus({ preventScroll: true });
+};
+
+const navigateActions = (event) => {
+  const menu = event.currentTarget;
+  const { key, target } = event;
+  if (event.defaultPrevented || event.isComposing || !menu.contains(target)) return;
+  if (key === 'Escape' && menu.open) {
+    event.preventDefault();
+    event.stopPropagation();
+    dismiss(menu);
+    return;
+  }
+  // The handoff form owns its input, select and cancellation keys.
+  if (target.closest('form') || menu.querySelector('.handoff-form')) return;
+  const trigger = target.closest('summary');
+  const opening = trigger && !menu.open && (key === 'Enter' || key === ' ');
+  if (!opening && !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
+  if (trigger && ['Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(key)) return;
+  const actions = [...menu.querySelectorAll('button:enabled, a[href]')];
+  if (!actions.length) return;
+  const index = actions.indexOf(target);
+  let next = actions[0];
+  if (key === 'End') next = actions.at(-1);
+  if (key === 'ArrowDown') next = actions[index + 1] || actions[0];
+  if (key === 'ArrowUp') next = actions[index - 1] || actions.at(-1);
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const group = target.closest('[role="group"]');
+    if (!group) return;
+    const step = key === 'ArrowLeft' ? -1 : 1;
+    if (group.parentElement.classList.contains('notebook-actions__pair')) {
+      const row = [...group.querySelectorAll('button')].indexOf(target);
+      const column = step < 0 ? group.previousElementSibling : group.nextElementSibling;
+      next = column?.querySelectorAll('button')[row];
+    } else {
+      next = actions[index + step];
+      if (!group.contains(next)) return;
+    }
+    if (!next || next.disabled) return;
+  }
+  event.preventDefault();
+  menu.open = true;
+  next.focus();
+};
+
+export const EntryBar = ({ kind = 'note', saveState = 'idle', savedAt = null, onSave, triggerRef, shortcut, children }) => {
   const menu = useRef(null);
   useEffect(() => {
     const closeOutside = event => {
-      if (menu.current?.open && !menu.current.contains(event.target)) menu.current.open = false;
+      if (menu.current?.open && !menu.current.contains(event.target)) dismiss(menu.current);
     };
     document.addEventListener('pointerdown', closeOutside);
     return () => document.removeEventListener('pointerdown', closeOutside);
@@ -183,18 +230,30 @@ export const EntryBar = ({ kind = 'note', saveState = 'idle', savedAt = null, on
     <div className="think-notebook-utility" aria-label="Note utilities">
       <span className="think-notebook-utility__kind">{kind}</span>
       <SaveMark pending={['saving', 'dirty'].includes(saveState)} trouble={saveState === 'error' ? 'Not saved' : ''} savedAt={savedAt} onSave={onSave} />
-      {children ? (
-        <details ref={menu} className="think-notebook-utility__more" onKeyDown={event => {
-          if (event.key !== 'Escape' || !event.currentTarget.open) return;
-          event.preventDefault();
-          event.stopPropagation();
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
-        }}>
-          <summary className="ui-quiet-button" aria-label="More">…</summary>
-          <div>{children}</div>
-        </details>
-      ) : null}
+      <div className="think-notebook-utility__actions">
+        {shortcut}
+        {children && (
+          <details ref={menu} className="think-notebook-utility__more" onKeyDown={navigateActions}
+            onBlur={event => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+            }}
+          >
+            <summary ref={triggerRef} aria-label="More" onClick={event => event.currentTarget.focus({ preventScroll: true })} />
+            <div
+              onMouseDown={event => {
+                // WebKit can focus the surrounding scroller and close the menu before click.
+                if (event.button === 0 && event.target.closest('button, a')) event.preventDefault();
+              }}
+              onClick={event => {
+                const action = event.target.closest('button, a');
+                if (action && event.currentTarget.contains(action) && !action.closest('form, .handoff-open')) dismiss(menu.current);
+              }}
+            >
+              {children}
+            </div>
+          </details>
+        )}
+      </div>
     </div>
   );
 };
