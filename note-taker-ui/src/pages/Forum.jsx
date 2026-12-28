@@ -1,250 +1,246 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api, { hasUsableStoredToken } from '../api';
 import { getStoredAuthScope } from '../system/authScopedSnapshotCache';
 import useSeoMetadata from '../hooks/useSeoMetadata';
 import ForumShare from '../components/forum/ForumShare';
-import { kinds, dateOf, useForum } from '../components/forum/useForum';
+import ForumComposer from '../components/forum/ForumComposer';
+import ForumPost, { Avatar, Follow, Icon, thread } from '../components/forum/ForumPost';
+import { Controls, Discussion, ManageList } from '../components/forum/ForumDiscussion';
+import { useForum } from '../components/forum/useForum';
 import '../styles/forum.css';
 
-const views = { today: 'Today', following: 'Following', topics: 'Topics', mine: 'My posts', search: 'Search' };
-const lenses = ['today', 'following', 'topics'];
-const number = i => String(i + 1).padStart(2, '0');
-const thread = post => '/forum/' + post.id;
-const address = view => view === 'today' ? '/forum' : '/forum?view=' + view;
-const symbols = {
-  article: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
-  note: 'm4 16 13-13 4 4-13 13-5 1zM14 6l4 4',
-  edition: 'M4 3h16v18H4zM8 7h8M8 11h8M8 15h3m3 0h2',
-  wiki: 'M5 6h12a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h12M4 5v2M20 17v2',
-  save: 'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z',
-  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3'
+const views = {
+  top: 'Top', new: 'New', following: 'Following', saved: 'Saved', mine: 'My posts',
+  topics: 'My topics', today: 'Editor’s picks', search: 'Search', hidden: 'Hidden people', reports: 'Moderation'
 };
-const Icon = ({ name }) => <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d={symbols[name]} /></svg>;
+const privateViews = ['following', 'mine', 'saved', 'hidden', 'reports'];
+const tools = [['writing', 'pen', 'Write'], ['article', 'book', 'Library'], ['finding', 'edition', 'Editions']];
+const address = (view, topic = '', q = '', cursor = '') => {
+  const params = new URLSearchParams();
+  if (view !== 'top') params.set('view', view);
+  if (topic) params.set('topic', topic);
+  if (q) params.set('q', q);
+  if (cursor) params.set('cursor', cursor);
+  return '/forum' + (params.size ? '?' + params : '');
+};
 
-function Credit({ post }) {
-  return <p className="forum-meta">
-    {post.author && <>{post.author} · </>}Shared by {post.museum ? <Link to={'/museum/' + post.museum}>{post.byline}</Link> : post.byline}
-  </p>;
-}
-
-function Evidence({ post }) {
-  return (
-    <>
-      {post.passage && <blockquote><mark>“{post.passage}”</mark></blockquote>}
-      {post.boundary && <p>{post.boundary}</p>}
-      {post.correction && <p className="forum-correction">Correction · {dateOf(post.correction.at)}<br />{post.correction.text}</p>}
-      <div className="forum-actions">
-        {post.url && <a rel="noreferrer" href={post.url}>{post.sourceTitle || new URL(post.url).hostname} →</a>}
-        {post.path && <Link to={post.path}>Read {kinds[post.kind]} →</Link>}
-      </div>
-    </>
-  );
-}
-
-function Save({ post, act }) {
-  if (!post.url) return null;
-  return <button onClick={() => act(post.id + '/save', {}, 'Source saved privately in Library.')}><Icon name="save" /> Save source privately</button>;
-}
-
-function Discussion({ post, signedIn, act, editor }) {
+function Header({ signedIn, editor, query, view, topic }) {
   const navigate = useNavigate();
-  const [reply, setReply] = useState(null);
-  const [confirm, setConfirm] = useState(false);
-  const withdraw = async scope => {
-    if (await act(post.id + '?scope=' + scope, null, '', 'delete')) navigate('/forum', { replace: true });
-  };
-  const previewReply = e => {
-    e.preventDefault();
-    setReply(Object.fromEntries(new FormData(e.target)));
-  };
+  const [term, setTerm] = useState(query);
+  const menu = useRef(null);
+  const searchView = ['new', 'following', 'saved', 'mine'].includes(view) ? view : 'top';
+  useEffect(() => {
+    const close = event => {
+      if (menu.current && (event.key === 'Escape' || !menu.current.contains(event.target))) menu.current.open = false;
+    };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, []);
   return (
-    <>
-      <Link className="forum-back" to="/forum">← Today</Link>
-      <div className="forum-layout">
-        <article>
-          <span className="forum-label">{kinds[post.kind]} &nbsp; / &nbsp; {post.topic}</span>
-          <h1>{post.title}</h1>
-          <Credit post={post} />
-          <Evidence post={post} />
-          <p className="forum-intro">{post.why}</p>
-          {post.reason && <div className="forum-reason">
-            <span className="forum-label">{post.counterclaim ? 'Counterclaim' : 'Why selected'}</span>
-            <p>{post.reason}</p>
-          </div>}
-          {signedIn && <Save post={post} act={act} />}
-          <section className="forum-discussion">
-            <h2>Discussion</h2>
-            {post.replies.map((item, i) => <article key={i}>
-              <strong>{item.byline}</strong> · {dateOf(item.at)}
-              <p>{item.body}</p>
-              <a href={item.url} rel="noreferrer">{new URL(item.url).hostname} →</a>
-            </article>)}
-            {!post.replies.length && <p>What evidence would change this reading?</p>}
-            {!signedIn ? <a href="/login">Sign in to respond or save privately →</a> : (
-              <details>
-                <summary>Respond with evidence</summary>
-                <form onSubmit={previewReply} hidden={Boolean(reply)}>
-                  <label>Public name<input name="byline" maxLength={80} required /></label>
-                  <label>Response<textarea name="body" maxLength={800} required /></label>
-                  <label>Source URL<input name="url" type="url" required /></label>
-                  <button>Preview reply</button>
-                </form>
-                {reply && <>
-                  <p>Public reply by {reply.byline}</p><p>{reply.body}</p><p>{reply.url}</p>
-                  <div className="forum-actions">
-                    <button onClick={() => setReply(null)}>Edit</button>
-                    <button className="forum-primary" onClick={async () => {
-                      if (await act(post.id + '/reply', reply, 'Reply posted.')) setReply(null);
-                    }}>Post public reply</button>
-                  </div>
-                </>}
-              </details>
-            )}
-          </section>
-        </article>
-        <aside>
-          <span className="forum-label">Contributor</span>
-          <h2>{post.byline}</h2>
-          {post.museum && <Link to={'/museum/' + post.museum}>Visit Museum →</Link>}
-          {!post.mine && signedIn && <>
-            <p><button className="forum-primary" onClick={() => act(post.id + '/follow', { follow: !post.following }, post.following ? 'Unfollowed.' : 'Following in Noeis.')}>{post.following ? 'Unfollow' : 'Follow'}</button></p>
-            <p className="forum-meta">Only public posts. No email.</p>
-          </>}
-          {post.mine && (!confirm ? <p><button onClick={() => setConfirm(true)}>Withdraw…</button></p> : <>
-            <p>Remove this discussion, its replies and all Forum listings? Your private original stays yours. Outside copies may remain.</p>
-            {post.kind === 'edition' && <p>Anyone with the Edition link can still read the whole issue if you keep the link.</p>}
-            <div className="forum-actions">
-              <button onClick={() => setConfirm(false)}>Cancel</button>
-              {post.kind === 'edition' ? <>
-                <button onClick={() => withdraw('forum')}>Remove from Forum and keep Edition link</button>
-                <button onClick={() => withdraw('issue')}>Remove from Forum and revoke Edition link</button>
-              </> : <button onClick={() => withdraw('forum')}>Confirm withdrawal</button>}
+    <header className="forum-head">
+      <div className="forum-wrap">
+        <Link className="forum-logo" to="/forum">
+          <img width="34" height="34" src="/public-site/mark.svg" alt="" />Noeis<span>Forum</span>
+        </Link>
+        <form className={'forum-search' + (term ? ' has-term' : '')} role="search" onSubmit={e => {
+          e.preventDefault();
+          navigate(address(searchView, topic, term.trim()));
+        }}>
+          <Icon name="search" />
+          <input type="search" aria-label="Search Forum" placeholder="Search Forum" maxLength={100} value={term}
+            onChange={e => setTerm(e.target.value)} />
+          <button type="button" aria-label="Close search" onClick={e => {
+            setTerm('');
+            if (query) navigate(address(searchView, topic));
+            e.currentTarget.blur();
+          }}><Icon name="close" /></button>
+        </form>
+        {signedIn ? <>
+          <Link className="forum-saved" to={address('saved')} aria-label="Saved posts" aria-current={view === 'saved' ? 'page' : undefined}>
+            <Icon name="save" /><span>Saved</span>
+          </Link>
+          <details className="forum-account" ref={menu}>
+            <summary aria-label="Forum menu"><Icon name="user" /></summary>
+            <div>
+              <a href="/">My workspace</a>
+              {['mine', 'topics', 'today', 'hidden', ...(editor ? ['reports'] : [])].map(key => <Link key={key} to={address(key)}>{views[key]}</Link>)}
             </div>
-          </>)}
-          {editor && <details><summary>Editorial selection</summary>
-            <form onSubmit={e => {
-              e.preventDefault();
-              const fields = new FormData(e.target);
-              act(post.id + '/pick', { priority: Number(fields.get('priority')), reason: fields.get('reason'), counterclaim: fields.has('counterclaim') }, 'Selected for Today.');
-            }}>
-              <label>Priority<input name="priority" type="number" min="1" required /></label>
-              <label>Why today?<textarea name="reason" maxLength={220} required /></label>
-              <label><input type="checkbox" name="counterclaim" /> Independent counterclaim</label>
-              <button>Choose for Today</button>
-            </form>
-          </details>}
-        </aside>
+          </details>
+        </> : <a className="forum-signin" href="/login">Sign in</a>}
       </div>
-    </>
+    </header>
   );
 }
 
-function Index({ view, data, act, signedIn }) {
-  const [params] = useSearchParams();
-  const [selected, select] = useState(0);
-  const { posts, topics, interests, day } = data;
-  const topic = params.get('topic');
-  const lead = posts[selected] || posts[0];
-  const today = view === 'today';
-  return (
-    <>
-      <div className="forum-title">
-        <h1>{today && params.has('day') ? 'Archive' : views[view]}</h1>
-        <p className="forum-meta">{today ? (params.has('day') ? dateOf(day) : 'One selection for everyone') : view === 'following' ? 'People you follow · Newest first' : view === 'topics' ? 'Choose your interests · Newest first' : 'Public contributions'}</p>
-        {today && !params.has('day') && <span className="forum-label">Editor’s selection &nbsp; / &nbsp; {dateOf(day)}</span>}
-      </div>
-      {view === 'topics' && (
-        <div className="forum-actions forum-topics">
-          {signedIn && <Link aria-current={!topic ? 'page' : undefined} to={address('topics')}>My topics</Link>}
-          {topics.map(name => <Link key={name} aria-current={topic === name ? 'page' : undefined} to={address('topics') + '&topic=' + encodeURIComponent(name)}>{name}</Link>)}
-          {signedIn && topic && <button className="forum-primary" onClick={() => act('topic', { topic, follow: !interests.includes(topic) }, 'Topics updated.', 'put')}>{interests.includes(topic) ? 'Unfollow topic' : 'Follow topic'}</button>}
-        </div>
-      )}
-      {view === 'search' && <form className="forum-actions" action="/forum">
-        <input type="hidden" name="view" value="search" />
-        <label>Search recent public work<input name="q" type="search" maxLength={100} defaultValue={params.get('q') || ''} /></label><button>Search</button>
+function Sidebar({ data, act, view, topic, query }) {
+  const { topics = [], people = [], examples = [] } = data;
+  return <aside className="forum-sidebar">
+    {!!topics.length && <section>
+      <h2>Explore topics</h2>
+      {['', ...topics].map((name, i) => (
+        <Link className="forum-topic" key={name} aria-current={topic === name ? 'page' : undefined}
+          to={address(view, name, query)}>
+          <span className={'hue-' + (i % 6)} />{name || (view === 'topics' ? 'My topics' : 'All topics')}
+          {topic === name && <Icon name="tick" />}
+        </Link>
+      ))}
+    </section>}
+    {!!people.length && <section>
+      <h2>{act ? 'People to follow' : 'Contributors'}</h2>
+      {people.slice(0, 3).map(person => <div className="forum-person" key={person.postId}>
+        <Avatar name={person.byline} />
+        <Link to={thread(person.postId)}><b>{person.byline}</b><small>{person.topic}</small></Link>
+        <Follow post={person} act={act} />
+      </div>)}
+    </section>}
+    {!!examples.length && <section>
+      <h2>From the replies</h2>
+      {examples.slice(0, 2).map(example => <Link className="forum-example" to={thread(example.postId)} key={example.postId}>
+        <span>“{example.body}”</span><small>{example.byline} · {example.topic}</small>
+      </Link>)}
+    </section>}
+    <Link to={address('today')}>Editor’s picks <Icon name="arrow" /></Link>
+  </aside>;
+}
+
+function FeedTabs({ data, view, topic, query, act, control }) {
+  const navigate = useNavigate();
+  const active = ['top', 'new', 'following'];
+  const following = data.interests.includes(topic);
+  return <>
+    <nav aria-label="Forum" className="forum-tabs">
+      {active.map(key => <Link key={key} to={address(key, topic, query)} aria-current={view === key ? 'page' : undefined}>{views[key]}</Link>)}
+      {view === 'top' && <button className="forum-how" onClick={() => control({ type: 'ranking' })}>How Top works</button>}
+      <select aria-label="Topics" value={topic} onChange={e => navigate(address(view, e.target.value, query))}>
+        <option value="">{view === 'topics' ? 'My topics' : 'All topics'}</option>
+        {data.topics.map(t => <option key={t}>{t}</option>)}
+      </select>
+    </nav>
+    {(!active.includes(view) || topic || query) && <div className="forum-filter">
+      <h2>{[!active.includes(view) && views[view], topic, query && '“' + query + '”'].filter(Boolean).join(' · ')}</h2>
+      {topic && act && <button onClick={() => act('topic', { topic, follow: !following }, 'Topics updated.', 'put')}>
+        {following ? 'Unfollow topic' : 'Follow topic'}
+      </button>}
+      {(query || topic) && <Link to={address(view)}>Clear</Link>}
+      {view === 'today' && <form action="/forum">
+        <input type="hidden" name="view" value="today" />
+        <label>Archive <input type="date" name="day" defaultValue={data.day} /></label> <button>Open date</button>
       </form>}
-      {lead ? <div className="forum-layout">
-        <ol>
-          {posts.map((post, i) => (
-            <li key={post.id}>
-              <Link className="forum-row" aria-current={lead === post ? 'true' : undefined} to={thread(post)}
-                onClick={event => {
-                  if (event.detail === 0 || !window.matchMedia('(min-width: 801px)').matches || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                  event.preventDefault();
-                  select(i);
-                }}>
-                <span>{today ? number(i) : <Icon name={post.kind} />}</span>
-                <span>{today && <Icon name={post.kind} />} {kinds[post.kind]}</span>
-                <strong>{post.title}<small>{kinds[post.kind]} · {post.byline} · {post.topic}</small></strong>
-                <span>{lead === post ? '→' : post.topic}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-        <aside aria-live="polite">
-          <span className="forum-label">In focus &nbsp; / &nbsp; {number(posts.indexOf(lead))}</span>
-          <h2><Link to={thread(lead)}>{lead.title}</Link></h2>
-          <Credit post={lead} />
-          <Evidence post={lead} />
-          <hr />
-          <span className="forum-label">{today ? (lead.counterclaim ? 'Counterclaim' : 'Why today') : dateOf(lead.createdAt)}</span>
-          <p>{today ? lead.reason : lead.why}</p>
-          <div className="forum-actions">
-            <Link className="forum-primary" to={thread(lead)}>Open discussion →</Link>
-            {signedIn && <Save post={lead} act={act} />}
-          </div>
-        </aside>
-      </div> : <p className="forum-empty">{today ? 'No selections for this day yet.' : view === 'topics' ? 'Choose a topic to explore public work.' : view === 'following' ? 'Follow a contributor from their discussion to see new public work here.' : 'No matching contributions.'}</p>}
-      <footer className="forum-actions">
-        {today && <form action="/forum"><label>Archive <input name="day" type="date" defaultValue={day} /></label> <button>Open date</button></form>}
-        <Link to={address('search')}>Search</Link>
-        {signedIn && <Link to={address('mine')}>My posts</Link>}
-        <Link to="/forum">Today</Link>
-      </footer>
-    </>
-  );
+    </div>}
+  </>;
 }
 
-function ForumPage({ id, kind, sourceId, view, path }) {
+function Empty({ view, filtered, signedIn }) {
+  const messages = {
+    following: 'Follow someone on a post to see their next idea here.',
+    saved: 'Save any post to return to it privately.',
+    today: 'There are no editor’s picks for this day.',
+    mine: 'Your public writing, articles and findings will appear here.',
+    topics: 'Choose a topic and follow it to build your own reading list.'
+  };
+  return <div className="forum-empty">
+    <h2>{filtered ? 'No matching posts' : messages[view] || 'Start a conversation'}</h2>
+    {filtered || messages[view] ? <Link to="/forum">Browse Top <Icon name="arrow" /></Link> :
+      <p>Ask a question, share something you read or bring one finding from an Edition.</p>}
+    {!signedIn && <a href="/login">Sign in to contribute</a>}
+  </div>;
+}
+
+function ForumPage({ id, legacy, view, path, topic, query, start }) {
   const { data, error, signedIn, reload } = useForum(path);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const act = async (action, body, success, method = 'post') => {
+  const [draft, compose] = useState(start);
+  const [selection, setSelection] = useState(null);
+  const navigate = useNavigate();
+  const control = value => { setNotice(''); setSelection(value); };
+  const act = signedIn && (async (action, body, success = '', method = 'post') => {
     if (busy) return false;
+    const scope = getStoredAuthScope();
     setBusy(true);
     try {
       await api({ url: '/api/forum/' + action, method, data: body });
+      if (scope !== getStoredAuthScope()) return false;
       setNotice(success);
-      if (method !== 'delete') reload();
+      if (method !== 'delete' || !id) reload();
       return true;
     } catch (e) {
       setNotice(e.response?.data?.error || 'Please try again.');
       return false;
     } finally { setBusy(false); }
-  };
-  if (!signedIn && (kind || ['following', 'mine'].includes(view))) return <p className="forum-empty"><a href="/login">Sign in to continue →</a></p>;
-  if (error) return <p className="forum-empty" role="alert">{kind ? 'There is no eligible selection. Use a saved reading, an inked note, a shared Wiki page or a published Edition.' : error} <Link to="/forum">Return to Today</Link></p>;
-  if (!data) return <p role="status">Opening…</p>;
-  if (kind) return <ForumShare kind={kind} sourceId={sourceId} options={data} />;
-  return <>
-    {notice && <div className="forum-notice" role="status">{notice}</div>}
-    {id ? <Discussion post={data.posts[0]} signedIn={signedIn} act={act} editor={data.editor} /> : <Index {...{ view, data, act, signedIn }} />}
-  </>;
+  });
+  const actions = { act, control, compose };
+  const discussion = id && data?.posts?.[0];
+  const onRemoved = () => { if (id) navigate('/forum', { replace: true }); };
+  const back = <Link className="forum-back" to="/forum"><Icon name="back" />Forum</Link>;
+
+  return (
+    <main className="forum">
+      <Header {...{ signedIn, view, query, topic }} editor={data?.editor} />
+      <div className="forum-wrap">
+        {notice && !selection && <div role="status" className="forum-notice">{notice}<button aria-label="Dismiss" onClick={() => setNotice('')}><Icon name="close" /></button></div>}
+        {!path ? <p className="forum-empty"><a href="/login">Sign in to continue →</a></p>
+          : error ? <div className="forum-empty" role="alert">{error} {back}</div>
+          : !data ? <p className="forum-empty" role="status">Opening Forum…</p>
+          : legacy ? <ForumShare {...legacy} options={data} />
+          : ['reports', 'hidden'].includes(view) ? <>{back}<ManageList {...{ view, data, act }} /></>
+          : id ? <div className="forum-single">
+            {back}
+            {discussion ? <>
+              <ForumPost discussion post={discussion} {...actions} />
+              <Discussion post={discussion} {...{ act, control }} editor={data.editor} />
+            </> : <p>This discussion is unavailable.</p>}
+          </div> : (
+            <div className="forum-layout">
+              <section className="forum-feed" aria-label="Posts" aria-busy={busy}>
+                <h1 className="forum-sr">Forum · {views[view]}</h1>
+                {signedIn && <div className="forum-start">
+                  <button className="forum-prompt" onClick={() => compose({ kind: 'writing' })}>What are you thinking about?</button>
+                  <div>{tools.map(([kind, icon, label]) => <button key={kind} onClick={() => compose({ kind })}><Icon name={icon} />{label}</button>)}</div>
+                </div>}
+                <FeedTabs {...{ data, view, topic, query, act, control }} />
+                {data.posts.map(post => <ForumPost key={post.id} post={post} editorial={view === 'today'} {...actions} />)}
+                {!data.posts.length && <Empty {...{ view, signedIn }} filtered={query || topic} />}
+                {data.nextCursor && <Link className="forum-next" to={address(view, topic, query, data.nextCursor)}>Older posts <Icon name="arrow" /></Link>}
+                <footer><Link to={address('today')}>Editor’s picks</Link>{signedIn && <>
+                  <Link to={address('topics')}>My topics</Link><Link to={address('mine')}>My posts</Link>
+                </>}</footer>
+              </section>
+              <Sidebar {...{ data, view, topic, query, act }} />
+            </div>
+          )}
+      </div>
+      {draft && signedIn && <ForumComposer start={draft}
+        onClose={() => start ? navigate('/forum', { replace: true }) : compose(null)}
+        onPublished={postId => navigate(thread(postId), { replace: Boolean(start) })} />}
+      {selection && <Controls {...{ selection, act, onRemoved, notice }} close={() => setSelection(null)} />}
+    </main>
+  );
 }
 
 export default function Forum() {
-  const { search, pathname } = useLocation();
+  const { pathname, search, state } = useLocation();
   const { id, kind, sourceId } = useParams();
   const [params] = useSearchParams();
-  const view = Object.hasOwn(views, params.get('view')) ? params.get('view') : 'today';
-  const query = new URLSearchParams({ view });
-  for (const key of ['topic', 'day', 'q']) if (params.get(key)) query.set(key, params.get(key));
-  const path = kind ? '/options/' + encodeURIComponent(kind) + '/' + encodeURIComponent(sourceId)
-    : id ? '?id=' + encodeURIComponent(id) : '?' + query;
-  const signedIn = hasUsableStoredToken();
-  useSeoMetadata({ title: 'Forum · Noeis', description: 'Public readings and discussion.', canonicalPath: '/forum', robots: 'noindex,nofollow' });
+  const view = id || kind ? 'top' : Object.hasOwn(views, params.get('view')) ? params.get('view') : params.has('day') ? 'today' : 'top';
+  const topic = params.get('topic') || '';
+  const query = params.get('q') || '';
+  const filter = new URLSearchParams({ view });
+  for (const key of ['topic', 'day', 'q', 'cursor']) if (params.get(key)) filter.set(key, params.get(key));
+  const direct = kind === 'finding' || (kind === 'article' && params.get('mode') !== 'selection');
+  const legacy = kind && !direct ? { kind, sourceId } : null;
+  const compose = tools.find(([key]) => key === params.get('compose'))?.[0];
+  const start = direct ? { kind, sourceId, selection: Number(params.get('selection')), itemId: state?.itemId }
+    : compose ? { kind: compose } : null;
+  const restricted = !hasUsableStoredToken() && (legacy || start || privateViews.includes(view));
+  const path = restricted ? null : legacy ? '/options/' + encodeURIComponent(kind) + '/' + encodeURIComponent(sourceId)
+    : id ? '?id=' + encodeURIComponent(id) : ['hidden', 'reports'].includes(view) ? '/' + view : '?' + filter;
+  useSeoMetadata({ title: 'Forum · Noeis', description: 'Public writing, reading and discussion.', canonicalPath: '/forum', robots: 'noindex,nofollow' });
   useEffect(() => {
     const reset = e => { if (e.persisted || e.key === 'token' || e.key === null) window.location.reload(); };
     window.addEventListener('pageshow', reset);
@@ -254,19 +250,5 @@ export default function Forum() {
       window.removeEventListener('storage', reset);
     };
   }, []);
-  return (
-    <main className="forum">
-      <header>
-        <div className="forum-wrap">
-          <Link className="forum-logo" to="/forum"><img width="28" height="28" src="/public-site/mark.svg" alt="" />Noeis</Link>
-          <span className="forum-room">Forum</span>
-          <nav aria-label="Forum">{lenses.map(name => <Link key={name} aria-current={!kind && !id && view === name ? 'page' : undefined} to={address(name)}>{views[name]}</Link>)}</nav>
-          <a className="forum-desk" href={signedIn ? '/' : '/login'}><Icon name="lock" /> {signedIn ? 'My workspace' : 'Sign in'}</a>
-        </div>
-      </header>
-      <div className="forum-wrap">
-        <ForumPage key={pathname + search + getStoredAuthScope()} {...{ id, kind, sourceId, view, path }} />
-      </div>
-    </main>
-  );
+  return <ForumPage key={pathname + search + getStoredAuthScope()} {...{ id, legacy, view, path, topic, query, start }} />;
 }

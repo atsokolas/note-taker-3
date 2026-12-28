@@ -380,6 +380,13 @@ describe('ArticleReader', () => {
     expect(libraryExplorations.save).not.toHaveBeenCalled();
   });
 
+  it('opens the Forum composer with only the Library reference', async () => {
+    const article = { _id: 'article-1', title: 'Hours', url: 'https://example.org/hours', content: 'Private copy.' };
+    await render(<ArticleReader article={article} highlights={[]} />);
+    await openArticleActions();
+    expect(screen.getByRole('link', { name: 'Discuss in Forum' })).toHaveAttribute('href', '/forum/share/article/article-1');
+  });
+
   it('opens a footnote in place, dresses a filing, and says when the original is gone', async () => {
     const article = {
       _id: 'article-1',

@@ -316,21 +316,23 @@ async function installJourneyMocks(context, state) {
   });
 }
 
-test('all rooms stay visible in the phone masthead', async ({ context, page }) => {
+test('the phone room switcher shows Forum beside Editions', async ({ context, page }) => {
   await installDevAuth(page);
   await context.route(url => url.pathname.startsWith('/api/') || url.pathname === '/get-articles', route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === '/get-articles') return json(route, []);
+    if (pathname === '/api/library/reading') return json(route, { reading: [], next: [], saw: [], finished: [], pinned: [] });
     if (pathname === '/api/home') return json(route, { kept: [], asks: [], forNow: [], underneath: { marks: 0, works: 0, since: null } });
     if (pathname === '/api/tour/state') return json(route, createTourState());
     if (pathname === '/api/ui-settings') return json(route, { theme: 'light' });
-    return json(route, {});
+    return route.fulfill({ status: 404, json: {} });
   });
   await page.setViewportSize({ width: 320, height: 820 });
   await page.goto('/');
 
   const nav = page.getByRole('navigation', { name: 'Primary navigation' });
-  const rooms = ['Home', 'Library', 'Books', 'Think', 'Wiki', 'Editions', 'Judgment', 'Museum', 'Work'];
+  await nav.getByRole('button', { name: 'Home' }).click();
+  const rooms = ['Home', 'Library', 'Books', 'Think', 'Wiki', 'Editions', 'Forum', 'Judgment', 'Museum', 'Work'];
   for (const room of rooms) {
     const link = nav.getByRole('link', { name: room, exact: true });
     await expect(link).toBeInViewport({ ratio: 0.99 });
@@ -339,11 +341,15 @@ test('all rooms stay visible in the phone masthead', async ({ context, page }) =
     expect(target.width).toBeGreaterThanOrEqual(44);
   }
 
+  const editions = await nav.getByRole('link', { name: 'Editions' }).boundingBox();
+  const forum = await nav.getByRole('link', { name: 'Forum' }).boundingBox();
+  expect(forum.y).toBe(editions.y);
+  expect(forum.x).toBeGreaterThan(editions.x);
   await nav.getByRole('link', { name: 'Books' }).press('Enter');
   await expect(page).toHaveURL(/\/books$/);
-  await expect(nav.getByRole('link', { name: 'Books' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('button', { name: 'Books' })).toHaveAttribute('aria-expanded', 'false');
   await page.goBack();
-  await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('button', { name: 'Home' })).toBeVisible();
 });
 
 test('core journey covers extension setup, first highlight capture, semantic retrieval, and workspace attach', async ({ context, page }) => {

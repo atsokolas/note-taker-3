@@ -6,16 +6,66 @@ const { publicWiki } = require('./wikiProtectedArtifactService');
 
 const DAILY_LIMIT = 10;
 const sourceUrl = value => {
+  if (typeof value !== 'string' || value.length > 4096) return '';
   const raw = publicHttpUrl(value);
   if (!raw) return '';
   const url = new URL(raw);
-  if (url.username || url.password || /(^localhost$|\.local$|^\[|^\d+\.)/i.test(url.hostname)) return '';
+  if (url.username || url.password || !url.hostname.includes('.') ||
+      /(^\[|^\d+\.|\.(local|localhost|internal|lan)\.?$)/i.test(url.hostname)) return '';
   for (const key of [...url.searchParams.keys()]) {
     if (TRACKING_PARAM.test(key)) url.searchParams.delete(key);
-    else if (/token|password|secret|signature|credential|^key$/i.test(key)) return '';
+    else if (/token|password|secret|signature|credential|session|^o?auth$|^(api[_-]?)?key$|^sig$/i.test(key)) return '';
   }
   return url.href;
 };
+
+const articleScope = (userId, extra) => librarySearchArticleMatch(userId, {
+  ...extra, pencil: null, mergedInto: null, hiddenFromHome: { $ne: true }
+});
+const articleFields = 'title author siteName url';
+const findingFields = 'items.itemId items.title items.url items.finding items.boundary';
+
+// Keep positions in the owner's issue, including gaps left by unavailable
+// items. Never load the other reading layers or project the issue itself.
+function findingChoices(edition) {
+  const items = publicEditionSnapshot({ items: edition?.items || [] }).items;
+  return items.map(({ itemId, title, url, finding, boundary }) => {
+    const original = sourceUrl(url);
+    if (!itemId || !original || !title || !finding || !boundary) return null;
+    const shown = { title, url: original, passage: finding, boundary };
+    return { shown, record: { ...shown, editionId: edition._id, itemId } };
+  });
+}
+
+async function sourceChoices(models, userId, kind, sourceId, q) {
+  const scope = sourceId ? { _id: sourceId } : {};
+  const article = kind === 'article';
+  const fields = article ? ['title', 'author', 'siteName'] : ['items.title', 'items.finding'];
+  if (q) {
+    const literal = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    scope.$or = fields.map(key => ({ [key]: literal }));
+  }
+  const records = article
+    ? await models.Article.find(articleScope(userId, scope)).select(articleFields).sort({ createdAt: -1, _id: -1 }).limit(60).lean()
+    : await models.Edition.find({ userId, ...scope }).select(findingFields).sort({ windowEnd: -1, createdAt: -1, _id: 1 }).limit(40).lean();
+  const sources = [];
+  for (const row of records) {
+    const sourceId = String(row._id);
+    if (article) {
+      const url = sourceUrl(row.url);
+      if (url) sources.push({ sourceId, selection: 0, title: row.title, author: row.author || row.siteName || '', url });
+    } else {
+      findingChoices(row).forEach((choice, selection) => {
+        if (!choice) return;
+        const { title, passage } = choice.shown;
+        if (q && ![title, passage].some(field => field.toLowerCase().includes(q.toLowerCase()))) return;
+        sources.push({ sourceId, selection, itemId: row.items[selection].itemId, ...choice.shown });
+      });
+    }
+    if (sources.length >= 40) break;
+  }
+  return sourceId ? sources : sources.slice(0, 40);
+}
 
 // Use the page identity until the first unshare. Legacy Forum posts
 // without an explicit grant must never become visible on a later share.
@@ -34,6 +84,9 @@ const finding = (share, item) => {
 // Only the owner's approved source fields reach the chooser. The browser
 // selects a position, never sends us the excerpt to publish.
 async function selections(models, userId, kind, sourceId) {
+  if (kind === 'finding') {
+    return findingChoices(await models.Edition.findOne({ userId, _id: sourceId }).select(findingFields).lean());
+  }
   if (kind === 'edition') {
     const share = await models.SharedEdition.findOne({ userId, editionId: sourceId }).lean();
     if (!share?.snapshot) return [];
@@ -43,10 +96,10 @@ async function selections(models, userId, kind, sourceId) {
   }
   if (!['article', 'note', 'wiki'].includes(kind)) return [];
   const scope = { _id: sourceId, pencil: null };
-  const query = kind === 'article' ? librarySearchArticleMatch(userId, scope)
+  const query = kind === 'article' ? articleScope(userId, scope)
     : kind === 'wiki' ? { _id: sourceId, userId, ...publicWiki }
       : { ...scope, userId, 'blocks.pencil': { $ne: true } };
-  const fields = kind === 'article' ? 'title author siteName url highlights.text highlights.pencil'
+  const fields = kind === 'article' ? articleFields + ' highlights.text highlights.pencil'
     : kind === 'wiki' ? 'title +forumGrant' : SOURCES.note.fields;
   const record = await models[SOURCES[kind].model].findOne(query).select(fields).lean();
   if (!record) return [];
@@ -67,15 +120,22 @@ async function selections(models, userId, kind, sourceId) {
 
 // Every surface, including a save and a direct address, resolves the same
 // revocable sources. No cached HTML, snippet index or copy of a shared issue.
-async function resolvePosts(models, rows) {
+async function resolvePosts(models, rows, excluded = new Set(), withQuotes = true) {
+  rows = rows.filter(row => !excluded.has(String(row.userId)));
   const slugs = rows.map(p => p.editionSlug).filter(Boolean);
   const ids = rows.filter(p => p.kind === 'wiki').map(p => p.sourceId);
   const handles = rows.map(p => p.museum).filter(Boolean);
-  const [issues, pages, walls] = await Promise.all([
+  const quoted = withQuotes ? rows.filter(p => p.kind === 'quote').map(p => p.sourceId) : [];
+  const [issues, pages, walls, originals] = await Promise.all([
     slugs.length ? models.SharedEdition.find({ slug: { $in: slugs } }).lean() : [],
     ids.length ? models.WikiPage.find({ ...publicWiki, _id: { $in: ids } }).select('userId +forumGrant').lean() : [],
-    handles.length ? models.Museum.find({ handle: { $in: handles }, open: true }).select('userId handle open pieces.pencil pieces.accession').lean() : []
+    handles.length ? models.Museum.find({ handle: { $in: handles }, open: true }).select('userId handle open pieces.pencil pieces.accession').lean() : [],
+    quoted.length ? models.ForumPost.find({ published: true, _id: { $in: quoted } }).select('-replies -voters').lean() : []
   ]);
+  // Resolve one level only, without caching text in the quoting post.
+  const quotes = new Map(originals.length
+    ? (await resolvePosts(models, originals, excluded, false)).map(({ shown }) => [shown.id, shown])
+    : []);
   const byOwner = (list, key) => new Map(list.map(item => [item.userId + '/' + item[key], item]));
   const editions = byOwner(issues, 'slug');
   const wiki = byOwner(pages, '_id');
@@ -97,6 +157,8 @@ async function resolvePosts(models, rows) {
     }
     const shown = {
       id: String(post._id), kind, byline, topic, why, createdAt, ...source,
+      ...(kind === 'finding' ? { boundary: post.boundary, correction: post.correction } : {}),
+      ...(kind === 'quote' && withQuotes ? { quote: quotes.get(String(post.sourceId)) || null } : {}),
       museum: museums.has(userId + '/' + museum) ? museum : '',
       reason: pick?.reason, counterclaim: pick?.counterclaim
     };
@@ -128,4 +190,4 @@ function dailySelection(candidates) {
   return chosen.concat(repeats).slice(0, DAILY_LIMIT);
 }
 
-module.exports = { dailySelection, resolvePosts, selections, sourceUrl };
+module.exports = { dailySelection, resolvePosts, selections, sourceChoices, sourceUrl };

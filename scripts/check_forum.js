@@ -95,23 +95,24 @@ async function check() {
     const newcomer = await reader(1440, 7);
     await go(newcomer, '/forum/' + f.posts[0], '.forum-discussion');
     await newcomer.getByRole('button', { name: 'Follow', exact: true }).click();
-    await newcomer.getByRole('button', { name: 'Unfollow' }).waitFor();
-    await newcomer.getByText('Respond with evidence').click();
+    await newcomer.getByRole('button', { name: 'Following', exact: true }).waitFor();
+    await newcomer.locator('.forum-discussion .forum-primary').click();
     await newcomer.getByLabel('Public name').fill('Rin Lake');
-    await newcomer.getByLabel('Response').fill('The recorder log places the second microphone under the bridge.');
-    await newcomer.getByLabel('Source URL').fill('https://walk.example/log');
+    await newcomer.getByLabel('Your reply').fill('The recorder log places the second microphone under the bridge.');
+    await newcomer.getByLabel('Source URL (optional)').fill('https://walk.example/log');
     await newcomer.getByText('Preview reply').click();
     await newcomer.getByText('Post public reply').click();
     await newcomer.locator('.forum-discussion article').getByText(/recorder log/).waitFor();
+    await newcomer.locator('.forum-back').click();
     await newcomer.getByRole('link', { name: 'Following', exact: true }).click();
-    await newcomer.locator('.forum-row').first().waitFor();
+    await newcomer.locator('.forum-tabs a[aria-current]').filter({ hasText: 'Following' }).waitFor();
     assert.equal(await newcomer.locator('.forum-row').count(), 3);
-    await newcomer.getByRole('link', { name: 'Topics', exact: true }).click();
-    await newcomer.getByRole('link', { name: 'Sound', exact: true }).click();
+    await newcomer.locator('.forum-feed footer').getByText('My topics').click();
+    await newcomer.locator('aside').getByRole('link', { name: 'Sound', exact: true }).click();
     await newcomer.getByRole('button', { name: 'Follow topic' }).click();
     await newcomer.getByRole('button', { name: 'Unfollow topic' }).waitFor();
-    await newcomer.getByText('My topics').click();
-    await newcomer.locator('.forum-row').first().waitFor();
+    await newcomer.locator('.forum-feed footer').getByText('My topics').click();
+    await newcomer.locator('.forum-filter').getByText('My topics', {exact:true}).waitFor();
     assert.equal(await newcomer.locator('.forum-row').count(), 2);
     await newcomer.close();
     const issue = '/editions/' + f.specs[9].sourceId;
@@ -125,14 +126,18 @@ async function check() {
       await capture(visitor, 'landing');
       await visitor.locator('a[href="/forum"]').first().click();
       await visitor.locator('.forum-row').first().waitFor();
+      assert.equal(await visitor.locator('.forum-row').count(), 12);
+      await capture(visitor, 'top', true);
+      await visitor.locator('.forum-feed footer').getByText('Editor’s picks').click();
+      await visitor.locator('.forum-filter').getByText('Editor’s picks').waitFor();
       assert.equal(await visitor.locator('.forum-row').count(), 10);
       await capture(visitor, 'today', true);
-      await visitor.locator('.forum-row').first().click();
-      if (width > 800) await visitor.getByText('Open discussion →').click();
+      await visitor.locator('.forum-row h2 a').first().click();
+
       await visitor.locator('.forum-discussion article').nth(1).waitFor();
       assert.equal(await visitor.locator('.forum-discussion article').count(), 2);
       await capture(visitor, 'discussion', true);
-      await visitor.locator('.forum-meta a').first().click();
+      await visitor.locator('.forum-byline a').first().click();
       await visitor.locator('.forum-shelf').waitFor();
       await assertStory(visitor, f.story);
       await capture(visitor, 'museum', true);
@@ -154,17 +159,19 @@ async function check() {
       await visitor.locator('.forum-row').first().waitFor();
       await go(other, '/', '.home__depths');
       await capture(other, 'home');
-      if (width === 1440) {
-        await other.getByRole('button', { name: 'More', exact: true }).click();
-        await other.getByText('Forum', { exact: true }).first().click();
-        await other.locator('.forum-row').first().waitFor();
-        assert.equal(await other.locator('.forum-row').count(), 10);
-        await capture(other, 'member-today', true);
-      }
-      if (width === 390) await go(other, '/forum', '.forum-row');
+      const rooms = other.getByRole('navigation', { name: 'Primary navigation' });
+      const switcher = rooms.locator('.topbar__switch');
+      if (await switcher.isVisible()) await switcher.click();
+      const forumLink = rooms.locator('a[href="/editions"] + a[href="/forum"]');
+      await forumLink.waitFor();
+      await capture(other, 'primary-nav');
+      await forumLink.click();
+      await other.locator('.forum-row').first().waitFor();
+      assert.equal(await other.locator('.forum-row').count(), 12);
+      await capture(other, 'member-top', true);
       for (const view of ['following', 'topics']) {
-        await other.locator('nav a[href="/forum?view=' + view + '"]').click();
-        await other.getByRole('heading', { level: 1, name: new RegExp(view, 'i') }).waitFor();
+        await other.locator('.forum-feed a[href="/forum?view=' + view + '"]').click();
+        await other.getByRole('heading', { level: 1, name: new RegExp(view === 'topics' ? 'topics' : view, 'i') }).waitFor();
         await other.locator('.forum-row').first().waitFor();
         assert.equal(await other.locator('.forum-row').count(), 1);
         await capture(other, view, true);
@@ -274,7 +281,7 @@ async function check() {
         assert.deepEqual((await (await shelf).json()).posts, []);
         assert.equal(await page.locator('.forum-shelf').count(), 0);
         for (const params of ['', archive, '?view=search&q=ordered', '?view=topics&topic=Trade', ...(page === other ? ['?view=following'] : [])]) {
-          await go(page, '/forum' + params, '.forum-title');
+          await go(page, '/forum' + params, '.forum-feed');
           assert.doesNotMatch(await page.locator('main').innerText(), /100 ordered|100 units shipped|A ledger at the dock/);
         }
       }

@@ -121,7 +121,7 @@ describe('TopBar help menu', () => {
       </MemoryRouter>
     );
 
-    [['Home', 'H'], ['Library', 'L'], ['Think', 'T'], ['Wiki', 'W'], ['Judgment', 'J'], ['Work', 'O']].forEach(([room, key]) => {
+    [['Home', 'H'], ['Library', 'L'], ['Think', 'T'], ['Wiki', 'W'], ['Editions', 'E'], ['Forum', 'F'], ['Judgment', 'J'], ['Work', 'O']].forEach(([room, key]) => {
       const legend = screen.getByRole('link', { name: room }).querySelector('.topbar__primary-key');
       expect(legend).toHaveTextContent(key);
       expect(legend).toHaveAttribute('aria-hidden', 'true');

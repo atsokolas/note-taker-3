@@ -773,6 +773,8 @@ body.noeis-editorial .topbar__menu-popover .topbar__menu-item--narrow-only { dis
     border: 1px solid var(--noeis-rule);
   }
   body.noeis-editorial .topbar__primary-nav[data-open="true"] { display: grid; }
+  /* Keep Editions and Forum on the same row in both the two and three column menus. */
+  body.noeis-editorial .topbar__primary-link:is(:first-child, :last-child) { grid-column: span 2; }
   body.noeis-editorial .topbar__primary-link { min-height: 48px; background: var(--noeis-active); border-radius: 7px; }
   body.noeis-editorial .topbar__switch {
     display: inline-flex;

@@ -295,6 +295,7 @@ export default function EditionReading({
       late={lateFiling(item, row)}
       zoomed={item.itemId === focusItem}
       editionId={issue._id}
+      issueIndex={edition.items.indexOf(item)}
       clippingCredit={clippingCredit}
       busy={busy}
       receipt={receiptFor(item)}
