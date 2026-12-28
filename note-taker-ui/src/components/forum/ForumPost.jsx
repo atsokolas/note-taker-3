@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 import { dateOf, kinds } from './useForum';
 
 const symbols = {
@@ -126,8 +127,11 @@ export function PostBody({ post, feed = false }) {
 }
 
 export default function ForumPost({ post, act, compose, control, discussion = false, editorial = false }) {
-  const { id, voted, votes, saved, mine, replyCount = 0 } = post;
-  const replies = replyCount ? replyCount + (replyCount === 1 ? ' reply' : ' replies') : 'Reply';
+  const { id, voted, votes, saved, libraryArticleId, mine, replyCount = 0 } = post;
+  const replyLabel = replyCount === 1 ? 'reply' : 'replies';
+  const replies = replyCount ? replyCount + ' ' + replyLabel : 'Reply';
+  const { pathname, search } = useLocation();
+  const bookmark = saved ? 'Bookmarked' : 'Bookmark';
   const vote = <><svg aria-hidden="true" width="16" height="12" viewBox="0 0 18 12"><path d="M2 10 9 2l7 8Z" /></svg>{votes || 0}</>;
   return (
     <article className="forum-row" data-post={id}>
@@ -141,14 +145,25 @@ export default function ForumPost({ post, act, compose, control, discussion = fa
           <b>{post.counterclaim ? 'Counterclaim' : 'Why selected'}</b> · {post.reason}
         </p>}
         <div className="forum-actions">
-          {!discussion && <Link to={thread(id)}><Icon name="reply" />{replies}</Link>}
+          {!discussion && <Link className="forum-replies" to={thread(id)} aria-label={replies}>
+            <Icon name="reply" />{replyCount || ''}<span>{replyCount ? replyLabel : 'Reply'}</span>
+          </Link>}
           {act && <>
-            <button aria-pressed={saved} onClick={() => act(id + '/bookmark', { save: !saved }, saved ? 'Bookmark removed.' : 'Saved privately in Forum.')}>
-              <Icon name="save" />{saved ? 'Saved' : 'Save'}
+            {libraryArticleId
+              ? <Link className="forum-library" to={buildCanonicalArticlePath(libraryArticleId)}
+                state={{ fromForum: pathname + search }} title="Open in Library">
+                <Icon name="tick" />In Library
+              </Link>
+              : <button className="forum-library" onClick={() => act(id + '/save', {}, 'Added to your private Library.')}>
+                <Icon name="book" />Add to Library
+              </button>}
+            <button className="forum-secondary" aria-label={bookmark} title={bookmark + ' in Forum'} aria-pressed={saved}
+              onClick={() => act(id + '/bookmark', { save: !saved }, saved ? 'Bookmark removed.' : 'Saved privately in Forum.')}>
+              <Icon name="save" /><span>{bookmark}</span>
             </button>
-            {post.kind !== 'quote' && <button onClick={() => compose({ kind: 'quote', sourceId: id, quote: post })}><Icon name="quote" />Quote</button>}
-            {discussion && post.url && <button onClick={() => act(id + '/save', {}, 'Source saved privately in Library.')}>
-              <Icon name="book" />Save source privately
+            {post.kind !== 'quote' && <button className="forum-secondary" aria-label="Quote" title="Quote"
+              onClick={() => compose({ kind: 'quote', sourceId: id, quote: post })}>
+              <Icon name="quote" /><span>Quote</span>
             </button>}
             {mine && post.kind === 'finding' && <button onClick={() => control({ type: 'correct', post })}>Correct</button>}
             {mine ? <button onClick={() => control({ type: 'withdraw', post })}>Withdraw…</button>

@@ -18,6 +18,12 @@ describe('sourceRoutes', () => {
     expect(libraryReturnLink({ evidenceOrigin: { to: '/editions/e1?item=one', focusId: 'finding-one-source' } })).toEqual({
       to: '/editions/e1?item=one', label: 'Back to the finding', state: { evidenceFocusId: 'finding-one-source' }
     });
+    expect(libraryReturnLink({ fromForum: '/forum?view=new&topic=Tools' })).toEqual({
+      to: '/forum?view=new&topic=Tools', label: 'Back to Forum'
+    });
+    expect(libraryReturnLink({ fromForum: '/forum/thread' }).to).toBe('/forum/thread');
+    expect(libraryReturnLink({ fromForum: '/forum/../settings' })).toBeNull();
+    expect(libraryReturnLink({ fromForum: '//example.com/forum' })).toBeNull();
     expect(libraryReturnLink({ evidenceOrigin: { to: '//example.com/judgment/x' } })).toBeNull();
     expect(libraryReturnLink({ evidenceOrigin: { to: '/work' } })).toBeNull();
   });

@@ -19,6 +19,25 @@ const sourceUrl = value => {
   return url.href;
 };
 
+// Save an independent source, or a live link that respects withdrawal and
+// moderation. A writer may cite one HTTPS address on its own final line.
+function librarySource({ id, kind, title, sourceTitle, author, url, why, topic }) {
+  const last = kind === 'writing' ? why.slice(why.lastIndexOf('\n') + 1) : '';
+  const original = sourceUrl(url || (/^https:\/\/\S+$/.test(last) ? last : ''));
+  if (original) {
+    return {
+      url: original, title: sourceTitle || title || new URL(original).hostname, author: author || '',
+      importMeta: { provider: 'forum', sourceType: 'article', sourceUrl: original }
+    };
+  }
+  const sourcePath = '/forum/' + id;
+  const sourceUrlForThread = new URL(sourcePath, process.env.NOEIS_APP_URL || process.env.FRONTEND_URL || 'https://www.noeis.io').href;
+  return {
+    url: sourceUrlForThread, title: title || 'Forum · ' + topic,
+    importMeta: { provider: 'forum', sourceType: 'discussion', sourcePath, sourceUrl: sourceUrlForThread }
+  };
+}
+
 const articleScope = (userId, extra) => librarySearchArticleMatch(userId, {
   ...extra, pencil: null, mergedInto: null, hiddenFromHome: { $ne: true }
 });
@@ -190,4 +209,4 @@ function dailySelection(candidates) {
   return chosen.concat(repeats).slice(0, DAILY_LIMIT);
 }
 
-module.exports = { dailySelection, resolvePosts, selections, sourceChoices, sourceUrl };
+module.exports = { dailySelection, librarySource, resolvePosts, selections, sourceChoices, sourceUrl };

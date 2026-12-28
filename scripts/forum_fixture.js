@@ -55,6 +55,12 @@ async function fixture(build) {
   });
   // The fixture serves single issues only. No newsstand or analytics service.
   if (build) {
+    const { buildLegacyContentRouter } = require('../server/routes/legacyContentRoutes');
+    app.get('/articles/:id', buildLegacyContentRouter({ ...models, mongoose, authenticateToken: auth }));
+    app.get('/api/library/articles/:id/explorations', auth, (req, res) => res.json({ userId: req.user.id, explorations: [] }));
+    app.get('/api/library/relevance/:id', auth, (req, res) => res.json({
+      generatedAt: new Date().toISOString(), source: { source: { type: 'article', id: req.params.id } }
+    }));
     app.get('/api/library/reading', auth, (_req, res) => res.json({ reading: [], next: [], saw: [], finished: [], pinned: [] }));
     app.get('/api/home', auth, (_req, res) => res.json({ kept: [], forNow: [], underneath: { marks: 0, works: 0 } }));
     app.get('/api/editions', (_req, res) => res.sendStatus(404));

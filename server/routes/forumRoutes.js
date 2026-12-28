@@ -2,7 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { hashPublicEdition } = require('../services/editionShape');
 const { visible } = require('../services/museumShape');
-const { resolvePosts, selections, sourceChoices, sourceUrl } = require('../services/forum');
+const { librarySource, resolvePosts, selections, sourceChoices, sourceUrl } = require('../services/forum');
 const { feed, hiddenPeople, readerOf, replyKey } = require('../services/forumCommunity');
 const { findLibraryArticle } = require('../services/librarySource');
 
@@ -244,19 +244,17 @@ function buildForumRouter({ auth, humanOnly, models, editors = [] }) {
       }, { $push: { replies: reply } });
       if (!result.matchedCount) return res.status(409).json({ error: 'This thread is full or no longer available.' });
     } else if (action === 'save') {
-      const url = shown.url;
-      if (!url) return invalid(res, 'There is no independent web source to save.');
-      const existing = await findLibraryArticle({ Article, userId, url });
-      if (!existing) {
-        const copy = await Article.findOneAndUpdate({ userId, url }, { $setOnInsert: {
-          title: shown.sourceTitle || shown.title, author: shown.author || '',
-          importMeta: { provider: 'forum', sourceUrl: url, sourceType: 'article' }
-        } }, { upsert: true, new: true }).select('archived hiddenFromHome debugOnly mergedInto').lean();
-        if (copy.debugOnly || copy.mergedInto) return invalid(res, 'This copy cannot be restored to Library.');
-        if (copy.archived || copy.hiddenFromHome) {
-          await Article.updateOne({ userId, _id: copy._id }, { $set: { archived: false, hiddenFromHome: false } });
-        }
+      const source = librarySource(shown);
+      const { url } = source;
+      const existing = await findLibraryArticle({ Article, userId, url, fields: '_id url' });
+      if (existing) return res.json({ articleId: existing._id });
+      const copy = await Article.findOneAndUpdate({ userId, url }, { $setOnInsert: source },
+        { upsert: true, new: true }).select('archived hiddenFromHome debugOnly mergedInto').lean();
+      if (copy.debugOnly || copy.mergedInto) return invalid(res, 'This copy cannot be restored to Library.');
+      if (copy.archived || copy.hiddenFromHome) {
+        await Article.updateOne({ userId, _id: copy._id }, { $set: { archived: false, hiddenFromHome: false } });
       }
+      return res.json({ articleId: copy._id });
     } else if (action === 'pick') {
       if (!isEditor(req)) return res.sendStatus(403);
       const { priority, counterclaim } = req.body;

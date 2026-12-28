@@ -16,7 +16,7 @@ Start with a short selection, one level of cited replies, source saves, approved
 
 ## What the slice does
 
-The Winding Path and signed-in Home still own `/`. The public masthead, More menu, palette and Museum editor open `/forum`. A visitor sees Today without a token. Browser authentication and the human-reader guard protect personal views and every mutation. Replies require a citation. Saving imports source title, author and URL into Library, where the reader can work privately. It never fetches a URL or copies the discussion.
+The Winding Path and signed-in Home still own `/`. The public masthead, More menu, palette and Museum editor open `/forum`. A visitor sees Today without a token. Browser authentication and the human-reader guard protect personal views and every mutation. Replies require a citation. Bookmark keeps a post in Forum’s private Saved view. Add to Library saves the original title, credit and URL, including a standalone HTTPS citation at the end of a piece of writing. When there is no independent source, Library keeps a live discussion link. Neither action fetches a URL or copies the conversation. Only the signed-in reader sees In Library and can open their own copy.
 
 | Starting point | What the person approves |
 | --- | --- |

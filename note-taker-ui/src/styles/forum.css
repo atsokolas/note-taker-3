@@ -135,6 +135,8 @@
 .forum-quote p { color: var(--small); }
 .forum-actions { gap: 0 24px; flex-wrap: wrap; margin-top: 9px; color: var(--small); font-size: 13px; }
 .forum-actions :is(button,a) { font-weight: 480; }
+.forum .forum-actions .forum-library { color: var(--blue); font-weight: 550; white-space: nowrap; }
+.forum .forum-actions .forum-library:hover { text-decoration: underline; text-underline-offset: 3px; }
 .forum-actions button[aria-pressed=true], .forum .forum-saved[aria-current] { color: var(--rust); }
 .forum-actions button[aria-pressed=true] svg { fill: var(--noeis-action-soft); }
 .forum .forum-more { margin-left: auto; width: 32px; }
@@ -244,7 +246,10 @@
   .forum-byline .forum-avatar { width: 21px; height: 21px; font-size: 9px; }
   .forum .forum-follow { font-size: 12px; gap: 3px; min-height: 32px; }
   .forum-category { display: none; }
-  .forum-actions { gap: 0 17px; margin-top: 7px; }
+  .forum-actions { gap: 0 10px; margin-top: 7px; }
+  .forum-actions .forum-secondary { width: 32px; }
+  .forum-secondary span, .forum-replies span { display: none; }
+  .forum-replies { min-width: 32px; }
   .forum-actions :is(a,button) { font-size: 12px; gap: 5px; min-height: 38px; }
   .forum-credit a { font-size: 12px; }
   .forum-discussion { margin-left: 0; }
@@ -259,7 +264,8 @@
   .forum-head .forum-wrap { gap: 8px; }
   .forum-tools .forum-back + .forum-search > svg { display: none; }
   .forum-tools .forum-back + .forum-search input::placeholder { font-size: 14px; }
-  .forum-actions { gap: 0 10px; }
+  .forum-actions { gap: 0 5px; }
+  .forum-library .forum-icon { display: none; }
   .forum-start { padding-inline: 11px; }
   .forum-start > div button { font-size: 12px; gap: 4px; }
 }

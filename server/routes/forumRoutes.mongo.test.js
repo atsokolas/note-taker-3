@@ -219,7 +219,10 @@ test('Forum publication, discovery and withdrawal', async t => {
     const own = await Article.create({ userId: actors[11], title: 'My copy', url, archived: true, hiddenFromHome: true,
       highlights: [{ text: 'My passage', note: 'PRIVATE_MARGIN' }] });
     const other = await Article.create({ userId: actors[8], title: 'Another copy', url, archived: true });
-    await call(11, 'forum/' + posts[0] + '/save', 'POST');
+    const read = async () => (await feed(11, 'id=' + posts[0]))[0].libraryArticleId;
+    assert.equal(await read(), undefined);
+    assert.deepEqual(await call(11, 'forum/' + posts[0] + '/save', 'POST'), { articleId: own.id });
+    assert.equal(await read(), own.id);
     const restored = await Article.findOne({ userId: actors[11], url }).lean();
     assert.equal(restored.archived, false);
     assert.equal(restored.hiddenFromHome, false);

@@ -40,7 +40,6 @@ test('Forum community on disposable MongoDB', async t => {
     assert.equal((await detail(10, original)).mine, true);
     assert.ok(!(await list(null, 'today')).some(p => p.id === original));
     assert.ok((await read(8, 'view=new')).people.some(p => p.byline === writing.byline && p.postId === original));
-    await status(400, 8, 'forum/' + original + '/save', 'POST');
     await action(8, original, 'follow', { follow: true });
     assert.deepEqual(ids(await list(8, 'following')), [original]);
     await action(8, original, 'follow', { follow: false });
@@ -49,6 +48,46 @@ test('Forum community on disposable MongoDB', async t => {
     assert.equal((await detail(null, citation)).quote.why, writing.why);
     const row = await ForumPost.findById(citation).lean();
     assert.doesNotMatch(JSON.stringify(row), /tower|Quinn/);
+  });
+
+  await t.test('Add to Library privately links writing and quotes, independently of bookmarks', async () => {
+    await status(401, null, 'forum/' + original + '/save', 'POST');
+    await status(403, 8, 'forum/' + original + '/save', 'POST', {}, true);
+    for (const id of [original, citation]) {
+      const result = await action(8, id, 'save', { url: 'https://ignored.example', title: 'PRIVATE_FORGED' });
+      assert.deepEqual(await action(8, id, 'save', {}), result);
+      const copy = await Article.findOne({ _id: result.articleId, userId: actors[8] }).lean();
+      assert.equal(new URL(copy.url).pathname, '/forum/' + id);
+      assert.equal(copy.importMeta.sourceType, 'discussion');
+      assert.equal(copy.importMeta.sourcePath, '/forum/' + id);
+      assert.equal(copy.title, 'Forum · Clocks');
+      assert.doesNotMatch(JSON.stringify(copy), /tower|Quinn|Another view|PRIVATE_|ignored/);
+      assert.equal(await Article.countDocuments({ userId: actors[8], url: copy.url }), 1);
+      const item = (await list(8, 'new')).find(p => p.id === id);
+      assert.equal(item.libraryArticleId, result.articleId);
+      assert.equal(item.saved, false);
+      assert.equal((await detail(8, id)).libraryArticleId, result.articleId);
+      assert.equal((await detail(10, id)).libraryArticleId, undefined);
+      assert.equal((await detail(null, id)).libraryArticleId, undefined);
+    }
+    assert.deepEqual(await list(8, 'saved'), []);
+  });
+
+  await t.test('standalone writing citations save only a valid, cleaned source', async () => {
+    const post = await publish(3, { ...writing, title: 'Pendulums', why: 'A diagram.\nhttps://clock.example/diagram?utm_source=mail' });
+    const { articleId } = await action(8, post, 'save', {});
+    const copy = await Article.findOne({ _id: articleId, userId: actors[8] }).lean();
+    assert.equal(copy.url, 'https://clock.example/diagram');
+    assert.equal(copy.title, 'Pendulums');
+    assert.doesNotMatch(JSON.stringify(copy), /A diagram|utm_source/);
+    await call(3, 'forum/' + post, 'DELETE');
+    await status(404, 8, 'forum/' + post + '/save', 'POST');
+    const unsafe = await publish(3, { ...writing, why: 'A diagram.\nhttps://clock.example/diagram?token=PRIVATE_KEY' });
+    const fallback = await action(8, unsafe, 'save', {});
+    const link = await Article.findOne({ _id: fallback.articleId, userId: actors[8] }).lean();
+    assert.equal(link.importMeta.sourcePath, '/forum/' + unsafe);
+    assert.doesNotMatch(JSON.stringify(link), /PRIVATE_KEY/);
+    await call(3, 'forum/' + unsafe, 'DELETE');
   });
 
   await t.test('one recommendation per other reader, no self votes, private bookmarks and optional reply sources', async () => {
@@ -175,6 +214,13 @@ test('Forum community on disposable MongoDB', async t => {
     const published = await detail(null, id);
     noPrivate(published);
     assert.equal(published.passage, '');
+    assert.equal((await detail(7, id)).libraryArticleId, article.id);
+    assert.deepEqual(await action(7, id, 'save', {}), { articleId: article.id });
+    assert.equal((await Article.findOne({ _id: article.id, userId: actors[7] })).content, 'PRIVATE_BODY');
+    const other = await action(4, id, 'save', {});
+    assert.notEqual(other.articleId, article.id);
+    assert.doesNotMatch(JSON.stringify(await Article.findOne({ _id: other.articleId, userId: actors[4] })), /PRIVATE_/);
+    assert.doesNotMatch(JSON.stringify(await list(null, 'new')), /libraryArticleId/);
   });
 
   await t.test('muting is private, blocking is mutual, both affect quotes and can be undone', async () => {

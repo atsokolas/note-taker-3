@@ -25,5 +25,13 @@ export function useForum(path, publicOnly = false) {
     return () => abort.abort();
   }, [url, path, signedIn, scope, revision]);
   const current = result.scope === scope && result.url === url ? result : {};
-  return { ...current, signedIn, reload: () => refresh(n => n + 1) };
+  const markInLibrary = (id, libraryArticleId) => setResult(previous => {
+    if (previous.scope !== scope || previous.url !== url || !previous.data?.posts) return previous;
+    const { posts } = previous.data;
+    const source = posts.find(post => post.id === id)?.url;
+    return { ...previous, data: { ...previous.data, posts: posts.map(post =>
+      post.id === id || (source && post.url === source) ? { ...post, libraryArticleId } : post
+    ) } };
+  });
+  return { ...current, signedIn, markInLibrary, reload: () => refresh(n => n + 1) };
 }

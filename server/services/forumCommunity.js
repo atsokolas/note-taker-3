@@ -1,6 +1,7 @@
 const { Types } = require('mongoose');
 const { everyReader } = require('../models/tenant');
-const { dailySelection, resolvePosts } = require('./forum');
+const { findLibraryArticles } = require('./librarySource');
+const { dailySelection, librarySource, resolvePosts } = require('./forum');
 const { hashPublicEdition } = require('./editionShape');
 
 const objectId = id => new Types.ObjectId(String(id));
@@ -144,13 +145,16 @@ async function feed(models, reader, { view, id, day, q, museum, topic, cursor })
     const last = live.length > entries.length ? entries.at(-1).post : rows.at(-1);
     if (last.createdAt) nextCursor = last.createdAt.getTime() + '.' + last._id;
   }
-  const posts = entries.map(({ post, shown }) => ({
+  const urls = reader.id ? entries.map(({ shown }) => librarySource(shown).url) : [];
+  const library = await findLibraryArticles({ Article: models.Article, userId: reader.id, urls });
+  const posts = entries.map(({ post, shown }, index) => ({
     ...shown, votes: post.votes, replyCount: post.replyCount,
     ...(id ? { replies: discussion(post, reader) } : {}),
     ...(reader.id ? {
       mine: String(post.userId) === String(reader.id),
       following: reader.following.has(String(post.userId)),
-      voted: post.voted, saved: reader.bookmarks.has(shown.id)
+      voted: post.voted, saved: reader.bookmarks.has(shown.id),
+      libraryArticleId: library.get(urls[index])?._id
     } : {})
   }));
   return { posts, topics, interests: reader.interests, day, nextCursor, ...alongside(entries, reader) };

@@ -177,8 +177,14 @@ async function check() {
         await capture(other, view, true);
       }
       await go(other, '/forum/' + f.posts[9], '.forum-discussion');
-      await other.getByText('Save source privately').click();
-      await other.getByText('Source saved privately in Library.').waitFor();
+      if (width === 1440) {
+        await other.getByRole('button', { name: 'Add to Library' }).click();
+        await other.getByText('Added to your private Library.').waitFor();
+      }
+      const saved = await f.models.Article.findOne({ userId: f.actors[10], url: 'https://quay.example/orders' });
+      const link = other.getByRole('link', { name: 'In Library', exact: true });
+      await link.waitFor();
+      assert.equal(await link.getAttribute('href'), '/library?articleId=' + saved.id);
       await capture(other, 'original');
       // Start with a fresh issue. Complete the same share journey at both widths.
       const draft = await f.models.Edition.create({
