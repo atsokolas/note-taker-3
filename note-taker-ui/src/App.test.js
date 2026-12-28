@@ -45,6 +45,7 @@ jest.mock('@vercel/analytics', () => ({
   track: jest.fn()
 }), { virtual: true });
 
+jest.mock('./pages/Forum', () => () => <main>Forum fixture</main>);
 jest.mock('./pages/Integrations', () => () => <h1>Connections fixture</h1>);
 jest.mock('./pages/SharedWikiPage', () => () => <h1>Shared wiki fixture</h1>);
 jest.mock('./pages/SharedQuestion', () => () => <h1>Shared question fixture</h1>);
@@ -62,9 +63,9 @@ test('renders without crashing', () => {
 test('retains a protected deep link through the sign-in entry', async () => {
   const destination = '/editions/issue?item=story&source=1#note';
   window.history.replaceState({}, '', destination);
-  const { container } = render(<App />);
+  render(<App />);
   expect(await screen.findByRole('textbox', { name: 'Username' })).toBeInTheDocument();
-  expect(container.querySelector('#public-site')).toBeNull();
+  expect(screen.queryByRole('navigation', { name: 'Public navigation' })).toBeNull();
   expect(sessionStorage.getItem('auth_return_to')).toBe(destination);
   sessionStorage.removeItem('auth_return_to');
 });
@@ -80,10 +81,25 @@ test('treats shared routes as public even when auth is available', () => {
   expect(isPublicSharePath('/wiki/workspace')).toBe(false);
 });
 
+test.each(['/forum?view=new', '/forum/a-discussion', '/forum/share/article/reading'])(
+  'keeps the workspace and active Forum link for members at %s', async path => {
+    hasUsableStoredToken.mockReturnValue(true);
+    window.history.replaceState({}, '', path);
+    render(<App />);
+    expect(await screen.findByText('Forum fixture')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Forum' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  }
+);
+
+test.each(['/forum', '/forum/a-discussion'])('lets visitors read %s without workspace navigation', async path => {
+  window.history.replaceState({}, '', path);
+  render(<App />);
+  expect(await screen.findByText('Forum fixture')).toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Primary navigation' })).toBeNull();
+});
+
 test('draws pages that read the same signed in or out from one tree', () => {
-  expect(isPublicPage('/forum')).toBe(true);
-  expect(isPublicPage('/forum/a-discussion')).toBe(true);
-  expect(isPublicPage('/forum-private')).toBe(false);
   expect(isPublicPage('/privacy')).toBe(true);
   expect(isPublicPage('/terms')).toBe(true);
   expect(isPublicPage('/support')).toBe(true);
@@ -99,9 +115,9 @@ test.each([
 ])('keeps %s outside the authenticated shell', async (path, heading) => {
   hasUsableStoredToken.mockReturnValue(true);
   window.history.replaceState({}, '', path);
-  const { container } = render(<App />);
+  render(<App />);
   expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
-  expect(container.querySelector('.app-shell-new')).toBeNull();
+  expect(screen.queryByRole('navigation', { name: 'Primary navigation' })).toBeNull();
 });
 
 test.each([
@@ -112,8 +128,8 @@ test.each([
 ])('opens Connections from %s without losing the return parameters', async (path, destination) => {
   hasUsableStoredToken.mockReturnValue(true);
   window.history.replaceState({}, '', path);
-  const { container } = render(<App />);
+  render(<App />);
   expect(await screen.findByRole('heading', { name: 'Connections fixture' })).toBeInTheDocument();
-  expect(container.querySelector('.app-shell-new')).toBeInTheDocument();
+  expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeInTheDocument();
   expect(window.location.pathname + window.location.search + window.location.hash).toBe(destination);
 });

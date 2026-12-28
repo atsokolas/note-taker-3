@@ -7,6 +7,7 @@ export const roomModules = {
   '/think': () => import('../pages/ThinkNotes'),
   '/work': () => import('../work/WorkNotes'),
   '/editions': () => import('../pages/EditionsView'),
+  '/forum': () => import('../pages/Forum'),
   '/wiki': () => import('../components/wiki/WikiFrontPage'),
   '/museum': () => import('../pages/MuseumEditor')
 };
