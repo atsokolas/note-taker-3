@@ -585,17 +585,27 @@ const NotebookEditor = ({
     [editor, docTick, workbench.state.dimmed] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  const readExcerpt = useCallback(() => {
+    const target = domNotebookTarget(editor) || selectionNotebookTarget(editor) || highlightedRef.current;
+    return target && resolveEditorTarget(editor, target, { requireSameText: true }).status === 'ready'
+      ? notebookTargetText(target) : targetFromEditor(editor)?.baseText || '';
+  }, [editor]);
+
+  const hasWrittenPoints = activeContext === 'outline' && workbench.state.outline.some(point => point.blockId);
   const blockIdsInDraft = useMemo(() => {
+    if (!hasWrittenPoints) return undefined;
     const ids = new Set();
     editor?.state?.doc?.descendants?.(node => { if (node.attrs?.blockId) ids.add(node.attrs.blockId); });
     return ids;
-  }, [editor, docTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editor, docTick, hasWrittenPoints]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const writeOutlineOut = (nodes) => {
+  const changeOutline = useCallback(outline => updateWorkbench(current => ({ ...current, outline })), [updateWorkbench]);
+  const goToPoint = useCallback(blockId => focusEditorTarget(editor, { blockId }), [editor]);
+  const writeOutlineOut = useCallback((nodes) => {
     const written = writeIntoDraft(editor, nodes);
     if (written) setEditingBody(true);
     return written;
-  };
+  }, [editor]);
 
   /* Pull a passage in from anywhere (⌘K): the passage picker opens on the note. */
   useEffect(() => {
@@ -1753,11 +1763,7 @@ const NotebookEditor = ({
             onExport={handleExport}
             onDownload={handleRecoveryExport}
             onDelete={onDelete}
-            readExcerpt={() => {
-              const target = domNotebookTarget(editor) || selectionNotebookTarget(editor) || highlightedRef.current;
-              return target && resolveEditorTarget(editor, target, { requireSameText: true }).status === 'ready'
-                ? notebookTargetText(target) : targetFromEditor(editor)?.baseText || '';
-            }}
+            readExcerpt={readExcerpt}
           >
             {!activeContext && onOpenContext && (
               <>
@@ -2085,9 +2091,9 @@ const NotebookEditor = ({
           points={workbench.state.outline}
           written={blockIdsInDraft}
           createId={createId}
-          onChange={(outline) => workbench.update(current => ({ ...current, outline }))}
+          onChange={changeOutline}
           onWriteOut={writeOutlineOut}
-          onGoTo={(blockId) => focusEditorTarget(editor, { blockId })}
+          onGoTo={goToPoint}
         />,
         contextPortal
       ) : contextPortal ? createPortal(

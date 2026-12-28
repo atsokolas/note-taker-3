@@ -47,6 +47,7 @@ for (const width of [1440, 1194, 390]) {
       const writing = () => page.locator('.think-notebook-title-input, .ProseMirror p').evaluateAll(elements =>
         elements.map(el => { const { x, y } = el.getBoundingClientRect(); return [x, y]; }));
       const before = await writing();
+      expect(calls).not.toContain('/api/museum');
       calls.length = 0;
       await more.press('Enter');
       await expect(actions.getByText('Try wording')).toBeFocused();
@@ -63,6 +64,7 @@ for (const width of [1440, 1194, 390]) {
       await page.mouse.click(4, 100);
       await expect(actions).toBeHidden();
       expect(await writing()).toEqual(before);
+      await expect.poll(() => calls.filter(path => path === '/api/museum').length).toBe(1);
       expect(calls.filter(path => path.startsWith('/api/notebook'))).toEqual([]);
 
       if (width > 760) await more.press('Enter');

@@ -55,6 +55,28 @@ describe('Hang in museum', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('waits for the first menu opening and releases the wall subscription on unmount', async () => {
+    const stop = jest.fn();
+    onOwnMuseum.mockReturnValue(stop);
+    readOwnMuseum.mockResolvedValue(wall([{ kind: 'note', id: 'n1' }]));
+    const { unmount } = render(
+      <MemoryRouter>
+        <details><summary>More</summary><HangInMuseum kind="note" id="n1" /></details>
+      </MemoryRouter>
+    );
+    const more = screen.getByText('More');
+    expect(readOwnMuseum).not.toHaveBeenCalled();
+    expect(onOwnMuseum).not.toHaveBeenCalled();
+    fireEvent.click(more);
+    expect(await screen.findByText('On your wall')).toBeVisible();
+    fireEvent.click(more);
+    fireEvent.click(more);
+    fireEvent(more.closest('details'), new Event('toggle'));
+    expect(readOwnMuseum).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
   it('says a piece is already on your wall', async () => {
     readOwnMuseum.mockResolvedValue(wall([{ kind: 'article', id: 'a1', accession: '1986.1', title: 'You and Your Research' }]));
     render(<MemoryRouter><HangInMuseum kind="article" id="a1" /></MemoryRouter>);

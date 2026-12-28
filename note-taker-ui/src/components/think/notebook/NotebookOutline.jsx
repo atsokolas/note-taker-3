@@ -1,16 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMediaQuery } from '../../../hooks/useMotionPreferences';
 import {
-  addPoint, dropBranch, hasChildren, moveBranch, removePoint, shiftBranch, toggleFold, visiblePoints, writeOut, writtenHtml
+  addPoint, branchShift, dropBranch, hasChildren, moveBranch, removePoint, shiftBranch, toggleFold, visiblePoints, writeOut, writtenHtml
 } from './outline';
 
 export const OUTLINE_DRAG = 'application/x-noeis-outline-point';
 
-/* A long point wraps onto a second line instead of hiding its end. */
-const fit = (field) => {
-  field.style.height = 'auto';
-  field.style.height = `${field.scrollHeight}px`;
+// Browsers without field-sizing only need to refit a point when its text or depth changes.
+const FittedField = props => {
+  const field = useRef(null);
+  const depth = props['data-depth'];
+  useLayoutEffect(() => {
+    const node = field.current;
+    node.style.height = 'auto';
+    node.style.height = `${node.scrollHeight}px`;
+  }, [props.value, depth]);
+  return <textarea ref={field} {...props} />;
 };
+
+const PointField = typeof window !== 'undefined' && window.CSS?.supports?.('field-sizing', 'content')
+  ? 'textarea' : FittedField;
+
 /* ↑ and ↓ leave a point only from its first or last line. */
 const atEdge = (field, step) => {
   const line = parseFloat(window.getComputedStyle(field).lineHeight) || 20;
@@ -23,20 +33,21 @@ const atEdge = (field, step) => {
    from it, ⌘↑/⌘↓ to fold. Drag a point by its mark to move it here, or onto
    the page to write it out; ⌘↵ writes it out where you last were. */
 const NotebookOutline = ({ points = [], written = new Set(), createId, onChange, onWriteOut, onGoTo }) => {
-  const inputs = useRef(new Map());
+  const list = useRef(null);
   const dragging = useRef(null);
   const [focusId, setFocusId] = useState(null);
   const touch = useMediaQuery('(any-pointer: coarse)');
   const [editingId, setEditingId] = useState(null);
   const [dropAt, setDropAt] = useState(null);
-  const shown = visiblePoints(points);
+  const shown = React.useMemo(() => visiblePoints(points), [points]);
   const showHint = points.length > 0 && !points.some(point => point.depth > 0);
 
   useEffect(() => {
     if (!focusId) return;
-    inputs.current.get(focusId)?.focus();
+    const row = shown.findIndex(({ point }) => point.id === focusId);
+    list.current.children[row]?.querySelector('textarea')?.focus();
     setFocusId(null);
-  }, [focusId, points]);
+  }, [focusId, shown]);
 
   const change = (next, focus) => {
     if (next !== points) onChange(next);
@@ -118,7 +129,7 @@ const NotebookOutline = ({ points = [], written = new Set(), createId, onChange,
         <h2 id="notebook-outline-title">Outline</h2>
         <p>{touch ? 'Tap a point, then Write it out' : 'Drag a point onto the page or press ⌘↵'} to make it a heading. Sub-bullets follow in pencil.</p>
       </header>
-      <ol className="notebook-outline__points" onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null); }}>
+      <ol ref={list} className="notebook-outline__points" onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null); }}>
         {shown.map(({ point, index }, at) => {
           const inDraft = Boolean(point.blockId) && written.has(point.blockId);
           const children = hasChildren(points, index);
@@ -140,24 +151,24 @@ const NotebookOutline = ({ points = [], written = new Set(), createId, onChange,
                 aria-label={children ? (point.folded ? `Unfold ${point.text || 'point'}` : `Fold ${point.text || 'point'}`) : `Drag ${point.text || 'point'}`}
                 aria-expanded={children ? !point.folded : undefined}
               />
-              <textarea
-                ref={(node) => { if (node) { inputs.current.set(point.id, node); fit(node); } else inputs.current.delete(point.id); }}
+              <PointField
                 rows={1}
                 value={point.text}
+                data-depth={point.depth}
                 maxLength={500}
                 aria-label="Point"
                 aria-describedby={showHint ? 'outline-hint' : undefined}
                 onFocus={touch ? () => setEditingId(point.id) : undefined}
                 placeholder={points.length === 1 ? 'The first point' : ''}
-                onChange={(event) => { fit(event.target); onChange(points.map(item => (item.id === point.id ? { ...item, text: event.target.value.replace(/\n/g, ' ') } : item))); }}
+                onChange={(event) => onChange(points.map(item => (item.id === point.id ? { ...item, text: event.target.value.replace(/\n/g, ' ') } : item)))}
                 onKeyDown={(event) => keyDown(event, index, at)}
               />
               <span className="notebook-outline__actions">
                 {touch && editingId === point.id && [1, -1].map(delta => {
-                  const next = shiftBranch(points, index, delta);
-                  return next === points ? null : (
+                  const shift = branchShift(points, index, delta);
+                  return !shift ? null : (
                     <button key={delta} type="button"
-                      onMouseDown={event => event.preventDefault()} onClick={() => change(next, point.id)}>
+                      onMouseDown={event => event.preventDefault()} onClick={() => change(shift(), point.id)}>
                       {delta === 1 ? 'Indent' : 'Outdent'}
                     </button>
                   );
@@ -188,4 +199,4 @@ const NotebookOutline = ({ points = [], written = new Set(), createId, onChange,
   );
 };
 
-export default NotebookOutline;
+export default React.memo(NotebookOutline);

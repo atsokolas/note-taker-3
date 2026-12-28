@@ -10,8 +10,8 @@ import { tagOf } from './museumModel';
  * so and opens its label for more detail.
  */
 export default function HangInMuseum({ kind, id, passage = '', className = '', icon }) {
-  const own = useOwnMuseum();
   const trigger = useRef(null);
+  const own = useOwnMuseum(trigger);
   const [open, setOpen] = useState(false);
   const [hung, setHung] = useState('');
   const close = () => {

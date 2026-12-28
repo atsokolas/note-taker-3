@@ -38,6 +38,20 @@ describe('the Outline rail', () => {
     expect(fireEvent.keyDown(second, { key: 'Tab', shiftKey: true })).toBe(true);
   });
 
+  it('only refits points whose text or indentation changed without native field sizing', () => {
+    render(<Harness initial={[point('A'), point('B'), point('C')]} />);
+    const fields = screen.getAllByRole('textbox');
+    const reads = fields.map(field => {
+      const get = jest.fn(() => 42);
+      Object.defineProperty(field, 'scrollHeight', { get });
+      return get;
+    });
+    fireEvent.change(fields[1], { target: { value: 'A longer point' } });
+    fireEvent.keyDown(fields[1], { key: 'Tab' });
+    expect(reads.map(read => read.mock.calls.length)).toEqual([0, 2, 0]);
+    expect(fields[1]).toHaveStyle({ height: '42px' });
+  });
+
   it('offers touch guidance and only the moves available for the focused point', () => {
     const touch = jest.spyOn(media, 'useMediaQuery').mockReturnValue(true);
     try {

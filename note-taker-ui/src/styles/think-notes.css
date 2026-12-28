@@ -1155,6 +1155,7 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
 .notebook-outline .is-written .notebook-outline__mark { color: var(--text-primary); }
 body.noeis-editorial .notebook-outline__points textarea,
 .notebook-outline__points textarea {
+  field-sizing: content;
   flex: 1;
   min-width: 0;
   overflow: hidden;
