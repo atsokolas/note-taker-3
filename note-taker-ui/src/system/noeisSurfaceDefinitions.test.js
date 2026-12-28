@@ -6,12 +6,9 @@ import {
 } from './noeisSurfaceDefinitions';
 
 describe('Noeis surface definitions', () => {
-  it('owns the four rooms and deterministic navigation projections', () => {
-    /* Editions is not a fifth room — it is what the wiki received, standing
-       next to the wiki that received it, which is why it sits between Wiki
-       and Judgment rather than at the end. */
+  it('keeps Forum next to Editions in primary navigation', () => {
     expect(getNoeisNavigationDefinitions('primary').map(item => item.id)).toEqual([
-      'surface.library', 'surface.books', 'surface.think', 'surface.wiki', 'surface.editions', 'surface.judgment', 'surface.museum', 'surface.work'
+      'surface.library', 'surface.books', 'surface.think', 'surface.wiki', 'surface.editions', 'surface.forum', 'surface.judgment', 'surface.museum', 'surface.work'
     ]);
     expect(getNoeisNavigationDefinitions('utility').map(item => item.id)).toEqual([
       'surface.connections', 'surface.settings'

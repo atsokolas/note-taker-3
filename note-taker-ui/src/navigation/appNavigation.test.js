@@ -19,7 +19,7 @@ import {
 } from './appNavigation';
 
 describe('appNavigation', () => {
-  it('names the four rooms, with Editions belonging to the wiki', () => {
+  it('places Editions and Forum immediately after Wiki', () => {
     const primaryLabels = getPrimaryNavItems().map(item => item.label);
 
     /* Paper used to open this row. It named the same place twice: the wiki
@@ -31,7 +31,7 @@ describe('appNavigation', () => {
        rather than a room of your own work. It was in the More menu, which was
        honest about that and meant nobody found it. Named in the bar until it
        has earned or lost the place. */
-    expect(primaryLabels).toEqual(['Library', 'Books', 'Think', 'Wiki', 'Editions', 'Judgment', 'Museum', 'Work']);
+    expect(primaryLabels).toEqual(['Library', 'Books', 'Think', 'Wiki', 'Editions', 'Forum', 'Judgment', 'Museum', 'Work']);
     expect(primaryLabels.indexOf('Editions')).toBe(primaryLabels.indexOf('Wiki') + 1);
     expect(primaryLabels).not.toContain('Paper');
     expect(primaryLabels).not.toContain('Notebook');
@@ -90,7 +90,7 @@ describe('appNavigation', () => {
     });
     /* Exact, so a room cannot creep back in unnoticed. Handed off is where
        the reader comes back to what agents did while they were away. */
-    expect(secondaryLabels).toEqual(['Forum', 'Handed off', 'Help']);
+    expect(secondaryLabels).toEqual(['Handed off', 'Help']);
   });
 
   it('keeps Wiki on W and gives every destination a shortcut', () => {
@@ -101,12 +101,15 @@ describe('appNavigation', () => {
       't:/think',
       'w:/wiki',
       'e:/editions',
+      'f:/forum',
       'j:/judgment',
       'm:/museum',
       'o:/work',
       'c:/connections#sources',
       's:/settings'
     ]);
+    expect(resolveGoToShortcut('F')?.to).toBe('/forum');
+    expect(adjacentRoom({ pathname: '/editions' }, 1)).toBe('/forum');
     expect(resolveGoToShortcut('W')?.to).toBe('/wiki');
     expect(resolveGoToShortcut('T')?.to).toBe('/think');
     expect(resolveGoToShortcut('r')).toBeNull();

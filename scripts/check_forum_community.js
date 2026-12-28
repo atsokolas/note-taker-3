@@ -137,11 +137,14 @@ async function check() {
     for (const [width, i, theme] of [[1440, 2], [390, 2], [320, null], [768, 2, 'dark']]) {
       const page = await member(width, i, theme);
       if (i != null) {
-        await go(page, '/', '[data-testid=topbar-more-button]');
-        await page.getByTestId('topbar-more-button').click();
-        await page.getByTestId('topbar-more-menu').getByText('Forum', { exact: true }).waitFor();
-        await shot(page, 'account-menu');
-        await page.getByTestId('topbar-more-menu').getByText('Forum', { exact: true }).click();
+        await go(page, '/', '.topbar__rooms');
+        const rooms = page.getByRole('navigation', { name: 'Primary navigation' });
+        const switcher = rooms.locator('.topbar__switch');
+        if (await switcher.isVisible()) await switcher.click();
+        const forumLink = rooms.locator('a[href="/editions"] + a[href="/forum"]');
+        await forumLink.waitFor();
+        await shot(page, 'primary-nav');
+        await forumLink.click();
         await page.locator('.forum-feed').waitFor();
       } else await go(page);
       await shot(page, 'community', true);

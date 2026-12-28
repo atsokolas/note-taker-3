@@ -159,9 +159,13 @@ async function check() {
       await visitor.locator('.forum-row').first().waitFor();
       await go(other, '/', '.home__depths');
       await capture(other, 'home');
-      await other.getByTestId('topbar-more-button').click();
-      await capture(other, 'workspace-menu');
-      await other.getByTestId('topbar-more-menu').getByText('Forum', { exact: true }).click();
+      const rooms = other.getByRole('navigation', { name: 'Primary navigation' });
+      const switcher = rooms.locator('.topbar__switch');
+      if (await switcher.isVisible()) await switcher.click();
+      const forumLink = rooms.locator('a[href="/editions"] + a[href="/forum"]');
+      await forumLink.waitFor();
+      await capture(other, 'primary-nav');
+      await forumLink.click();
       await other.locator('.forum-row').first().waitFor();
       assert.equal(await other.locator('.forum-row').count(), 12);
       await capture(other, 'member-top', true);

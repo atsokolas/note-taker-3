@@ -19,10 +19,10 @@ const receipt = reply => Model.saveReceipt(reply, strings, day => day.slice(0, 1
 // Values made in the plugin's own context compare as plain JSON.
 const plain = value => JSON.parse(JSON.stringify(value));
 
-// Same nine destinations, in the same order as the web and native mastheads.
+// The native launcher has nine number keys. The public Forum is web-only.
 const surfaces = fs.readFileSync(path.join(__dirname, '..', 'note-taker-ui', 'src', 'system', 'noeisSurfaceDefinitions.js'), 'utf8');
 const rooms = [...surfaces.matchAll(/name: '([^']+)',\s+route: '([^']+)',\s+navigationGroup: 'primary'/g)];
-assert.deepStrictEqual(plain(Model.PLACES), [['Home', '/'], ...rooms.map(([, name, route]) => [name, route])]);
+assert.deepStrictEqual(plain(Model.PLACES), [['Home', '/'], ...rooms.filter(([, , route]) => route !== '/forum').map(([, name, route]) => [name, route])]);
 assert.strictEqual(Model.PLACES.length, 9);
 assert.strictEqual(Model.roomNumber('/books'), 3);
 assert.strictEqual(Model.roomNumber('/work'), 9);
