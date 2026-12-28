@@ -132,10 +132,12 @@ const EntryHistory = ({ kind, entryId, onRestore, onClose }) => {
 
   const lines = historyLines(revisions || []);
   return (
-    <section className="think-entry-history" aria-label="History">
+    <section className="think-entry-history" aria-label="History" onKeyDown={event => {
+      if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
+    }}>
       <header>
         <h2>History</h2>
-        <Button variant="quiet" onClick={onClose}>Close</Button>
+        <Button variant="quiet" autoFocus onClick={onClose}>Close</Button>
       </header>
       {undo ? (
         <p className="think-entry-history__undo" role="status">

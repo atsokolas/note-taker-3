@@ -115,6 +115,7 @@ const ThinkEntryEditor = ({
   const [savedAt, setSavedAt] = useState(null);
   const [picking, setPicking] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const more = useRef(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [renameNote, setRenameNote] = useState(null);
   const restoredFromRef = useRef('');
@@ -272,8 +273,7 @@ const ThinkEntryEditor = ({
     return saveRef.current();
   }, [editor]);
 
-  const openHistory = async (event) => {
-    event.currentTarget.closest('details')?.removeAttribute('open');
+  const openHistory = async () => {
     await saveRef.current();
     setHistoryOpen(true);
   };
@@ -306,10 +306,7 @@ const ThinkEntryEditor = ({
     }
   };
 
-  const settleConcept = (event) => {
-    event.currentTarget.closest('details')?.removeAttribute('open');
-    settlement.settle(save);
-  };
+  const settleConcept = () => settlement.settle(save);
 
   const settle = async (status) => {
     const record = await updateQuestion(entry.record._id, { status });
@@ -327,6 +324,7 @@ const ThinkEntryEditor = ({
       <div className="think-notebook-editor-header">
         <EntryBar
           kind={entry.kind}
+          triggerRef={more}
           saveState={saveState}
           savedAt={savedAt}
           onSave={save}
@@ -376,7 +374,7 @@ const ThinkEntryEditor = ({
           {concept ? settlement.lines : null}
         </div>
         {historyOpen ? (
-          <EntryHistory kind={entry.kind} entryId={String(entry.record._id)} onRestore={restore} onClose={() => setHistoryOpen(false)} />
+          <EntryHistory kind={entry.kind} entryId={String(entry.record._id)} onRestore={restore} onClose={() => { setHistoryOpen(false); more.current?.focus({ preventScroll: true }); }} />
         ) : null}
         {isQuestion ? <QuestionFacts entry={entry} onSettle={settle} /> : <ConceptFacts entry={entry} />}
       </div>
