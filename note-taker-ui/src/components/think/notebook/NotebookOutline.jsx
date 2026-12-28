@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useMediaQuery } from '../../../hooks/useMotionPreferences';
 import {
   addPoint, dropBranch, hasChildren, moveBranch, removePoint, shiftBranch, toggleFold, visiblePoints, writeOut, writtenHtml
 } from './outline';
@@ -25,8 +26,11 @@ const NotebookOutline = ({ points = [], written = new Set(), createId, onChange,
   const inputs = useRef(new Map());
   const dragging = useRef(null);
   const [focusId, setFocusId] = useState(null);
+  const touch = useMediaQuery('(any-pointer: coarse)');
+  const [editingId, setEditingId] = useState(null);
   const [dropAt, setDropAt] = useState(null);
   const shown = visiblePoints(points);
+  const showHint = points.length > 0 && !points.some(point => point.depth > 0);
 
   useEffect(() => {
     if (!focusId) return;
@@ -56,7 +60,12 @@ const NotebookOutline = ({ points = [], written = new Set(), createId, onChange,
     const handled = (() => {
       if (event.key === 'Enter' && primary) { write(index); return true; }
       if (event.key === 'Enter') { add(index); return true; }
-      if (event.key === 'Tab') { change(shiftBranch(points, index, event.shiftKey ? -1 : 1), point.id); return true; }
+      if (event.key === 'Tab') {
+        const next = shiftBranch(points, index, event.shiftKey ? -1 : 1);
+        if (next === points) return false;
+        change(next, point.id);
+        return true;
+      }
       if (step && event.altKey) { change(moveBranch(points, index, step), point.id); return true; }
       if (step && primary) {
         if (hasChildren(points, index) && Boolean(point.folded) === (step === 'down')) change(toggleFold(points, index), point.id);
@@ -107,7 +116,7 @@ const NotebookOutline = ({ points = [], written = new Set(), createId, onChange,
     <section className="notebook-outline" aria-labelledby="notebook-outline-title">
       <header>
         <h2 id="notebook-outline-title">Outline</h2>
-        <p>Push the points around here. Drag one onto the page, or press ⌘↵, and it goes into the draft as a heading, with what hangs under it in pencil.</p>
+        <p>{touch ? 'Tap a point, then Write it out' : 'Drag a point onto the page or press ⌘↵'} to make it a heading. Sub-bullets follow in pencil.</p>
       </header>
       <ol className="notebook-outline__points" onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null); }}>
         {shown.map(({ point, index }, at) => {
@@ -137,11 +146,22 @@ const NotebookOutline = ({ points = [], written = new Set(), createId, onChange,
                 value={point.text}
                 maxLength={500}
                 aria-label="Point"
+                aria-describedby={showHint ? 'outline-hint' : undefined}
+                onFocus={touch ? () => setEditingId(point.id) : undefined}
                 placeholder={points.length === 1 ? 'The first point' : ''}
                 onChange={(event) => { fit(event.target); onChange(points.map(item => (item.id === point.id ? { ...item, text: event.target.value.replace(/\n/g, ' ') } : item))); }}
                 onKeyDown={(event) => keyDown(event, index, at)}
               />
               <span className="notebook-outline__actions">
+                {touch && editingId === point.id && [1, -1].map(delta => {
+                  const next = shiftBranch(points, index, delta);
+                  return next === points ? null : (
+                    <button key={delta} type="button"
+                      onMouseDown={event => event.preventDefault()} onClick={() => change(next, point.id)}>
+                      {delta === 1 ? 'Indent' : 'Outdent'}
+                    </button>
+                  );
+                })}
                 {inDraft
                   ? <button type="button" onClick={() => onGoTo(point.blockId)}>Go to it</button>
                   : point.text.trim() ? <button type="button" onClick={() => write(index)}>Write it out</button> : null}
@@ -157,6 +177,13 @@ const NotebookOutline = ({ points = [], written = new Set(), createId, onChange,
           <button type="button" onClick={() => { const point = newPoint(); change([...points, point], point.id); }}>{points.length ? 'Add a point' : 'Start an outline'}</button>
         </li>
       </ol>
+      {showHint && (
+        <p className="notebook-outline__hint" id="outline-hint">
+          {touch
+            ? 'Add a point, then tap Indent to make it a sub-bullet. Outdent moves it back.'
+            : <>For a sub-bullet, press <kbd>Enter</kbd> then <kbd>Tab</kbd>. <kbd>Shift + Tab</kbd> moves it back.</>}
+        </p>
+      )}
     </section>
   );
 };

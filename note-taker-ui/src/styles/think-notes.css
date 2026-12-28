@@ -444,7 +444,7 @@ body.noeis-editorial .app-shell-new--stitch .app-shell-new__body:has(.think-note
   .think-notes__toggles { position: static; grid-column: 3; grid-row: 1; margin-bottom: 16px; justify-self: start; }
   .think-notes__alternatives { position: fixed; inset: 42dvh 0 0; z-index: 40; padding: 18px 24px; max-height: 58dvh; background: var(--vellum-paper, #fbf8f1); border-top: 1px solid var(--vellum-line); border-right: 0; }
   .think-notes__alternatives header { margin-bottom: 12px; }
-  .think-notes__partner:not([hidden]) { position: fixed; inset: 88px 0 0; z-index: 41; width: 100vw; padding: 20px 24px 48px; background: var(--vellum-paper, #fbf8f1); border-left: 0; }
+  .think-notes__partner:not([hidden]) { position: fixed; inset: 88px 0 0; z-index: 41; width: 100vw; max-height: none; padding: 20px 24px 48px; background: var(--noeis-canvas); border-left: 0; }
   .think-notes .ProseMirror > * { scroll-margin-top: 120px; }
 }
 @media (prefers-reduced-motion: reduce) { .think-notes__return { animation: none; } .think-notes__note { transition: none; } }
@@ -1092,6 +1092,26 @@ body.noeis-editorial .notebook-outline__points .is-folded textarea { border-bott
   cursor: pointer;
 }
 .notebook-outline__end { padding: 10px 0 0 22px; }
+.notebook-outline__hint {
+  margin: 8px 0 0;
+  color: var(--noeis-ink-muted);
+  font: 400 .8125rem/1.55 var(--font-sans);
+  text-wrap: pretty;
+}
+.notebook-outline__hint kbd { font: 500 1em var(--font-sans); color: var(--noeis-ink); white-space: nowrap; }
+@media (any-pointer: coarse) {
+  .notebook-outline__points > li { flex-wrap: wrap; row-gap: 0; }
+  body.noeis-editorial .notebook-outline__points textarea { font-size: 16px; }
+  .notebook-outline__actions { display: none; position: static; padding: 0; }
+  .notebook-outline__points > li:focus-within .notebook-outline__actions {
+    display: flex;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+  .notebook-outline__actions button,
+  .notebook-outline__end button { min-width: 44px; min-height: 44px; font-size: .875rem; color: var(--noeis-action); }
+}
 .notebook-outline__actions button:hover,
 .notebook-outline__end button:hover { color: var(--text-primary); }
 
