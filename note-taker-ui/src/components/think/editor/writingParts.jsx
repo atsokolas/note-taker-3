@@ -239,10 +239,16 @@ export const EntryBar = ({ kind = 'note', saveState = 'idle', savedAt = null, on
             }}
           >
             <summary ref={triggerRef} aria-label="More" onClick={event => event.currentTarget.focus({ preventScroll: true })} />
-            <div onClick={event => {
-              const action = event.target.closest('button, a');
-              if (action && event.currentTarget.contains(action) && !action.closest('form, .handoff-open')) dismiss(menu.current);
-            }}>
+            <div
+              onMouseDown={event => {
+                // WebKit can focus the surrounding scroller and close the menu before click.
+                if (event.button === 0 && event.target.closest('button, a')) event.preventDefault();
+              }}
+              onClick={event => {
+                const action = event.target.closest('button, a');
+                if (action && event.currentTarget.contains(action) && !action.closest('form, .handoff-open')) dismiss(menu.current);
+              }}
+            >
               {children}
             </div>
           </details>

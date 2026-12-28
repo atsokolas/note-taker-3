@@ -67,6 +67,12 @@ for (const width of [1440, 1194, 390]) {
       await expect.poll(() => calls.filter(path => path === '/api/museum').length).toBe(1);
       expect(calls.filter(path => path.startsWith('/api/notebook'))).toEqual([]);
 
+      const activate = control => width < 1200 ? control.tap() : control.click();
+      await activate(more);
+      await activate(actions.getByText('Scratchpad'));
+      await expect(page.getByRole('tab', { name: 'Scratchpad' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(more).toBeFocused();
       if (width > 760) await more.press('Enter');
       await outline.press('Enter');
       await expect(page.getByRole('tab', { name: 'Outline' })).toBeFocused();

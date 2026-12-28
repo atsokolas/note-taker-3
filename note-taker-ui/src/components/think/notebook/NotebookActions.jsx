@@ -35,7 +35,7 @@ const NotebookActions = ({
   <>
     <div className="notebook-actions__pair">
       <Group label="Writing">
-        <button type="button" onMouseDown={event => event.preventDefault()} onClick={onWording}><Icon name="wording" />Try wording</button>
+        <button type="button" onClick={onWording}><Icon name="wording" />Try wording</button>
         <button type="button" onClick={onStructure}><Icon name="structure" />Structure</button>
         <button type="button" onClick={onHistory}><Icon name="history" />History</button>
       </Group>
