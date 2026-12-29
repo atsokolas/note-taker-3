@@ -62,6 +62,14 @@
 .library-page-shell .library-reader.is-shelf {
   padding: 0;
 }
+/* The shell already clears the fixed reading controls. Keep the last
+   paragraph in view instead of stacking two more page-end spacers. */
+.library-page-shell.is-reading {
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+}
+.library-page-shell.is-reading .library-reader {
+  padding-bottom: 0;
+}
 .library-collection[hidden] {
   display: none;
 }
@@ -343,9 +351,13 @@
   margin: 44px 0 0;
   font: 14px/1.5 var(--noeis-ui-font, sans-serif);
   color: var(--text-muted);
-  transition: opacity 200ms ease;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 .article-done button {
+  min-height: var(--noeis-control-height);
+  min-width: 44px;
   padding: 4px 0;
   border: 0;
   background: transparent;
@@ -359,26 +371,15 @@
 .article-done button[aria-pressed='true'] {
   text-decoration: none;
 }
-.article-done.is-settled {
-  opacity: 0.45;
+.article-done.is-settled button {
+  color: var(--noeis-ink-muted);
 }
-/* Why it waited, in the reader's words, under the headline; and the one
-   step back after a finished piece leaves Up next. */
+.article-finish { margin-left: var(--space-4); }
+.article-finish [role=status]:not(:empty) { margin-left: var(--space-2); }
 .article-reader-why {
   margin: 10px 0 0;
   font: italic 16px/1.5 var(--font-serif);
   color: var(--text-secondary);
-}
-.article-whereabouts .article-put-back {
-  margin: 0 0 0 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
 }
 /* Explain it back sits under the done line, as quiet as it. */
 .explain-back {
@@ -532,8 +533,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .library-collection-row,
-  .library-search-trail,
-  .article-done {
+  .library-search-trail {
     transition: none;
   }
 }

@@ -1,7 +1,7 @@
 import RouteLoadingFallback from '../../layout/RouteLoadingFallback';
 import React, { useEffect, useRef, useState } from 'react';
 import LibraryLinks from './LibraryLinks';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { markPieceRead, openPiece, readWriter, removeWriter, turnWriter } from '../../api/writers';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
@@ -26,6 +26,7 @@ const pieceCount = count => `${count} ${count === 1 ? 'piece' : 'pieces'}`;
 // Opening a piece saves it to the Library the first time, then opens the reader at your place.
 const useOpenPiece = (writerId) => {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [opening, setOpening] = useState(null);
   const [failed, setFailed] = useState('');
   const open = async (index, { replace = false } = {}) => {
@@ -33,7 +34,8 @@ const useOpenPiece = (writerId) => {
     setFailed('');
     try {
       const articleId = await openPiece(writerId, index);
-      navigate(buildCanonicalArticlePath(articleId), { replace, state: { resumeReading: true } });
+      const resume = replace && state?.readingTrail ? { resumeReading: true, readingTrail: state.readingTrail } : { resumeReading: true };
+      navigate(buildCanonicalArticlePath(articleId), { replace, state: resume });
     } catch (error) {
       setOpening(null);
       setFailed(error.response?.data?.error || 'That piece did not open. Try it again.');

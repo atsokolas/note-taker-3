@@ -74,14 +74,27 @@ export default function useArticleReadingPlace({
     };
     const changes = new MutationObserver(invalidate);
     changes.observe(root, { childList: true, subtree: true });
+    // Start where the last frame left off. Walk back to the top edge on
+    // reverse scroll, then skip hidden passages and those above the edge.
+    let first = 0;
     const visible = () => {
-      if (!passages || changes.takeRecords().length) passages = readingCandidates(root);
-      return passages.find((node) => {
-        const rect = node.getBoundingClientRect();
-        return (
-          rect.height > 0 && rect.bottom > 140 && rect.top < window.innerHeight
-        );
-      });
+      if (!passages || changes.takeRecords().length) {
+        passages = readingCandidates(root);
+        first = 0;
+      }
+      const edge = 140;
+      while (first > 0) {
+        const previous = passages[first - 1].getBoundingClientRect();
+        if (previous.height && previous.bottom <= edge) break;
+        first--;
+      }
+      for (; first < passages.length; first++) {
+        const rect = passages[first].getBoundingClientRect();
+        if (rect.height > 0 && rect.bottom > edge) {
+          return rect.top < window.innerHeight ? passages[first] : null;
+        }
+      }
+      return null;
     };
     let initial = initialPlace ? null : visible();
     let lastVisible = null;
@@ -152,6 +165,7 @@ export default function useArticleReadingPlace({
       if (!focusOnArrival && !placeWorthReturning(root, found.node)) return arrive('none');
       passages = readingCandidates(root);
       const index = passages.indexOf(found.node);
+      first = Math.max(0, index);
       const line = stoppedHereLine(place.visitedAt, { exact: found.exact });
       const mark = node => {
         initial = node;

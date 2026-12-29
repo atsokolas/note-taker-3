@@ -26,6 +26,15 @@ const queueView = ({ next, state = {} }, token) => {
   };
 };
 
+// A writer's queue ID opens the volume. Its current article ID lets the reader skip the piece already open.
+const readerQueue = ({ next, state }) => ({
+  upNext: { version: state.version ?? 0 },
+  next: next.map(({ id, title, by, book, page, ratio, minutes, left, writer }) => ({
+    id, title, by, book, page, ratio, minutes, left,
+    writer: writer && { _id: writer._id, name: writer.name, current: { articleId: writer.current.articleId } }
+  }))
+});
+
 const conflict = { status: 409, error: 'Up next changed. Review the latest order and try again.' };
 
 const changeQueue = async (User, userId, queue, edit, token) => {
@@ -82,4 +91,4 @@ const changeQueue = async (User, userId, queue, edit, token) => {
   return { state: updated, ids };
 };
 
-module.exports = { arrange, queueStatus, queueView, changeQueue };
+module.exports = { arrange, queueStatus, queueView, readerQueue, changeQueue };

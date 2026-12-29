@@ -1,28 +1,40 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { cancelReadingPress, prepareReadingPlace } from '../../api/articleReadingState';
-import { getReadingList } from '../../api/readingRoom';
+import { getReaderQueue, getReadingList } from '../../api/readingRoom';
 import { createReadingSnapshot } from '../../system/authScopedSnapshotCache';
 import { currentAccountId } from '../../utils/browserScope';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
 
 const snapshot = createReadingSnapshot(getReadingList);
-export const useReading = () => {
+const queue = createReadingSnapshot(getReaderQueue);
+const cachedQueue = () => queue.peek() ?? snapshot.peek();
+
+// An open reader can borrow Library's ordered rows. A cold open or a return
+// from another app must never trigger Library's writer progress reconciliation.
+export const useReading = ({ preview = false } = {}) => {
   const account = currentAccountId();
-  const [result, setResult] = useState(() => ({ account, list: snapshot.peek() }));
+  const source = preview ? queue : snapshot;
+  const [result, setResult] = useState(() => ({ account, list: preview ? cachedQueue() : snapshot.peek() }));
   const [revision, refresh] = useReducer(value => value + 1, 0);
   const pending = useRef(null);
   useEffect(() => {
     if (!account) return undefined;
-    const read = snapshot.read({ force: true });
+    const warm = preview && !revision && cachedQueue();
+    const read = warm ? Promise.resolve(warm) : source.read({ force: true });
     pending.current = read;
     const current = () => pending.current === read && currentAccountId() === account;
     read.then(list => {
       if (current()) {
-        setResult(previous => previous.account === account && previous.list?.upNext?.version > list?.upNext?.version
-          ? previous : { account, list });
+        if (!preview) queue.reset();
+        setResult(previous => {
+          const sameAccount = previous.account === account;
+          if (sameAccount && previous.list === list && !previous.failed) return previous;
+          if (sameAccount && previous.list?.upNext?.version > list?.upNext?.version) return previous;
+          return { account, list };
+        });
       }
     }, () => {
-      if (current()) setResult(previous => ({ ...previous, failed: true }));
+      if (current()) setResult(previous => ({ account, list: previous.account === account ? previous.list : null, failed: true }));
     });
     // An agent can arrange the queue while the reader is in another app.
     window.addEventListener('focus', refresh);
@@ -30,7 +42,7 @@ export const useReading = () => {
       pending.current = null;
       window.removeEventListener('focus', refresh);
     };
-  }, [account, revision]);
+  }, [account, revision, preview, source]);
   const applyOrder = (lane, rows, upNext) => {
     setResult(previous => previous.account === account && !(previous.list?.upNext?.version > upNext?.version)
       ? { account, list: { ...previous.list, [lane]: rows, upNext: upNext ?? previous.list.upNext, hasOrder: true } }
@@ -66,8 +78,8 @@ export const readingLink = item => {
 
 export const duration = item => {
   if (item.book) return item.page ? 'Page ' + item.page : 'Book';
-  if (item.left) return item.left + ' min left';
-  return item.minutes ? item.minutes + ' min' : '';
+  if (Number.isFinite(item.left) && item.left > 0) return item.left + ' min left';
+  return Number.isFinite(item.minutes) && item.minutes > 0 ? item.minutes + ' min' : '';
 };
 
 export const eveningChoices = (list, budget) => {
