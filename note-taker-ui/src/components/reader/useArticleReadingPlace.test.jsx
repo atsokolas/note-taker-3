@@ -321,3 +321,30 @@ test.each([false, true])('font changes realign only before input (wheel %s)', as
     else delete document.fonts;
   }
 });
+
+test('a long essay keeps the first visible paragraph without rescanning the preceding pages every frame', async () => {
+  let reads = 0;
+  root.innerHTML = Array.from({ length: 300 }, (_, i) => '<p>Paragraph in the long essay ' + i + '.</p>').join('');
+  [...root.children].forEach((node, i) => {
+    node.getBoundingClientRect = () => {
+      reads++;
+      const top = 100 + (i - visible) * 60;
+      return { top, bottom: top + 55, height: 55 };
+    };
+  });
+  const hook = await open();
+  await move(220);
+  reads = 0;
+  for (let i = 221; i <= 260; i++) {
+    await move(i, false);
+    act(() => jest.advanceTimersByTime(17));
+  }
+  await act(async () => jest.advanceTimersByTime(1300));
+  expect(saveArticleReadingState).toHaveBeenCalledTimes(2);
+  expect(saveArticleReadingState.mock.calls[1][1].anchor.text).toBe('Paragraph in the long essay 260.');
+  const forwardReads = reads;
+  await move(36);
+  expect(saveArticleReadingState.mock.calls[2][1].anchor.text).toBe('Paragraph in the long essay 36.');
+  hook.unmount();
+  expect(forwardReads).toBeLessThan(40 * 6);
+});

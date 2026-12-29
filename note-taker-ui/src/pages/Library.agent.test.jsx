@@ -1,8 +1,10 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import * as router from 'react-router-dom';
 import Library from './Library';
+import { useReading } from '../components/library/readingModel';
+import { getReadingList, getReaderQueue } from '../api/readingRoom';
 import { getLibraryCollection } from '../api/libraryCollection';
 import useFolders from '../hooks/useFolders';
 import useLibraryArticles from '../hooks/useLibraryArticles';
@@ -17,6 +19,7 @@ const useActualNavigate = router.useNavigate;
 const mockNavigate = jest.fn();
 const mockDeclareSurface = jest.fn();
 
+jest.mock('../api/readingRoom', () => ({ getReaderQueue: jest.fn(), getReadingList: jest.fn() }));
 jest.mock('../api/libraryCollection', () => ({
   getLibraryCollection: jest.fn(async () => ({ items: [{ _id: 'article-1', title: 'Open article' }], total: 1, nextOffset: null })),
   getLibraryCollectionTraces: jest.fn(async () => [])
@@ -135,6 +138,8 @@ describe('Library agent rail', () => {
     mockNavigate.mockReset();
     mockDeclareSurface.mockReset();
     localStorage.clear();
+    getReaderQueue.mockReset();
+    getReadingList.mockReset();
     window.matchMedia = jest.fn().mockReturnValue({ matches: true });
     getConnectionsForItem.mockResolvedValue({ outgoing: [], incoming: [] });
     /* restoreAllMocks unwinds factory implementations: everything the room
@@ -339,6 +344,87 @@ describe('Library agent rail', () => {
       objectId: 'article-1',
       title: 'Investor letter'
     }));
+  });
+
+  it('shows the next writer after the source fold and skips both identities of the open essay', async () => {
+    localStorage.setItem('token', 'x.' + btoa(JSON.stringify({ id: 'owner' })) + '.x');
+    jest.spyOn(router, 'useSearchParams').mockReturnValue([new URLSearchParams('articleId=article-1'), jest.fn()]);
+    getReaderQueue.mockResolvedValue({ next: [
+      { id: 'article-1', title: 'This essay' },
+      { id: 'volume-1', title: 'This writer', writer: { _id: 'volume-1', current: { articleId: 'article-1' } } },
+      { id: 'volume-2', title: 'An Atlas of Quiet Water', minutes: 8, writer: {
+        _id: 'volume-2', name: 'Elin Marlow', current: { articleId: 'essay-2' }
+      } },
+      { id: 'article-3', title: 'Another piece' }
+    ] });
+    renderLibrary();
+    const next = await screen.findByRole('region', { name: 'Up next' });
+    expect(screen.getByTestId('library-reading-secondary-rail').compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(next).getByRole('heading')).toHaveTextContent('An Atlas of Quiet Water');
+    expect(next).toHaveTextContent('Elin Marlow');
+    expect(next).toHaveTextContent('8 min');
+    expect(within(next).getByRole('link', { name: /Read next/ })).toHaveAttribute('href', '/library/writers/volume-2?open=next');
+    expect(within(next).getByRole('link', { name: 'View queue' })).toHaveAttribute('href', '/library#up-next');
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('borrows the Library order without sending a short article back to the previous essay', async () => {
+    localStorage.setItem('token', 'x.' + btoa(JSON.stringify({ id: 'warm' })) + '.x');
+    const next = [{ id: 'earlier', title: 'Earlier' }, { id: 'article-1' }, { id: 'third', title: 'Third' }];
+    getReadingList.mockResolvedValue({ next });
+    const shelf = renderHook(() => useReading());
+    await waitFor(() => expect(shelf.result.current.list.next).toEqual(next));
+    shelf.unmount();
+    jest.spyOn(router, 'useLocation').mockReturnValue({ search: '?articleId=article-1', state: { readingTrail: ['earlier'] } });
+    jest.spyOn(router, 'useSearchParams').mockReturnValue([new URLSearchParams('articleId=article-1'), jest.fn()]);
+    renderLibrary();
+    expect(await screen.findByRole('link', { name: /Read next/ })).toHaveAttribute('href', '/library?articleId=third');
+    expect(getReadingList).toHaveBeenCalledTimes(1);
+    expect(getReaderQueue).not.toHaveBeenCalled();
+  });
+
+  it('refreshes order on focus, keeps book routes and omits invalid times', async () => {
+    localStorage.setItem('token', 'x.' + btoa(JSON.stringify({ id: 'order' })) + '.x');
+    jest.spyOn(router, 'useSearchParams').mockReturnValue([new URLSearchParams('articleId=article-1'), jest.fn()]);
+    const article = { id: 'second', title: 'A note', by: 'A journal', minutes: -3 };
+    const book = { id: 'volume', title: 'The reader', book: true };
+    getReaderQueue.mockResolvedValueOnce({ next: [article, book], upNext: { version: 3 } })
+      .mockResolvedValueOnce({ next: [book, article], upNext: { version: 4 } })
+      .mockResolvedValueOnce({ next: [{ id: 'article-1' }], upNext: { version: 5 } });
+    renderLibrary();
+    const link = await screen.findByRole('link', { name: /Read next/ });
+    expect(link).toHaveAttribute('href', '/library?articleId=second');
+    const preview = screen.getByRole('region', { name: 'Up next' });
+    expect(preview).toHaveTextContent('A journal');
+    expect(preview).not.toHaveTextContent('min');
+    fireEvent.scroll(window);
+    fireEvent.keyDown(document.body, { key: 'End' });
+    expect(getReaderQueue).toHaveBeenCalledTimes(1);
+    fireEvent.focus(window);
+    await waitFor(() => expect(screen.getByRole('link', { name: /Read next/ })).toHaveAttribute('href', '/books/volume'));
+    fireEvent.focus(window);
+    await waitFor(() => expect(within(preview).queryByRole('link', { name: /Read next/ })).toBeNull());
+    expect(getReadingList).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed queue, then drops its content on account change', async () => {
+    const login = id => localStorage.setItem('token', 'x.' + btoa(JSON.stringify({ id })) + '.x');
+    login('one');
+    jest.spyOn(router, 'useSearchParams').mockReturnValue([new URLSearchParams('articleId=article-1'), jest.fn()]);
+    getReaderQueue.mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ next: [{ id: 'private', title: 'First account', left: 4 }] })
+      .mockResolvedValueOnce({ next: [] });
+    const { rerender } = renderLibrary();
+    const retry = await screen.findByRole('button', { name: /Try again/ });
+    expect(screen.queryByRole('link', { name: /Read next/ })).toBeNull();
+    retry.focus();
+    fireEvent.click(retry);
+    expect(await screen.findByText('4 min left')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Read next/ })).toHaveFocus();
+    login('two');
+    rerender(<MemoryRouter><Library /></MemoryRouter>);
+    expect(screen.queryByText('First account')).toBeNull();
+    expect(await screen.findByText('Nothing else in Up next.')).toBeVisible();
   });
 
   it('opens an article without rewriting an incoming passage link to add the default scope', async () => {

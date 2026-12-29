@@ -50,6 +50,16 @@ test('from Home or the paper, ?open=next goes straight to the piece under the ri
   expect(openPiece).toHaveBeenCalledTimes(1);
 });
 
+test('Read next carries the previous essay through the writer redirect', async () => {
+  const state = { resumeReading: true, readingTrail: ['earlier'] };
+  const location = jest.spyOn(Router, 'useLocation').mockReturnValue({ state });
+  readWriter.mockResolvedValue(volume);
+  openPiece.mockResolvedValue('a1');
+  at(<Writer id="w1" />, 'open=next');
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith('/library?articleId=a1', { replace: true, state }));
+  location.mockRestore();
+});
+
 test('saying you read it moves to what the server says is next', async () => {
   readWriter.mockResolvedValue(volume);
   markPieceRead.mockResolvedValue({ ...volume, read: 2, current: piece(2), pieces: [piece(0, { read: true }), piece(1, { read: true }), piece(2)] });

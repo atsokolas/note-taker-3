@@ -1141,7 +1141,17 @@ describe('Reading destinations', () => {
     await waitFor(() => expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'inbox'));
   });
 
-  it('a nightstand piece read to its end moves into the Library, with one step back', async () => {
+  it('focuses the new title on Read next when there is no paragraph to resume', async () => {
+    const location = jest.spyOn(Router, 'useLocation').mockReturnValue({ search: '?articleId=a2', state: { resumeReading: true, readingTrail: ['a1'] } });
+    const essay = (id, title) => <ArticleReader article={{ _id: id, title, content: '<p>Opening line.</p>' }} highlights={[]} initialPlace={null} />;
+    const { rerender } = await render(essay('a1', 'First essay'));
+    expect(screen.getByRole('heading', { name: 'First essay' })).not.toHaveFocus();
+    await rerender(essay('a2', 'Second essay'));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Second essay' })).toHaveFocus());
+    location.mockRestore();
+  });
+
+  it.each(['later', 'setAside', 'reading'])('only files %s explicitly and restores the lane and note', async placement => {
     const observers = [];
     const original = window.IntersectionObserver;
     window.IntersectionObserver = class {
@@ -1149,35 +1159,57 @@ describe('Reading destinations', () => {
       observe() {}
       disconnect() { this.gone = true; }
     };
-    const onTogglePlacement = jest.fn(async (_id, placement) => ({ placement }));
+    const save = jest.fn(async (_id, next, reason) => ({
+      placement: next, previousReason: 'Sam sent this', placementReason: reason || ''
+    }));
     try {
-      await render(
-        <MemoryRouter>
-          <ArticleReader
-            article={{ _id: 'a1', title: 'A source', content: '<p>Text.</p>', placement: 'later', placementReason: 'Sam sent this' }}
-            highlights={[]}
-            onToggleEvergreen={jest.fn()}
-            onTogglePlacement={onTogglePlacement}
-          />
-        </MemoryRouter>
-      );
-      // Why it waited sits under the headline.
-      expect(document.querySelector('.article-reader-why')).toHaveTextContent('Sam sent this');
-      const [end] = observers;
-      // Opening onto the end does not count; reaching it does.
-      act(() => end.callback([{ isIntersecting: false }]));
-      expect(onTogglePlacement).not.toHaveBeenCalled();
-      await act(async () => end.callback([{ isIntersecting: true }]));
-      expect(onTogglePlacement).toHaveBeenCalledWith('a1', 'stream');
-      const went = screen.getByRole('list', { name: 'Where this piece went' });
-      expect(within(went).getByText(/^Finished\. Moved to your Library\./)).toBeInTheDocument();
-      expect(document.querySelector('.article-reader-why')).toBeNull();
-      fireEvent.click(within(went).getByRole('button', { name: 'Put it back' }));
-      await waitFor(() => expect(onTogglePlacement).toHaveBeenLastCalledWith('a1', 'later'));
-      await waitFor(() => expect(screen.queryByText(/^Finished\./)).toBeNull());
+      const page = <MemoryRouter><ArticleReader
+        article={{ _id: 'a1', title: 'A source', content: '<p>Text.</p>', placement, placementReason: 'Sam sent this' }}
+        highlights={[]} onToggleEvergreen={jest.fn()} onTogglePlacement={save}
+      /></MemoryRouter>;
+      const view = await render(page);
+      fireEvent.keyDown(document, { key: 'End' });
+      fireEvent.scroll(window);
+      await act(async () => {
+        for (const { callback } of observers) {
+          callback([{ isIntersecting: false }]);
+          callback([{ isIntersecting: true }]);
+        }
+      });
+      expect(save).not.toHaveBeenCalled();
+      expect(screen.getByText('Sam sent this')).toBeVisible();
+      view.unmount();
+      observers.length = 0;
+      await render(page);
+      await act(async () => observers.forEach(o => o.callback([{ isIntersecting: true }])));
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Mark as read' }));
+      const undo = await screen.findByRole('button', { name: 'Put it back' });
+      expect(save).toHaveBeenCalledWith('a1', 'stream');
+      expect(screen.queryByText('Sam sent this')).toBeNull();
+      fireEvent.click(undo);
+      await screen.findByRole('button', { name: 'Mark as read' });
+      expect(save).toHaveBeenLastCalledWith('a1', placement, 'Sam sent this');
+      expect(screen.getByText('Sam sent this')).toBeVisible();
     } finally {
       window.IntersectionObserver = original;
     }
+  });
+
+  it('keeps the note on a failed filing and ignores double clicks', async () => {
+    let reject;
+    const save = jest.fn(() => new Promise((_, fail) => { reject = fail; }));
+    await render(<MemoryRouter><ArticleReader article={{ _id: 'a1', title: 'Slow', content: '<p>Text.</p>',
+      placement: 'later', placementReason: 'Tomorrow' }} highlights={[]} onToggleEvergreen={jest.fn()} onTogglePlacement={save} /></MemoryRouter>);
+    const button = screen.getByRole('button', { name: 'Mark as read' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    await act(async () => reject(new Error('offline')));
+    expect(screen.getByText('Tomorrow')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mark as read' })).toBeEnabled();
+    expect(screen.getByText(/couldn.t save/i)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Put it back' })).toBeNull();
   });
 
   it('moves a legacy set-aside article into Reading now from the reading bar', async () => {

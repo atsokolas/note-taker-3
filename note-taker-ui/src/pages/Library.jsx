@@ -27,6 +27,7 @@ import { startLibraryFilingSuggestions } from '../api/library';
 import { useSystemStatusControls, useSystemStatusSnapshot } from '../system/SystemStatusContext';
 import { normalizeSystemReceipt } from '../system/systemStatusModel';
 import ReaderDetails from '../components/reader/ReaderDetails';
+import ReaderUpNext from '../components/reader/ReaderUpNext';
 import { filterLibraryBrowseItems } from '../utils/cruftSuppression';
 import { getLibrarySourceDetail } from '../api/libraryRelevance';
 import { sourceRowKey } from '../components/library/librarySourceIdentity';
@@ -751,8 +752,8 @@ const Library = () => {
     await handleToggleEvergreen(receipt.id, true);
   }, [handleToggleEvergreen]);
 
-  const handleTogglePlacement = useCallback(async (articleId, placement) => {
-    const saved = await setArticlePlacement(articleId, placement);
+  const handleTogglePlacement = useCallback(async (articleId, placement, reason) => {
+    const saved = await setArticlePlacement(articleId, placement, reason);
     refreshCollection();
     if (collectionView && !selectedArticle) return saved;
     const known = mergeArticles(
@@ -994,12 +995,11 @@ const Library = () => {
   );
 
   const readingContext = selectedArticle?._id === selectedArticleId ? (
-    <div className="section-stack library-context-stack library-context-stack--reading">
+    <div key={selectedArticleId} className="section-stack library-context-stack library-context-stack--reading">
       {/* This is source work, not another agent. The persistent shell rail is
           the only place that asks and proposes; this fold keeps the exact
           highlights, references, and connection actions with the article. */}
       <ReaderDetails
-        key={selectedArticleId}
         summary={<span>Continue with this source</span>}
         className="editorial-side-rail__collapsible editorial-side-rail__section library-reading-rail__secondary"
         data-testid="library-reading-secondary-rail"
@@ -1027,6 +1027,7 @@ const Library = () => {
           onDeleteHighlight={handleDeleteHighlight}
         />
       </ReaderDetails>
+      <ReaderUpNext articleId={selectedArticleId} />
     </div>
   ) : null;
 

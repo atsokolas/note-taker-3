@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { Profiler } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import ReadingRail from './ReadingRail';
 
 function article(height = window.innerHeight * 3) {
@@ -64,4 +65,28 @@ test('uses the page edge and switches to compact controls when the margin shrink
   fireEvent.resize(window);
   expect(rail.style.getPropertyValue('--page-inset')).toBe(window.innerWidth - 635 + 'px');
   expect(rail).toHaveClass('is-narrow');
+});
+
+test('moving through the essay updates both labels without rerendering the controls on every frame', async () => {
+  const ref = article();
+  const commits = jest.fn();
+  const { container } = render(<Profiler id="rail" onRender={commits}><ReadingRail contentRef={ref} /></Profiler>);
+  const slider = screen.getByRole('slider');
+  commits.mockClear();
+  let top = 0;
+  ref.current.getBoundingClientRect = () => ({ top, bottom: top + 3 * window.innerHeight, height: 3 * window.innerHeight });
+  for (let i = 1; i <= 20; i++) {
+    top = -window.innerHeight * i / 10 - .5;
+    await act(async () => {
+      fireEvent.scroll(window);
+      await new Promise(requestAnimationFrame);
+    });
+    const percent = 5 * i + '%';
+    for (const label of container.ownerDocument.querySelectorAll('.reading-rail__label, .reading-rail__compact')) {
+      expect(label.querySelector('b')).toHaveTextContent(percent);
+    }
+  }
+  expect(slider).toHaveAttribute('aria-valuetext', '100%');
+  expect(document.querySelector('.reading-rail__compact')).toHaveTextContent(/^100%$/);
+  expect(commits).not.toHaveBeenCalled();
 });

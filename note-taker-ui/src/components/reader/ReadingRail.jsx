@@ -27,13 +27,13 @@ export default function ReadingRail({ contentRef, layoutKey, readFresh, returnLi
   const slider = useRef(null);
   const reduced = usePrefersReducedMotion();
   const [stops, setStops] = useState([]);
-  const [progress, setProgress] = useState(null);
   const seek = useRef(null);
 
   useLayoutEffect(() => {
     const content = contentRef.current;
     const track = slider.current;
     const controls = rail.current;
+    const labels = controls.querySelectorAll('.reading-rail__label, .reading-rail__compact');
     const scroller = scrollParentOf(content);
     const page = content.closest('.app-shell-new__body');
     const words = wordCount(content.textContent);
@@ -53,7 +53,12 @@ export default function ReadingRail({ contentRef, layoutKey, readFresh, returnLi
       previous = percent;
       const remaining = timeLeftLine(words, fraction);
       track.setAttribute('aria-valuetext', [percent + '%', remaining].filter(Boolean).join(' · '));
-      setProgress({ percent, remaining });
+      // Update the readouts alongside the slider without rerendering every
+      // highlight stop and action menu for each percentage point.
+      for (const label of labels) {
+        label.firstChild.textContent = percent + '%';
+        if (label.lastChild.textContent !== remaining) label.lastChild.textContent = remaining;
+      }
     };
     const layout = () => {
       const bounds = content.getBoundingClientRect();
@@ -94,7 +99,7 @@ export default function ReadingRail({ contentRef, layoutKey, readFresh, returnLi
     };
   }, [contentRef, layoutKey, readFresh]);
 
-  const label = progress && <><b>{progress.percent}%</b>{progress.remaining && <span>{progress.remaining}</span>}</>;
+  const label = <><b /><span /></>;
   const behavior = reduced ? 'instant' : 'smooth';
   return createPortal(
     <div ref={rail} className="reading-rail" role="group" aria-label="Reading controls" data-reading-rail>
