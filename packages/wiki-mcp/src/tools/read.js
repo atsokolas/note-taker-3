@@ -244,7 +244,9 @@ export const readTools = [
     name: 'search_articles',
     description: 'Search the user library for saved articles. Use this before fetching article detail or article highlights.',
     inputSchema: {
-      query: z.string().optional().describe('Optional title, URL, or site search query.'),
+      query: z.string().optional().describe('Optional title, URL, author, or site search query.'),
+      placement: optionalEnum(['stream', 'later', 'setAside']).describe('Filter by placement and return in placement order.'),
+      offset: z.number().int().min(0).optional().describe('Number of results to skip.'),
       scope: optionalEnum(['all', 'unfiled', 'folder']),
       folderId: z.string().optional(),
       sort: optionalEnum(['recent', 'oldest', 'most-highlighted']),

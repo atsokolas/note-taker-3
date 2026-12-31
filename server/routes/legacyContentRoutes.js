@@ -504,9 +504,12 @@ const buildLegacyContentRouter = ({
         sort = 'recent',
         limit,
         includeSuppressed = '',
-        includePreview = ''
+        includePreview = '',
+        placement = '',
+        offset = 0
       } = req.query;
       let match = { userId };
+      const placementFilter = String(placement || '');
       const normalizedScope = String(scope || 'all').trim();
       if (normalizedScope === 'unfiled') {
         match.$or = [{ folder: null }, { folder: { $exists: false } }];
@@ -520,12 +523,18 @@ const buildLegacyContentRouter = ({
         match.evergreen = true;
       }
 
+      if (placementFilter && !['stream', 'later', 'setAside'].includes(placementFilter)) {
+        return res.status(400).json({ error: 'Unknown article placement.' });
+      }
+      if (placementFilter === 'stream') match.placement = { $in: ['stream', null] };
+      else if (placementFilter) match.placement = placementFilter;
+
       const normalizedQuery = String(q || query || '').trim();
       if (normalizedQuery) {
         const regex = new RegExp(escapeRegex(normalizedQuery), 'i');
         match.$and = [
           ...(match.$and || []),
-          { $or: [{ title: regex }, { url: regex }, { siteName: regex }] }
+          { $or: [{ title: regex }, { url: regex }, { author: regex }, { siteName: regex }] }
         ];
       }
       match = applyDefaultArticleVisibility(match, {
@@ -539,6 +548,7 @@ const buildLegacyContentRouter = ({
           $project: {
             title: 1,
             url: 1,
+            userId: 1,
             createdAt: 1,
             updatedAt: 1,
             folder: 1,
@@ -585,7 +595,18 @@ const buildLegacyContentRouter = ({
             ...(preview ? { content: { $substrCP: [{ $ifNull: ['$content', ''] }, 0, 4000] } } : {})
           }
         },
-        { $sort: buildArticleSort(sort) },
+        ...(placementFilter === 'later' || placementFilter === 'setAside' ? [
+          { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: '_queueUser' } },
+          { $addFields: {
+            _queueOrder: { $ifNull: [{ $arrayElemAt: ['$_queueUser.readingOrder', 0] }, []] },
+            _queueAt: { $ifNull: ['$placementAt', '$createdAt'] }
+          } },
+          { $addFields: { _queueRank: { $indexOfArray: ['$_queueOrder', '$_id'] } } },
+          { $addFields: { _queueRank: { $cond: [{ $lt: ['$_queueRank', 0] }, { $size: '$_queueOrder' }, '$_queueRank'] } } },
+          { $sort: { _queueRank: 1, _queueAt: 1, _id: 1 } },
+          { $project: { _queueUser: 0, _queueOrder: 0, _queueAt: 0, _queueRank: 0 } }
+        ] : [{ $sort: placementFilter === 'stream' ? { placementAt: -1, createdAt: -1, _id: -1 } : buildArticleSort(sort) }]),
+        { $skip: Math.max(0, Math.min(100000, parseInt(String(offset), 10) || 0)) },
         { $limit: clampListLimit(limit) },
         {
           $lookup: {
@@ -617,7 +638,7 @@ const buildLegacyContentRouter = ({
             }
           }
         },
-        { $project: { folderDoc: 0 } }
+        { $project: { folderDoc: 0, userId: 0 } }
       ]);
 
       const payload = preview
