@@ -1,11 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import api from '../api';
-import { cancelReadingPress } from '../api/articleReadingState';
+import { cancelReadingPress, prepareReadingPlace } from '../api/articleReadingState';
 import { readingLink } from '../components/library/readingModel';
 import { endSession, recordReadingProgress } from '../system/authScopedSnapshotCache';
 import useArticleDetail, { classifyArticleDetailError } from './useArticleDetail';
 
 jest.mock('../api', () => ({ get: jest.fn() }));
+jest.mock('../navigation/roomModules', () => ({ prepareRoom: jest.fn() }));
 
 const articleResponse = (id) => ({ data: { _id: id, title: `Source ${id}` } });
 
@@ -106,6 +107,100 @@ describe('useArticleDetail', () => {
       const { result } = open();
       expect(signal.aborted).toBe(true);
       await waitFor(() => expect(result.current.initialPlace).toEqual({ visit: 2 }));
+    });
+
+    it('leaving the prewarmed Home does not cancel a consumed activation', async () => {
+      const release = prepareReadingPlace('a1');
+      link.onClick({ button: 0 });
+      release();
+      const { result } = open();
+      await waitFor(() => expect(result.current.initialPlace).toEqual({ visit: 1 }));
+      expect(lookups()).toHaveLength(1);
+      expect(api.get.mock.calls.filter(([url]) => url === '/articles/a1')).toHaveLength(1);
+    });
+
+    it('discarding one prewarm never cancels intent for a different article', () => {
+      const release = prepareReadingPlace('a1');
+      prepareReadingPlace('a2');
+      const signal = lookups()[1][1].signal;
+      release();
+      expect(signal.aborted).toBe(false);
+    });
+
+    it('starts only the place on hover and focus, then starts the article on activation and consumes both once', async () => {
+      link.onPointerEnter({ type: 'pointerenter', pointerType: 'mouse' });
+      link.onFocus({ type: 'focus' });
+      press();
+      expect(api.get.mock.calls.map(([url]) => url)).toEqual([path]);
+      link.onClick({ button: 0, defaultPrevented: true });
+      link.onClick({ button: 0, metaKey: true });
+      expect(api.get.mock.calls.map(([url]) => url)).toEqual([path]);
+      link.onClick({ button: 0 });
+      expect(api.get.mock.calls.map(([url]) => url)).toEqual([path, '/articles/a1']);
+      link.onBlur();
+      const first = open();
+      await waitFor(() => expect(first.result.current.initialPlace).toEqual({ visit: 1 }));
+      expect(api.get.mock.calls.filter(([url]) => url === '/articles/a1')).toHaveLength(1);
+      expect(lookups()).toHaveLength(1);
+      first.unmount();
+      const second = open();
+      await waitFor(() => expect(second.result.current.initialPlace).toEqual({ visit: 2 }));
+      expect(api.get.mock.calls.filter(([url]) => url === '/articles/a1')).toHaveLength(2);
+    });
+
+    it('discards place and activated source if the account changes before the route mounts', async () => {
+      link.onClick({ button: 0 });
+      const signals = api.get.mock.calls.map(([, options]) => options.signal);
+      endSession();
+      const { result } = open();
+      expect(signals.every(signal => signal.aborted)).toBe(true);
+      await waitFor(() => expect(result.current.initialPlace).toEqual({ visit: 2 }));
+      expect(api.get.mock.calls.filter(([url]) => url === '/articles/a1')).toHaveLength(2);
+    });
+
+    it('does not cancel the touch request when the pointer leaves on release before click', async () => {
+      link.onPointerDown({ type: 'pointerdown', button: 0, pointerType: 'touch' });
+      link.onPointerLeave({ pointerType: 'touch' });
+      link.onFocus({ type: 'focus' });
+      link.onClick({ button: 0 });
+      const { result } = open();
+      await waitFor(() => expect(result.current.initialPlace).toEqual({ visit: 1 }));
+      expect(lookups()).toHaveLength(1);
+      expect(api.get.mock.calls.filter(([url]) => url === '/articles/a1')).toHaveLength(1);
+    });
+
+    it('does not stamp a visit when hover ends without an activation', () => {
+      link.onPointerEnter({ type: 'pointerenter', pointerType: 'mouse' });
+      const signal = lookups()[0][1].signal;
+      link.onPointerLeave({ pointerType: 'mouse' });
+      expect(signal.aborted).toBe(true);
+      expect(api.get.mock.calls.map(([url]) => url)).toEqual([path]);
+    });
+
+    it('does not discard an activated article if its place lookup fails before mounting', async () => {
+      api.get.mockRejectedValueOnce(new Error('offline'));
+      link.onClick({ button: 0 });
+      await act(async () => {});
+      const { result } = open();
+      await waitFor(() => expect(result.current.article?._id).toBe('a1'));
+      expect(result.current.initialPlace).toBeNull();
+      expect(api.get.mock.calls.filter(([url]) => url === '/articles/a1')).toHaveLength(1);
+    });
+
+    it('expires a hover before opening and obtains the current saved place on activation', async () => {
+      jest.useFakeTimers();
+      try {
+        link.onFocus({ type: 'focus' });
+        await act(async () => {});
+        jest.advanceTimersByTime(3000);
+        link.onClick({ button: 0 });
+        const { result } = open();
+        await waitFor(() => expect(result.current.initialPlace).toEqual({ visit: 2 }));
+        expect(lookups()).toHaveLength(2);
+        expect(api.get.mock.calls.filter(([url]) => url === '/articles/a1')).toHaveLength(1);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('expires even a completed lookup when a press never opens the reader', async () => {

@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RouteLoadingFallback from '../../layout/RouteLoadingFallback';
 import FirstReading from './FirstReading';
 import { QueuePin, QueueUndo, ReadingDrag, ReadingRow, ReadingSection, useReadingActions } from '../library/ReadingDrag';
 import { duration, eveningChoices, readingLink } from '../library/readingModel';
+import { prepareReadingPlace } from '../../api/articleReadingState';
+import { prepareRoom } from '../../navigation/roomModules';
 import { ReadingItemMove } from '../library/ReadingMove';
 import { readingSections } from '../library/LibraryLinks';
 import lake from './lake.avif';
@@ -30,6 +32,14 @@ function RemoveFromQueue({ item, queue, label = false }) {
 function Choice({ item, lane, rows, kept, refresh, drop, queue }) {
   const section = readingSections[lane];
   const started = item.ratio > 0 || item.book;
+  const resumeArticle = lane === 'reading' && item.ratio > 0 && !item.book && item.id !== item.writer?._id;
+  // The featured continuation is the one place touch readers cannot hover.
+  // Warm only its read-only place, not the article endpoint that logs a visit.
+  useEffect(() => {
+    if (!resumeArticle || navigator.connection?.saveData || navigator.onLine === false) return;
+    prepareRoom('/library');
+    return prepareReadingPlace(item.id);
+  }, [item.id, resumeArticle]);
   const time = duration(item);
   const author = byline(item);
   const passage = kept?.find(mark =>

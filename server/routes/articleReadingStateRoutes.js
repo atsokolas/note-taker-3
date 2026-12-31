@@ -50,28 +50,26 @@ const buildArticleReadingStateRouter = ({
     }
   };
   const path = '/api/articles/:id/reading-state';
-  router.get(path, ownDesktop, owned, async (req, res) => {
+  router.get(path, ownDesktop, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
       const row = await ArticleReadingState.findOne({
         userId: req.user.id,
         articleId: req.params.id
       }).lean();
-      // Do not return a stale private place when deletion wins after `owned`.
-      if (
-        row &&
-        !(await Article.exists({ _id: req.params.id, userId: req.user.id }))
-      ) {
-        await ArticleReadingState.deleteMany({
+      // Check ownership once, after the owner-scoped place lookup: a deletion
+      // that won while fetching the place must never return it.
+      if (!(await Article.exists({ _id: req.params.id, userId: req.user.id }))) {
+        if (row) await ArticleReadingState.deleteMany({
           userId: req.user.id,
           articleId: req.params.id
         });
         return res.sendStatus(404);
       }
       res.json({ readingState: projectReadingPlace(row) });
-    } catch (_) {
-      res
-        .status(503)
-        .json({ error: 'Reading place is temporarily unavailable.' });
+    } catch (error) {
+      if (error.name === 'CastError') return res.sendStatus(404);
+      res.status(503).json({ error: 'Reading place is temporarily unavailable.' });
     }
   });
   router.put(path, ownDesktop, owned, async (req, res) => {

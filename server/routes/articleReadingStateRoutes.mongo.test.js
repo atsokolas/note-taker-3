@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const { buildArticleReadingStateRouter } = require('./articleReadingStateRoutes');
 
-test('real Mongo: passage opens deepen, and Open source records a dead original only on 404/410, once a day', async () => {
+test('real Mongo: private reading places retain ownership, passage opens deepen, and source checks respect the daily limit', async () => {
   const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 }, instanceOpts: [{ launchTimeout: 60000 }] });
   let server;
   try {
@@ -36,6 +36,22 @@ test('real Mongo: passage opens deepen, and Open source records a dead original 
     server = app.listen(0);
     const base = `http://127.0.0.1:${server.address().port}`;
     const post = (path, user = userId) => fetch(`${base}${path}`, { method: 'POST', headers: { 'x-user': String(user) } });
+    const statePath = `/api/articles/${article._id}/reading-state`;
+    const get = (path, user = userId) => fetch(`${base}${path}`, { headers: { 'x-user': String(user) } });
+    assert.deepEqual(await (await get(statePath)).json(), { readingState: null });
+    const place = {
+      anchor: { text: 'The paragraph where I stopped.', prefix: 'Before.', suffix: 'After.', startOffsetApprox: 23 },
+      ratio: .5, visitedAt: new Date('2026-12-31T12:00:00Z')
+    };
+    await ArticleReadingState.create({ ...place, userId, articleId: article._id });
+    const beforeRead = await ArticleReadingState.findOne({ userId, articleId: article._id }).lean();
+    const response = await get(statePath);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual((await response.json()).readingState, { ...place, visitedAt: place.visitedAt.toISOString() });
+    assert.equal((await get(statePath, stranger)).status, 404);
+    assert.equal((await get('/api/articles/not-an-id/reading-state')).status, 404);
+    assert.deepEqual(await ArticleReadingState.findOne({ userId, articleId: article._id }).lean(), beforeRead);
 
     assert.equal((await post(`/api/articles/${article._id}/highlights/${highlightId}/opened`)).status, 204);
     await post(`/api/articles/${article._id}/highlights/${highlightId}/opened`);

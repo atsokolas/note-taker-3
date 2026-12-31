@@ -6,8 +6,11 @@ import { dragArticle } from '../components/library/dragArticle.testHelper';
 import { setArticlePlacement } from '../api/articles';
 import { endSession, recordReadingProgress } from '../system/authScopedSnapshotCache';
 import { editUpNext, getReadingList, orderReading } from '../api/readingRoom';
+import { prepareReadingPlace } from '../api/articleReadingState';
 
 jest.mock('../api/articles', () => ({ setArticlePlacement: jest.fn() }));
+jest.mock('../api/articleReadingState', () => ({ prepareReadingPlace: jest.fn(), prepareReadingOpen: jest.fn(), cancelReadingPress: jest.fn() }));
+jest.mock('../navigation/roomModules', () => ({ prepareRoom: jest.fn() }));
 jest.mock('../api/readingRoom', () => ({ getReadingList: jest.fn(), editUpNext: jest.fn(), orderReading: jest.fn() }));
 import { answerThread, keepPassage, readHome } from '../api/home';
 import { readKept } from '../utils/readerState';
@@ -49,6 +52,7 @@ describe('Home', () => {
     orderReading.mockReset().mockResolvedValue({});
     getReadingList.mockReset().mockResolvedValue({ reading: [], next: [], saw: [] });
     readHome.mockReset().mockResolvedValue(shelf);
+    prepareReadingPlace.mockReset();
     keepPassage.mockReset().mockResolvedValue({});
   });
 
@@ -70,6 +74,20 @@ describe('Home', () => {
     renderHome();
     expect(await screen.findByText('32% through')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Resume reading' })).toHaveAttribute('href', expect.stringContaining('harbor'));
+  });
+
+  it('prewarms only the featured reading place and releases it when leaving Home', async () => {
+    const cancel = jest.fn();
+    prepareReadingPlace.mockReturnValue(cancel);
+    getReadingList.mockResolvedValue({ reading: [
+      { id: 'first', title: 'First essay', ratio: .3 },
+      { id: 'second', title: 'Second essay', ratio: .4 }
+    ], next: [{ id: 'queued', title: 'Queued essay', ratio: .5 }], saw: [] });
+    const { unmount } = renderHome();
+    await screen.findByRole('link', { name: 'Resume reading' });
+    expect(prepareReadingPlace.mock.calls).toEqual([['first']]);
+    unmount();
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 
   it.each([0, 1, 2, 3, 4, 7])('previews the saved queue in order and edits all %i titles', async count => {

@@ -1,9 +1,10 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { cancelReadingPress, prepareReadingPlace } from '../../api/articleReadingState';
+import { cancelReadingPress, prepareReadingOpen, prepareReadingPlace } from '../../api/articleReadingState';
 import { getReaderQueue, getReadingList } from '../../api/readingRoom';
 import { createReadingSnapshot } from '../../system/authScopedSnapshotCache';
 import { currentAccountId } from '../../utils/browserScope';
 import { buildCanonicalArticlePath } from '../../utils/sourceRoutes';
+import { prepareRoom } from '../../navigation/roomModules';
 
 const snapshot = createReadingSnapshot(getReadingList);
 const queue = createReadingSnapshot(getReaderQueue);
@@ -66,14 +67,26 @@ export const readingLink = item => {
   if (item.writer && item.id === item.writer._id) {
     return { to: '/library/writers/' + item.id + '?open=next', state };
   }
-  const link = { to: buildCanonicalArticlePath(item.id), state };
+  const modified = event => event.isPrimary === false || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey;
+  const link = { to: buildCanonicalArticlePath(item.id), state, onClick: event => {
+    if (event.defaultPrevented || modified(event) || event.button !== 0) return;
+    prepareReadingOpen(item.id);
+  } };
   if (!item.ratio) return link;
   const prepare = event => {
-    if (event.isPrimary === false || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    if (event.type === 'keydown' ? event.key !== 'Enter' || event.repeat : event.button !== 0) return;
+    if (modified(event)) return;
+    if (event.type === 'keydown' && (event.key !== 'Enter' || event.repeat)) return;
+    if (event.type === 'pointerdown' && event.button !== 0) return;
+    if (event.type === 'pointerenter' && event.pointerType !== 'mouse') return;
     prepareReadingPlace(item.id);
+    prepareRoom('/library');
   };
-  return { ...link, onPointerDown: prepare, onPointerCancel: cancelReadingPress, onKeyDown: prepare };
+  return {
+    ...link, onPointerEnter: prepare, onFocus: prepare, onPointerDown: prepare, onKeyDown: prepare,
+    onPointerCancel: cancelReadingPress, onBlur: cancelReadingPress,
+    // Touch pointer leaves on release before click; that is not abandoned intent.
+    onPointerLeave: event => { if (event.pointerType === 'mouse') cancelReadingPress(); }
+  };
 };
 
 export const duration = item => {

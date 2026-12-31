@@ -40,14 +40,17 @@ const useArticleDetail = (articleId, options = {}) => {
   const [errorKind, setErrorKind] = useState('');
   const requestSequence = useRef(0);
   const placeRequest = useRef(null);
+  const sourceRequest = useRef(null);
   const removed = useRef(new Set());
 
   const fetchArticle = useCallback(async ({ clearCurrent = false } = {}) => {
     if (!articleId || !enabled) return;
     const requestId = ++requestSequence.current;
     placeRequest.current?.abort();
-    const { controller, place } = resume.current ? resumeReadingPlace(articleId) : {};
+    sourceRequest.current?.abort();
+    const { controller, place, source: preparedSource, sourceController } = resume.current ? resumeReadingPlace(articleId) : {};
     placeRequest.current = controller;
+    sourceRequest.current = sourceController;
     const current = () => requestSequence.current === requestId && scope === getStoredAuthScope();
     const startedAt = startPerfTimer();
     if (clearCurrent) {
@@ -61,10 +64,10 @@ const useArticleDetail = (articleId, options = {}) => {
     setErrorKind('');
     try {
       // What links here is asked at the same time but never holds the page up.
+      const source = preparedSource || api.get(`/articles/${articleId}`, getAuthHeaders());
       const references = api.get(`/api/articles/${articleId}/backlinks`, getAuthHeaders())
         .then(res => res.data || { notebookBlocks: [], collections: [] })
         .catch(() => ({ notebookBlocks: [], collections: [] }));
-      const source = api.get(`/articles/${articleId}`, getAuthHeaders());
       const marks = api.get(`/api/articles/${articleId}/highlights`, getAuthHeaders()).catch(() => ({ data: [] }));
       const [response, initialPlace] = await Promise.all([source, place]);
       const articleData = response.data;
@@ -124,6 +127,7 @@ const useArticleDetail = (articleId, options = {}) => {
     return () => {
       requestSequence.current += 1;
       placeRequest.current?.abort();
+      sourceRequest.current?.abort();
     };
   }, [articleId, enabled, fetchArticle]);
 
