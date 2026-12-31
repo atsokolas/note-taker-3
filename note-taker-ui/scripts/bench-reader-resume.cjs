@@ -1,7 +1,8 @@
 // Run against a production build with every API request intercepted.
 // Delays are controlled fixture inputs, not production measurements.
 // Usage: node scripts/bench-reader-resume.cjs build 3 /tmp/resume.json
-// VERIFY_HISTORY=1 additionally checks reload/back/forward and saves screenshots.
+// VERIFY_HISTORY=1 checks every reload/back/forward, or set the backend label
+// to check its final repetition and save screenshots.
 const { chromium } = require('playwright');
 const { installDevAuth } = require('../e2e/helpers/session');
 const fs = require('fs');
@@ -35,7 +36,10 @@ const list = {
 const sourcePath = '/articles/' + id;
 const placePath = '/api/articles/' + id + '/reading-state';
 const marksPath = '/api/articles/' + id + '/highlights';
-const delays = { source: 180, place: 450, marks: 700, lazyChunk: 60, readyIntent: 550 };
+const delays = { source: 180, sourceLink: 100, place: 450, marks: 700, lazyChunk: 60, readyIntent: 550 };
+// Optional paired actual source handlers from scripts/bench-article-open.cjs.
+const backends = process.env.SOURCE_BACKENDS ? JSON.parse(process.env.SOURCE_BACKENDS) : [{ label: 'fixture' }];
+for (const backend of backends) if (backend.url && new URL(backend.url).hostname !== '127.0.0.1') throw Error('Only local synthetic backends are permitted');
 const mime = {
   '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.avif': 'image/avif', '.woff2': 'font/woff2', '.svg': 'image/svg+xml'
@@ -49,7 +53,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 
-const sample = async (browser, base, width, height, mode, run) => {
+const sample = async (browser, base, width, height, mode, run, backend) => {
   const context = await browser.newContext({
     viewport: { width, height }, hasTouch: width < 900, serviceWorkers: 'block', reducedMotion: 'reduce'
   });
@@ -68,20 +72,34 @@ const sample = async (browser, base, width, height, mode, run) => {
         return route.continue();
       }
       const reply = json => route.fulfill({ json });
-      requests.push({ path: pathname, method: request.method(), t: Date.now() });
+      const observation = { path: pathname, method: request.method(), t: Date.now() };
+      requests.push(observation);
       if (pathname === '/api/library/reading' || pathname === '/api/library/reading/next') return reply(list);
       if (pathname === '/api/home') return reply({ kept: [], asks: [], forNow: [], underneath: [] });
-      if (pathname === sourcePath) { await wait(delays.source); return reply(source); }
-      if (pathname === placePath) { await wait(delays.place); return reply({ readingState: place }); }
+      if (pathname === sourcePath) {
+        if (backend.url) {
+          await wait(delays.sourceLink);
+          const response = await fetch(backend.url + sourcePath);
+          const json = await response.json();
+          observation.finished = Date.now();
+          return route.fulfill({ status: response.status, json });
+        }
+        await wait(delays.source);
+        observation.finished = Date.now();
+        return reply(source);
+      }
+      if (pathname === placePath) { await wait(delays.place); observation.finished = Date.now(); return reply({ readingState: place }); }
       if (pathname === marksPath) { await wait(delays.marks); return reply([mark]); }
       if (pathname === '/api/ui-settings') return reply({ theme: 'light' });
       if (pathname.endsWith('/explorations')) return reply({ explorations: [] });
       return reply([]);
     });
 
-    await page.goto(base);
+    const immediate = backend.url && ['cold', 'touch'].includes(mode);
+    await page.goto(base, immediate ? { waitUntil: 'domcontentloaded' } : undefined);
     const link = page.getByRole('link', { name: 'Resume reading' });
-    await link.waitFor({ timeout: 20000 });
+    if (immediate) await page.waitForFunction(() => document.querySelector('.evening__resume'));
+    else await link.waitFor({ timeout: 20000 });
     if (mode === 'hover') await link.hover();
     if (mode === 'focus') await link.focus();
     if (['hover', 'focus', 'touch-ready'].includes(mode)) await wait(delays.readyIntent);
@@ -134,12 +152,16 @@ const sample = async (browser, base, width, height, mode, run) => {
     const late = await verifyPlace();
     if (!metrics.focus || metrics.wrongPaint || errors.length) throw Error(JSON.stringify({ metrics, late, errors }));
 
-    const reads = requests.filter(r => [sourcePath, placePath].includes(r.path)).map(r => ({ ...r, t: r.t - clickedAt }));
+    const reads = requests.filter(r => [sourcePath, placePath].includes(r.path)).map(r => ({
+      ...r, t: r.t - clickedAt, finished: r.finished - clickedAt
+    }));
     if (reads.filter(r => r.path === sourcePath).length !== 1
       || reads.filter(r => r.path === placePath).length !== 1
       || reads.some(r => r.method !== 'GET')) throw Error('Unexpected requests ' + JSON.stringify(reads));
 
-    if (process.env.VERIFY_HISTORY) {
+    const historyChecked = process.env.VERIFY_HISTORY === '1'
+      || (process.env.VERIFY_HISTORY === backend.label && run === repetitions - 1);
+    if (historyChecked) {
       await page.screenshot({ path: `/tmp/resume-${width}-${mode}.png` });
       await page.reload();
       await verifyPlace();
@@ -149,7 +171,7 @@ const sample = async (browser, base, width, height, mode, run) => {
       await verifyPlace();
       if (requests.some(r => r.method === 'PUT' && r.path === placePath)) throw Error('Restore unexpectedly wrote a place');
     }
-    return { width, mode, run, ...metrics, lateTop: late.top, requests: reads, errors };
+    return { width, mode, run, backend: backend.label, ...metrics, lateTop: late.top, requests: reads, errors, historyChecked };
   } finally {
     await context.close();
   }
@@ -167,9 +189,12 @@ const sample = async (browser, base, width, height, mode, run) => {
       [390, 844, 'touch'], [390, 844, 'touch-ready']];
     for (const [width, height, mode] of cases) {
       for (let run = 0; run < repetitions; run++) {
-        const row = await sample(browser, base, width, height, mode, run);
-        samples.push(row);
-        console.log(JSON.stringify(row));
+        const paired = run % 2 ? [...backends].reverse() : backends;
+        for (const backend of paired) {
+          const row = await sample(browser, base, width, height, mode, run, backend);
+          samples.push(row);
+          console.log(JSON.stringify(row));
+        }
       }
     }
     fs.writeFileSync(output, JSON.stringify({ delays, samples }, null, 2));
