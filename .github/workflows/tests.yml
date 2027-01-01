@@ -126,8 +126,8 @@ jobs:
           if-no-files-found: ignore
       - name: UI build
         env:
-          # CI=true turns every lint warning into a build failure; the build gate is that it compiles.
-          CI: false
+          # Vercel builds with CI=true, where a lint warning fails the deploy; fail it here first.
+          CI: true
         run: npm run build
 
   extension:

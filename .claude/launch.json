@@ -7,7 +7,7 @@
       "runtimeArgs": ["start"],
       "cwd": "note-taker-ui",
       "port": 3000,
-      "env": { "BROWSER": "none", "REACT_APP_API_BASE_URL": "https://note-taker-3-unrg.onrender.com" }
+      "env": { "BROWSER": "none" }
     }
   ]
 }
