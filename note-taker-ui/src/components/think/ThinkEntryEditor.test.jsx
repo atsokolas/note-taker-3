@@ -1,3 +1,4 @@
+import { runInNovember2026 } from '../../work/testClock';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ThinkEntryEditor from './ThinkEntryEditor';
@@ -40,6 +41,7 @@ jest.mock('../../api/wiki', () => ({ settleIntoWiki: jest.fn() }));
 const typeInBody = () => act(() => { mockHandlers.update.forEach(handler => handler({ transaction: { docChanged: true } })); });
 
 describe('ThinkEntryEditor', () => {
+  runInNovember2026();
   beforeEach(() => {
     getConceptQuestions.mockResolvedValue([{ _id: 'q1', text: 'Does the moat hold?' }]);
   });

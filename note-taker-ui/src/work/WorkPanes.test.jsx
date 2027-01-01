@@ -1,3 +1,4 @@
+import { runInNovember2026 } from './testClock';
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import WorkPanes, { isFolded, linesIn, sortedBy } from './WorkPanes';
@@ -16,6 +17,7 @@ const needs = {
 const props = { paper: <article>The page</article>, open: '', onClose: jest.fn(), onWrite: jest.fn(), session: createWorkSession({ token: `x.${btoa(JSON.stringify({ id: 'a' }))}.x`, api: {} }), records: [{ _id: 'bms', kind: 'project', name: 'BMS 5.0' }], notes, needs, today: '2026-12-07', folders: [], onOpen: jest.fn(), onAction: jest.fn(), onEdit: jest.fn(), onSort: jest.fn(), onCapture: jest.fn(), onNew: jest.fn() };
 const SHAPE = { order: ['projects', 'notes', 'actions'], sizes: {}, folded: {} };
 
+runInNovember2026();
 beforeEach(() => localStorage.clear());
 
 test('an action just added sits on top of its list', () => {

@@ -1,7 +1,9 @@
+import { runInNovember2026 } from './testClock';
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import WorkCalendar from './WorkCalendar';
 const props = { page: true, day: '2026-11-04', today: '2026-11-04', mode: 'compact', notes: [], query: '', folders: [], projects: [], drag: () => ({}), onMode: jest.fn(), onDay: jest.fn(), onOpen: jest.fn(), onStart: jest.fn(), onEdit: jest.fn(), onAction: jest.fn(), onNew: jest.fn(), onPlan: jest.fn(), margin: null };
+runInNovember2026();
 test('Today leads with a dated editorial heading, appointments and priorities; dashboard sections start expanded', () => {
   render(<WorkCalendar {...props} items={[{ id: 'old', clientId: 'old', kind: 'task', title: 'Earlier promise', plannedOn: '2026-11-03', completed: false }, { id: 'new', clientId: 'new', kind: 'task', title: 'Today’s proposal', plannedOn: '2026-11-04', completed: false }]} />);
   expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
