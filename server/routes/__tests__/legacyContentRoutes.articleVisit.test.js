@@ -9,16 +9,14 @@ const MINUTE = 60 * 1000;
 const openArticle = async (stored) => {
   const stamps = [];
   const Article = {
-    findOne: () => ({
-      select: () => ({ populate: () => ({ lean: async () => ({ _id: 'a1', title: 'Essay', ...stored }) }) })
-    }),
+    aggregate: async () => [{ _id: 'a1', title: 'Essay', ...stored }],
     updateOne: async (_query, update, options) => { stamps.push({ update, options }); }
   };
   const app = express();
   app.use(buildLegacyContentRouter({
     authenticateToken: (req, _res, next) => { req.user = { id: 'u1' }; next(); },
     mongoose: { Types: { ObjectId: String } },
-    Note: {}, Folder: {}, Article,
+    Note: {}, Folder: { collection: { name: 'folders' } }, Article,
     normalizeChecklist: (value) => value,
     enqueueArticleEmbedding: () => {},
     getFoldersWithCounts: async () => [],

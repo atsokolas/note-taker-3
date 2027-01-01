@@ -1,4 +1,5 @@
 import React from 'react';
+import { runInNovember2026 } from '../work/testClock';
 import * as router from 'react-router-dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Judgment from './Judgment';
@@ -387,6 +388,7 @@ describe('the view', () => {
   });
 
   describe('the library, read at once', () => {
+    runInNovember2026();
     const PASSAGE = 'Renewal rates held above ninety percent even as shoppers traded down.';
     const candidate = {
       id: 'highlight:article-4:highlight-7',

@@ -1,3 +1,4 @@
+import { runInNovember2026 } from './testClock';
 import React from 'react';
 import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import WorkWeekly from './WorkWeekly';
@@ -11,6 +12,7 @@ const a = { _id: 'a', id: 'a', clientId: 'a', title: 'Draft the application stor
 const b = { ...a, _id: 'b', id: 'b', clientId: 'b', title: 'Compare program deadlines' };
 const priority = { id: 'p', title: 'Apply to accelerators', taskIds: ['a'], status: 'active', reviewed: true, carriedFrom: null };
 let records, session, props;
+runInNovember2026();
 beforeEach(() => {
   records = [{ _id: 'week', revision: 0, workItem: { kind: 'week', plannedOn: '2026-11-16', priorities: [priority] } }];
   session = { weeks: () => records, loading: () => false, error: () => '', saveWeek: jest.fn(async (week, priorities, revision) => { const value = { _id: week, revision: (revision ?? -1) + 1, workItem: { kind: 'week', plannedOn: week, priorities } }; records = [...records.filter(x => x.workItem.plannedOn !== week), value]; return value; }) };

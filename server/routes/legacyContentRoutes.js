@@ -27,6 +27,36 @@ const noteShape = z.object({
 });
 /* Opens closer together than this are one visit. */
 const VISIT_GAP_MS = 30 * 60 * 1000;
+const ARTICLE_OPEN_PROJECTION = Object.fromEntries([
+  '_id',
+  'url',
+  'title',
+  'content',
+  'folder',
+  'author',
+  'publicationDate',
+  'siteName',
+  'importMeta',
+  'evergreen',
+  'evergreenAt',
+  'finishedOn',
+  'closingLine',
+  'interview',
+  'readerMedia',
+  'readingHandoff',
+  'readBefore',
+  'lentAs',
+  'mergedInto',
+  'placement',
+  'placementAt',
+  'placementReason',
+  'lastOpenedAt',
+  'visitStartedAt',
+  'previousVisitAt',
+  'sourceGoneAt',
+  'createdAt',
+  'updatedAt'
+].map(field => [field, 1]));
 
 const hasText = (value) => String(value || '').replace(/<[^>]*>/g, '').trim().length > 0;
 
@@ -642,39 +672,24 @@ const buildLegacyContentRouter = ({
       // The reader has dedicated endpoints for highlights and references. Sending
       // the whole document here also serialized PDF attachments and the embedded
       // highlight array, making an ordinary open depend on unrelated payloads.
-      const article = await Article.findOne({ _id: id, userId: userId })
-        .select([
-          '_id',
-          'url',
-          'title',
-          'content',
-          'folder',
-          'author',
-          'publicationDate',
-          'siteName',
-          'importMeta',
-          'evergreen',
-          'evergreenAt',
-          'finishedOn',
-          'closingLine',
-          'interview',
-          '+readerMedia',
-          'readingHandoff',
-          'readBefore',
-          'lentAs',
-          'mergedInto',
-          'placement',
-          'placementAt',
-          'placementReason',
-          'lastOpenedAt',
-          'visitStartedAt',
-          'previousVisitAt',
-          'sourceGoneAt',
-          'createdAt',
-          'updatedAt'
-        ].join(' '))
-        .populate({ path: 'folder', select: '_id name asFeed', match: { userId } })
-        .lean();
+      const scope = { _id: new mongoose.Types.ObjectId(id), userId: new mongoose.Types.ObjectId(userId) };
+
+      // A populated folder used to require a second serial database trip before
+      // any text reached the reader. Keep the same owner-scoped projection in
+      // one query. A deleted or foreign folder is null; old records with no
+      // folder field keep that field absent.
+      const [article] = await Article.aggregate([
+        { $match: scope },
+        { $project: ARTICLE_OPEN_PROJECTION },
+        { $lookup: {
+          from: Folder.collection.name, localField: 'folder', foreignField: '_id', as: 'resolvedFolder',
+          pipeline: [{ $match: { userId: scope.userId } }, { $project: { _id: 1, name: 1, asFeed: 1 } }]
+        } },
+        { $set: { folder: { $cond: [
+          { $eq: [{ $type: '$folder' }, 'missing'] }, '$$REMOVE', { $ifNull: [{ $first: '$resolvedFolder' }, null] }
+        ] } } },
+        { $unset: 'resolvedFolder' }
+      ]);
       if (!article) {
         return res.status(404).json({ error: "Article not found or you do not have permission to view it." });
       }
@@ -695,7 +710,7 @@ const buildLegacyContentRouter = ({
       res.status(200).json({ ...served, content: articleHtml(article), lastVisitAt });
     } catch (error) {
       console.error("❌ Error fetching single article by ID:", error);
-      if (error.name === 'CastError') {
+      if (error.name === 'CastError' || error.name === 'BSONError') {
         return res.status(400).json({ error: "Invalid article ID format." });
       }
       res.status(500).json({ error: "Failed to fetch article.", details: error.message });

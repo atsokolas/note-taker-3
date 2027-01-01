@@ -35,6 +35,11 @@ const documentFor = () => {
 };
 
 const Article = {
+  aggregate: async ([{ $match }]) => {
+    if (String($match._id) !== ARTICLE_ID || String($match.userId) !== USER_ID) return [];
+    const { highlights, userId, ...reader } = stored;
+    return [reader];
+  },
   findOne: ({ _id, userId }) => {
     if (String(_id) === ARTICLE_ID && String(userId) === USER_ID) return documentFor();
     const query = Promise.resolve(null);
@@ -59,7 +64,7 @@ app.use(buildLegacyContentRouter({
   mongoose: { Types: { ObjectId: String } },
   Note: {},
   normalizeChecklist: (value) => value,
-  Folder: {},
+  Folder: { collection: { name: 'folders' } },
   Article,
   enqueueArticleEmbedding: () => {},
   getFoldersWithCounts: async () => [],

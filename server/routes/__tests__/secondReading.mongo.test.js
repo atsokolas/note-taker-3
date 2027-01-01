@@ -12,7 +12,7 @@ test('a second reading is private, grounded in one saved article and reviewable 
   const db = await MongoMemoryServer.create();
   t.after(async () => { await mongoose.disconnect(); await db.stop(); });
   await mongoose.connect(db.getUri());
-  const { Handoff, Article, AgentToken } = require('../../models');
+  const { Handoff, Article, Folder, AgentToken } = require('../../models');
   const userId = new mongoose.Types.ObjectId();
   const stranger = new mongoose.Types.ObjectId();
   const quote = 'There were still twenty-six people in the library.';
@@ -39,7 +39,7 @@ test('a second reading is private, grounded in one saved article and reviewable 
   const jobs = [];
   app.use(buildHandoffRouter({ authenticateToken, humanOnly: requireHumanReader, Article, Handoff, AgentToken,
     canRead: () => true, onHandedToNoeis: h => jobs.push(h) }));
-  app.use(buildLegacyContentRouter({ authenticateToken, mongoose, Article }));
+  app.use(buildLegacyContentRouter({ authenticateToken, mongoose, Article, Folder }));
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   t.after(() => server.close());
   const apiUrl = 'http://127.0.0.1:' + server.address().port;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { runInNovember2026 } from '../../../work/testClock';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import NotebookEditor from './NotebookEditor';
 import { listWikiPages, settleIntoWiki } from '../../../api/wiki';
@@ -117,6 +118,7 @@ jest.mock('../../../hooks/useMotionPreferences', () => ({
 }));
 
 describe('NotebookEditor', () => {
+  runInNovember2026();
   const beginEditingEssay = () => {
     fireEvent.click(screen.getByTestId('editor-content'));
     fireEvent.focus(document.querySelector('.think-notebook-editor__body'));

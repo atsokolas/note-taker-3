@@ -10,7 +10,7 @@ export const getArticleReadingState = async (articleId, signal) =>
     )
   ).data?.readingState || null;
 
-// A press can start the read-only place lookup. Only an actual open may
+// Intent can start the read-only place lookup. Only activation may
 // request the article, because that endpoint records a visit.
 let pressed;
 
@@ -21,7 +21,7 @@ const requestPlace = articleId => {
   const cancelled = new Promise(resolve => {
     signal.addEventListener('abort', () => {
       clearTimeout(timer);
-      if (pressed?.controller === controller) pressed = null;
+      if (pressed?.controller === controller && !pressed.source) pressed = null;
       resolve(null);
     }, { once: true });
   });
@@ -34,18 +34,54 @@ const requestPlace = articleId => {
   return { articleId, scope: getReadingScope(), controller, place };
 };
 
-export const cancelReadingPress = () => pressed?.controller.abort();
+const matches = (request, articleId) =>
+  request?.articleId === articleId && request.scope === getReadingScope();
+
+const discard = request => {
+  if (!request) return;
+  if (pressed === request) pressed = null;
+  clearTimeout(request.sourceTimer);
+  request.controller.abort();
+  request.sourceController?.abort();
+};
+
+export const cancelReadingPress = () => {
+  if (!pressed?.source) discard(pressed);
+};
 
 export const prepareReadingPlace = articleId => {
-  cancelReadingPress();
-  pressed = requestPlace(articleId);
+  if (!matches(pressed, articleId)) {
+    discard(pressed);
+    pressed = requestPlace(articleId);
+  }
+  const prepared = pressed;
+  return () => {
+    if (pressed === prepared && !prepared.source) discard(prepared);
+  };
+};
+
+export const prepareReadingOpen = articleId => {
+  prepareReadingPlace(articleId);
+  if (pressed.source) return;
+  const sourceController = new AbortController();
+  pressed.sourceController = sourceController;
+  pressed.source = api.get(`/articles/${encodeURIComponent(articleId)}`, {
+    ...getAuthHeaders(), signal: sourceController.signal
+  });
+  // The route may not have mounted yet. Its consumer still receives the error.
+  pressed.source.catch(() => {});
+  const activation = pressed;
+  pressed.sourceTimer = setTimeout(() => discard(activation), 3000);
 };
 
 export const resumeReadingPlace = articleId => {
   const request = pressed;
   pressed = null;
-  if (request?.articleId === articleId && request.scope === getReadingScope()) return request;
-  request?.controller.abort();
+  if (matches(request, articleId)) {
+    clearTimeout(request.sourceTimer);
+    return request;
+  }
+  discard(request);
   return requestPlace(articleId);
 };
 

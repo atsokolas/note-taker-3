@@ -1,8 +1,10 @@
+import { runInNovember2026 } from './testClock';
 import { dueIn, listOf, nudge, outstanding, owes, peopleIn, readOutstanding, stepsOf, withSteps } from './workOutstanding';
 
 const done = (day, extra = {}) => ({ kind: 'task', completed: true, completedAt: `${day}T15:00:00Z`, completedTimeZone: 'UTC', ...extra });
 const notes = [{ _id: 'recent', takenOn: '2026-10-26' }, { _id: 'old', takenOn: '2026-09-01' }];
 
+runInNovember2026();
 test('a line from a recent note is new until sorted; older lines and lines added here are Next', () => {
   expect(listOf({ noteId: 'recent' }, notes, '2026-10-30')).toBe('new');
   expect(listOf({ noteId: 'recent', plannedOn: '2026-11-02' }, notes, '2026-10-30')).toBe('next');
